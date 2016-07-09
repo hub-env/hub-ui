@@ -1,6 +1,2 @@
 node_modules
 typings
-mock.png
-.*.sw*
-.build*
-jquery.fn.*
