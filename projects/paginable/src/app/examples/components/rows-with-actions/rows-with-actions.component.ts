@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
-import { NbTableSorterHeader } from '../../../modules/nb-table-sorter/nb-table-sorter-header';
+import { NbTableSorterHeader } from '../../../modules/nb-table-sorter/interfaces/nb-table-sorter-header';
 import { MockedUsersService } from '../../../mocked-users.service';
-import { NbTableSorterRowAction } from '../../../modules/nb-table-sorter/nb-table-sorter-row-action';
+import { NbTableSorterRowAction } from '../../../modules/nb-table-sorter/interfaces/nb-table-sorter-row-action';
 
 @Component({
 	selector: 'app-rows-with-actions',
