@@ -5,7 +5,8 @@ import { Directive, TemplateRef } from '@angular/core';
 })
 export class NbTableSorterNotFoundDirective {
 
-	constructor(public template: TemplateRef<any>) {
-	}
+	constructor(
+		public template: TemplateRef<any>
+	) { }
 
 }
