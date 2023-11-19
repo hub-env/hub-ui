@@ -1,15 +1,14 @@
 import { Inject, Injectable } from '@angular/core';
-import * as _ from 'lodash';
 import { Subject } from 'rxjs';
 import { locale as enLang } from '../assets/i18n/en';
 import { locale as esLang } from '../assets/i18n/es';
 import { PaginableTableConfig } from '../interfaces/paginable-table-config';
-import { PaginableTableHeader } from '../interfaces/paginable-table-header';
+import { mergeDeep } from '../utis';
 import { PaginateConfigService } from './paginate-config.service';
 
 @Injectable()
 export class PaginateService {
-	config: PaginableTableConfig = {};
+	config!: Required<PaginableTableConfig>;
 
 	default: PaginableTableConfig = {
 		theme: null,
@@ -22,21 +21,26 @@ export class PaginateService {
 		views: {
 			key: 'paginable-table_view_'
 		},
-		language: navigator.language
+		language: navigator.language.split('-').at(0) ?? 'en'
 	};
 
 	translations!: Record<string, string>;
+
+	private translationSource = new Subject<any>();
+
+	translationObserver = this.translationSource.asObservable();
 
 	get mapping(): any {
 		return this.config.mapping;
 	}
 
 	constructor(@Inject(PaginateConfigService) private _config) {
+		console.log('PaginateService');
 		this.initialize();
 	}
 
 	initialize() {
-		_.defaultsDeep(this.config, this._config, this.default);
+		this.config = mergeDeep(this._config, this.default);
 		const languages = [enLang, esLang].reduce((a, c) => {
 			a[c.lang] = c.data;
 			return a;
@@ -47,47 +51,12 @@ export class PaginateService {
 		);
 	}
 
-	generateIdFromUrlAndHeaders(
-		headers: Array<PaginableTableHeader | string> | string[]
-	): number {
-		const hashcode = function (text: string) {
-			var hash = 0,
-				i,
-				chr,
-				len;
-			if (text.length === 0) return hash;
-			for (i = 0, len = text.length; i < len; i++) {
-				chr = text.charCodeAt(i);
-				hash = (hash << 5) - hash + chr;
-				hash |= 0; // Convert to 32bit integer
-			}
-			return hash;
-		};
-
-		return hashcode(
-			[
-				window.location.host,
-				headers.map((o) =>
-					o.constructor.name === 'Object' ? o.icon : o
-				)
-			].join()
-		);
-	}
-
-	private translationSource = new Subject<any>();
-
-	translationObserver = this.translationSource.asObservable();
-
 	getTranslation(key: string): any {
 		return this.translations[key as keyof typeof this.translations];
 	}
 
-	setTranslation(value: Translations) {
+	setTranslation(value: Record<string, string>) {
 		this.translations = { ...this.translations, ...value };
 		this.translationSource.next(this.translations);
 	}
-}
-
-export interface Translations {
-	[key: string]: string;
 }
