@@ -1,3 +1,4 @@
+/** Castilian dictionary for default stepper action labels. */
 export const locale = {
 	lang: 'es',
 	data: {
