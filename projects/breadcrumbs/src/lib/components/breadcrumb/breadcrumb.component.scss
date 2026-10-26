@@ -4,7 +4,7 @@
 	--hub-breadcrumb-padding-y: 0.25rem;
 	--hub-breadcrumb-margin-bottom: var(--hub-ref-space-0, 0);
 	--hub-breadcrumb-bg: var(--hub-sys-surface-page, transparent);
-	--hub-breadcrumb-color: var(--hub-sys-text-primary, #212529);
+	--hub-breadcrumb-color: var(--hub-sys-text-body, #212529);
 	--hub-breadcrumb-border-radius: var(--hub-ref-radius-md, 0.375rem);
 	--hub-breadcrumb-divider-color: var(--hub-sys-text-muted, #6c757d);
 	--hub-breadcrumb-item-padding-x: var(--hub-ref-space-1, 0.25rem);
@@ -53,7 +53,7 @@
 		padding: var(--hub-breadcrumb-padding-y, 0.25rem) var(--hub-breadcrumb-padding-x, var(--hub-ref-space-3, 1rem));
 		margin-bottom: var(--hub-breadcrumb-margin-bottom, var(--hub-ref-space-0, 0));
 		list-style: none;
-		color: var(--hub-breadcrumb-color, var(--hub-sys-text-primary, #212529));
+		color: var(--hub-breadcrumb-color, var(--hub-sys-text-body, #212529));
 		background-color: var(--hub-breadcrumb-bg, var(--hub-sys-surface-page, transparent));
 		border-radius: var(--hub-breadcrumb-border-radius, var(--hub-ref-radius-md, 0.375rem));
 	}

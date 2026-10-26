@@ -49,7 +49,7 @@ Styles are automatically included when the component is used — no manual impor
 | `--hub-ref-space-3` | `1rem` |
 | `--hub-ref-radius-md` | `0.375rem` |
 | `--hub-sys-surface-page` | `transparent` |
-| `--hub-sys-text-primary` | `#212529` |
+| `--hub-sys-text-body` | `#212529` |
 | `--hub-sys-text-muted` | `#6c757d` |
 | `--hub-sys-link-color` | `#0d6efd` |
 | `--hub-sys-link-hover-color` | `#0a58ca` |
@@ -68,7 +68,7 @@ Defined and consumed by `projects/breadcrumbs/src/lib/components/breadcrumb/brea
 | `--hub-breadcrumb-padding-y` | `0.25rem` |
 | `--hub-breadcrumb-margin-bottom` | `var(--hub-ref-space-0, 0)` |
 | `--hub-breadcrumb-bg` | `var(--hub-sys-surface-page, transparent)` |
-| `--hub-breadcrumb-color` | `var(--hub-sys-text-primary, #212529)` |
+| `--hub-breadcrumb-color` | `var(--hub-sys-text-body, #212529)` |
 | `--hub-breadcrumb-font-size` | `inherit` |
 | `--hub-breadcrumb-border-radius` | `var(--hub-ref-radius-md, 0.375rem)` |
 | `--hub-breadcrumb-item-padding-x` | `var(--hub-ref-space-1, 0.25rem)` |
