@@ -21,7 +21,7 @@
 	// the milestone, not on the root. Declared here the derivation would read the root's accent
 	// and every node would take the same ink, whatever colour the consumer gave it.
 	--hub-milestone-pending-bg: var(--hub-sys-surface-elevated, #f8f9fa);
-	--hub-milestone-pending-color: var(--hub-sys-text-muted, #6c757d);
+	--hub-milestone-pending-color: var(--hub-sys-text-muted, #6a737b);
 	--hub-milestone-pending-border: var(--hub-sys-border-color-default, #dee2e6);
 	--hub-milestone-error-bg: var(--hub-sys-color-danger, #dc3545);
 	--hub-milestone-connector-thickness: 3px;
@@ -29,7 +29,7 @@
 	--hub-milestone-gap: 1rem;
 	--hub-milestone-spacing: 1.75rem;
 	--hub-milestone-body-color: var(--hub-sys-text-body, #212529);
-	--hub-milestone-body-muted: var(--hub-sys-text-muted, #6c757d);
+	--hub-milestone-body-muted: var(--hub-sys-text-muted, #6a737b);
 }
 
 .hub-milestones {
