@@ -45,7 +45,7 @@ $select-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'
 		&--disabled {
 			.hub-paginator__link {
 				pointer-events: none;
-				color: var(--hub-paginator-link-disabled-color, var(--hub-sys-text-muted, #6c757d));
+				color: var(--hub-paginator-link-disabled-color, var(--hub-sys-text-muted, #6a737b));
 				background-color: var(--hub-paginator-link-disabled-bg, var(--hub-sys-surface-elevated, #f8f9fa));
 				border-color: var(--hub-paginator-link-disabled-border-color, var(--hub-sys-border-color-default, #dee2e6));
 			}
@@ -95,12 +95,12 @@ $select-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'
 	}
 
 	&__label {
-		color: var(--hub-paginator-label-color, var(--hub-sys-text-muted, #6c757d));
+		color: var(--hub-paginator-label-color, var(--hub-sys-text-muted, #6a737b));
 		margin-bottom: 0;
 	}
 
 	&__info {
-		color: var(--hub-paginator-info-color, var(--hub-sys-text-muted, #6c757d));
+		color: var(--hub-paginator-info-color, var(--hub-sys-text-muted, #6a737b));
 		margin-bottom: 0;
 	}
 

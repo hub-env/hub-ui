@@ -381,7 +381,7 @@
 
 		&--empty {
 			background-color: var(--hub-list-empty-bg, var(--hub-sys-surface-elevated, #f8f9fa));
-			color: var(--hub-list-empty-color, var(--hub-sys-text-muted, #6c757d));
+			color: var(--hub-list-empty-color, var(--hub-sys-text-muted, #6a737b));
 			padding: var(--hub-list-empty-padding-y, var(--hub-ref-space-3, 1rem))
 				var(--hub-list-empty-padding-x, var(--hub-ref-space-3, 1rem));
 			border-color: var(--hub-list-empty-border-color, var(--hub-sys-border-color-default, #dee2e6));
@@ -548,7 +548,7 @@
 		align-items: center;
 		justify-content: center;
 		font-size: var(--hub-list-drag-handle-size, var(--hub-ref-icon-size, 1em));
-		color: var(--hub-list-drag-handle-color, var(--hub-sys-text-muted, #6c757d));
+		color: var(--hub-list-drag-handle-color, var(--hub-sys-text-muted, #6a737b));
 		cursor: var(--hub-list-drag-handle-cursor, grab);
 		// Prevents the browser from scrolling instead of dragging on touch devices.
 		touch-action: none;

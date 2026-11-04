@@ -376,7 +376,7 @@
 			align-items: center;
 			justify-content: center;
 			padding-inline: var(--hub-table-search-clear-padding-x, var(--hub-ref-space-2, 0.5rem));
-			color: var(--hub-table-search-clear-color, var(--hub-sys-text-muted, #6c757d));
+			color: var(--hub-table-search-clear-color, var(--hub-sys-text-muted, #6a737b));
 			background-color: var(
 				--hub-table-search-input-bg,
 				var(--hub-table-container-bg, var(--hub-sys-surface-page, #fff))
@@ -508,7 +508,7 @@
 		// Icon inside filter button
 		&-icon {
 			transition: color 0.2s ease;
-			color: var(--hub-table-filter-button-icon-color, var(--hub-sys-text-muted, #6c757d));
+			color: var(--hub-table-filter-button-icon-color, var(--hub-sys-text-muted, #6a737b));
 		}
 	}
 
@@ -584,7 +584,7 @@
 			box-shadow 0.15s ease-in-out;
 
 		&::placeholder {
-			color: var(--hub-table-filter-control-placeholder-color, var(--hub-sys-text-muted, #6c757d));
+			color: var(--hub-table-filter-control-placeholder-color, var(--hub-sys-text-muted, #6a737b));
 		}
 
 		&:focus {

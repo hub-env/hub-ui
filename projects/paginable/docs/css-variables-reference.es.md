@@ -81,7 +81,7 @@ Provided by `ng-hub-ui-ds` at `:root`. These are the **sensible defaults** the w
 | `--hub-sys-border-color-default` | `#dee2e6`              | Default border color used across all components |
 | `--hub-sys-color-primary`        | `#0d6efd`              | Primary brand/action color                      |
 | `--hub-sys-text-body`            | `#212529`              | Primary text color                              |
-| `--hub-sys-text-muted`           | `#6c757d`              | Secondary/muted text color                      |
+| `--hub-sys-text-muted`           | `#6a737b`              | Secondary/muted text color                      |
 | `--hub-sys-state-active-bg`      | `rgba(0, 0, 0, 0.1)`   | Background for active state (table rows)        |
 | `--hub-sys-state-hover-bg`       | `rgba(0, 0, 0, 0.075)` | Background for hover state (table rows)         |
 | `--hub-sys-state-striped-bg`     | `rgba(0, 0, 0, 0.05)`  | Background for striped rows                     |

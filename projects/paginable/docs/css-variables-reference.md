@@ -81,7 +81,7 @@ Provided by `ng-hub-ui-ds` at `:root`. These are the **sensible defaults** the w
 | `--hub-sys-border-color-default` | `#dee2e6`              | Default border color used across all components |
 | `--hub-sys-color-primary`        | `#0d6efd`              | Primary brand/action color                      |
 | `--hub-sys-text-body`            | `#212529`              | Primary text color                              |
-| `--hub-sys-text-muted`           | `#6c757d`              | Secondary/muted text color                      |
+| `--hub-sys-text-muted`           | `#6a737b`              | Secondary/muted text color                      |
 | `--hub-sys-state-active-bg`      | `rgba(0, 0, 0, 0.1)`   | Background for active state (table rows)        |
 | `--hub-sys-state-hover-bg`       | `rgba(0, 0, 0, 0.075)` | Background for hover state (table rows)         |
 | `--hub-sys-state-striped-bg`     | `rgba(0, 0, 0, 0.05)`  | Background for striped rows                     |
@@ -146,7 +146,7 @@ Defined on `.hub-paginator`. Control the appearance of pagination controls used 
 
 | Variable                                     | Default                                        | Description              |
 | -------------------------------------------- | ---------------------------------------------- | ------------------------ |
-| `--hub-paginator-link-disabled-color`        | `var(--hub-sys-text-muted, #6c757d)`           | Text color when disabled |
+| `--hub-paginator-link-disabled-color`        | `var(--hub-sys-text-muted, #6a737b)`           | Text color when disabled |
 | `--hub-paginator-link-disabled-bg`           | `var(--hub-sys-surface-elevated, #f8f9fa)`     | Background when disabled |
 | `--hub-paginator-link-disabled-border-color` | `var(--hub-sys-border-color-default, #dee2e6)` | Border when disabled     |
 
@@ -168,8 +168,8 @@ Defined on `.hub-paginator`. Control the appearance of pagination controls used 
 | ----------------------------------------- | ------------------------------------ | -------------------------------------------------------- |
 | `--hub-paginator-icon-color`              | `var(--hub-sys-text-body, #212529)`  | Color of navigation icons (arrows)                       |
 | `--hub-paginator-icon-size`               | `1em`                                | Size of navigation icons                                 |
-| `--hub-paginator-info-color`              | `var(--hub-sys-text-muted, #6c757d)` | Color of pagination info text ("Showing 1 to 10 of 100") |
-| `--hub-paginator-label-color`             | `var(--hub-sys-text-muted, #6c757d)` | Color of labels (e.g., "Items per page")                 |
+| `--hub-paginator-info-color`              | `var(--hub-sys-text-muted, #6a737b)` | Color of pagination info text ("Showing 1 to 10 of 100") |
+| `--hub-paginator-label-color`             | `var(--hub-sys-text-muted, #6a737b)` | Color of labels (e.g., "Items per page")                 |
 | `--hub-paginator-icon-angle-left`         | `url("…")` (SVG)                     | Glyph for the previous-page arrow                        |
 | `--hub-paginator-icon-angle-right`        | `url("…")` (SVG)                     | Glyph for the next-page arrow                            |
 | `--hub-paginator-icon-angle-double-left`  | `url("…")` (SVG)                     | Glyph for the first-page arrow                           |
@@ -276,7 +276,7 @@ Defined on `.hub-list`. Control the appearance of the `<hub-ui-list>` component 
 | ------------------------------- | ---------------------------------------------- | ------------------------------------- |
 | `--hub-list-empty-bg`           | `var(--hub-sys-surface-elevated, #f8f9fa)`     | Background when the list is empty     |
 | `--hub-list-empty-border-color` | `var(--hub-sys-border-color-default, #dee2e6)` | Border color of the empty state       |
-| `--hub-list-empty-color`        | `var(--hub-sys-text-muted, #6c757d)`           | Text color of the empty state         |
+| `--hub-list-empty-color`        | `var(--hub-sys-text-muted, #6a737b)`           | Text color of the empty state         |
 | `--hub-list-empty-padding-x`    | `var(--hub-ref-space-3, 1rem)`                 | Horizontal padding of the empty state |
 | `--hub-list-empty-padding-y`    | `var(--hub-ref-space-3, 1rem)`                 | Vertical padding of the empty state   |
 
@@ -314,7 +314,7 @@ Defined on `.hub-list`. Control the appearance of the `<hub-ui-list>` component 
 
 | Variable                               | Default                                    | Description                                               |
 | -------------------------------------- | ------------------------------------------ | --------------------------------------------------------- |
-| `--hub-list-drag-handle-color`         | `var(--hub-sys-text-muted, #6c757d)`       | Color of the drag handle                                  |
+| `--hub-list-drag-handle-color`         | `var(--hub-sys-text-muted, #6a737b)`       | Color of the drag handle                                  |
 | `--hub-list-drag-handle-cursor`        | `grab`                                     | Cursor shown over the drag handle                         |
 | `--hub-list-drag-handle-size`          | `var(--hub-ref-icon-size, 1em)`            | Font size of the drag handle                              |
 | `--hub-list-item-dragging-opacity`     | `0.5`                                      | Opacity of the row being dragged                          |
@@ -441,7 +441,7 @@ The table reads a single accent slot and derives its family locally (same genera
 | `--hub-table-search-button-min-width`    | `2.75rem`                                                             | Minimum width of the search button                                   |
 | `--hub-table-search-border-width`        | `var(--hub-table-border-width)`                                       | Shared border width for search input/button                          |
 | `--hub-table-search-border-radius`       | `var(--hub-table-border-radius)`                                      | Shared border radius for search input/button                         |
-| `--hub-table-search-clear-color`         | `var(--hub-sys-text-muted, #6c757d)`                                  | Colour of the clear (×) affordance, shown while the box holds a term |
+| `--hub-table-search-clear-color`         | `var(--hub-sys-text-muted, #6a737b)`                                  | Colour of the clear (×) affordance, shown while the box holds a term |
 | `--hub-table-search-clear-hover-color`   | `var(--hub-table-container-color, var(--hub-sys-text-body, #212529))` | Colour of the clear affordance on hover/focus                        |
 | `--hub-table-search-clear-icon-size`     | `0.75em`                                                              | Size of the clear affordance's glyph                                 |
 | `--hub-table-search-clear-padding-x`     | `var(--hub-ref-space-2, 0.5rem)`                                      | Horizontal padding of the clear affordance                           |
@@ -517,7 +517,7 @@ These variables power the cascade pattern for row states (`striped`, `hover`, `a
 | `--hub-table-filter-button-hover-bg`            | `rgba(0, 0, 0, 0.05)`                                                         | Background of the filter button on hover              |
 | `--hub-table-filter-button-active-bg`           | `color-mix(in oklch, var(--hub-sys-color-success, #198754) 10%, transparent)` | Background when filters are applied                   |
 | `--hub-table-filter-button-active-border-color` | `var(--hub-sys-color-success, #198754)`                                       | Border color when filters are applied                 |
-| `--hub-table-filter-button-icon-color`          | `var(--hub-sys-text-muted, #6c757d)`                                          | Filter button icon color                              |
+| `--hub-table-filter-button-icon-color`          | `var(--hub-sys-text-muted, #6a737b)`                                          | Filter button icon color                              |
 | `--hub-table-filter-button-icon-active-color`   | `var(--hub-sys-color-success, #198754)`                                       | Filter button icon color when active                  |
 | `--hub-table-filter-count-bg`                   | `var(--hub-sys-color-success, #198754)`                                       | Background of the active-filter count badge           |
 | `--hub-table-filter-count-color`                | `var(--hub-ref-color-white, #fff)`                                            | Text color of the count badge                         |
@@ -541,7 +541,7 @@ including the two-ended range field. A cell whose filter currently holds a value
 | `--hub-table-filter-cell-padding-y`              | `var(--hub-table-head-padding-y)`                                                                                                                                  | Vertical padding of a filter cell          |
 | `--hub-table-filter-control-bg`                  | `var(--hub-table-filter-control-active-bg, var(--hub-table-filter-button-active-bg, color-mix(in oklch, var(--hub-sys-color-success, #198754) 10%, transparent)))` | Background of a filter control             |
 | `--hub-table-filter-control-color`               | `var(--hub-table-container-color, var(--hub-sys-text-body, #212529))`                                                                                              | Text color of a filter control             |
-| `--hub-table-filter-control-placeholder-color`   | `var(--hub-sys-text-muted, #6c757d)`                                                                                                                               | Placeholder and range-label color          |
+| `--hub-table-filter-control-placeholder-color`   | `var(--hub-sys-text-muted, #6a737b)`                                                                                                                               | Placeholder and range-label color          |
 | `--hub-table-filter-control-border-color`        | `var(--hub-table-filter-control-active-border-color, var(--hub-table-filter-button-active-border-color, var(--hub-sys-color-success, #198754)))`                   | Border color of a filter control           |
 | `--hub-table-filter-control-border-width`        | `var(--hub-table-border-width)`                                                                                                                                    | Border width of a filter control           |
 | `--hub-table-filter-control-border-radius`       | `var(--hub-ref-radius-sm, 0.25rem)`                                                                                                                                | Border radius of a filter control          |
