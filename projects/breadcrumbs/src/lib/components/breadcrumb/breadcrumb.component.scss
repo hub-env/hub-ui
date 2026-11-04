@@ -6,9 +6,9 @@
 	--hub-breadcrumb-bg: var(--hub-sys-surface-page, transparent);
 	--hub-breadcrumb-color: var(--hub-sys-text-body, #212529);
 	--hub-breadcrumb-border-radius: var(--hub-ref-radius-md, 0.375rem);
-	--hub-breadcrumb-divider-color: var(--hub-sys-text-muted, #6c757d);
+	--hub-breadcrumb-divider-color: var(--hub-sys-text-muted, #6a737b);
 	--hub-breadcrumb-item-padding-x: var(--hub-ref-space-1, 0.25rem);
-	--hub-breadcrumb-item-active-color: var(--hub-sys-text-muted, #6c757d);
+	--hub-breadcrumb-item-active-color: var(--hub-sys-text-muted, #6a737b);
 	// Semantic accent for the links — one slot defaulting to primary (the standard
 	// link colour), so a neutral breadcrumb is unchanged. A `variant` re-bases it
 	// (see @each below) and the role family recomputes from it, derived LOCALLY the
@@ -33,7 +33,7 @@
 	--hub-breadcrumb-focus-ring-color: var(--hub-sys-focus-ring-color, rgba(13, 110, 253, 0.25));
 	--hub-breadcrumb-focus-ring-radius: var(--hub-ref-radius-sm, 0.25rem);
 	// Collapsed indicator (the `…` button shown when `maxItems` folds the trail).
-	--hub-breadcrumb-collapsed-color: var(--hub-sys-text-muted, #6c757d);
+	--hub-breadcrumb-collapsed-color: var(--hub-sys-text-muted, #6a737b);
 	--hub-breadcrumb-collapsed-hover-color: #{$accent};
 	--hub-breadcrumb-collapsed-bg: transparent;
 	--hub-breadcrumb-collapsed-hover-bg: var(--hub-breadcrumb-accent-subtle);
@@ -68,13 +68,13 @@
 
 			&::before {
 				padding-inline-end: var(--hub-breadcrumb-item-padding-x, var(--hub-ref-space-1, 0.25rem));
-				color: var(--hub-breadcrumb-divider-color, var(--hub-sys-text-muted, #6c757d));
+				color: var(--hub-breadcrumb-divider-color, var(--hub-sys-text-muted, #6a737b));
 				content: var(--hub-breadcrumb-divider, '>');
 			}
 		}
 
 		&--active {
-			color: var(--hub-breadcrumb-item-active-color, var(--hub-sys-text-muted, #6c757d));
+			color: var(--hub-breadcrumb-item-active-color, var(--hub-sys-text-muted, #6a737b));
 		}
 	}
 
@@ -98,7 +98,7 @@
 		border: 0;
 		border-radius: var(--hub-breadcrumb-focus-ring-radius, var(--hub-ref-radius-sm, 0.25rem));
 		background-color: var(--hub-breadcrumb-collapsed-bg, transparent);
-		color: var(--hub-breadcrumb-collapsed-color, var(--hub-sys-text-muted, #6c757d));
+		color: var(--hub-breadcrumb-collapsed-color, var(--hub-sys-text-muted, #6a737b));
 		font: inherit;
 		line-height: inherit;
 		cursor: pointer;

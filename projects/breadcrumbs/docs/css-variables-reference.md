@@ -50,7 +50,7 @@ Styles are automatically included when the component is used — no manual impor
 | `--hub-ref-radius-md` | `0.375rem` |
 | `--hub-sys-surface-page` | `transparent` |
 | `--hub-sys-text-body` | `#212529` |
-| `--hub-sys-text-muted` | `#6c757d` |
+| `--hub-sys-text-muted` | `#6a737b` |
 | `--hub-sys-link-color` | `#0d6efd` |
 | `--hub-sys-link-hover-color` | `#0a58ca` |
 
@@ -80,13 +80,13 @@ Defined and consumed by `projects/breadcrumbs/src/lib/components/breadcrumb/brea
 |---|---|
 | `--hub-breadcrumb-divider` | `'>'` |
 | `--hub-breadcrumb-divider-flipped` | `'<'` |
-| `--hub-breadcrumb-divider-color` | `var(--hub-sys-text-muted, #6c757d)` |
+| `--hub-breadcrumb-divider-color` | `var(--hub-sys-text-muted, #6a737b)` |
 
 ### States and Links
 
 | Variable | Default |
 |---|---|
-| `--hub-breadcrumb-item-active-color` | `var(--hub-sys-text-muted, #6c757d)` |
+| `--hub-breadcrumb-item-active-color` | `var(--hub-sys-text-muted, #6a737b)` |
 | `--hub-breadcrumb-accent` | `var(--hub-sys-color-primary, #0d6efd)` |
 | `--hub-breadcrumb-accent-emphasis` | `color-mix(in oklch, var(--hub-breadcrumb-accent) 80%, var(--hub-sys-color-ink, #212529))` |
 | `--hub-breadcrumb-accent-subtle` | `color-mix(in oklch, var(--hub-breadcrumb-accent) 12%, var(--hub-sys-surface-page, #fff))` |
@@ -109,7 +109,7 @@ Shown only when `maxItems` folds the trail.
 
 | Variable | Default |
 |---|---|
-| `--hub-breadcrumb-collapsed-color` | `var(--hub-sys-text-muted, #6c757d)` |
+| `--hub-breadcrumb-collapsed-color` | `var(--hub-sys-text-muted, #6a737b)` |
 | `--hub-breadcrumb-collapsed-hover-color` | `var(--hub-breadcrumb-accent)` |
 | `--hub-breadcrumb-collapsed-bg` | `transparent` |
 | `--hub-breadcrumb-collapsed-hover-bg` | `var(--hub-breadcrumb-accent-subtle)` |
