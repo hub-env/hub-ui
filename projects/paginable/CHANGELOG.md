@@ -1,5 +1,14 @@
 # Changelog
 
+## [22.32.2] - 2026-11-05
+
+### Fixed
+
+- **A list row no longer cancels the clicks of what it carries.** Each row ran `preventDefault()` and
+  `stopPropagation()` on every click, so a checkbox, a radio or a label inside the row did not change and
+  the content never saw the click bubble up. The row now leaves the event alone. A child row still answers
+  its own click only, and the click a label re-dispatches on its input is not counted as a click on the row.
+
 ## [22.32.1] - 2026-11-04
 
 ### Fixed

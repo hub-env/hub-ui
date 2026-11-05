@@ -1015,6 +1015,9 @@ export class HubListComponent<T = any> implements OnChanges {
 		return value;
 	}
 
+	/** Clicks a row has already answered, so the rows that contain it do not answer them again. */
+	private readonly handledClicks = new WeakSet<Event>();
+
 	toggleCollapsed(control: FormControl) {
 		control.patchValue(!control.value);
 	}
@@ -1038,6 +1041,20 @@ export class HubListComponent<T = any> implements OnChanges {
 	 * If the `clickFn` callback is not defined, the method exits early and no event is emitted.
 	 */
 	onItemClick({ collapsed, selected, data, children }: any, depth: number, index: number, event: MouseEvent) {
+		// A child row lives inside its parent's <li>, so the same click reaches both. The innermost row
+		// claims it and the outer ones skip it. Stopping propagation did the same, but it also hid the
+		// click from everything the row carries; cancelling the default stopped a checkbox from toggling.
+		if (this.handledClicks.has(event)) {
+			return;
+		}
+		this.handledClicks.add(event);
+
+		// Clicking a label re-dispatches a click on its input. That second click is not the user choosing
+		// the row, so only the first one counts.
+		if ((event.target as Element | null)?.closest?.('input, select, textarea')) {
+			return;
+		}
+
 		const clickFn = this.clickFn();
 		if (!clickFn) {
 			return;

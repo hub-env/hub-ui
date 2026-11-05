@@ -150,7 +150,7 @@
 				[attr.aria-roledescription]="sortable() ? ('DRAG_SORTABLE_ITEM' | translate) : null"
 				[attr.aria-grabbed]="sortable() ? isRowDragging(items[index]) : null"
 				[formGroup]="formGroup"
-				(click)="onItemClick(formGroup.value, depth, index, $event); $event.preventDefault(); $event.stopPropagation()"
+				(click)="onItemClick(formGroup.value, depth, index, $event)"
 				(dragstart)="onDragStart($event, containerRef, absIndex, items[index])"
 				(dragenter)="onDragOver($event, containerRef, absIndex)"
 				(dragover)="onDragOver($event, containerRef, absIndex)"
