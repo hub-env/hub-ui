@@ -93,6 +93,10 @@ describe('table selection keyboard path (selectWhileSelecting, no clickFn)', () 
 		expect(isMarked(1)).toBe(true);
 	});
 
+	it('does not mark the rows as clickable without a clickFn', () => {
+		expect(bodyRows().some((row) => row.classList.contains('hub-table__body-row--clickable'))).toBe(false);
+	});
+
 	it('does not add a second tab stop on the row itself', () => {
 		// The row is not a control here: without a clickFn it does nothing the checkbox cannot,
 		// and one stop per row would bury the rest of the page under two hundred of them.

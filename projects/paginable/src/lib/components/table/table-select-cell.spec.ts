@@ -145,6 +145,10 @@ describe('table clickable row, from the keyboard', () => {
 		expect(row().getAttribute('tabindex')).toBe('0');
 	});
 
+	it('marks the row as clickable', () => {
+		expect(row().classList).toContain('hub-table__body-row--clickable');
+	});
+
 	it('opens the row on Enter', () => {
 		press('Enter', row());
 

@@ -1256,6 +1256,11 @@
 		cursor: pointer;
 	}
 
+	// A row that runs a consumer's clickFn advertises it, as a clickable list item does.
+	.hub-table__body-row--clickable {
+		cursor: var(--hub-table-row-clickable-cursor, pointer);
+	}
+
 	// Responsive table
 	.hub-table__responsive {
 		overflow-x: auto;

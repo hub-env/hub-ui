@@ -1,5 +1,13 @@
 # Changelog
 
+## [22.32.3] - 2026-11-17
+
+### Fixed
+
+- **A table row that runs a `clickFn` shows a pointer cursor.** The row already carried
+  `hub-table__body-row--clickable` but nothing styled it, so rows that open a record looked inert. The
+  cursor reads `--hub-table-row-clickable-cursor` (default `pointer`). Rows without a `clickFn` are unchanged.
+
 ## [22.32.2] - 2026-11-05
 
 ### Fixed
