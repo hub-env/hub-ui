@@ -9,7 +9,11 @@
 </button>
 
 <ng-template #dropdownContent>
-	<ul class="hub-dropdown__menu" [class.hub-dropdown__menu--open]="isOpened()" [attr.aria-hidden]="!isOpened()">
+	<ul
+		class="hub-dropdown__menu hub-glass-surface"
+		[class.hub-dropdown__menu--open]="isOpened()"
+		[attr.aria-hidden]="!isOpened()"
+	>
 		<ng-content select=".content"></ng-content>
 	</ul>
 </ng-template>

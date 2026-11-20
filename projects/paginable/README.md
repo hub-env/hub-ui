@@ -1780,6 +1780,10 @@ Ensure your `tsconfig.json` includes proper path mapping:
 }
 ```
 
+## Glass
+
+Glass is switched on by the glass layer of `ng-hub-ui-ds`: put `[data-hub-glass]`, or `data-theme="glass"`, on an ancestor. The two dropdown panels, `hub-dropdown__menu` and `hub-table-dropdown__menu`, turn translucent, with the sheen and the light rim, and blur what is behind them. The table and list surfaces are not touched. Without the layer nothing changes: every value falls back to the opaque one it had before. The pointer light needs `provideHubGlassLight()` from `ng-hub-ui-utils`.
+
 ## ♿ Accessibility
 
 The table component follows WCAG 2.1 AA guidelines:

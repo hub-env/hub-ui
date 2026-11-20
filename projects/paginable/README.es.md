@@ -1560,6 +1560,10 @@ import { TableComponent } from 'ng-hub-ui-paginable';
 
 Asegúrate de tener `strict` habilitado y compatibilidad con Angular 19+.
 
+## Cristal
+
+El cristal lo activa la capa de cristal de `ng-hub-ui-ds`: pon `[data-hub-glass]`, o `data-theme="glass"`, en un ancestro. Los dos paneles desplegables, `hub-dropdown__menu` y `hub-table-dropdown__menu`, se vuelven translúcidos, con el brillo y el filo de luz, y desenfocan lo que hay detrás. Las superficies de la tabla y de la lista no cambian. Sin la capa no cambia nada: cada valor vuelve al opaco que tenía antes. La luz del puntero necesita `provideHubGlassLight()` de `ng-hub-ui-utils`.
+
 ## ♿ Accesibilidad
 
 - Navegación por teclado en filtros y paginación.

@@ -73,6 +73,7 @@ This table lists the functionalities of the `ng-hub-ui-paginable` library:
 |                             | Internationalization (i18n)                                                                                        |     ✅      |   ✅    |
 |                             | CSS variables theming                                                                                              |     ✅      |   ✅    |
 |                             | Tokens settable from `:root`, a container or a route (no default declared on the component)                        |     ✅      |   ❌    |
+|                             | Glass: translucent dropdown panels with blur under the `ng-hub-ui-ds` glass layer                                  |     ✅      |   ❌    |
 
 ## Paginable List (`hub-ui-list`)
 

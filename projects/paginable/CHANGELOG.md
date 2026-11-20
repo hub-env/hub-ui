@@ -1,5 +1,15 @@
 # Changelog
 
+## [22.33.0] - 2026-11-20
+
+### Added
+
+- **The dropdown panels follow the glass layer of `ng-hub-ui-ds`.** Under an ancestor with
+  `[data-hub-glass]` or `data-theme="glass"` the panels of `hub-dropdown` (`hub-dropdown__menu`) and of
+  the table dropdown (`hub-table-dropdown__menu`) turn translucent and blur what is behind them, with the
+  sheen and the light rim. The table and list surfaces are not touched. Without the layer both panels
+  paint exactly as before.
+
 ## [22.32.3] - 2026-11-17
 
 ### Fixed
