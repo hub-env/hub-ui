@@ -33,6 +33,7 @@ export interface HubFormulaVocabulary {
 /** The functions the engine knows, with a word on each. */
 export const HUB_FORMULA_FUNCTIONS: ReadonlyArray<{ name: string; hint: string }> = [
 	{ name: 'SUM', hint: 'Adds numbers and whole columns' },
+	{ name: 'SUMPRODUCT', hint: 'Multiplies ranges cell by cell and adds the products' },
 	{ name: 'AVERAGE', hint: 'The mean of what is there, gaps left out' },
 	{ name: 'MIN', hint: 'The least of them' },
 	{ name: 'MAX', hint: 'The most of them' },

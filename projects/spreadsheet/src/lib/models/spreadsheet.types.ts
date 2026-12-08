@@ -80,6 +80,12 @@ export interface HubSpreadsheetCell {
 	/** Shown in a quieter tone, for a value that comes from somewhere else. */
 	readonly muted?: boolean;
 	/**
+	 * Marks a value worked out by the host rather than typed, so it can be themed apart from a plain
+	 * read-only cell. Cells of a column with `formula`, and cells holding a formula, are marked
+	 * without needing this.
+	 */
+	readonly computed?: boolean;
+	/**
 	 * Said in the sheet's tooltip when the pointer rests on the cell or the keyboard lands on it.
 	 * A validation message in `errors` takes its place while there is one.
 	 */
@@ -155,6 +161,14 @@ export interface HubSpreadsheetColumn<TRow> {
 	 * reports it as one `filled`, so an owner keeping a history undoes it in one step.
 	 */
 	readonly checkAll?: boolean;
+	/**
+	 * Puts a filter button in the header, and lets the sheet's `filters` act on this column.
+	 *
+	 * What the filter offers follows the kind: a list of values for a `select` or yes/no column, a
+	 * range for a figure, and "contains" for the rest. Opt-in, so a sheet that never asked for it
+	 * keeps exactly the header it had.
+	 */
+	readonly filterable?: boolean;
 	/**
 	 * A formula every cell of this column is worked out from, fixed by whoever declared it.
 	 *

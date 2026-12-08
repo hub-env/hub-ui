@@ -13,6 +13,16 @@ export const locale = {
 		ROW_ACTIONS: '行与列操作',
 		ROW_MOVED: '行已移至第 {{ position }} 位，共 {{ total }} 行',
 		INVALID_DRAFT: '未保存：“{{ text }}”在此处不是有效值',
-		CHECK_ALL: '{{ column }}：所有行'
+		CHECK_ALL: '{{ column }}：所有行',
+		FILTER_COLUMN: '筛选 {{ column }}',
+		FILTER_COLUMN_ACTIVE: '筛选 {{ column }}（已筛选）',
+		FILTER_CONTAINS: '包含',
+		FILTER_MIN: '从',
+		FILTER_MAX: '到',
+		FILTER_TICKED: '已勾选',
+		FILTER_UNTICKED: '未勾选',
+		FILTER_BLANK: '（空白）',
+		FILTER_CLEAR: '清除筛选',
+		FILTER_CLEAR_ALL: '清除所有筛选'
 	}
 };

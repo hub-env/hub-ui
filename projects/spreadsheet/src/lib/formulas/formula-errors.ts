@@ -11,6 +11,7 @@ import { HubFormulaFailure } from './formula.types';
 export const FORMULA_ERROR_TEXT: Record<HubFormulaFailure['code'], string> = {
 	syntax: '#SYNTAX!',
 	name: '#NAME?',
+	'unknown-name': '#NAME?',
 	'divide-by-zero': '#DIV/0!',
 	cycle: '#CYCLE!',
 	type: '#VALUE!'

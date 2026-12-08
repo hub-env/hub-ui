@@ -431,6 +431,7 @@ this.sheet().editCell(id, 'description');
 | `rowHandleLabel`     | `string`                                                    | `''`             | The accessible name of the row grip. Your string: the sheet keeps no dictionary.                            |
 | `columnWidths`       | `Record<string, number>`                                    | `{}`             | Two-way. Widths keyed by alias, so one survives its column being moved.                                     |
 | `minColumnWidth`     | `number`                                                    | `48`             | The floor a drag cannot go below, in pixels.                                                                |
+| `filters`            | `HubSpreadsheetFilters`                                     | `{}`             | Two-way. The filters in force, keyed by column key; only `filterable` columns are read. See below.          |
 
 ### Outputs
 
@@ -489,6 +490,40 @@ this.sheet().editCell(id, 'description');
 | `csvToRecords(text, cols, o?)`       | The same, keyed by column alias.                                                        |
 | `sheetValues(rows, cols, o?)`        | What every cell holds, with the formulas worked out.                                    |
 
+## Filtering rows
+
+Mark a column `filterable` and its header gets a filter button. What it offers follows the column's
+kind: a list of values for a `select` or yes/no column (plus the empty cell), a from/to range for a
+`number` or `currency` column, and "contains" for anything else. The filters in force are the two-way
+`filters` input, plain data keyed by column key, so a host can store, restore or set them.
+
+```html
+<hub-spreadsheet [rows]="rows" [columns]="columns" [rowKey]="key" [(filters)]="filters" />
+```
+
+```ts
+columns = [
+	{ key: 'name', header: 'Name', filterable: true, cell: (row) => ({ value: row.name, editable: true }) },
+	{ key: 'amount', header: 'Amount', kind: 'number', filterable: true, cell: (row) => ({ value: row.amount }) }
+];
+filters = signal<HubSpreadsheetFilters>({ name: { contains: 'box' }, amount: { min: 10, max: 50 } });
+```
+
+A filter is a view. `rows` stays whole and in its order, and every event, coordinate, insert, delete
+and formula reference still speaks of a row by its place in `rows`, never by its place on screen. The
+keyboard, the selection, copy, paste, fill, `Ctrl+D`, clearing and the header's check-all box work on
+the rows on screen: a paste goes onto the shown rows one after another and never writes into a hidden
+one. While a filter hides rows inside the selection, the menu does not offer to delete or merge them,
+and rows cannot be moved. A filter on a column that is not `filterable` is ignored.
+
+Rows do not vanish under the reader's hands. A row the sheet has just written to, a row that arrives
+after the sheet asked for it (menu insert, a paste longer than the sheet) and a row named in
+`focusCell` or `editCell` stay on screen until the filters change, as in Excel; a row the host adds
+on its own is filtered like any other. The button and its panel are labelled through the sheet's own
+dictionary (`FILTER_*` keys, in its eight bundled locales). `filteredOutRows`, `cellMatchesFilter`,
+`withFilter` and `toggleFilterValue` are exported for a host that filters elsewhere by the same rule.
+Grouping rows with subtotals is not available.
+
 ## Formulas
 
 `formulas` reads a cell whose value starts with `=` as one. A column can be named by the alias it
@@ -517,8 +552,24 @@ host's.
 | `= <> < <= > >=`            | Comparison, numbers as numbers and words as words.           |
 | `IF(test, then, else)`      | Only the branch it takes is worked out.                      |
 | `SUM AVERAGE MIN MAX COUNT` | Over values and whole columns, gaps left out.                |
+| `SUMPRODUCT(a, b)`          | Multiplies same-size ranges cell by cell and adds them up.   |
+| `Price`, `Costs`            | A named value from the `names` input — see below.            |
 | `ROUND ABS LEN CONCAT`      | The usual.                                                   |
 | `AND OR NOT TRUE FALSE`     | Yes and no.                                                  |
+
+**Named values.** The `names` input maps a word to a literal or to a place or range, so a formula
+reads as what it means:
+
+```html
+<hub-spreadsheet [formulas]="true" [names]="{ Vat: 0.21, Costs: 'B2:B9' }" ... />
+```
+
+`=ROUND(SUM(Costs) * Vat, 2)` is the sum of `B2:B9` times 0.21. A string that spells a place or a
+range is a reference; anything else is a literal. Names are matched without regard to case, start
+with a letter or an underscore, hold only letters, digits and underscores, and cannot be a function
+or a cell address. An invalid one is ignored and reported in the development console; one a formula
+uses but nobody defined shows `#NAME?`. A name that points at a place is the host's to update when
+rows or columns move: `rewriteRowFormulas()` only rewrites the formulas it is given.
 
 **A whole column leaves out the cell asking for it.** `=SUM([total:])` written in the total row is
 what everybody writes, and taken literally it is a sum that needs its own answer. Reading a

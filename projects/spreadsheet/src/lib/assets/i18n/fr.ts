@@ -13,6 +13,16 @@ export const locale = {
 		ROW_ACTIONS: 'Actions sur lignes et colonnes',
 		ROW_MOVED: 'Ligne déplacée en position {{ position }} sur {{ total }}',
 		INVALID_DRAFT: 'Non enregistré : « {{ text }} » n’est pas une valeur valide ici',
-		CHECK_ALL: '{{ column }} : toutes les lignes'
+		CHECK_ALL: '{{ column }} : toutes les lignes',
+		FILTER_COLUMN: 'Filtrer {{ column }}',
+		FILTER_COLUMN_ACTIVE: 'Filtrer {{ column }} (filtrée)',
+		FILTER_CONTAINS: 'Contient',
+		FILTER_MIN: 'De',
+		FILTER_MAX: 'À',
+		FILTER_TICKED: 'Cochées',
+		FILTER_UNTICKED: 'Non cochées',
+		FILTER_BLANK: '(Vides)',
+		FILTER_CLEAR: 'Effacer le filtre',
+		FILTER_CLEAR_ALL: 'Effacer tous les filtres'
 	}
 };

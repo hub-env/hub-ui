@@ -13,6 +13,16 @@ export const locale = {
 		ROW_ACTIONS: 'إجراءات الصفوف والأعمدة',
 		ROW_MOVED: 'نُقل الصف إلى الموضع {{ position }} من {{ total }}',
 		INVALID_DRAFT: 'لم يُحفظ: «{{ text }}» ليست قيمة صالحة هنا',
-		CHECK_ALL: '{{ column }}: كل الصفوف'
+		CHECK_ALL: '{{ column }}: كل الصفوف',
+		FILTER_COLUMN: 'تصفية {{ column }}',
+		FILTER_COLUMN_ACTIVE: 'تصفية {{ column }} (مُصفّى)',
+		FILTER_CONTAINS: 'يحتوي على',
+		FILTER_MIN: 'من',
+		FILTER_MAX: 'إلى',
+		FILTER_TICKED: 'محدد',
+		FILTER_UNTICKED: 'غير محدد',
+		FILTER_BLANK: '(فارغ)',
+		FILTER_CLEAR: 'مسح عامل التصفية',
+		FILTER_CLEAR_ALL: 'مسح كل عوامل التصفية'
 	}
 };

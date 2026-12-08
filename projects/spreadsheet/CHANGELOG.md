@@ -1,5 +1,39 @@
 # Changelog
 
+## [22.15.0] - 2026-12-08
+
+### Added
+
+- **A style for computed cells.** Cells of a column with `formula`, cells holding a formula and any
+  cell whose data sets the new `computed` flag carry `hub-spreadsheet__cell--computed`, so a host can
+  tell them from plain read-only cells. Themed with `--hub-spreadsheet-cell-computed-bg` and
+  `--hub-spreadsheet-cell-computed-color`; selection, focus and error states still show over it.
+- **`SUMPRODUCT` in formulas.** `=SUMPRODUCT([price:], [units:])` multiplies the cells that sit at the
+  same position in the ranges given and adds the products. The ranges must have the same size, or the
+  cell shows `#VALUE!`; empty cells count as nought and text that is not a number is an error, as in
+  arithmetic. It is also offered in the formula suggestions.
+- **Named values for formulas.** The new `names` input takes a map from a name to a number, text, a
+  boolean or the text of a place or range (`'B2'`, `'B2:B9'`), so a formula can say `=Price * [units]`
+  or `=SUM(Costs)`. Names are matched without regard to case, like function names. One that is not a
+  plain word, or would be read as a function or a cell address (`SUM`, `Q1`), or repeats another
+  spelling of the same name, is ignored and reported once in the console of a development build. A
+  name nothing defines shows `#NAME?` with the new `unknown-name` error code. Without `names`, an
+  unknown word still shows `#NAME?`, though now only when the formula reaches it: `=IF(TRUE, 1, Foo)`
+  gives 1. Exported with `HubFormulaNames`.
+- **Filtering rows by column.** A column marked `filterable` gets a filter button in its header
+  (`aria-expanded`, keyboard operable, closes on `Escape`) that opens a small panel: a list of values
+  for a `select` or yes/no column, a from/to range for a figure, "contains" for the rest, and buttons to
+  clear the column or every filter. The new two-way `filters` input holds them as plain data keyed by
+  column key, and the header shows when a column is filtering. The filter is a view: `rows` stays
+  whole, and every event and coordinate still names a row by its place in `rows`. Keyboard moves,
+  selection, copy, paste, fill, `Ctrl+D`, clearing and check-all act on the rows on screen only, and a
+  paste never writes into a hidden row. Rows the sheet writes to, rows it asked to insert and rows
+  named in `focusCell` / `editCell` stay visible until the filters change. While a filter is on, rows
+  cannot be moved, and deleting or merging a selection that crosses hidden rows is not offered. New
+  `FILTER_*` labels in the eight bundled locales. Exported with `HubSpreadsheetFilter`,
+  `HubSpreadsheetFilters`, `filteredOutRows`, `cellMatchesFilter`, `isFilterActive`, `withFilter` and
+  `toggleFilterValue`. A sheet with no `filterable` column renders and behaves as before.
+
 ## [22.14.0] - 2026-11-20
 
 ### Added

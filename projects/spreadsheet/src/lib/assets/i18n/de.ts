@@ -13,6 +13,16 @@ export const locale = {
 		ROW_ACTIONS: 'Aktionen für Zeilen und Spalten',
 		ROW_MOVED: 'Zeile an Position {{ position }} von {{ total }} verschoben',
 		INVALID_DRAFT: 'Nicht gespeichert: „{{ text }}“ ist hier kein gültiger Wert',
-		CHECK_ALL: '{{ column }}: alle Zeilen'
+		CHECK_ALL: '{{ column }}: alle Zeilen',
+		FILTER_COLUMN: '{{ column }} filtern',
+		FILTER_COLUMN_ACTIVE: '{{ column }} filtern (gefiltert)',
+		FILTER_CONTAINS: 'Enthält',
+		FILTER_MIN: 'Von',
+		FILTER_MAX: 'Bis',
+		FILTER_TICKED: 'Angehakt',
+		FILTER_UNTICKED: 'Nicht angehakt',
+		FILTER_BLANK: '(Leer)',
+		FILTER_CLEAR: 'Filter löschen',
+		FILTER_CLEAR_ALL: 'Alle Filter löschen'
 	}
 };

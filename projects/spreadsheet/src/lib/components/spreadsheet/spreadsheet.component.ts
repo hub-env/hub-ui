@@ -10,10 +10,12 @@ import {
 	afterRenderEffect,
 	booleanAttribute,
 	computed,
+	isDevMode,
 	effect,
 	inject,
 	contentChildren,
 	input,
+	linkedSignal,
 	model,
 	output,
 	signal,
@@ -65,6 +67,7 @@ import { moveColumn, moveRow, resolveColumnWidth } from '../../columns/column-si
 import { fillValues } from '../../fill/fill-series';
 import { frozenOffsets, isFrozenEdge } from './frozen-panes';
 import { revealPicker } from './reveal-picker';
+import { HubFormulaNames, normalizeFormulaNames } from '../../formulas/formula-names';
 import { evaluateSheet } from '../../formulas/formula-sheet';
 import { isFormula } from '../../formulas/formula-parser';
 import { FORMULA_ERRORS, formulaErrorText } from '../../formulas/formula-errors';
@@ -91,6 +94,14 @@ import {
 	resolveInsertIndex
 } from '../../models/spreadsheet-structure';
 import { collapsedMembers, HubOutlineGroup, outlineGroups } from '../../models/outline-groups';
+import {
+	filteredOutRows,
+	HubSpreadsheetFilter,
+	HubSpreadsheetFilters,
+	isFilterActive,
+	toggleFilterValue,
+	withFilter
+} from '../../models/row-filters';
 import {
 	HubSpreadsheetCell,
 	HubSpreadsheetCellRef,
@@ -171,7 +182,7 @@ const FIRST_PASS_ROW_HEIGHT = 32;
 		'(document:pointercancel)': 'pressing.set(false)',
 		'(document:mouseup)': 'endDrag()',
 		'(document:mousemove)': 'onPointerMove($event)',
-		'(document:mousedown)': 'closeMenu()',
+		'(document:mousedown)': 'closeMenu(); closeFilter()',
 		'(document:keydown.escape)': 'closeMenu()'
 	}
 })
@@ -220,6 +231,30 @@ export class HubSpreadsheetComponent<TRow> {
 			},
 			{ injector: this.#injector }
 		);
+
+		// Whatever the sheet itself writes stays on screen while a filter is on, so a row never
+		// vanishes from under the cell the reader has just changed. Listening to its own outputs
+		// catches every path that writes — typing, a paste, a fill, a clear — in one place.
+		const keepRows = (rows: readonly TRow[]) => this.keepRows(rows.map((row) => this.rowKey()(row)));
+
+		this.commit.subscribe((change) => keepRows([change.row]));
+		this.pasted.subscribe((paste) => keepRows(paste.cells.map((cell) => cell.row)));
+		this.filled.subscribe((fill) => keepRows(fill.cells.map((cell) => cell.row)));
+		this.cleared.subscribe((cells) => keepRows(cells.map((cell) => cell.row)));
+		this.insertRequested.subscribe(() => {
+			if (this.filtering()) {
+				this.#keysBeforeInsert = new Set(this.keys());
+			}
+		});
+	}
+
+	/** Keeps rows on screen through the filters in force, by key; nothing to do while none is. */
+	private keepRows(keys: readonly string[]): void {
+		const kept = this.#keptRows();
+
+		if (this.filtering() && keys.some((key) => !kept.has(key))) {
+			this.#keptRows.set(new Set([...kept, ...keys]));
+		}
 	}
 
 	/** The `dir` to put on the host: nothing when the page is left to decide, which is `'auto'`. */
@@ -403,6 +438,16 @@ export class HubSpreadsheetComponent<TRow> {
 	 */
 	readonly formulas = input(false, { transform: booleanAttribute });
 	/**
+	 * Named values a formula can use where it could use a literal or a reference:
+	 * `{ Price: 12.5, Costs: 'B2:B9' }` lets a cell say `=Price * [units]` or `=SUM(Costs)`.
+	 *
+	 * A string that spells a place or a range is a reference; any other value is a literal. Names
+	 * are matched without regard to case. One that is not a plain word, or would be read as a
+	 * function or a cell address, is ignored and reported once in the console of a development
+	 * build.
+	 */
+	readonly names = input<HubFormulaNames>({});
+	/**
 	 * Whether to draw only the rows the reader can see.
 	 *
 	 * Off unless asked for. A sheet of a few hundred rows is better off whole — every row is in the
@@ -503,6 +548,16 @@ export class HubSpreadsheetComponent<TRow> {
 
 	/** The accessible name of a row group's toggle, the owner's string. */
 	readonly rowToggleLabel = input('');
+
+	/**
+	 * The filters in force, keyed by column key, as plain data a host can store and restore.
+	 *
+	 * A view over the rows, never a change to them: `rows` stays whole and in its order, and every
+	 * event, coordinate and formula keeps speaking of a row by its place there. Only columns marked
+	 * `filterable` are filtered, so a sheet with none keeps every row whatever this holds. Two-way:
+	 * the header's filter writes here, and a host writing here moves the header.
+	 */
+	readonly filters = model<HubSpreadsheetFilters>({});
 
 	/** A cell took a new value. */
 	readonly commit = output<HubSpreadsheetCommit<TRow>>();
@@ -664,6 +719,8 @@ export class HubSpreadsheetComponent<TRow> {
 	#moveSession: PointerDragSession | null = null;
 	/** Where the structural menu sits, in pixels from the sheet's own corner; null when closed. */
 	protected readonly menuAt = signal<{ x: number; y: number } | null>(null);
+	/** The column whose filter is open, and where its panel sits from the sheet's corner; null when closed. */
+	protected readonly filterOpen = signal<{ readonly col: number; readonly x: number; readonly y: number } | null>(null);
 
 	/** Where each frozen column sits, in pixels from the leading edge. */
 	protected readonly columnOffsets = signal<readonly number[]>([]);
@@ -809,17 +866,71 @@ export class HubSpreadsheetComponent<TRow> {
 		)
 	);
 
-	/** The rows a folded group takes out, by index. */
-	protected readonly hiddenRows = computed<ReadonlySet<number>>(
-		() =>
-			new Set(
-				collapsedMembers(
-					this.rows().map((row) => this.rowLevel()(row) ?? 0),
-					this.rowGroups(),
-					this.collapsedRows()
-				)
-			)
+	/** The rows a folded group or a filter takes out, by index. */
+	protected readonly hiddenRows = computed<ReadonlySet<number>>(() => {
+		const folded = collapsedMembers(
+			this.rows().map((row) => this.rowLevel()(row) ?? 0),
+			this.rowGroups(),
+			this.collapsedRows()
+		);
+		const filtered = this.filteredOut();
+
+		return new Set(filtered.size ? [...folded, ...filtered] : folded);
+	});
+
+	/**
+	 * Whether rows can be moved now: never while a filter is on, since a move counted in the data
+	 * would jump over rows the reader cannot see, and one counted on screen has no place to land
+	 * among them that the reader could predict.
+	 */
+	protected readonly canMoveRows = computed(() => this.reorderableRows() && !this.filtering());
+
+	/** Whether any filterable column has a filter that asks for something. */
+	protected readonly filtering = computed(() =>
+		this.columns().some((column) => column.filterable && isFilterActive(this.filters()[column.key]))
 	);
+
+	/**
+	 * Rows a filter leaves on screen even though they no longer match, until the filters change.
+	 *
+	 * A row the reader has just added is empty and matches almost no filter, and a row whose filtered
+	 * value they have just typed over may stop matching it: both would vanish under their hands.
+	 * Excel keeps them until the filter is applied again, and so does this — any change to `filters`
+	 * is that reapplying, and empties the set. Held by row key, so a reload keeps them.
+	 */
+	readonly #keptRows = linkedSignal<HubSpreadsheetFilters, ReadonlySet<string>>({
+		source: this.filters,
+		computation: () => new Set<string>()
+	});
+
+	/** The row keys from before the sheet asked for new rows, to tell the new ones when they land. */
+	#keysBeforeInsert: ReadonlySet<string> | null = null;
+
+	/** The rows the filters take off the screen, by their place in the data. */
+	protected readonly filteredOut = computed<ReadonlySet<number>>(() => {
+		if (!this.filtering()) {
+			return new Set<number>();
+		}
+
+		const kept = this.#keptRows();
+		const keys = this.keys();
+
+		return new Set(filteredOutRows(this.grid(), this.columns(), this.filters(), (row) => kept.has(keys[row])));
+	});
+
+	/**
+	 * The rows a filter leaves on screen, in order.
+	 *
+	 * The space the keyboard, a paste and a fill count in while a filter is on: the row below is the
+	 * next one shown, never one the reader cannot see.
+	 */
+	private readonly shownRows = computed<readonly number[]>(() => {
+		const hidden = this.filteredOut();
+
+		return this.keys()
+			.map((_, index) => index)
+			.filter((index) => !hidden.has(index));
+	});
 
 	/** The columns that belong to a group, so the run can be tinted while it is out. */
 	protected readonly groupedColumns = computed<ReadonlySet<number>>(() => {
@@ -919,6 +1030,20 @@ export class HubSpreadsheetComponent<TRow> {
 		return drawn;
 	});
 
+	/** The names a formula can use; the rejected ones are reported where a developer will see them. */
+	private readonly formulaNames = computed(() => {
+		const { valid, invalid } = normalizeFormulaNames(this.names());
+
+		if (invalid.length && isDevMode()) {
+			console.warn(
+				`hub-spreadsheet: ignored invalid or duplicated formula names: ${invalid.join(', ')}. A name starts with a letter or underscore, ` +
+					'uses only letters, digits and underscores, and is neither a function nor a cell address such as A1.'
+			);
+		}
+
+		return valid;
+	});
+
 	/** Every cell, worked out once per change of rows or columns rather than on every paint. */
 	protected readonly grid = computed<HubSpreadsheetCell[][]>(() => {
 		const columns = this.columns();
@@ -932,6 +1057,7 @@ export class HubSpreadsheetComponent<TRow> {
 		const sheet = evaluateSheet({
 			rows: this.rows(),
 			columns,
+			names: this.formulaNames(),
 			raw: (rowIndex, column) => cells[rowIndex]?.[places.get(column.key) ?? -1]?.value ?? null
 		});
 
@@ -1227,7 +1353,7 @@ export class HubSpreadsheetComponent<TRow> {
 			const host = this.#host.nativeElement;
 			const frame = host.getBoundingClientRect();
 
-			if (!this.reorderableRows()) {
+			if (!this.canMoveRows()) {
 				if (this.rowHandles().length) {
 					this.rowHandles.set([]);
 				}
@@ -1296,7 +1422,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * copy would land and lets the rest make room for it.
 	 */
 	protected startMove(event: PointerEvent, axis: 'row' | 'column', index: number): void {
-		const allowed = axis === 'row' ? this.reorderableRows() : this.reorderableColumns();
+		const allowed = axis === 'row' ? this.canMoveRows() : this.reorderableColumns();
 
 		if (event.button !== 0 || !allowed) {
 			return;
@@ -1954,6 +2080,49 @@ export class HubSpreadsheetComponent<TRow> {
 	});
 
 	/**
+	 * Keeps on screen the rows that arrive after the sheet asked for them — through its menu, or to
+	 * fit a paste — so a new, empty row does not land straight behind the filter.
+	 */
+	private readonly keepInsertedRows = effect(() => {
+		const keys = this.keys();
+
+		untracked(() => {
+			const before = this.#keysBeforeInsert;
+			const added = before ? keys.filter((key) => !before.has(key)) : [];
+
+			if (added.length) {
+				this.#keysBeforeInsert = null;
+				this.keepRows(added);
+			}
+		});
+	});
+
+	/**
+	 * Moves the cursor off a row a filter has just hidden, onto the next row still shown, or the last
+	 * one when none follows. A cursor on a row that is not drawn would leave the sheet without a tab
+	 * stop, and the next key would act on a cell the reader cannot see.
+	 */
+	private readonly leaveFilteredRow = effect(() => {
+		const hidden = this.filteredOut();
+
+		untracked(() => {
+			const active = this.active();
+
+			if (!active || !hidden.has(active.row)) {
+				return;
+			}
+
+			const shown = this.shownRows();
+			const row = shown.find((index) => index > active.row) ?? shown.at(-1);
+
+			this.editing.set(false);
+			this.anchor.set(null);
+			this.extraRanges.set([]);
+			this.active.set(row === undefined ? null : { row, col: active.col });
+		});
+	});
+
+	/**
 	 * Carries out a {@link focusCell} once the row it names is in the sheet.
 	 *
 	 * The host usually asks right after adding the row, before its rows have reached the sheet, so
@@ -2205,7 +2374,10 @@ export class HubSpreadsheetComponent<TRow> {
 	}
 
 	protected tabIndexOf(row: number, col: number): number {
-		return gridCellTabIndex({ row, col }, this.active(), 'roving');
+		// With no cursor the tab stop is the first cell, which a filter may have hidden.
+		const fallback = this.filteredOut().size ? { row: this.shownRows()[0] ?? 0, col: 0 } : null;
+
+		return gridCellTabIndex({ row, col }, this.active() ?? fallback, 'roving');
 	}
 
 	protected stateOf(row: number, col: number): HubSpreadsheetCellState | undefined {
@@ -2461,7 +2633,7 @@ export class HubSpreadsheetComponent<TRow> {
 		}
 
 		if (step) {
-			this.moveTo(moveGridFocus(active, step, this.bounds(), { horizontal: 'continuous' }), false);
+			this.moveTo(this.stepFrom(active, step), false);
 		}
 	}
 
@@ -2490,10 +2662,12 @@ export class HubSpreadsheetComponent<TRow> {
 
 	/** How a yes/no column's header box stands: every row ticked, none of them, or a mix. */
 	protected checkAllState(col: number): 'on' | 'off' | 'mixed' {
+		// Under a filter the box speaks for the rows on screen, which are the ones it would turn over.
 		const grid = this.grid();
-		const on = grid.filter((row) => isTruthy(row[col]?.value)).length;
+		const rows = this.shownBetween(0, grid.length - 1);
+		const on = rows.filter((row) => isTruthy(grid[row][col]?.value)).length;
 
-		return on === 0 ? 'off' : on === grid.length ? 'on' : 'mixed';
+		return on === 0 ? 'off' : on === rows.length ? 'on' : 'mixed';
 	}
 
 	/** The accessible name of a yes/no column's header box, in the reader's language. */
@@ -2512,7 +2686,7 @@ export class HubSpreadsheetComponent<TRow> {
 		const rows = this.grid().length;
 		let skipped = 0;
 
-		for (let row = 0; row < rows; row++) {
+		for (const row of this.shownBetween(0, rows - 1)) {
 			skipped += this.collectFill(cells, row, col, value) ? 0 : 1;
 		}
 
@@ -2561,6 +2735,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * @param column The column alias; the row's first cell the reader can type into when left out.
 	 */
 	focusCell(rowKey: string, column?: string): void {
+		this.keepRows([rowKey]);
 		this.#pendingFocus.set({ rowKey, column });
 	}
 
@@ -2575,6 +2750,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * @param column The column alias; the row's first cell the reader can type into when left out.
 	 */
 	editCell(rowKey: string, column?: string): void {
+		this.keepRows([rowKey]);
 		this.#pendingFocus.set({ rowKey, column, edit: true });
 	}
 
@@ -2605,7 +2781,7 @@ export class HubSpreadsheetComponent<TRow> {
 			return;
 		}
 
-		if (this.reorderableRows() && isRowMoveKey(event)) {
+		if (this.canMoveRows() && isRowMoveKey(event)) {
 			event.preventDefault();
 			this.moveRowBy(active, event.key === 'ArrowUp' ? -1 : 1);
 
@@ -2667,10 +2843,13 @@ export class HubSpreadsheetComponent<TRow> {
 
 		switch (intent.kind) {
 			case 'move':
-				this.moveTo(moveGridFocus(active, intent.delta, this.bounds(), { horizontal: 'continuous' }), intent.extend);
+				this.moveTo(this.stepFrom(active, intent.delta), intent.extend);
 				break;
 			case 'edge':
-				this.moveTo(resolveGridEdge(active, intent.edge, this.bounds()), intent.extend);
+				this.moveTo(
+					this.inShownRows(active, (at, bounds) => resolveGridEdge(at, intent.edge, bounds)),
+					intent.extend
+				);
 				break;
 			case 'edit':
 				// A cell that opens onto something, with no field to write in, answers Enter with
@@ -2908,6 +3087,164 @@ export class HubSpreadsheetComponent<TRow> {
 		this.menuAt.set(null);
 	}
 
+	/** Whether a column has a filter in force, which its header button shows. */
+	protected isColumnFiltered(column: HubSpreadsheetColumn<TRow>): boolean {
+		return isFilterActive(this.filters()[column.key]);
+	}
+
+	/** The accessible name of a column's filter button, saying whether it is filtering. */
+	protected filterLabel(column: HubSpreadsheetColumn<TRow>, filtered: boolean): string {
+		return this.say(filtered ? 'FILTER_COLUMN_ACTIVE' : 'FILTER_COLUMN', { column: column.header });
+	}
+
+	/** One of the filter panel's own words, through the same dictionary as the rest of the sheet. */
+	protected filterText(key: 'FILTER_CONTAINS' | 'FILTER_MIN' | 'FILTER_MAX' | 'FILTER_CLEAR' | 'FILTER_CLEAR_ALL'): string {
+		return this.say(key, {});
+	}
+
+	/** The filter a column has now; an empty one when it has none. */
+	protected filterOf(column: HubSpreadsheetColumn<TRow>): HubSpreadsheetFilter {
+		return this.filters()[column.key] ?? {};
+	}
+
+	/**
+	 * What the panel offers a column: a list of values where the answers are closed, a range for a
+	 * figure, and "contains" for anything else, which is also what a date gets — its text sorts.
+	 */
+	protected filterKindOf(column: HubSpreadsheetColumn<TRow>): 'values' | 'range' | 'contains' {
+		if (column.kind === 'boolean' || (column.kind === 'select' && column.options?.length)) {
+			return 'values';
+		}
+
+		return column.kind === 'number' || column.kind === 'currency' ? 'range' : 'contains';
+	}
+
+	/** The values a list filter offers: the column's options and the empty cell, or ticked and not. */
+	protected filterChoices(
+		column: HubSpreadsheetColumn<TRow>
+	): { readonly value: HubSpreadsheetValue; readonly label: string }[] {
+		if (column.kind === 'boolean') {
+			return [
+				{ value: 1, label: this.say('FILTER_TICKED', {}) },
+				{ value: 0, label: this.say('FILTER_UNTICKED', {}) }
+			];
+		}
+
+		return [
+			...(column.options ?? []).map((option) => ({ value: option.value, label: option.label })),
+			{ value: null, label: this.say('FILTER_BLANK', {}) }
+		];
+	}
+
+	protected isValueKept(filter: HubSpreadsheetFilter, value: HubSpreadsheetValue): boolean {
+		return filter.values === undefined || filter.values.includes(value);
+	}
+
+	/** A figure bound as the reader writes figures, or nothing when the bound is open. */
+	protected boundText(bound: number | null | undefined): string {
+		return typeof bound === 'number' ? numberText(bound).replace('.', this.decimalMark()) : '';
+	}
+
+	protected toggleFilterChoice(column: HubSpreadsheetColumn<TRow>, value: HubSpreadsheetValue): void {
+		const filter = this.filterOf(column);
+		const all = this.filterChoices(column).map((choice) => choice.value);
+
+		this.setColumnFilter(column, { ...filter, values: toggleFilterValue(filter.values, all, value) });
+	}
+
+	protected setFilterContains(column: HubSpreadsheetColumn<TRow>, text: string): void {
+		this.setColumnFilter(column, { ...this.filterOf(column), contains: text });
+	}
+
+	/** Sets one end of a range from what was typed; text that is not a figure leaves that end open. */
+	protected setFilterBound(column: HubSpreadsheetColumn<TRow>, end: 'min' | 'max', text: string): void {
+		const value = parseDecimal(text, this.decimalMark());
+
+		this.setColumnFilter(column, { ...this.filterOf(column), [end]: typeof value === 'number' ? value : null });
+	}
+
+	protected clearColumnFilter(column: HubSpreadsheetColumn<TRow>): void {
+		this.setColumnFilter(column, null);
+	}
+
+	protected clearAllFilters(): void {
+		this.filters.set({});
+	}
+
+	private setColumnFilter(column: HubSpreadsheetColumn<TRow>, filter: HubSpreadsheetFilter | null): void {
+		this.filters.set(withFilter(this.filters(), column.key, filter));
+	}
+
+	/**
+	 * Opens a column's filter under its button, or closes it when it was the one open.
+	 *
+	 * Placed against the host, as the structural menu is, so it travels with a scrolled page. The
+	 * keyboard goes into the panel, and comes back to the button when `Escape` closes it.
+	 */
+	protected toggleFilter(event: MouseEvent, col: number): void {
+		if (this.filterOpen()?.col === col) {
+			this.closeFilter();
+
+			return;
+		}
+
+		const host = this.#host.nativeElement.getBoundingClientRect();
+		const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+
+		this.closeMenu();
+		this.filterOpen.set({
+			col,
+			x: Math.max(0, this.rtl() ? host.right - box.right : box.left - host.left),
+			y: box.bottom - host.top
+		});
+
+		afterNextRender(
+			() =>
+				this.#host.nativeElement
+					.querySelector<HTMLElement>(
+						'.hub-spreadsheet__filter input, .hub-spreadsheet__filter button:not(:disabled)'
+					)
+					?.focus(),
+			{ injector: this.#injector }
+		);
+	}
+
+	/** Closes the open filter; with `restoreFocus`, the keyboard goes back to the button that opened it. */
+	protected closeFilter(restoreFocus = false): void {
+		const open = this.filterOpen();
+
+		if (!open) {
+			return;
+		}
+
+		this.filterOpen.set(null);
+
+		if (restoreFocus) {
+			this.#host.nativeElement.querySelector<HTMLElement>(`[data-filter-toggle="${open.col}"]`)?.focus();
+		}
+	}
+
+	/**
+	 * Keeps the grid's keys off the filter button, which sits inside the table: `Enter` there would
+	 * otherwise open the cell under the cursor instead of pressing the button.
+	 */
+	protected onFilterToggleKeydown(event: KeyboardEvent): void {
+		event.stopPropagation();
+
+		if (event.key === 'Escape' && this.filterOpen()) {
+			event.preventDefault();
+			this.closeFilter(true);
+		}
+	}
+
+	protected onFilterKeydown(event: KeyboardEvent): void {
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			event.stopPropagation();
+			this.closeFilter(true);
+		}
+	}
+
 	/**
 	 * What the menu offers here, already filtered by what is allowed.
 	 *
@@ -2927,13 +3264,16 @@ export class HubSpreadsheetComponent<TRow> {
 		const entries: Array<{ id: string; label: string; count: number }> = [];
 		const rowCount = range.bottom - range.top + 1;
 		const colCount = range.right - range.left + 1;
+		// A request names a run of rows, and one that runs across rows a filter hides would delete or
+		// merge rows the reader cannot see. Those entries wait until the selection holds none.
+		const crossesHidden = this.shownBetween(range.top, range.bottom).length < rowCount;
 
 		if (isStructureAllowed(structure.insertRows, rows[range.top] ?? null, range.top)) {
 			entries.push({ id: 'row-before', label: 'INSERT_ROW_ABOVE', count: 1 });
 			entries.push({ id: 'row-after', label: 'INSERT_ROW_BELOW', count: 1 });
 		}
 
-		if (this.allRows(range, (row, index) => isStructureAllowed(structure.deleteRows, row, index))) {
+		if (!crossesHidden && this.allRows(range, (row, index) => isStructureAllowed(structure.deleteRows, row, index))) {
 			entries.push({ id: 'row-delete', label: 'DELETE_ROWS', count: rowCount });
 		}
 
@@ -2949,7 +3289,7 @@ export class HubSpreadsheetComponent<TRow> {
 		if (this.mergeable()) {
 			// The selection has already grown to contain whole blocks, so what it asks for is one
 			// rectangle and the arithmetic has nothing left to guess.
-			if (mergeRequestFor(this.spans(), range)) {
+			if (!crossesHidden && mergeRequestFor(this.spans(), range)) {
 				entries.push({ id: 'merge', label: 'MERGE_CELLS', count: rowCount * colCount });
 			}
 
@@ -3162,20 +3502,19 @@ export class HubSpreadsheetComponent<TRow> {
 		const appendedAt = (row: number, col: number) => this.appendOf(row, col)?.value;
 
 		if (down > 0) {
+			// Counted in rows on screen, so a filter's hidden rows neither seed the series nor take it.
+			const seedRows = this.shownBetween(source.top, source.bottom);
+			const targetRows = this.shownBetween(source.bottom + 1, target.bottom);
+
 			for (let col = source.left; col <= source.right; col++) {
-				const seed: HubSpreadsheetValue[] = [];
-				const size = source.bottom - source.top + 1;
+				const seed = seedRows.map((row) => grid[row][col].value);
 
-				for (let row = source.top; row <= source.bottom; row++) {
-					seed.push(grid[row][col].value);
-				}
-
-				fillValues(seed, down).forEach((value, offset) =>
-					write(source.bottom + 1 + offset, col, value, appendedAt(source.top + (offset % size), col))
+				fillValues(seed, targetRows.length).forEach((value, offset) =>
+					write(targetRows[offset], col, value, appendedAt(seedRows[offset % seedRows.length], col))
 				);
 			}
 		} else if (across > 0) {
-			for (let row = source.top; row <= source.bottom; row++) {
+			for (const row of this.shownBetween(source.top, source.bottom)) {
 				const seed: HubSpreadsheetValue[] = [];
 				const size = source.right - source.left + 1;
 
@@ -3193,7 +3532,7 @@ export class HubSpreadsheetComponent<TRow> {
 
 		this.anchor.set({ row: target.top, col: target.left });
 		this.active.set({ row: target.bottom, col: target.right });
-		this.forgetDrafts(gridRangeCells(target));
+		this.forgetDrafts(this.onShownRows(gridRangeCells(target)));
 		this.filled.emit({ cells, range: target, skipped, rejected: 0 });
 		this.announceSelection();
 	}
@@ -3210,10 +3549,13 @@ export class HubSpreadsheetComponent<TRow> {
 			return;
 		}
 
-		const single = range.top === range.bottom;
-		const source = single ? range.top - 1 : range.top;
+		// The source is the first row on screen, or the one shown above a selection one row tall; the
+		// rows a filter hides between are neither read nor written.
+		const shown = this.shownBetween(range.top, range.bottom);
+		const single = shown.length === 1;
+		const source = single ? (this.shownBetween(0, range.top - 1).at(-1) ?? -1) : shown[0];
 
-		if (source < 0) {
+		if (source === undefined || source < 0) {
 			return;
 		}
 
@@ -3222,14 +3564,14 @@ export class HubSpreadsheetComponent<TRow> {
 		let skipped = 0;
 
 		for (let col = range.left; col <= range.right; col++) {
-			for (let row = single ? range.top : range.top + 1; row <= range.bottom; row++) {
+			for (const row of single ? shown : shown.slice(1)) {
 				skipped += this.collectFill(cells, row, col, grid[source][col].value, this.appendOf(source, col)?.value)
 					? 0
 					: 1;
 			}
 		}
 
-		this.forgetDrafts(gridRangeCells(range));
+		this.forgetDrafts(this.onShownRows(gridRangeCells(range)));
 		this.filled.emit({ cells, range, skipped, rejected: 0 });
 	}
 
@@ -3421,8 +3763,10 @@ export class HubSpreadsheetComponent<TRow> {
 
 		const grid = this.grid();
 		const values = [];
+		const hidden = this.filteredOut();
 
-		for (const row of table.rows) {
+		// A filtered range copies what is on screen, as Excel does, not the rows between.
+		for (const row of table.rows.filter((one) => !hidden.has(one))) {
 			const line: HubSpreadsheetValue[] = [];
 
 			for (const col of table.cols) {
@@ -3483,7 +3827,7 @@ export class HubSpreadsheetComponent<TRow> {
 		// and is pasted whole once they arrive. An owner that adds none, or adds them later than the
 		// next render, gets what fits, with the rest counted as skipped.
 		const rows = this.rows();
-		const missing = active.row + block.length - rows.length;
+		const missing = block.length - this.shownBetween(active.row, rows.length - 1).length;
 
 		if (
 			missing > 0 &&
@@ -3896,10 +4240,13 @@ export class HubSpreadsheetComponent<TRow> {
 		const cells: HubSpreadsheetCommit<TRow>[] = [];
 		let skipped = 0;
 		let rejected = 0;
+		// The block's lines go onto the rows on screen, one after another: a filter hides rows, and a
+		// paste that wrote into them would change data the reader never saw.
+		const targets = this.shownBetween(at.row, rows.length - 1);
 
 		block.forEach((line, rowOffset) =>
 			line.forEach((incoming, colOffset) => {
-				const row = at.row + rowOffset;
+				const row = targets[rowOffset] ?? rows.length;
 				const col = at.col + colOffset;
 				const cell = grid[row]?.[col];
 
@@ -3935,22 +4282,19 @@ export class HubSpreadsheetComponent<TRow> {
 			})
 		);
 
-		const height = block.length;
+		const bottom = targets[Math.min(block.length, targets.length) - 1] ?? at.row;
 		const width = Math.max(...block.map((line) => line.length));
-		const range = clampGridRange(
-			{ top: at.row, bottom: at.row + height - 1, left: at.col, right: at.col + width - 1 },
-			this.bounds()
-		);
+		const range = clampGridRange({ top: at.row, bottom, left: at.col, right: at.col + width - 1 }, this.bounds());
 
 		this.anchor.set(at);
 		this.active.set({
-			row: Math.min(this.bounds().rows - 1, at.row + height - 1),
+			row: Math.min(this.bounds().rows - 1, bottom),
 			col: Math.min(this.bounds().cols - 1, at.col + width - 1)
 		});
 
 		const covered = range ?? { top: at.row, bottom: at.row, left: at.col, right: at.col };
 
-		this.forgetDrafts(gridRangeCells(covered));
+		this.forgetDrafts(this.onShownRows(gridRangeCells(covered)));
 		this.pasted.emit({ cells, range: covered, skipped, rejected });
 		this.announceSelection();
 	}
@@ -4133,7 +4477,7 @@ export class HubSpreadsheetComponent<TRow> {
 		}
 
 		if (step) {
-			this.moveTo(moveGridFocus(active, step, this.bounds(), { horizontal: 'continuous' }), false);
+			this.moveTo(this.stepFrom(active, step), false);
 		} else {
 			this.focusActive();
 		}
@@ -4198,6 +4542,62 @@ export class HubSpreadsheetComponent<TRow> {
 		}
 
 		return typeof cell.value === 'number' ? numberText(cell.value).replace('.', this.decimalMark()) : String(cell.value);
+	}
+
+	/** Where a keyboard step lands, counted in the rows a filter leaves on screen. */
+	private stepFrom(from: HubGridCoords, delta: { row: number; col: number }): HubGridCoords {
+		return this.inShownRows(from, (at, bounds) => moveGridFocus(at, delta, bounds, { horizontal: 'continuous' }));
+	}
+
+	/**
+	 * Runs a move of the grid's own arithmetic over the shown rows rather than the data.
+	 *
+	 * With a filter on, the move is worked out on the list of rows on screen and the row it lands on
+	 * is turned back into its place in the data, so `Down`, `Page Down` and `Ctrl+End` count what the
+	 * reader sees. With nothing filtered it is the plain move, untouched.
+	 */
+	private inShownRows(
+		from: HubGridCoords,
+		move: (at: HubGridCoords, bounds: { rows: number; cols: number }) => HubGridCoords
+	): HubGridCoords {
+		if (!this.filteredOut().size) {
+			return move(from, this.bounds());
+		}
+
+		const shown = this.shownRows();
+
+		if (!shown.length) {
+			return from;
+		}
+
+		const position = shown.findIndex((row) => row >= from.row);
+		const landed = move(
+			{ row: position === -1 ? shown.length - 1 : position, col: from.col },
+			{ rows: shown.length, cols: this.bounds().cols }
+		);
+
+		return { row: shown[landed.row], col: landed.col };
+	}
+
+	/** Leaves out the rows a filter hides; a range may run across them, an action may not. */
+	private onShownRows<T extends { readonly row: number }>(cells: readonly T[]): T[] {
+		const hidden = this.filteredOut();
+
+		return hidden.size ? cells.filter((cell) => !hidden.has(cell.row)) : [...cells];
+	}
+
+	/** The rows from `top` to `bottom` a filter leaves on screen, every one of them when none hides any. */
+	private shownBetween(top: number, bottom: number): number[] {
+		const hidden = this.filteredOut();
+		const rows: number[] = [];
+
+		for (let row = top; row <= bottom; row++) {
+			if (!hidden.has(row)) {
+				rows.push(row);
+			}
+		}
+
+		return rows;
 	}
 
 	private moveTo(rawTarget: HubGridCoords, extend: boolean, keepExtras = false): void {
@@ -4372,7 +4772,7 @@ export class HubSpreadsheetComponent<TRow> {
 			return;
 		}
 
-		const covered = gridSelectionCells(ranges);
+		const covered = this.onShownRows(gridSelectionCells(ranges));
 		const cells = covered
 			.filter(({ row, col }) => this.canEdit(row, col) && this.grid()[row][col].value !== null)
 			.map((coords) => this.refAt(coords));

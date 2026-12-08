@@ -16,6 +16,8 @@ export type HubFormulaErrorCode =
 	| 'syntax'
 	/** A name nothing answers to: a column alias that does not exist, a function that is not one. */
 	| 'name'
+	/** A named value the formula uses that the host never defined. */
+	| 'unknown-name'
 	/** Division by nought. */
 	| 'divide-by-zero'
 	/** A formula that needs its own result to work out its own result. */
@@ -59,6 +61,13 @@ export interface HubFormulaContext {
 	at?(row: number, col: number): HubFormulaValue | undefined;
 	/** Every cell of a rectangle, row by row. */
 	area?(top: number, left: number, bottom: number, right: number): readonly HubFormulaValue[] | undefined;
+	/**
+	 * What a named value stands for: a value, or the cells of a range.
+	 *
+	 * Left out when the host defines no names, which is what keeps a bare word `#NAME?` for them
+	 * exactly as it was; `undefined` for a name that is not defined.
+	 */
+	name?(name: string): HubFormulaValue | readonly HubFormulaValue[] | undefined;
 }
 
 /** A parsed formula, ready to be run as many times as the sheet is redrawn. */
@@ -78,6 +87,7 @@ export type HubFormulaNode =
 	| { readonly kind: 'number'; readonly value: number }
 	| { readonly kind: 'text'; readonly value: string }
 	| { readonly kind: 'boolean'; readonly value: boolean }
+	| { readonly kind: 'name'; readonly name: string }
 	| { readonly kind: 'cell'; readonly alias: string }
 	| { readonly kind: 'column'; readonly alias: string }
 	| { readonly kind: 'at'; readonly row: number; readonly col: number }

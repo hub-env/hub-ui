@@ -91,6 +91,66 @@ describe('references', () => {
 	});
 });
 
+describe('SUMPRODUCT', () => {
+	it('adds the products of cells at the same position', () => {
+		expect(run('=SUMPRODUCT([price:], [units:])')).toBe(10 * 3 + 20 * 4);
+		expect(run('=SUMPRODUCT([units:], [units:], [units:])')).toBe(27 + 64 + 125);
+	});
+
+	it('counts an empty cell as nought, as arithmetic does', () => {
+		expect(run('=SUMPRODUCT([price:], [units:])', sheet())).toBe(110);
+		expect(run('=SUMPRODUCT([price:], [price:])')).toBe(500);
+	});
+
+	it('refuses ranges of different sizes', () => {
+		const context: HubFormulaContext = {
+			...sheet(),
+			area: (top, left, bottom, right) => Array(bottom - top + 1).fill(right - left + 1)
+		};
+
+		expect(run('=SUMPRODUCT([price:], B1:B2)', context)).toMatchObject({ ok: false, code: 'type', at: 'SUMPRODUCT' });
+	});
+
+	it('refuses text that is not a number', () => {
+		expect(run('=SUMPRODUCT([name:], [units:])')).toMatchObject({ ok: false, code: 'type', at: 'Bolt' });
+	});
+
+	it('refuses to run with nothing to multiply', () => {
+		expect(run('=SUMPRODUCT()')).toMatchObject({ ok: false, code: 'type' });
+	});
+});
+
+describe('named values', () => {
+	const names: Record<string, HubFormulaValue | readonly HubFormulaValue[]> = {
+		PRICE: 2,
+		LABEL: 'kg',
+		COSTS: [1, 2, 3]
+	};
+	const named: HubFormulaContext = { ...sheet(), name: (name) => names[name] };
+
+	it('stands where a literal could', () => {
+		expect(run('=Price * [units]', named)).toBe(8);
+		expect(run('=Price & Label', named)).toBe('2kg');
+	});
+
+	it('stands where a range could', () => {
+		expect(run('=SUM(Costs)', named)).toBe(6);
+		expect(run('=SUMPRODUCT(Costs, Costs)', named)).toBe(14);
+	});
+
+	it('is matched without regard to case, as functions are', () => {
+		expect(run('=price + PRICE', named)).toBe(4);
+	});
+
+	it('fails with its own code when nothing defines it', () => {
+		expect(run('=Nothing + 1', named)).toMatchObject({ ok: false, code: 'unknown-name', at: 'Nothing' });
+	});
+
+	it('is still a plain name error when the host defined no names', () => {
+		expect(run('=Price + 1')).toMatchObject({ ok: false, code: 'name', at: 'Price' });
+	});
+});
+
 describe('functions', () => {
 	it('adds a column up, leaving the gaps out', () => {
 		// Three rows, one of them empty: the sum is of the two that are not.

@@ -12,7 +12,7 @@ falls back to. Set any of them to restyle the sheet without touching the source.
 - [Surface and structure](#surface-and-structure)
 - [Header](#header)
 - [Cursor and selection](#cursor-and-selection)
-- [Read-only and muted cells](#read-only-and-muted-cells)
+- [Read-only, muted and computed cells](#read-only-muted-and-computed-cells)
 - [The editor](#the-editor)
 - [Save state](#save-state)
 - [Frozen panes](#frozen-panes)
@@ -192,12 +192,14 @@ A hint appears only in an empty cell and only while the pointer rests on it. Sho
 column of hints reads as a column of content, and a reader scanning for what is filled in would
 have to look twice at every row.
 
-## Read-only and muted cells
+## Read-only, muted and computed cells
 
-| Variable                           | Falls back to                                           | What it does                                                         |
-| ---------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------- |
-| `--hub-spreadsheet-readonly-bg`    | the header background at 55 % over the sheet background | Background of a cell that cannot be typed into.                      |
-| `--hub-spreadsheet-readonly-color` | `--hub-sys-text-muted` → `#6a737b`                      | Text of a read-only cell, of a muted cell, and of the empty message. |
+| Variable                                | Falls back to                                           | What it does                                                                                       |
+| --------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `--hub-spreadsheet-readonly-bg`         | the header background at 55 % over the sheet background | Background of a cell that cannot be typed into.                                                    |
+| `--hub-spreadsheet-readonly-color`      | `--hub-sys-text-muted` → `#6a737b`                      | Text of a read-only cell, of a muted cell, and of the empty message.                               |
+| `--hub-spreadsheet-cell-computed-bg`    | the cursor colour at 6 % over the sheet background      | Background of a computed cell: a column with `formula`, a formula cell, or a cell with `computed`. |
+| `--hub-spreadsheet-cell-computed-color` | `--hub-spreadsheet-readonly-color`                      | Text of a computed cell.                                                                           |
 
 ---
 

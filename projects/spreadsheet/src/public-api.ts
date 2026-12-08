@@ -14,6 +14,9 @@ export type {
 
 export { duplicateColumnKeys, spreadsheetRecord, spreadsheetRecords } from './lib/models/spreadsheet-records';
 
+export type { HubSpreadsheetFilter, HubSpreadsheetFilters } from './lib/models/row-filters';
+export { cellMatchesFilter, filteredOutRows, isFilterActive, toggleFilterValue, withFilter } from './lib/models/row-filters';
+
 export type { HubClipboardCell, HubClipboardPayload, HubClipboardWrite } from './lib/clipboard/clipboard-table';
 export { parseClipboardTable, parseDecimal, serialiseClipboardTable } from './lib/clipboard/clipboard-table';
 
@@ -51,6 +54,7 @@ export {
 	rewriteRowFormulas
 } from './lib/formulas/formula-coordinates';
 export type { HubFormulaCoordinate, HubFormulaShapeChange } from './lib/formulas/formula-coordinates';
+export type { HubFormulaNames } from './lib/formulas/formula-names';
 export type { HubFormulaFragment, HubFormulaSuggestion, HubFormulaVocabulary } from './lib/formulas/formula-suggest';
 export type { HubFormulaCellResult, HubFormulaSheet, HubFormulaSheetInput } from './lib/formulas/formula-sheet';
 export type {

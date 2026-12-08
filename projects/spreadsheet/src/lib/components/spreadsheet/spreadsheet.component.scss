@@ -53,6 +53,12 @@ $selection-bg: var(--hub-spreadsheet-selection-bg, color-mix(in srgb, #{$cursor-
 $readonly-bg: var(--hub-spreadsheet-readonly-bg, color-mix(in srgb, #{$header-bg} 55%, #{$bg}));
 $readonly-color: var(--hub-spreadsheet-readonly-color, var(--hub-sys-text-muted, #6a737b));
 
+// ── A cell whose value is computed ──
+// Tinted against the opaque sheet background, so a frozen computed cell stays opaque. The text keeps
+// the muted token, which is the same contrast a read-only cell already has in light and dark themes.
+$computed-bg: var(--hub-spreadsheet-cell-computed-bg, color-mix(in srgb, #{$cursor-color} 6%, #{$bg}));
+$computed-color: var(--hub-spreadsheet-cell-computed-color, #{$readonly-color});
+
 // ── The mark that says a cell opens onto a list or a calendar ──
 // Taken from the select's own caret where the design system has one, so a cell and the field that
 // opens over it draw the same arrow in the same place and nothing jumps as one replaces the other.
@@ -853,6 +859,13 @@ $move-grip-reach: 1.2rem;
 		color: #{$readonly-color};
 	}
 
+	// After readonly so it wins over it; selection, pointing and invalid paint a background-image
+	// layer or a later colour, so none of them is hidden by this.
+	&--computed {
+		background-color: #{$computed-bg};
+		color: #{$computed-color};
+	}
+
 	&--invalid {
 		background-image: linear-gradient(#{$invalid-bg}, #{$invalid-bg});
 		color: #{$invalid-color};
@@ -1390,4 +1403,122 @@ $append-gap: var(--hub-spreadsheet-append-gap, 0.25em);
 .hub-spreadsheet__suggestion-hint {
 	color: #{$readonly-color};
 	font-size: #{$header-font-size};
+}
+
+// The button that opens a column's filter, set after the header's name. A funnel cut from a square
+// of colour, so it needs no font and no icon set; the accent colour says the column is filtering.
+.hub-spreadsheet__filter-toggle {
+	display: inline-block;
+	inline-size: 1.25rem;
+	block-size: 1.25rem;
+	margin-inline-start: 0.25rem;
+	padding: 0;
+	border: 0;
+	border-radius: #{$menu-radius};
+	background: transparent;
+	color: #{$affordance-color};
+	vertical-align: middle;
+	cursor: pointer;
+
+	&::before {
+		content: '';
+		display: block;
+		inline-size: 0.625rem;
+		block-size: 0.625rem;
+		margin: auto;
+		background: currentColor;
+		clip-path: polygon(0 0, 100% 0, 62% 50%, 62% 100%, 38% 85%, 38% 50%);
+	}
+
+	&:hover,
+	&:focus-visible {
+		background: #{$menu-item-bg-hover};
+	}
+
+	&:focus-visible {
+		outline: #{$cursor-width} solid #{$cursor-color};
+		outline-offset: 1px;
+	}
+}
+
+.hub-spreadsheet__filter-toggle--active {
+	color: #{$cursor-color};
+	background: #{$selection-bg};
+}
+
+// A column's filter, dressed as the structural menu is.
+.hub-spreadsheet__filter {
+	position: absolute;
+	z-index: 10;
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	min-inline-size: 12rem;
+	max-inline-size: 18rem;
+	padding: #{$menu-item-padding-y} #{$menu-item-padding-x};
+	border: #{$border-width} solid #{$menu-border-color};
+	border-radius: #{$menu-radius};
+	background-color: color-mix(in srgb, #{$menu-bg} var(--hub-sys-glass-opacity, 100%), transparent);
+	background-image: var(--hub-sys-glass-sheen, none);
+	-webkit-backdrop-filter: var(--hub-sys-glass-filter, none);
+	backdrop-filter: var(--hub-sys-glass-filter, none);
+	color: #{$menu-color};
+	font-weight: normal;
+	box-shadow:
+		var(--hub-sys-glass-rim, 0 0 #0000),
+		#{$menu-shadow};
+}
+
+.hub-spreadsheet__filter-values {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	max-block-size: 14rem;
+	overflow-y: auto;
+}
+
+.hub-spreadsheet__filter-choice,
+.hub-spreadsheet__filter-field {
+	display: flex;
+	gap: 0.5rem;
+	align-items: center;
+}
+
+.hub-spreadsheet__filter-field > span {
+	min-inline-size: 4rem;
+}
+
+.hub-spreadsheet__filter-field > input {
+	flex: 1;
+	min-inline-size: 0;
+	font: inherit;
+}
+
+.hub-spreadsheet__filter-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	justify-content: flex-end;
+}
+
+.hub-spreadsheet__filter-action {
+	padding: 0.25rem 0.5rem;
+	border: #{$border-width} solid #{$menu-border-color};
+	border-radius: #{$menu-radius};
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+
+	&:hover:not([aria-disabled='true']),
+	&:focus-visible {
+		background: #{$menu-item-bg-hover};
+	}
+
+	// aria-disabled rather than disabled: a disabled button drops the keyboard focus to the page the
+	// moment it clears its own filter, and Escape then no longer reaches the panel.
+	&[aria-disabled='true'] {
+		cursor: default;
+		opacity: 0.5;
+	}
 }

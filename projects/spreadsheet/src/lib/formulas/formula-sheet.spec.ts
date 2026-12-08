@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { normalizeFormulaNames } from './formula-names';
 import { evaluateSheet } from './formula-sheet';
 import { HubSpreadsheetColumn } from '../models/spreadsheet.types';
 
@@ -147,5 +148,82 @@ describe('evaluateSheet', () => {
 		expect(sheet[19]['total'].value).toBe(40);
 		// Sixty cells, read once each: without the remembering this is twenty times more.
 		expect(reads).toBe(60);
+	});
+});
+
+describe('named values in a sheet', () => {
+	const rows: Line[] = [
+		{ price: 10, units: 3, total: '=Rate * [units]' },
+		{ price: 20, units: 4, total: '=SUMPRODUCT(Prices, Units)' },
+		{ price: 5, units: 1, total: '=Missing' }
+	];
+
+	function withNames(names: Record<string, number | string | boolean>) {
+		return evaluateSheet({
+			rows,
+			columns: columns(),
+			raw: (index, column) => (rows[index] as never)[column.key],
+			names: normalizeFormulaNames(names).valid
+		});
+	}
+
+	it('reads a literal and a range by name', () => {
+		const sheet = withNames({ Rate: 2, Prices: 'A1:A3', Units: 'B1:B3' });
+
+		expect(sheet[0]['total'].value).toBe(6);
+		expect(sheet[1]['total'].value).toBe(10 * 3 + 20 * 4 + 5 * 1);
+	});
+
+	it('shows an unknown name as its own error', () => {
+		const sheet = withNames({ Rate: 2 });
+
+		expect(sheet[2]['total'].failure).toMatchObject({ code: 'unknown-name', at: 'Missing' });
+	});
+
+	it('catches a circle drawn through a name', () => {
+		const circular = [{ price: '=Mine', units: 1, total: null }];
+		const sheet = evaluateSheet({
+			rows: circular,
+			columns: columns(),
+			raw: (index, column) => (circular[index] as never)[column.key],
+			names: normalizeFormulaNames({ Mine: 'A1' }).valid
+		});
+
+		expect(sheet[0]['price'].failure?.code).toBe('cycle');
+	});
+
+	it('keeps the old error for a bare word when no names are given', () => {
+		expect(evaluate(rows)[0]['total'].failure).toMatchObject({ code: 'name', at: 'Rate' });
+	});
+});
+
+describe('normalizeFormulaNames', () => {
+	it('keeps plain words and sets aside the ones a formula would read as something else', () => {
+		const { valid, invalid } = normalizeFormulaNames({
+			Price: 1,
+			_tax2: 0.21,
+			Costs: 'B2:B9',
+			'1st': 1,
+			'with space': 1,
+			'a-b': 1,
+			sum: 1,
+			Q1: 1,
+			true: 1
+		});
+
+		expect([...valid.keys()]).toEqual(['PRICE', '_TAX2', 'COSTS']);
+		expect(invalid).toEqual(['1st', 'with space', 'a-b', 'sum', 'Q1', 'true']);
+	});
+
+	it('reads the text of a reference as one and any other text as text', () => {
+		const { valid } = normalizeFormulaNames({ One: 'B2', Many: 'B2:B9', Word: 'hello' });
+
+		expect(valid.get('ONE')).toMatchObject({ kind: 'at', row: 1, col: 1 });
+		expect(valid.get('MANY')).toMatchObject({ kind: 'area', top: 1, bottom: 8 });
+		expect(valid.get('WORD')).toBe('hello');
+	});
+
+	it('refuses a second spelling of a name already taken', () => {
+		expect(normalizeFormulaNames({ Price: 1, PRICE: 2 }).invalid).toEqual(['PRICE']);
 	});
 });

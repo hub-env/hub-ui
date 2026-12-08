@@ -1,5 +1,6 @@
 import { HubSpreadsheetColumn, HubSpreadsheetValue } from '../models/spreadsheet.types';
 import { evaluateFormula } from './formula-evaluator';
+import { HubFormulaNameTarget } from './formula-names';
 import { isFormula, parseFormula } from './formula-parser';
 import { HubFormula, HubFormulaFailure, HubFormulaOutcome, HubFormulaValue } from './formula.types';
 
@@ -42,6 +43,13 @@ export interface HubFormulaSheetInput<TRow> {
 	 * of ten thousand rows into a sheet that takes a second to draw.
 	 */
 	readonly raw: (rowIndex: number, column: HubSpreadsheetColumn<TRow>) => HubSpreadsheetValue;
+	/**
+	 * The named values a formula may use, as {@link normalizeFormulaNames} sorted them.
+	 *
+	 * Left out or empty, formulas see no names at all and behave exactly as they did before names
+	 * existed.
+	 */
+	readonly names?: ReadonlyMap<string, HubFormulaNameTarget>;
 }
 
 /** A cell's place, as the walk names it. */
@@ -59,7 +67,7 @@ const where = (row: number, alias: string): Where => `${row}\t${alias}`;
  * @returns Every cell of the sheet, ready to be shown.
  */
 export function evaluateSheet<TRow>(input: HubFormulaSheetInput<TRow>): HubFormulaSheet {
-	const { rows, columns, raw } = input;
+	const { rows, columns, raw, names } = input;
 	const byAlias = new Map(columns.map((column) => [column.key, column]));
 	const done = new Map<Where, HubFormulaCellResult>();
 	const parsed = new Map<string, HubFormula | HubFormulaFailure>();
@@ -126,6 +134,49 @@ export function evaluateSheet<TRow>(input: HubFormulaSheetInput<TRow>): HubFormu
 
 		running.add(key);
 
+		// A coordinate is the same walk under another name, so a circle drawn with `B3` is
+		// caught exactly as one drawn with an alias.
+		const at = (row: number, col: number): HubFormulaValue | undefined => {
+			const target = columns[col];
+
+			return target && row >= 0 && row < rows.length ? (valueOf(row, target.key).value as HubFormulaValue) : undefined;
+		};
+
+		const area = (top: number, left: number, bottom: number, right: number): HubFormulaValue[] | undefined => {
+			if (left < 0 || right >= columns.length || top < 0 || bottom >= rows.length) {
+				return undefined;
+			}
+
+			const values: HubFormulaValue[] = [];
+
+			for (let row = top; row <= bottom; row++) {
+				for (let col = left; col <= right; col++) {
+					// The cell asking is left out of its own rectangle, for the same reason a
+					// whole column leaves it out: a total inside the range it totals.
+					if (row === rowIndex && columns[col]?.key === alias) {
+						continue;
+					}
+
+					values.push(valueOf(row, columns[col].key).value as HubFormulaValue);
+				}
+			}
+
+			return values;
+		};
+
+		/** A literal as it is; a reference worked out here, so a circle through a name is caught too. */
+		const nameOf = (name: string): HubFormulaValue | readonly HubFormulaValue[] | undefined => {
+			const target = names?.get(name);
+
+			if (typeof target !== 'object') {
+				return target;
+			}
+
+			return target.kind === 'at'
+				? at(target.row, target.col)
+				: area(target.top, target.left, target.bottom, target.right);
+		};
+
 		const outcome: HubFormulaOutcome = evaluateFormula(formula, {
 			cell: (name) => (byAlias.has(name) ? (valueOf(rowIndex, name).value as HubFormulaValue) : undefined),
 			// A whole column leaves out the cell that is asking for it, and only when the cell is
@@ -141,36 +192,9 @@ export function evaluateSheet<TRow>(input: HubFormulaSheetInput<TRow>): HubFormu
 							)
 							.filter((_, index) => !(name === alias && index === rowIndex))
 					: undefined,
-			// A coordinate is the same walk under another name, so a circle drawn with `B3` is
-			// caught exactly as one drawn with an alias.
-			at: (row, col) => {
-				const target = columns[col];
-
-				return target && row >= 0 && row < rows.length
-					? (valueOf(row, target.key).value as HubFormulaValue)
-					: undefined;
-			},
-			area: (top, left, bottom, right) => {
-				if (left < 0 || right >= columns.length || top < 0 || bottom >= rows.length) {
-					return undefined;
-				}
-
-				const values: HubFormulaValue[] = [];
-
-				for (let row = top; row <= bottom; row++) {
-					for (let col = left; col <= right; col++) {
-						// The cell asking is left out of its own rectangle, for the same reason a
-						// whole column leaves it out: a total inside the range it totals.
-						if (row === rowIndex && columns[col]?.key === alias) {
-							continue;
-						}
-
-						values.push(valueOf(row, columns[col].key).value as HubFormulaValue);
-					}
-				}
-
-				return values;
-			}
+			at,
+			area,
+			name: names?.size ? nameOf : undefined
 		});
 
 		running.delete(key);

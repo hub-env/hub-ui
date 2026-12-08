@@ -34,7 +34,11 @@ describe('suggestFormula', () => {
 	});
 
 	it('narrows to what has been typed', () => {
-		expect(suggestFormula('=SU', vocabulary).map((entry) => entry.label)).toEqual(['SUM']);
+		expect(suggestFormula('=SU', vocabulary).map((entry) => entry.label)).toEqual(['SUM', 'SUMPRODUCT']);
+	});
+
+	it('offers SUMPRODUCT among the functions', () => {
+		expect(suggestFormula('=SUMP', vocabulary).map((entry) => entry.label)).toEqual(['SUMPRODUCT']);
 	});
 
 	it('offers only columns inside brackets, since a function cannot go there', () => {

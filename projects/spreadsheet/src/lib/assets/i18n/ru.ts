@@ -13,6 +13,16 @@ export const locale = {
 		ROW_ACTIONS: 'Действия со строками и столбцами',
 		ROW_MOVED: 'Строка перемещена на позицию {{ position }} из {{ total }}',
 		INVALID_DRAFT: 'Не сохранено: «{{ text }}» — недопустимое значение',
-		CHECK_ALL: '{{ column }}: все строки'
+		CHECK_ALL: '{{ column }}: все строки',
+		FILTER_COLUMN: 'Фильтр: {{ column }}',
+		FILTER_COLUMN_ACTIVE: 'Фильтр: {{ column }} (активен)',
+		FILTER_CONTAINS: 'Содержит',
+		FILTER_MIN: 'От',
+		FILTER_MAX: 'До',
+		FILTER_TICKED: 'Отмеченные',
+		FILTER_UNTICKED: 'Неотмеченные',
+		FILTER_BLANK: '(Пустые)',
+		FILTER_CLEAR: 'Сбросить фильтр',
+		FILTER_CLEAR_ALL: 'Сбросить все фильтры'
 	}
 };

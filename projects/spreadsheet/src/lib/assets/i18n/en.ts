@@ -13,6 +13,16 @@ export const locale = {
 		ROW_ACTIONS: 'Row and column actions',
 		ROW_MOVED: 'Row moved to position {{ position }} of {{ total }}',
 		INVALID_DRAFT: 'Not saved: "{{ text }}" is not a valid value here',
-		CHECK_ALL: '{{ column }}: every row'
+		CHECK_ALL: '{{ column }}: every row',
+		FILTER_COLUMN: 'Filter {{ column }}',
+		FILTER_COLUMN_ACTIVE: 'Filter {{ column }} (filtered)',
+		FILTER_CONTAINS: 'Contains',
+		FILTER_MIN: 'From',
+		FILTER_MAX: 'To',
+		FILTER_TICKED: 'Ticked',
+		FILTER_UNTICKED: 'Not ticked',
+		FILTER_BLANK: '(Empty)',
+		FILTER_CLEAR: 'Clear filter',
+		FILTER_CLEAR_ALL: 'Clear all filters'
 	}
 };

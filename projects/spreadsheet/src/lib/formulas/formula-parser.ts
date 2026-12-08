@@ -382,10 +382,10 @@ export function parseFormula(source: string): HubFormula | HubFormulaFailure {
 				};
 			}
 
+			// A bare word is a named value the host may have defined; whether it did is for the
+			// evaluator to say, because the parser never sees the host's names.
 			if (!eat('(')) {
-				// A bare word is a name nothing answers to — the reader probably meant a column,
-				// which is written in brackets.
-				return { ok: false, code: 'name', at: token.value };
+				return { kind: 'name', name: token.value };
 			}
 
 			const args: HubFormulaNode[] = [];

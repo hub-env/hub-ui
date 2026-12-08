@@ -431,6 +431,7 @@ this.sheet().editCell(id, 'description');
 | `rowHandleLabel`     | `string`                                                    | `''`             | El nombre accesible del asa de las filas. Lo pone el anfitrión: la hoja no lleva diccionario.                                          |
 | `columnWidths`       | `Record<string, number>`                                    | `{}`             | De doble vía. Anchos por alias, así uno sobrevive a que muevan su columna.                                                             |
 | `minColumnWidth`     | `number`                                                    | `48`             | El suelo por debajo del cual no baja un arrastre, en píxeles.                                                                          |
+| `filters`            | `HubSpreadsheetFilters`                                     | `{}`             | De doble vía. Los filtros vigentes, por clave de columna; solo se leen las columnas `filterable`. Ver abajo.                           |
 
 ### Salidas
 
@@ -489,6 +490,42 @@ this.sheet().editCell(id, 'description');
 | `csvToRecords(text, cols, o?)`       | Lo mismo, con los alias de columna por clave.                                           |
 | `sheetValues(rows, cols, o?)`        | Lo que tiene cada celda, con las fórmulas ya resueltas.                                 |
 
+## Filtrar filas
+
+Una columna marcada `filterable` lleva un botón de filtro en la cabecera. Lo que ofrece depende del
+tipo: una lista de valores en una columna `select` o de sí/no (más la celda vacía), un rango desde/hasta
+en una `number` o `currency`, y «contiene» en las demás. Los filtros vigentes son la entrada de doble
+vía `filters`, datos planos por clave de columna, para que el anfitrión los guarde, los restaure o los
+fije.
+
+```html
+<hub-spreadsheet [rows]="rows" [columns]="columns" [rowKey]="key" [(filters)]="filters" />
+```
+
+```ts
+columns = [
+	{ key: 'name', header: 'Nombre', filterable: true, cell: (row) => ({ value: row.name, editable: true }) },
+	{ key: 'amount', header: 'Importe', kind: 'number', filterable: true, cell: (row) => ({ value: row.amount }) }
+];
+filters = signal<HubSpreadsheetFilters>({ name: { contains: 'caja' }, amount: { min: 10, max: 50 } });
+```
+
+Un filtro es una vista. `rows` se queda entera y en su orden, y cada evento, coordenada, inserción,
+borrado y referencia de fórmula sigue nombrando la fila por su posición en `rows`, nunca por la que
+ocupa en pantalla. El teclado, la selección, copiar, pegar, rellenar, `Ctrl+D`, vaciar y la casilla de
+la cabecera trabajan sobre las filas visibles: un pegado cae en las filas visibles una tras otra y no
+escribe nunca en una oculta. Mientras el filtro oculta filas dentro de la selección, el menú no ofrece
+borrarlas ni combinarlas, y las filas no se pueden mover. Un filtro sobre una columna que no es
+`filterable` se ignora.
+
+Las filas no desaparecen entre las manos. Una fila en la que la hoja acaba de escribir, la que llega
+después de que la hoja la pida (insertar desde el menú, un pegado más largo que la hoja) y la que se
+nombra en `focusCell` o `editCell` siguen a la vista hasta que cambian los filtros, como en Excel; la
+fila que el anfitrión añade por su cuenta se filtra como cualquier otra. El botón y su panel toman los
+textos del diccionario de la hoja (claves `FILTER_*`, en sus ocho idiomas). Se exportan
+`filteredOutRows`, `cellMatchesFilter`, `withFilter` y `toggleFilterValue` para quien filtre fuera con la
+misma regla. Agrupar filas con subtotales no está disponible.
+
 ## Fórmulas
 
 `formulas` lee como fórmula la celda cuyo valor empieza por `=`. Una columna puede nombrarse por el
@@ -517,8 +554,25 @@ porque las filas son suyas.
 | `= <> < <= > >=`            | Comparación: números como números, palabras como palabras.  |
 | `IF(condición, sí, no)`     | Solo se calcula la rama que se toma.                        |
 | `SUM AVERAGE MIN MAX COUNT` | Sobre valores y columnas enteras, dejando fuera los huecos. |
+| `SUMPRODUCT(a, b)`          | Multiplica rangos del mismo tamaño celda a celda y suma.    |
+| `Price`, `Costs`            | Un valor con nombre del input `names` — ver abajo.          |
 | `ROUND ABS LEN CONCAT`      | Lo de siempre.                                              |
 | `AND OR NOT TRUE FALSE`     | Sí y no.                                                    |
+
+**Valores con nombre.** El input `names` asocia una palabra a un literal o a una celda o rango, y la
+fórmula se lee como lo que significa:
+
+```html
+<hub-spreadsheet [formulas]="true" [names]="{ Vat: 0.21, Costs: 'B2:B9' }" ... />
+```
+
+`=ROUND(SUM(Costs) * Vat, 2)` es la suma de `B2:B9` por 0,21. Un texto que escribe una celda o un
+rango es una referencia; cualquier otro valor es un literal. Los nombres no distinguen mayúsculas,
+empiezan por letra o guion bajo, solo llevan letras, dígitos y guiones bajos, y no pueden ser una
+función ni una dirección de celda. Uno inválido se ignora y se avisa en la consola de desarrollo; uno
+que la fórmula usa y nadie definió enseña `#NAME?`. Si un nombre apunta a una celda, mantenerla al
+día cuando se mueven filas o columnas le toca al anfitrión: `rewriteRowFormulas()` solo reescribe las
+fórmulas que recibe.
 
 **Una columna entera deja fuera la celda que pregunta.** `=SUM([total:])` escrito en la fila de
 totales es lo que escribe todo el mundo, y al pie de la letra es una suma que necesita su propio

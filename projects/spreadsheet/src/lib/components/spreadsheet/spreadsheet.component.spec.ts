@@ -12,6 +12,7 @@ import {
 } from '../../models/spreadsheet.types';
 import { HubSpreadsheetStructureOptions } from '../../models/spreadsheet-structure';
 import { HubSpreadsheetMergeRequest } from '../../models/spreadsheet-spans';
+import { HubSpreadsheetFilters } from '../../models/row-filters';
 import { HubSpreadsheetComponent } from './spreadsheet.component';
 import { HubSpreadsheetEditorDirective } from './spreadsheet-editor.directive';
 import { HubSpreadsheetCellDirective } from './spreadsheet-cell.directive';
@@ -61,6 +62,7 @@ function lines(): Line[] {
 			[direction]="direction()"
 			[expansion]="rowDetail"
 			[(expandedRow)]="expandedRow"
+			[(filters)]="filters"
 			[resizableColumns]="resizableColumns()"
 			[reorderableColumns]="reorderableColumns()"
 			[reorderableRows]="reorderableRows()"
@@ -116,6 +118,7 @@ class HostComponent {
 	readonly canUndo = signal(false);
 	readonly canRedo = signal(false);
 	readonly expandedRow = signal<string | null>(null);
+	readonly filters = signal<HubSpreadsheetFilters>({});
 	readonly rowKey = (row: Line) => row.id;
 
 	readonly columns = signal<HubSpreadsheetColumn<Line>[]>([
@@ -251,6 +254,25 @@ describe('HubSpreadsheetComponent', () => {
 		it('marks the cells that cannot be typed into', () => {
 			expect(cell(0, 2).getAttribute('aria-readonly')).toBe('true');
 			expect(cell(0, 0).getAttribute('aria-readonly')).toBeNull();
+		});
+
+		it('tells a computed cell apart from a plain read-only one', () => {
+			const computed = 'hub-spreadsheet__cell--computed';
+
+			// The total column is read-only but the host never said it was worked out.
+			expect(cell(0, 2).classList).not.toContain(computed);
+
+			host.columns.update((columns) =>
+				columns.map((column) =>
+					column.key === 'total'
+						? { ...column, cell: (row: Line) => ({ ...column.cell(row), computed: true }) }
+						: column
+				)
+			);
+			fixture.detectChanges();
+
+			expect(cell(0, 2).classList).toContain(computed);
+			expect(cell(0, 0).classList).not.toContain(computed);
 		});
 
 		it('says so when there are no rows', () => {
@@ -1204,6 +1226,27 @@ describe('HubSpreadsheetComponent', () => {
 			expect(cell(0, 0).querySelector('.hub-spreadsheet__fx')).toBeNull();
 		});
 
+		it('styles formula cells and formula columns as computed, and typed cells as they were', () => {
+			withFormulas();
+			host.columns.update((columns) => [
+				...columns,
+				{
+					key: 'vat',
+					header: 'VAT',
+					kind: 'number' as const,
+					formula: '=[units] * 0.21',
+					cell: () => ({ value: null })
+				}
+			]);
+			fixture.detectChanges();
+
+			const computed = 'hub-spreadsheet__cell--computed';
+
+			expect(cell(0, 3).classList).toContain(computed);
+			expect(cell(0, 4).classList).toContain(computed);
+			expect(cell(0, 1).classList).not.toContain(computed);
+		});
+
 		it('opens the formula for writing when its fx is pressed', () => {
 			withFormulas();
 
@@ -1388,13 +1431,14 @@ describe('HubSpreadsheetComponent', () => {
 
 			click(0, 0);
 			press('=');
-			press('S');
+			press('A');
+			press('V');
 			editor()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
 			fixture.detectChanges();
 			editor()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
 			fixture.detectChanges();
 
-			expect(editor()?.value).toBe('=SUM(');
+			expect(editor()?.value).toBe('=AVERAGE(');
 		});
 
 		it('hangs the list of suggestions off the host, clear of the scroll area', () => {
@@ -4111,6 +4155,221 @@ describe('HubSpreadsheetComponent', () => {
 
 			expect(rule).toContain('margin-inline-start');
 			expect(rule).not.toMatch(/margin-(left|right)/);
+		});
+	});
+
+	describe('filtering rows by column', () => {
+		/** The data rows drawn, by their place in the host's data. */
+		function drawn(): number[] {
+			return (Array.from(fixture.nativeElement.querySelectorAll('tbody .hub-spreadsheet__row')) as HTMLElement[]).map(
+				(row) => Number(row.getAttribute('aria-rowindex')) - 1
+			);
+		}
+
+		function toggle(): HTMLButtonElement {
+			return fixture.nativeElement.querySelector('.hub-spreadsheet__filter-toggle');
+		}
+
+		function panel(): HTMLElement | null {
+			return fixture.nativeElement.querySelector('.hub-spreadsheet__filter');
+		}
+
+		function filterable(...keys: string[]): void {
+			host.columns.update((columns) =>
+				columns.map((column) => (keys.includes(column.key) ? { ...column, filterable: true } : column))
+			);
+			fixture.detectChanges();
+		}
+
+		function paste(text: string): void {
+			fixture.nativeElement
+				.querySelector('.hub-spreadsheet__sink')
+				.dispatchEvent(clipboardEvent('paste', { 'text/plain': text }));
+			fixture.detectChanges();
+		}
+
+		it('leaves a sheet with no filterable column exactly as it was, whatever the filters say', () => {
+			host.filters.set({ product: { contains: 'Torn' } });
+			fixture.detectChanges();
+
+			expect(toggle()).toBeNull();
+			expect(drawn()).toEqual([0, 1, 2]);
+		});
+
+		it('hides the rows that do not match, keeping their places in the data', () => {
+			filterable('product');
+			host.filters.set({ product: { contains: 't' } });
+			fixture.detectChanges();
+
+			expect(drawn()).toEqual([0, 2]);
+			expect(toggle().classList).toContain('hub-spreadsheet__filter-toggle--active');
+			expect(toggle().getAttribute('aria-label')).toBe('Filter Producto (filtered)');
+			// The table still says how many rows there are; the filter is a view.
+			expect(fixture.nativeElement.querySelector('.hub-spreadsheet__table').getAttribute('aria-rowcount')).toBe('3');
+		});
+
+		it('keeps a figure inside a range', () => {
+			filterable('units');
+			host.filters.set({ units: { min: 100 } });
+			fixture.detectChanges();
+
+			expect(drawn()).toEqual([0, 1]);
+		});
+
+		it('walks the keyboard over the rows on screen and reports edits by their place in the data', () => {
+			filterable('product');
+			host.filters.set({ product: { contains: 't' } });
+			fixture.detectChanges();
+
+			click(0, 0);
+			press('ArrowDown');
+			expect(cell(2, 0).classList).toContain('hub-spreadsheet__cell--active');
+
+			press('F2');
+			const field = editor()!;
+
+			field.value = 'Perno';
+			field.dispatchEvent(new Event('input', { bubbles: true }));
+			field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+			fixture.detectChanges();
+
+			expect(host.commits.map((change) => [change.coords.row, change.value])).toEqual([[2, 'Perno']]);
+		});
+
+		it('copies, pastes and fills only the rows on screen', () => {
+			filterable('product');
+			host.fillHandle.set(true);
+			host.filters.set({ product: { contains: 't' } });
+			fixture.detectChanges();
+
+			click(0, 0);
+			press('ArrowDown', { shiftKey: true });
+
+			const copy = clipboardEvent('copy', {});
+
+			fixture.nativeElement.querySelector('.hub-spreadsheet__table').dispatchEvent(copy);
+			expect(written(copy)).toHaveBeenCalledWith('text/plain', 'Tornillo\nTuerca');
+
+			click(0, 1);
+			paste('7\n8');
+			expect(host.pastes[0].cells.map((change) => [change.coords.row, change.value])).toEqual([
+				[0, 7],
+				[2, 8]
+			]);
+
+			click(0, 1);
+			press('ArrowDown', { shiftKey: true });
+			press('d', { ctrlKey: true });
+			expect(host.fills[0].cells.map((change) => [change.coords.row, change.value])).toEqual([[2, 100]]);
+		});
+
+		it('keeps on screen a row the reader has just changed, until the filters change', () => {
+			filterable('product');
+			host.filters.set({ product: { contains: 't' } });
+			fixture.detectChanges();
+
+			openCell(0, 0);
+			const field = editor()!;
+
+			field.value = 'Arandela';
+			field.dispatchEvent(new Event('input', { bubbles: true }));
+			field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+			host.rows.update((rows) => rows.map((row, index) => (index === 0 ? { ...row, product: 'Arandela' } : row)));
+			fixture.detectChanges();
+
+			expect(drawn()).toEqual([0, 2]);
+
+			host.filters.set({ product: { contains: 'tu' } });
+			fixture.detectChanges();
+
+			expect(drawn()).toEqual([2]);
+		});
+
+		it('keeps on screen a row the host adds and points the cursor at', async () => {
+			filterable('product');
+			host.filters.set({ product: { contains: 't' } });
+			fixture.detectChanges();
+
+			const sheet: HubSpreadsheetComponent<Line> = fixture.debugElement.query(
+				By.directive(HubSpreadsheetComponent)
+			).componentInstance;
+
+			host.rows.update((rows) => [...rows, { id: 'n', product: '', units: null, price: null }]);
+			sheet.focusCell('n');
+			fixture.detectChanges();
+			await fixture.whenStable();
+
+			expect(drawn()).toEqual([0, 2, 3]);
+		});
+
+		it('opens from its header button, writes the two-way filters and closes on Escape', async () => {
+			filterable('product');
+
+			toggle().click();
+			fixture.detectChanges();
+			await fixture.whenStable();
+
+			expect(toggle().getAttribute('aria-expanded')).toBe('true');
+			expect(panel()?.getAttribute('role')).toBe('dialog');
+
+			const field = panel()!.querySelector('input')!;
+
+			expect(document.activeElement).toBe(field);
+
+			field.value = 'tor';
+			field.dispatchEvent(new Event('input', { bubbles: true }));
+			fixture.detectChanges();
+
+			expect(host.filters()).toEqual({ product: { contains: 'tor' } });
+			expect(drawn()).toEqual([0]);
+
+			panel()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+			fixture.detectChanges();
+
+			expect(panel()).toBeNull();
+			expect(document.activeElement).toBe(toggle());
+		});
+
+		it('offers the values of a list column, and clears every filter at once', () => {
+			host.columns.set([
+				{
+					key: 'product',
+					header: 'Producto',
+					kind: 'select',
+					filterable: true,
+					options: [
+						{ value: 'Tornillo', label: 'Tornillo' },
+						{ value: 'Arandela', label: 'Arandela' },
+						{ value: 'Tuerca', label: 'Tuerca' }
+					],
+					cell: (row) => ({ value: row.product, editable: true })
+				}
+			]);
+			fixture.detectChanges();
+
+			toggle().click();
+			fixture.detectChanges();
+
+			const boxes = Array.from(panel()!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+
+			// Every option and the empty cell, all kept until the reader says otherwise.
+			expect(boxes.map((box) => box.checked)).toEqual([true, true, true, true]);
+
+			boxes[1].click();
+			fixture.detectChanges();
+
+			expect(host.filters()).toEqual({ product: { values: ['Tornillo', 'Tuerca', null] } });
+			expect(drawn()).toEqual([0, 2]);
+
+			const clearAll = Array.from(panel()!.querySelectorAll<HTMLButtonElement>('.hub-spreadsheet__filter-action')).at(
+				-1
+			)!;
+
+			clearAll.click();
+			fixture.detectChanges();
+
+			expect(host.filters()).toEqual({});
+			expect(drawn()).toEqual([0, 1, 2]);
 		});
 	});
 });

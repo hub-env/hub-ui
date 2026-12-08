@@ -127,6 +127,18 @@ export function evaluateFormula(formula: HubFormula, context: HubFormulaContext)
 			case 'boolean':
 				return node.value;
 
+			case 'name': {
+				// Without a resolver the host defined no names, so a bare word is what it always
+				// was: a column written without its brackets.
+				if (!context.name) {
+					return { ok: false, code: 'name', at: node.name };
+				}
+
+				const value = context.name(node.name.toUpperCase());
+
+				return value === undefined ? { ok: false, code: 'unknown-name', at: node.name } : value;
+			}
+
 			case 'cell': {
 				const value = context.cell(node.alias);
 
@@ -320,6 +332,42 @@ export function evaluateFormula(formula: HubFormula, context: HubFormulaContext)
 				}
 
 				return numbers.reduce((total, value) => total + value, 0) / numbers.length;
+			}
+
+			case 'SUMPRODUCT': {
+				if (!args.length) {
+					return { ok: false, code: 'type', at: name };
+				}
+
+				// A single value is a range of one, so `SUMPRODUCT(2, 3)` is 6 rather than an error.
+				const ranges = args.map((arg) =>
+					Array.isArray(arg) ? (arg as readonly HubFormulaValue[]) : [arg as HubFormulaValue]
+				);
+
+				// Ranges that do not line up have no pairing to multiply: Excel answers #VALUE!.
+				if (ranges.some((range) => range.length !== ranges[0].length)) {
+					return { ok: false, code: 'type', at: name };
+				}
+
+				let total = 0;
+
+				for (let position = 0; position < ranges[0].length; position++) {
+					let product = 1;
+
+					for (const range of ranges) {
+						const number = asNumber(range[position]);
+
+						if (failed(number)) {
+							return number;
+						}
+
+						product *= number;
+					}
+
+					total += product;
+				}
+
+				return total;
 			}
 
 			case 'COUNT': {

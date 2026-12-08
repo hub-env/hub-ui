@@ -48,6 +48,10 @@ describe('tokenizeFormula', () => {
 		expect(ofKind('=SUM(B3:D7)', 'coordinate')).toEqual(['B3:D7']);
 	});
 
+	it('reads SUMPRODUCT as a function like the others', () => {
+		expect(ofKind('=SUMPRODUCT(A1:A3, B1:B3)', 'function')).toEqual(['SUMPRODUCT']);
+	});
+
 	it('reads a place on its own', () => {
 		expect(ofKind('=A1 + B2', 'coordinate')).toEqual(['A1', 'B2']);
 	});

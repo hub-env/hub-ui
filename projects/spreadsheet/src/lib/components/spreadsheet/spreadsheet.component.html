@@ -87,6 +87,24 @@
 							/>
 						}
 
+						<!-- Opens the column's filter. A press here is its own, so it neither drags the header
+						nor closes the panel it is about to open; keys stay off the grid for the same reason. -->
+						@if (column.filterable) {
+							@let filtered = isColumnFiltered(column);
+							<button
+								class="hub-spreadsheet__filter-toggle"
+								type="button"
+								aria-haspopup="dialog"
+								[class.hub-spreadsheet__filter-toggle--active]="filtered"
+								[attr.data-filter-toggle]="columnIndex"
+								[attr.aria-expanded]="filterOpen()?.col === columnIndex"
+								[attr.aria-label]="filterLabel(column, filtered)"
+								(mousedown)="$event.stopPropagation()"
+								(keydown)="onFilterToggleKeydown($event)"
+								(click)="toggleFilter($event, columnIndex)"
+							></button>
+						}
+
 						@if (column.subheader && !ownHeader) {
 							<small class="hub-spreadsheet__subheader">{{ column.subheader }}</small>
 						}
@@ -182,6 +200,9 @@
 								[class.hub-spreadsheet__cell--filling]="isFillPreview(rowIndex, colIndex)"
 								[class.hub-spreadsheet__cell--readonly]="!editable"
 								[class.hub-spreadsheet__cell--muted]="cell.muted"
+								[class.hub-spreadsheet__cell--computed]="
+									cell.computed || !!column.formula || isFormulaCell(rowIndex, colIndex)
+								"
 								[class.hub-spreadsheet__cell--end]="column.align === 'end'"
 								[class.hub-spreadsheet__cell--listed]="listedAtEnd(column, colIndex)"
 								[class.hub-spreadsheet__cell--center]="column.align === 'center'"
@@ -645,4 +666,87 @@ clickable to write its alias into the formula. -->
 			</button>
 		}
 	</div>
+}
+
+@if (filterOpen(); as open) {
+	@if (columns()[open.col]; as column) {
+		@let filter = filterOf(column);
+		<!-- A column's filter, against the host like the menu above. Changes apply as they are made;
+		a figure's bounds on Enter or on leaving the field, so half a number never filters. -->
+		<div
+			class="hub-spreadsheet__filter hub-glass-surface"
+			role="dialog"
+			[attr.aria-label]="filterLabel(column, false)"
+			[style.inset-inline-start.px]="open.x"
+			[style.inset-block-start.px]="open.y"
+			(mousedown)="$event.stopPropagation()"
+			(keydown)="onFilterKeydown($event)"
+		>
+			@switch (filterKindOf(column)) {
+				@case ('values') {
+					<div class="hub-spreadsheet__filter-values" role="group" [attr.aria-label]="column.header">
+						@for (choice of filterChoices(column); track $index) {
+							<label class="hub-spreadsheet__filter-choice">
+								<input
+									type="checkbox"
+									[checked]="isValueKept(filter, choice.value)"
+									(change)="toggleFilterChoice(column, choice.value)"
+								/>
+								{{ choice.label }}
+							</label>
+						}
+					</div>
+				}
+				@case ('range') {
+					<label class="hub-spreadsheet__filter-field">
+						<span>{{ filterText('FILTER_MIN') }}</span>
+						<input
+							type="text"
+							inputmode="decimal"
+							[value]="boundText(filter.min)"
+							(change)="setFilterBound(column, 'min', $any($event.target).value)"
+						/>
+					</label>
+					<label class="hub-spreadsheet__filter-field">
+						<span>{{ filterText('FILTER_MAX') }}</span>
+						<input
+							type="text"
+							inputmode="decimal"
+							[value]="boundText(filter.max)"
+							(change)="setFilterBound(column, 'max', $any($event.target).value)"
+						/>
+					</label>
+				}
+				@default {
+					<label class="hub-spreadsheet__filter-field">
+						<span>{{ filterText('FILTER_CONTAINS') }}</span>
+						<input
+							type="search"
+							[value]="filter.contains ?? ''"
+							(input)="setFilterContains(column, $any($event.target).value)"
+						/>
+					</label>
+				}
+			}
+
+			<div class="hub-spreadsheet__filter-actions">
+				<button
+					class="hub-spreadsheet__filter-action"
+					type="button"
+					[attr.aria-disabled]="!isColumnFiltered(column)"
+					(click)="isColumnFiltered(column) && clearColumnFilter(column)"
+				>
+					{{ filterText('FILTER_CLEAR') }}
+				</button>
+				<button
+					class="hub-spreadsheet__filter-action"
+					type="button"
+					[attr.aria-disabled]="!filtering()"
+					(click)="filtering() && clearAllFilters()"
+				>
+					{{ filterText('FILTER_CLEAR_ALL') }}
+				</button>
+			</div>
+		</div>
+	}
 }
