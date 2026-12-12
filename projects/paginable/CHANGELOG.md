@@ -1,5 +1,11 @@
 # Changelog
 
+## [22.33.1] - 2026-12-12
+
+### Fixed
+
+- **The list controls with no text now have an accessible name.** The search button, the expand and collapse chevron, the row checkbox and radio, and the rows-per-page select were announced as a bare button or combo box. They take their name from the `SEARCH`, `EXPAND_ROW`, `COLLAPSE_ROW`, `SELECT_ROW` and `ROWS_PER_PAGE` translations, which every language already had. A row's own label, when it has one, still names its checkbox. Nothing changes on screen.
+
 ## [22.33.0] - 2026-11-20
 
 ### Added

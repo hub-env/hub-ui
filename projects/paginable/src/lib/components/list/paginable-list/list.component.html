@@ -25,7 +25,12 @@
 		@if (options().searchable) {
 			<div class="hub-list__search">
 				@if (isRtl()) {
-					<button class="hub-list__search-btn" type="button" (click)="filter()">
+					<button
+						class="hub-list__search-btn"
+						type="button"
+						[attr.aria-label]="'SEARCH' | translate | ucfirst"
+						(click)="filter()"
+					>
 						<i class="hub-list__search-icon" aria-hidden="true"></i>
 					</button>
 					<input
@@ -47,7 +52,12 @@
 						(click)="$event.stopPropagation()"
 						(keyup.enter)="filter()"
 					/>
-					<button class="hub-list__search-btn" type="button" (click)="filter()">
+					<button
+						class="hub-list__search-btn"
+						type="button"
+						[attr.aria-label]="'SEARCH' | translate | ucfirst"
+						(click)="filter()"
+					>
 						<i class="hub-list__search-icon" aria-hidden="true"></i>
 					</button>
 				}
@@ -165,6 +175,7 @@
 							<input
 								class="hub-list__checkbox"
 								type="checkbox"
+								[attr.aria-label]="resolveSelectionLabel(items[index]) ?? ('SELECT_ROW' | translate | ucfirst)"
 								draggable="false"
 								[disabled]="isDisabled"
 								[indeterminate]="isPartiallySelected(formGroup)"
@@ -180,7 +191,7 @@
 								[disabled]="isDisabled"
 								[name]="radioGroupName"
 								[checked]="formGroup.get('selected')?.value"
-								[attr.aria-label]="resolveSelectionLabel(items[index])"
+								[attr.aria-label]="resolveSelectionLabel(items[index]) ?? ('SELECT_ROW' | translate | ucfirst)"
 								(change)="onSingleSelect(formGroup)"
 								(click)="$event.stopPropagation()"
 							/>
@@ -203,6 +214,7 @@
 								<button
 									class="hub-list__chevron"
 									type="button"
+									[attr.aria-label]="(item.collapsed ? 'EXPAND_ROW' : 'COLLAPSE_ROW') | translate | ucfirst"
 									draggable="false"
 									(click)="
 										toggleCollapsed(formGroup.get('collapsed'));
@@ -268,6 +280,7 @@
 			<label class="hub-paginator__label"> {{ 'ROWS_PER_PAGE' | translate | ucfirst }}: </label>
 			<select
 				class="hub-paginator__select"
+				[attr.aria-label]="'ROWS_PER_PAGE' | translate | ucfirst"
 				[ngModel]="perPage()"
 				(ngModelChange)="onPerPageChange($event)"
 				[ngModelOptions]="{ standalone: true }"
