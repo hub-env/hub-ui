@@ -5,6 +5,12 @@ All notable changes to `ng-hub-ui-milestones` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [22.7.4] - 2026-12-21
+
+### Fixed
+
+- **Error nodes read in dark themes.** The error node wrote white on the danger fill, and dark themes lighten that red, which left 2.5:1. Its label now flips between black and white with the fill, like the other nodes, and still takes `--hub-milestone-node-text` when one is set. The glyph on the white error badge keeps its red but caps its lightness, so it stays readable on the disc.
+
 ## [22.7.3] - 2026-11-04
 
 ### Fixed

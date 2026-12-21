@@ -141,7 +141,9 @@
 	// otherwise. It cannot take the derived ink: that follows the node's colour and would turn
 	// the badge black on any light accent, which is the opposite of what it is for.
 	background: var(--hub-milestone-node-text, var(--hub-ref-color-white, #ffffff));
-	color: var(--hub-milestone-error-bg);
+	// Dark themes lighten the error colour, and a light red on the white disc fell to 2.5:1.
+	// Capping its lightness keeps the glyph red and readable on the disc in every theme.
+	color: oklch(from var(--hub-milestone-error-bg) min(l, 0.5) c h);
 	font-size: calc(var(--hub-milestone-node-font-size) * 0.8);
 	font-weight: var(--hub-ref-font-weight-bold, 700);
 	line-height: 1;
@@ -156,7 +158,8 @@
 
 .hub-milestone--error .hub-milestone__node {
 	background: var(--hub-milestone-error-bg);
-	color: var(--hub-ref-color-white, #ffffff);
+	// Same flip as every other node: white on a dark fill, black on the light red dark themes use.
+	color: var(--hub-milestone-node-text, oklch(from var(--hub-milestone-error-bg) clamp(0, (0.62 - l) * 1000, 1) 0 h));
 }
 
 .hub-milestone--active .hub-milestone__node {
