@@ -13,6 +13,7 @@ import {
 	forwardRef,
 	inject,
 	input,
+	isDevMode,
 	model,
 	output,
 	signal,
@@ -41,6 +42,7 @@ import {
 } from 'ng-hub-ui-utils';
 import { BehaviorSubject, Observable, debounceTime, distinctUntilChanged, isObservable, of } from 'rxjs';
 import { TableBreakpoint } from '../../constants/breakpoints';
+import { HUB_TABLE_LAYOUT_BREAKPOINTS, HubTableLayoutBreakpoint, HubTableLayoutTrigger } from '../../constants/table-layout';
 import { PaginableStateDefault } from '../../interfaces/paginable-state';
 import { HubPaginableDefaultsService } from '../../services/paginable-defaults.service';
 import { HubPaginableService } from '../../services/paginable.service';
@@ -55,6 +57,7 @@ import { HubPaginableTableHeaderDirective } from '../../directives/paginable-tab
 import { HubPaginableLoadingDirective } from '../../directives/paginable-loading.directive';
 import { HubPaginableTableRowDirective } from '../../directives/paginable-table-row.directive';
 import { HubStickyColumnsDirective } from '../../directives/paginable-sticky-columns.directive';
+import { HubTableCardDirective } from '../../directives/table-card.directive';
 import { SelectionTypes } from '../../enums/selection-types';
 import { PaginableActionButton, TableRowEvent } from '../../interfaces';
 import { PaginableTableDropdown } from '../../interfaces/paginable-table-dropdown';
@@ -169,7 +172,9 @@ const DEFAULT_MIN_COLUMN_WIDTH = 48;
 		'[class.hub-table--sticky-header]': 'stickyHeader()',
 		'[class.hub-table--flush]': 'flush()',
 		'[class.hub-table--flush-fields]': 'flushFields()',
-		'[class.hub-table--list]': 'listMode()',
+		'[class.hub-table--cards]': 'cards()',
+		'[class.hub-table--list]': 'layout() === "list"',
+		'[class.hub-table--grid]': 'layout() === "grid"',
 		'[style.--hub-table-accent]': 'accentVar()'
 	}
 })
@@ -1166,23 +1171,46 @@ export class HubTableComponent<T = any> {
 	});
 
 	/**
-	 * Width of the table's own box below which every record is drawn as a list row instead of a
-	 * table row: each visible column stacked as "title: value" with the row actions inside the row.
+	 * Draws every record as a stacked card (a "list") once the table's own box is narrower than
+	 * this: each visible column becomes a "title: value" line and the row actions sit inside the
+	 * card. Pass a {@link HubTableCardDirective} template to compose the card yourself.
 	 *
-	 * Any CSS length — `'576px'`, `'36rem'`, `'calc(20rem + 4vw)'`. `null` (the default) keeps the
-	 * feature off and the table is untouched. The comparison is against the width of the
-	 * `<hub-table>` element, not the viewport, so the same table is a grid in a wide main column
-	 * and a list in a narrow side panel. It cannot be a plain `@container` rule because a CSS
-	 * container query cannot read a value handed in as an input, so a `ResizeObserver` does the
-	 * comparison and the stylesheet only reacts to the resulting `hub-table--list` host class.
+	 * `false` (the default) keeps the feature off. `true` is always on. A breakpoint name
+	 * (`'sm'` 576, `'md'` 768, `'lg'` 992, `'xl'` 1200, `'xxl'` 1400) or any CSS length
+	 * (`'36rem'`, `'calc(20rem + 4vw)'`) switches on while the `<hub-table>` element is narrower
+	 * than it. The comparison is against the element, not the viewport, so the same table is a grid
+	 * of cells in a wide main column and a list in a narrow side panel. It cannot be a plain
+	 * `@container` rule because a container query cannot read a value handed in as an input, so a
+	 * `ResizeObserver` does the comparison and the stylesheet only reacts to the host classes.
 	 *
 	 * The table's width has to come from its container, not from its content: a host that shrinks
-	 * to fit its rows would change width when the mode changes.
+	 * to fit its rows would change width when the layout changes.
 	 *
 	 * Only the built-in row is converted. A `hubPaginableTableRow` template and the rows of an
 	 * expanding template are the consumer's markup and are left as they are.
 	 */
-	readonly listBelow = input<string | null>(null);
+	readonly list = input<HubTableLayoutTrigger>(false);
+
+	/**
+	 * The same trigger as {@link list}, but the cards are laid out in a responsive grid of columns
+	 * (`--hub-table-grid-min-width` wide at least). When both are active the narrower trigger wins,
+	 * so `grid="lg" list="sm"` is a table above 992, a grid down to 576 and a list below.
+	 */
+	readonly grid = input<HubTableLayoutTrigger>(false);
+
+	/**
+	 * Width under which a row's actions fold behind one «more» trigger (⋮), as phone lists do: a
+	 * row of four icon buttons takes the space the record needs, and a cell that only grows makes
+	 * the table scroll sideways to reach them. Same values as {@link list}; off by default.
+	 *
+	 * It only reaches the actions drawn through an adapter (`provideHubPaginableActions`): the
+	 * deprecated built-in markup is left as it was. A row with a single action keeps it in view.
+	 * It applies in the card layouts too.
+	 */
+	readonly actionsMenu = input<HubTableLayoutTrigger>(false);
+
+	/** Template that composes each card in the list and grid layouts. */
+	readonly cardTpl = contentChild(HubTableCardDirective);
 
 	readonly #hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
 	readonly #platformId = inject(PLATFORM_ID);
@@ -1190,34 +1218,98 @@ export class HubTableComponent<T = any> {
 	/** Current width of the `<hub-table>` element in pixels, `null` until it has been measured. */
 	readonly #hostWidth = signal<number | null>(null);
 
-	/** `listBelow` resolved to pixels, `null` while the feature is off or the value is not a length. */
-	readonly #listThreshold = signal<number | null>(null);
-
-	/**
-	 * Whether the table is currently drawn as a list. Never `true` on the server or before the
-	 * first measurement, so the first paint is the ordinary table.
-	 */
-	protected readonly listMode = computed(() => {
-		const width = this.#hostWidth();
-		const threshold = this.#listThreshold();
-		return width !== null && threshold !== null && width < threshold;
+	/** Triggers resolved to pixels: `Infinity` for `true`, `null` while off or not a length. */
+	readonly #thresholds = signal<Record<'list' | 'grid' | 'actionsMenu', number | null>>({
+		list: null,
+		grid: null,
+		actionsMenu: null
 	});
 
+	/** Triggers already reported as invalid, so a re-evaluation does not repeat the warning. */
+	readonly #warned = new Set<string>();
+
+	/** Whether a resolved trigger applies at the current width. `Infinity` applies before any measurement. */
+	#applies(threshold: number | null): threshold is number {
+		if (threshold === null) {
+			return false;
+		}
+		const width = this.#hostWidth();
+		return threshold === Infinity || (width !== null && width < threshold);
+	}
+
 	/**
-	 * Keeps `#hostWidth` and `#listThreshold` in step with the element and the input.
-	 * Observes nothing while `listBelow` is unset, so a table that does not use the feature pays
-	 * no observer.
+	 * How the records are drawn right now. Among the active triggers the narrowest one wins, because
+	 * it is the most specific: with `grid="lg" list="sm"` the list only takes over below `sm`. A tie
+	 * goes to the list. Before the first measurement only `true` triggers apply, so the first paint
+	 * of a measured table is the ordinary table.
 	 */
-	readonly #watchListMode = effect((onCleanup) => {
-		const below = this.listBelow();
-		if (!below || !isPlatformBrowser(this.#platformId) || typeof ResizeObserver === 'undefined') {
+	protected readonly layout = computed<'table' | 'list' | 'grid'>(() => {
+		const { list, grid } = this.#thresholds();
+		let winner: 'table' | 'list' | 'grid' = 'table';
+		let narrowest = Infinity;
+		for (const [mode, threshold] of [
+			['list', list],
+			['grid', grid]
+		] as const) {
+			if (this.#applies(threshold) && (winner === 'table' || threshold < narrowest)) {
+				winner = mode;
+				narrowest = threshold;
+			}
+		}
+		return winner;
+	});
+
+	/** Whether records are drawn as cards, in the list or the grid layout. */
+	protected readonly cards = computed(() => this.layout() !== 'table');
+
+	/** The consumer's card template while the table is drawn as cards, `undefined` otherwise. */
+	protected readonly cardTemplate = computed(() => (this.cards() ? this.cardTpl() : undefined));
+
+	/** Whether the row actions are folded behind one trigger. */
+	protected readonly actionsCollapsed = computed(() => this.#applies(this.#thresholds().actionsMenu));
+
+	/**
+	 * Keeps the resolved thresholds and the observed width in step with the inputs. The observer
+	 * only exists while some trigger depends on the width, so a table that does not use the layouts
+	 * pays nothing.
+	 */
+	readonly #watchLayout = effect((onCleanup) => {
+		const browser = isPlatformBrowser(this.#platformId);
+		const host = this.#hostRef.nativeElement;
+		const resolve = (name: string, value: HubTableLayoutTrigger): number | null => {
+			if (value === true) {
+				return Infinity;
+			}
+			if (typeof value !== 'string') {
+				return null;
+			}
+			if (Object.hasOwn(HUB_TABLE_LAYOUT_BREAKPOINTS, value)) {
+				return HUB_TABLE_LAYOUT_BREAKPOINTS[value as HubTableLayoutBreakpoint];
+			}
+			const pixels = browser ? this.#toPixels(value, host) : null;
+			if (pixels === null && browser && isDevMode() && !this.#warned.has(`${name}:${value}`)) {
+				this.#warned.add(`${name}:${value}`);
+				console.warn(
+					`hub-table: "${value}" is not a breakpoint name or a CSS length, so [${name}] stays off. ` +
+						`Use true, one of ${Object.keys(HUB_TABLE_LAYOUT_BREAKPOINTS).join(', ')} or a length such as "36rem".`
+				);
+			}
+			return pixels;
+		};
+
+		const thresholds = {
+			list: resolve('list', this.list()),
+			grid: resolve('grid', this.grid()),
+			actionsMenu: this.hasActionsAdapter ? resolve('actionsMenu', this.actionsMenu()) : null
+		};
+		this.#thresholds.set(thresholds);
+
+		const measured = Object.values(thresholds).some((threshold) => threshold !== null && threshold !== Infinity);
+		if (!measured || !browser || typeof ResizeObserver === 'undefined') {
 			this.#hostWidth.set(null);
-			this.#listThreshold.set(null);
 			return;
 		}
 
-		const host = this.#hostRef.nativeElement;
-		this.#listThreshold.set(this.#toPixels(below, host));
 		const observer = new ResizeObserver((entries) => {
 			const entry = entries[entries.length - 1];
 			if (entry) {
@@ -1591,6 +1683,9 @@ export class HubTableComponent<T = any> {
 		const handler = button.handler as ((items: ReadonlyArray<T>) => void) | undefined;
 		handler?.(this.value);
 	}
+
+	/** {@link handleBatchAction} as a stable function, for the folded batch menu drawn by the actions adapter. */
+	protected readonly runBatchAction = (button: PaginableActionButton): void => this.handleBatchAction(button);
 
 	/**
 	 * Returns normalized CSS classes for toolbar batch action buttons.

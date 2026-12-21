@@ -46,6 +46,8 @@ export {
 } from './directives/paginable-no-results.directive';
 export { HubPaginableTableRowDirective } from './directives/paginable-table-row.directive';
 export { HubResizableDirective } from './directives/resizable.directive';
+export { HubTableCardDirective } from './directives/table-card.directive';
+export type { HubTableCardContext } from './directives/table-card.directive';
 
 // Interfaces
 export * from './interfaces';
@@ -67,6 +69,8 @@ export { HubTranslationService } from 'ng-hub-ui-utils';
 
 // Constants
 export { TableBreakpoint } from './constants/breakpoints';
+export { HUB_TABLE_LAYOUT_BREAKPOINTS } from './constants/table-layout';
+export type { HubTableLayoutBreakpoint, HubTableLayoutTrigger } from './constants/table-layout';
 
 // Enums
 export { SelectionTypes } from './enums/selection-types';

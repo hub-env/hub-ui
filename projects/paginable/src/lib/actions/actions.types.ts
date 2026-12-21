@@ -52,6 +52,20 @@ export type HubPaginableAction = HubPaginableButtonAction | HubPaginableMenuActi
 /** Everything one row's action cell holds, in the order it was declared. */
 export interface HubPaginableActionsConfig {
 	actions: ReadonlyArray<HubPaginableAction>;
+	/**
+	 * The table is narrow and asks for the row's actions behind a single «more» trigger, the way a
+	 * phone list shows one ⋮ per row. Optional, so an adapter written before it existed keeps
+	 * drawing every action, which is the old look rather than a broken one.
+	 */
+	collapsed?: boolean;
+	/** Accessible name and tooltip of that trigger, already translated. */
+	moreLabel?: string;
+	/**
+	 * Where the folded menu opens. A trigger that sits at the start of a bar cannot open towards
+	 * the start, and a viewport check does not know about a navigation panel drawn over the page, so
+	 * the host says which side has room. Optional: an adapter that ignores it keeps its own default.
+	 */
+	placement?: HubPaginableMenuPlacement;
 }
 
 /** Live handle to the actions rendered by a {@link HubPaginableActionsAdapter}. */

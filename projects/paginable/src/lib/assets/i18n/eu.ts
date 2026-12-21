@@ -61,6 +61,7 @@ export const locale = {
 		FILTER_BY: '{{ column }} arabera iragazi',
 		SELECT_ALL_ROWS: 'Hautatu errenkada guztiak',
 		SELECT_ROW: 'Hautatu errenkada',
+		ROW_ACTIONS_MENU: 'Ekintza gehiago',
 		EXPAND_ROW: 'Erakutsi xehetasuna',
 		COLLAPSE_ROW: 'Ezkutatu xehetasuna',
 		ADD_RULE: 'gehitu baldintza',

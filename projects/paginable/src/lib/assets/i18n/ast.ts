@@ -61,6 +61,7 @@ export const locale = {
 		FILTER_BY: 'Filtrar por {{ column }}',
 		SELECT_ALL_ROWS: 'Seleicionar toles fileres',
 		SELECT_ROW: 'Seleicionar la filera',
+		ROW_ACTIONS_MENU: 'Más aiciones',
 		EXPAND_ROW: 'Amosar el detalle',
 		COLLAPSE_ROW: 'Anubrir el detalle',
 		ADD_RULE: 'amestar condición',

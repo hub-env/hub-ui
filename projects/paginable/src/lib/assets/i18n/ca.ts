@@ -61,6 +61,7 @@ export const locale = {
 		FILTER_BY: 'Filtra per {{ column }}',
 		SELECT_ALL_ROWS: 'Selecciona totes les files',
 		SELECT_ROW: 'Selecciona la fila',
+		ROW_ACTIONS_MENU: 'Més accions',
 		EXPAND_ROW: 'Mostra el detall',
 		COLLAPSE_ROW: 'Amaga el detall',
 		ADD_RULE: 'afegeix condició',

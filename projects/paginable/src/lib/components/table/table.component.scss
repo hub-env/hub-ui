@@ -1476,23 +1476,25 @@ $hub-table-variants: primary, secondary, success, danger, warning, info, neutral
 }
 
 /*
- * List mode: `[listBelow]` is set and the table's own box is narrower than it.
+ * Card layouts: `[list]` or `[grid]` is active and the table's own box is narrower than its trigger.
  *
- * Every record becomes a card of stacked "title: value" lines, drawn after `hub-list`'s items so
- * the two read as one family — same surface, border, radius and padding tokens, with the table's
- * own selection tint. The markup is still the table's: the explicit roles bound in the template
- * keep table semantics once the elements stop being `display: table-*`, which browsers otherwise
- * drop. The header row stays only as a bar of the controls that act on the data (sort, menu
- * filter, select all) and the filter row wraps; plain titles are already inside every record.
+ * Every record becomes a card of stacked "title: value" lines (or the consumer's `hubTableCard`
+ * template), drawn after `hub-list`'s items so the two read as one family: same surface, border,
+ * radius and padding tokens, with the table's own selection tint. The markup is still the table's:
+ * the explicit roles bound in the template keep table semantics once the elements stop being
+ * `display: table-*`, which browsers otherwise drop. The header row stays only as a bar of the
+ * controls that act on the data (sort, menu filter, select all) and the filter row wraps; plain
+ * titles are already inside every record. The list stacks the cards in one column; the grid lays
+ * them out in as many columns of at least `--hub-table-grid-min-width` as the box holds.
  *
  * Kept at the end of the sheet for the same reason as the rules above it: the token catalogue is
  * indexed by line number.
  *
- * Every rule is scoped by `:host(.hub-table--list)`, so nothing here applies unless the table
+ * Every rule is scoped by `:host(.hub-table--cards)`, so nothing here applies unless the table
  * switched, and each token falls back to its `hub-list` twin so a theme written for the list
- * dresses the table's list mode without a second declaration.
+ * dresses the table's cards without a second declaration.
  */
-:host(.hub-table--list) {
+:host(.hub-table--cards) {
 	.hub-table__container {
 		overflow: visible;
 		border: 0;
@@ -1544,6 +1546,14 @@ $hub-table-variants: primary, secondary, success, danger, warning, info, neutral
 				display: none;
 			}
 
+			// Select-all reads as a labelled control in the bar, not as a bare box floating at one end.
+			> .hub-table__header-cell--actions .hub-table__select-hit {
+				display: inline-flex;
+				justify-content: flex-start;
+				gap: var(--hub-table-list-label-gap, var(--hub-ref-space-2, 0.5rem));
+				inline-size: auto;
+			}
+
 			> .hub-table__filter-cell {
 				flex: 1 1 var(--hub-table-list-filter-min-width, 10rem);
 			}
@@ -1559,8 +1569,11 @@ $hub-table-variants: primary, secondary, success, danger, warning, info, neutral
 		flex-direction: column;
 		gap: var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)));
 
+		// Selection box at the start, the content filling the middle, the actions at the end of the first line.
 		> tr.hub-table__body-row--record {
-			display: block;
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr) auto;
+			align-items: start;
 			padding: var(--hub-table-list-item-padding-y, var(--hub-list-item-padding-y, var(--hub-ref-space-2, 0.5rem)))
 				var(--hub-table-list-item-padding-x, var(--hub-list-item-padding-x, var(--hub-ref-space-3, 1rem)));
 			background-color: var(--hub-table-list-item-bg, var(--hub-list-item-bg, var(--hub-sys-surface-page, #ffffff)));
@@ -1600,7 +1613,8 @@ $hub-table-variants: primary, secondary, success, danger, warning, info, neutral
 
 			// The card owns the surface, so the cell tint and accent bar the grid paints per cell are switched off.
 			> td {
-				display: block;
+				grid-column: 2;
+				min-inline-size: 0;
 				padding: var(--hub-table-list-cell-padding-y, var(--hub-ref-space-1, 0.25rem)) 0;
 				border: 0;
 				background-color: transparent;
@@ -1608,8 +1622,25 @@ $hub-table-variants: primary, secondary, success, danger, warning, info, neutral
 				text-align: start;
 			}
 
-			> .hub-table__cell--select {
+			> .hub-table__cell--select,
+			> .hub-table__cell--actions {
+				grid-row: 1;
 				padding-block-start: 0;
+			}
+
+			> .hub-table__cell--select {
+				grid-column: 1;
+				margin-inline-end: var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)));
+			}
+
+			> .hub-table__cell--actions {
+				grid-column: 3;
+				margin-inline-start: var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)));
+			}
+
+			// An expanding row's toggle is not part of the card's first line.
+			> .hub-table__cell--expander {
+				grid-column: 1 / -1;
 			}
 		}
 	}
@@ -1618,5 +1649,18 @@ $hub-table-variants: primary, secondary, success, danger, warning, info, neutral
 		margin-inline-end: var(--hub-table-list-label-gap, var(--hub-ref-space-2, 0.5rem));
 		font-weight: var(--hub-table-list-label-font-weight, 600);
 		color: var(--hub-table-list-label-color, var(--hub-sys-text-muted, #6a737b));
+	}
+}
+
+:host(.hub-table--grid) {
+	.hub-table__element > tbody {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--hub-table-grid-min-width, 16rem)), 1fr));
+		gap: var(--hub-table-grid-gap, var(--hub-ref-space-3, 1rem));
+
+		// Loading, error and empty rows are not cards: they take the whole width instead of one column.
+		> tr:not(.hub-table__body-row--record) {
+			grid-column: 1 / -1;
+		}
 	}
 }

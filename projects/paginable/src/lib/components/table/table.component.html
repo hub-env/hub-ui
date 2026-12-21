@@ -1,6 +1,18 @@
 @if (batchActions().length || searchable() || headerFilters().length) {
 	<div class="hub-table__top-bar">
-		@if (batchActions().length) {
+		@if (batchActions().length && hasActionsAdapter && actionsCollapsed()) {
+			<!-- Narrow: the batch actions fold behind one trigger, like each row's. -->
+			<div class="hub-table__batch-actions">
+				<ng-container
+					[hubPaginableActions]="batchActions()"
+					[collapsed]="true"
+					[moreLabel]="'BATCH_ACTIONS' | translate | ucfirst"
+					placement="bottom-start"
+					[invoke]="runBatchAction"
+					[disabled]="!value.length"
+				></ng-container>
+			</div>
+		} @else if (batchActions().length) {
 			<div class="hub-table__batch-actions">
 				@for (button of batchActions(); track $index) {
 					@if ($any(button).buttons?.length) {
@@ -133,7 +145,7 @@
 	<table
 		class="hub-table__element"
 		hubStickyColumns
-		[attr.role]="listMode() ? 'table' : null"
+		[attr.role]="cards() ? 'table' : null"
 		[attr.aria-busy]="loading()"
 		[class.hub-table__hover]="(options().hoverableRows || selectable()) && !loading()"
 		[class.hub-table__striped-odd]="striped === 'rows-odd'"
@@ -160,12 +172,12 @@
 				}
 			</colgroup>
 		}
-		<thead class="hub-table__head" [attr.role]="listMode() ? 'rowgroup' : null" [formGroup]="filtersFG">
-			<tr class="hub-table__head-row" [attr.role]="listMode() ? 'row' : null">
+		<thead class="hub-table__head" [attr.role]="cards() ? 'rowgroup' : null" [formGroup]="filtersFG">
+			<tr class="hub-table__head-row" [attr.role]="cards() ? 'row' : null">
 				@if (selectable()) {
 					<th
 						class="hub-table__header-cell hub-table__header-cell--actions sticky-start"
-						[attr.role]="listMode() ? 'columnheader' : null"
+						[attr.role]="cards() ? 'columnheader' : null"
 						scope="col"
 						data-col="__hub_select"
 					>
@@ -179,6 +191,12 @@
 									(click)="toggleAll()"
 									[disabled]="disabled"
 								/>
+								@if (cards()) {
+									<!-- The header row is a bar of controls in cards, so the box needs words beside it. -->
+									<span class="hub-table__select-all-label">{{
+										'SELECT_ALL_ROWS' | translate | ucfirst
+									}}</span>
+								}
 							</label>
 						}
 					</th>
@@ -187,7 +205,7 @@
 					@if (!(isColumnHidden(header) | async)) {
 						<th
 							class="hub-table__header-cell"
-							[attr.role]="listMode() ? 'columnheader' : null"
+							[attr.role]="cards() ? 'columnheader' : null"
 							[class.hub-table__header-cell--plain]="!header.sortable && header.filter?.mode !== 'menu'"
 							scope="col"
 							[attr.aria-sort]="ariaSortFor(header)"
@@ -289,7 +307,7 @@
 				@if (templateExpandingRows().length) {
 					<th
 						class="hub-table__header-cell hub-table__header-cell--expander sticky-end"
-						[attr.role]="listMode() ? 'columnheader' : null"
+						[attr.role]="cards() ? 'columnheader' : null"
 						scope="col"
 						data-col="__hub_expander"
 					></th>
@@ -298,11 +316,11 @@
 
 			<!-- Filtering -->
 			@if (hasColumnFilters()) {
-				<tr class="hub-table__filter-row" [attr.role]="listMode() ? 'row' : null">
+				<tr class="hub-table__filter-row" [attr.role]="cards() ? 'row' : null">
 					@if (selectable()) {
 						<th
 							class="hub-table__filter-cell sticky-start"
-							[attr.role]="listMode() ? 'cell' : null"
+							[attr.role]="cards() ? 'cell' : null"
 							data-col="__hub_select"
 						></th>
 					}
@@ -312,7 +330,7 @@
 							@let filterControl = filterControls()[formControlName];
 							<th
 								class="hub-table__filter-cell"
-								[attr.role]="listMode() ? 'cell' : null"
+								[attr.role]="cards() ? 'cell' : null"
 								[attr.data-col]="header.property"
 								[class.sticky-start]="header.sticky === 'start'"
 								[class.sticky-end]="header.sticky === 'end'"
@@ -334,10 +352,10 @@
 				</tr>
 			}
 		</thead>
-		<tbody class="hub-table__body" [attr.role]="listMode() ? 'rowgroup' : null">
+		<tbody class="hub-table__body" [attr.role]="cards() ? 'rowgroup' : null">
 			@if (loading()) {
-				<tr class="hub-table__body-row" [attr.role]="listMode() ? 'row' : null">
-					<td class="hub-table__cell" [attr.role]="listMode() ? 'cell' : null" [attr.colspan]="fullColspan">
+				<tr class="hub-table__body-row" [attr.role]="cards() ? 'row' : null">
+					<td class="hub-table__cell" [attr.role]="cards() ? 'cell' : null" [attr.colspan]="fullColspan">
 						<hub-state-outlet
 							[template]="loadingTpt()"
 							[instanceDefault]="loadingComponent()"
@@ -348,8 +366,8 @@
 					</td>
 				</tr>
 			} @else if (error()) {
-				<tr class="hub-table__body-row" [attr.role]="listMode() ? 'row' : null">
-					<td class="hub-table__cell" [attr.role]="listMode() ? 'cell' : null" [attr.colspan]="fullColspan">
+				<tr class="hub-table__body-row" [attr.role]="cards() ? 'row' : null">
+					<td class="hub-table__cell" [attr.role]="cards() ? 'cell' : null" [attr.colspan]="fullColspan">
 						<hub-state-outlet
 							[template]="errorTpt()"
 							[instanceDefault]="errorComponent()"
@@ -363,13 +381,13 @@
 				@for (item of displayedRows(); track $index) {
 					<ng-container
 						[ngTemplateOutlet]="templateRow() || defaultRowTemplate"
-						[ngTemplateOutletContext]="{ $implicit: item }"
+						[ngTemplateOutletContext]="{ $implicit: item, index: $index }"
 					>
 					</ng-container>
 				}
 			} @else {
-				<tr [attr.role]="listMode() ? 'row' : null">
-					<td [attr.role]="listMode() ? 'cell' : null" [attr.colspan]="fullColspan">
+				<tr [attr.role]="cards() ? 'row' : null">
+					<td [attr.role]="cards() ? 'cell' : null" [attr.colspan]="fullColspan">
 						<hub-state-outlet
 							[template]="noResultsTpt()"
 							[instanceDefault]="noResultsComponent()"
@@ -460,7 +478,7 @@
 	</div>
 </ng-template>
 
-<ng-template #defaultRowTemplate let-item>
+<ng-template #defaultRowTemplate let-item let-index="index">
 	<!--
 		A clickable row is a control, so it has to be reachable without a pointer. It keeps its
 		implicit `row` role rather than taking `role="button"`: the row already contains a
@@ -474,7 +492,7 @@
 	-->
 	<tr
 		class="hub-table__body-row hub-table__body-row--record"
-		[attr.role]="listMode() ? 'row' : null"
+		[attr.role]="cards() ? 'row' : null"
 		(click)="onItemClick($event, item)"
 		(keydown.enter)="onItemKeydown($event, item)"
 		(keydown.space)="onItemKeydown($event, item)"
@@ -493,7 +511,7 @@
 			-->
 			<td
 				class="hub-table__cell hub-table__cell--select sticky-start"
-				[attr.role]="listMode() ? 'cell' : null"
+				[attr.role]="cards() ? 'cell' : null"
 				data-col="__hub_select"
 				(click)="$event.stopPropagation()"
 			>
@@ -518,25 +536,38 @@
 				</label>
 			</td>
 		}
+		@if (cardTemplate(); as card) {
+			<!--
+				The consumer composes the record, so the per-column cells give way to one cell holding
+				the template. The selection box, the actions and the row click stay the table's own.
+			-->
+			<td class="hub-table__cell hub-table__card-body" role="cell" data-col="__hub_card">
+				<ng-container
+					[ngTemplateOutlet]="card.templateRef"
+					[ngTemplateOutletContext]="{ $implicit: item.data, index: index }"
+				></ng-container>
+			</td>
+		}
 		@for (header of fixedHeaders(); track $index) {
-			@if (!(isColumnHidden(header) | async)) {
+			@if (!(isColumnHidden(header) | async) && (!cardTemplate() || header.buttons)) {
 				<td
 					class="hub-table__cell"
-					[attr.role]="listMode() ? 'cell' : null"
+					[attr.role]="cards() ? 'cell' : null"
 					[attr.data-col]="header.property"
 					[class.sticky-start]="header.sticky === 'start'"
 					[class.sticky-end]="header.sticky === 'end'"
 					[class.text-start]="header.align === 'start'"
 					[class.text-end]="header.align === 'end'"
 					[class.text-center]="header.align === 'center'"
-					[style.width]="header.buttons?.length ? '0' : 'auto'"
+					[class.hub-table__cell--actions]="!!header.buttons"
+					[style.width]="cards() ? null : header.buttons?.length ? '0' : 'auto'"
 				>
 					<!--
 						In list mode the column header is not on screen next to the value, so the cell
 						names itself. Written into the cell rather than drawn from the stylesheet so every
 						screen reader announces it, and only then so the table keeps its markup otherwise.
 					-->
-					@if (listMode() && header.title) {
+					@if (cards() && header.title && !header.buttons) {
 						<span class="hub-table__cell-label">{{ header.title | unwrapAsync }}:</span>
 					}
 					<ng-container
@@ -555,7 +586,7 @@
 		@if (templateExpandingRows().length) {
 			<td
 				class="hub-table__cell hub-table__cell--expander sticky-end"
-				[attr.role]="listMode() ? 'cell' : null"
+				[attr.role]="cards() ? 'cell' : null"
 				data-col="__hub_expander"
 				[class.sticky-end]="stickyActions()"
 			>
@@ -767,7 +798,12 @@
 					class names, which resolve to nothing in a product that does not ship
 					Bootstrap, and it is kept only so that upgrading breaks nobody.
 				-->
-				<ng-container [hubPaginableActions]="header.buttons" [row]="row"></ng-container>
+				<ng-container
+					[hubPaginableActions]="header.buttons"
+					[row]="row"
+					[collapsed]="actionsCollapsed()"
+					[moreLabel]="'ROW_ACTIONS_MENU' | translate | ucfirst"
+				></ng-container>
 			} @else {
 				@for (button of header.buttons; track button) {
 					@if (button.buttons) {

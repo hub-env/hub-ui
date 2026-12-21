@@ -5,7 +5,12 @@ import { PaginableActionButton } from '../interfaces/paginable-action-button';
 import { PaginableTableDropdown } from '../interfaces/paginable-table-dropdown';
 import { TableRow } from '../interfaces/table-row';
 import { HUB_PAGINABLE_ACTIONS } from './actions.token';
-import { HubPaginableAction, HubPaginableActionItem, HubPaginableActionsHandle } from './actions.types';
+import {
+	HubPaginableAction,
+	HubPaginableActionItem,
+	HubPaginableActionsHandle,
+	HubPaginableMenuPlacement
+} from './actions.types';
 
 /** What a header declares in its `buttons`: single actions, menus, or both. */
 type DeclaredAction = PaginableActionButton | PaginableTableDropdown;
@@ -32,6 +37,24 @@ export class HubPaginableActionsDirective<T = any> implements OnDestroy {
 	/** The row these actions act on. */
 	readonly row = input<TableRowEvent<T>>();
 
+	/** Whether the table is narrow enough to ask for one «more» trigger instead of every action. */
+	readonly collapsed = input(false);
+
+	/** Name of that trigger, already translated. */
+	readonly moreLabel = input<string | undefined>(undefined);
+
+	/** Where the folded menu opens, for a trigger that sits where the default side has no room. */
+	readonly placement = input<HubPaginableMenuPlacement | undefined>(undefined);
+
+	/**
+	 * Runs an action instead of calling its handler with {@link row}. The batch bar needs it: a
+	 * batch handler takes the selected records, which only the table holds, and there is no row.
+	 */
+	readonly invoke = input<((action: PaginableActionButton) => void) | null>(null);
+
+	/** Refuses every action at once, as the batch bar does while nothing is selected. */
+	readonly disabled = input(false);
+
 	private readonly vcr = inject(ViewContainerRef);
 	private readonly adapter = inject(HUB_PAGINABLE_ACTIONS, { optional: true });
 
@@ -46,9 +69,14 @@ export class HubPaginableActionsDirective<T = any> implements OnDestroy {
 		});
 
 		effect(() => {
-			// Touch both, so a new row or a new declaration rebuilds the description.
+			// Touch every input, so a new row, a new declaration or a change of width rebuilds the description.
 			this.actions();
 			this.row();
+			this.collapsed();
+			this.moreLabel();
+			this.placement();
+			this.invoke();
+			this.disabled();
 			if (this.rendered) {
 				this.watch();
 			}
@@ -108,7 +136,7 @@ export class HubPaginableActionsDirective<T = any> implements OnDestroy {
 	): Observable<HubPaginableAction | null> {
 		return combineLatest({
 			hidden: this.flag(menu.hidden, row),
-			disabled: this.flag(menu.disabled, row),
+			disabled: this.flag(menu.disabled, row).pipe(map((own) => own || this.disabled())),
 			label: this.text(menu.title),
 			tooltip: this.text(menu.tooltip),
 			items: combineLatest(items.map((item) => this.describeButton(item, row)))
@@ -135,9 +163,12 @@ export class HubPaginableActionsDirective<T = any> implements OnDestroy {
 		action: PaginableActionButton,
 		row: TableRowEvent<T> | undefined
 	): Observable<HubPaginableActionItem | null> {
+		const invoke = this.invoke();
+		const refused = this.disabled();
+
 		return combineLatest({
 			hidden: this.flag(action.hidden, row),
-			disabled: this.flag(action.disabled, row),
+			disabled: this.flag(action.disabled, row).pipe(map((own) => own || refused)),
 			label: this.text(action.label),
 			title: this.text(action.title),
 			tooltip: this.text(action.tooltip)
@@ -153,10 +184,16 @@ export class HubPaginableActionsDirective<T = any> implements OnDestroy {
 							color: action.color,
 							disabled,
 							onSelect: () => {
-								if (disabled || !row) {
+								if (disabled) {
 									return;
 								}
-								(action.handler as ((event: TableRowEvent<T>) => void) | undefined)?.(row);
+								if (invoke) {
+									invoke(action);
+									return;
+								}
+								if (row) {
+									(action.handler as ((event: TableRowEvent<T>) => void) | undefined)?.(row);
+								}
 							}
 						}
 			)
@@ -165,7 +202,13 @@ export class HubPaginableActionsDirective<T = any> implements OnDestroy {
 
 	/** Creates the actions on the first description and updates them thereafter. */
 	private push(actions: HubPaginableAction[]): void {
-		const config = { actions };
+		// One action has nothing to fold into: a ⋮ that opens a single entry only adds a click.
+		const config = {
+			actions,
+			collapsed: this.collapsed() && actions.length > 1,
+			moreLabel: this.moreLabel(),
+			placement: this.placement()
+		};
 
 		if (this.handle) {
 			this.handle.update(config);

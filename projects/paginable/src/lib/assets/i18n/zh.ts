@@ -61,6 +61,7 @@ export const locale = {
 		FILTER_BY: '按 {{ column }} 筛选',
 		SELECT_ALL_ROWS: '选择所有行',
 		SELECT_ROW: '选择该行',
+		ROW_ACTIONS_MENU: '更多操作',
 		EXPAND_ROW: '显示详情',
 		COLLAPSE_ROW: '隐藏详情',
 		ADD_RULE: '添加条件',

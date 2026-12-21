@@ -1,16 +1,32 @@
 # Changelog
 
-## [Unreleased]
+## [22.34.0] - 2026-12-21
 
 ### Added
 
-- **`hub-table` can draw each record as a list row on a narrow container.** The new `listBelow` input takes a CSS
-  width (`'576px'`, `'36rem'`); while the table's own box is narrower than that, every visible column is stacked as
-  "title: value", the row actions and the selection box stay in the row, and the sort, menu-filter and filter controls
-  wrap in a bar above the records. Cells keep their custom templates, row click and pagination work as before, and the
-  markup keeps table semantics through explicit ARIA roles. The cards use `hub-list`'s surface tokens through new
-  `--hub-table-list-*` variables. The input defaults to `null`, which leaves every existing table untouched. A
-  `hubPaginableTableRow` template and expanding rows are not converted.
+- **`hub-table` can draw its records as a list or a grid of cards.** The new `list` and `grid` inputs take `true`
+  (always), a breakpoint name (`'sm'` 576, `'md'` 768, `'lg'` 992, `'xl'` 1200, `'xxl'` 1400) or any CSS length; the
+  layout applies while the table's own box is narrower than that. With both active the narrower trigger wins and a tie
+  goes to the list, so `grid="lg" list="sm"` is a table above 992 px, a grid down to 576 px and a list below. Every
+  visible column is stacked as "title: value", the row actions and the selection box stay in the card, and the sort,
+  menu-filter and filter controls wrap in a bar above the records; the selection box sits at the start of each card, the
+  actions at its end, and select-all is a labelled control in that bar. The markup keeps table semantics through explicit
+  ARIA roles. Both default to `false`, which leaves every existing table untouched. A `hubPaginableTableRow` template
+  and expanding rows are not converted. The cards use `hub-list`'s surface tokens through new `--hub-table-list-*`
+  variables, and the grid adds `--hub-table-grid-min-width` and `--hub-table-grid-gap`. An invalid value keeps that
+  layout off and warns once in development. New exports: `HubTableLayoutTrigger`, `HubTableLayoutBreakpoint` and
+  `HUB_TABLE_LAYOUT_BREAKPOINTS`.
+- **`hubTableCard` composes the card yourself.** An `<ng-template hubTableCard let-row let-index="index">` inside
+  `hub-table` replaces the per-column lines of each card in the list and grid layouts; the selection box, the row
+  actions and the row click stay the table's. Its context is typed as `HubTableCardContext`.
+- **On a narrow table the row actions fold behind one ⋮ trigger.** The new `actionsMenu` input takes the same values
+  as `list` and is off by default; while it applies, a row with more than one action shows a single «More actions»
+  menu instead of a line of icon buttons that pushed the table sideways. The batch actions fold the same way, behind a
+  trigger named «Batch actions», disabled while nothing is selected; that trigger opens towards the end of the bar, so its
+  menu does not slide under a navigation panel at the start edge. It works through the actions adapter
+  (`provideHubPaginableActions(hubActionsAdapter)`, with `ng-hub-ui-buttons` 22.19.0 or later); an older adapter
+  receives the new `collapsed`, `moreLabel` and `placement` fields and ignores them, and the deprecated built-in markup is not
+  changed. New translation `ROW_ACTIONS_MENU` in every language.
 
 ## [22.33.1] - 2026-12-12
 

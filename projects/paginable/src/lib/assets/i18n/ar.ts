@@ -61,6 +61,7 @@ export const locale = {
 		FILTER_BY: 'التصفية حسب {{ column }}',
 		SELECT_ALL_ROWS: 'تحديد كل الصفوف',
 		SELECT_ROW: 'تحديد الصف',
+		ROW_ACTIONS_MENU: 'إجراءات أخرى',
 		EXPAND_ROW: 'إظهار التفاصيل',
 		COLLAPSE_ROW: 'إخفاء التفاصيل',
 		ADD_RULE: 'إضافة شرط',
