@@ -1474,3 +1474,149 @@ $hub-table-variants: primary, secondary, success, danger, warning, info, neutral
 	margin: 0;
 	cursor: pointer;
 }
+
+/*
+ * List mode: `[listBelow]` is set and the table's own box is narrower than it.
+ *
+ * Every record becomes a card of stacked "title: value" lines, drawn after `hub-list`'s items so
+ * the two read as one family — same surface, border, radius and padding tokens, with the table's
+ * own selection tint. The markup is still the table's: the explicit roles bound in the template
+ * keep table semantics once the elements stop being `display: table-*`, which browsers otherwise
+ * drop. The header row stays only as a bar of the controls that act on the data (sort, menu
+ * filter, select all) and the filter row wraps; plain titles are already inside every record.
+ *
+ * Kept at the end of the sheet for the same reason as the rules above it: the token catalogue is
+ * indexed by line number.
+ *
+ * Every rule is scoped by `:host(.hub-table--list)`, so nothing here applies unless the table
+ * switched, and each token falls back to its `hub-list` twin so a theme written for the list
+ * dresses the table's list mode without a second declaration.
+ */
+:host(.hub-table--list) {
+	.hub-table__container {
+		overflow: visible;
+		border: 0;
+		border-radius: 0;
+		background-color: transparent;
+	}
+
+	.hub-table__element {
+		display: block;
+		background-color: transparent;
+
+		colgroup {
+			display: none;
+		}
+
+		> thead,
+		> tbody {
+			display: block;
+		}
+
+		// The sticky offsets are pixel values measured on the grid; in a stack there is nothing to pin to.
+		.sticky-start,
+		.sticky-end {
+			position: static;
+			background-color: transparent;
+		}
+	}
+
+	// Controls bar: sort, menu filter and select-all, wrapping, with the filter fields under them.
+	.hub-table__element > thead {
+		margin-block-end: var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)));
+
+		> tr {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)));
+
+			> th {
+				display: block;
+				padding: 0;
+				border: 0;
+				background-color: transparent;
+				box-shadow: none;
+			}
+
+			> th:empty,
+			> .hub-table__header-cell--plain {
+				display: none;
+			}
+
+			> .hub-table__filter-cell {
+				flex: 1 1 var(--hub-table-list-filter-min-width, 10rem);
+			}
+		}
+	}
+
+	.hub-table__resize-handle {
+		display: none;
+	}
+
+	.hub-table__element > tbody {
+		display: flex;
+		flex-direction: column;
+		gap: var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)));
+
+		> tr.hub-table__body-row--record {
+			display: block;
+			padding: var(--hub-table-list-item-padding-y, var(--hub-list-item-padding-y, var(--hub-ref-space-2, 0.5rem)))
+				var(--hub-table-list-item-padding-x, var(--hub-list-item-padding-x, var(--hub-ref-space-3, 1rem)));
+			background-color: var(--hub-table-list-item-bg, var(--hub-list-item-bg, var(--hub-sys-surface-page, #ffffff)));
+			color: var(--hub-table-list-item-color, var(--hub-list-item-color, var(--hub-sys-text-body, #212529)));
+			border: var(--hub-table-list-item-border-width, var(--hub-list-item-border-width, 1px)) solid
+				var(
+					--hub-table-list-item-border-color,
+					var(--hub-list-item-border-color, var(--hub-sys-border-color-default, #dee2e6))
+				);
+			border-radius: var(
+				--hub-table-list-item-border-radius,
+				var(--hub-list-item-border-radius, var(--hub-ref-radius-sm, 0.25rem))
+			);
+
+			&.hub-table__body-row--clickable:hover {
+				background-color: var(
+					--hub-table-list-item-hover-bg,
+					var(--hub-list-item-hover-bg, var(--hub-sys-surface-elevated, #f8f9fa))
+				);
+			}
+
+			&.hub-table__body-row--selected,
+			&.hub-table__row--selected {
+				background-color: var(
+					--hub-table-selected-bg,
+					var(
+						--hub-table-accent-subtle,
+						color-mix(
+							in oklch,
+							var(--hub-table-accent, var(--hub-sys-color-primary, #0d6efd)) 12%,
+							var(--hub-sys-surface-page, #ffffff)
+						)
+					)
+				);
+				border-color: var(--hub-table-accent, var(--hub-sys-color-primary, #0d6efd));
+			}
+
+			// The card owns the surface, so the cell tint and accent bar the grid paints per cell are switched off.
+			> td {
+				display: block;
+				padding: var(--hub-table-list-cell-padding-y, var(--hub-ref-space-1, 0.25rem)) 0;
+				border: 0;
+				background-color: transparent;
+				box-shadow: none;
+				text-align: start;
+			}
+
+			> .hub-table__cell--select {
+				padding-block-start: 0;
+			}
+		}
+	}
+
+	.hub-table__cell-label {
+		margin-inline-end: var(--hub-table-list-label-gap, var(--hub-ref-space-2, 0.5rem));
+		font-weight: var(--hub-table-list-label-font-weight, 600);
+		color: var(--hub-table-list-label-color, var(--hub-sys-text-muted, #6a737b));
+	}
+}

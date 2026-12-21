@@ -608,6 +608,29 @@ El tinte de selección se aplica tanto a la selección propia de la librería co
 | `--hub-table-icon-trash`                         | `url("…")` (SVG)                                                                                                                                                   | Declared for `.hub-table__icon--trash`; nothing paints that class since 22.18.0 — theme `--hub-filter-icon-trash` instead                                                                             |
 | `--hub-table-icon-plus`                          | `url("…")` (SVG)                                                                                                                                                   | Declared for `.hub-table__icon--plus`; nothing paints that class since 22.18.0 — theme `--hub-filter-icon-plus` instead                                                                               |
 
+### Modo lista (Tabla)
+
+Solo se usa mientras `[listBelow]` está definido y la tabla es más estrecha que ese ancho: cada registro pasa a ser una tarjeta. Cada token recurre a su equivalente de `hub-list`, así que un tema escrito para la lista viste también este modo.
+
+| Variable                              | Por defecto                                                                       | Descripción                                                 |
+| ------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `--hub-table-list-gap`                | `var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem))`                       | Espacio entre tarjetas y entre los controles                |
+| `--hub-table-list-item-padding-y`     | `var(--hub-list-item-padding-y, var(--hub-ref-space-2, 0.5rem))`                  | Relleno vertical de una tarjeta                             |
+| `--hub-table-list-item-padding-x`     | `var(--hub-list-item-padding-x, var(--hub-ref-space-3, 1rem))`                    | Relleno horizontal de una tarjeta                           |
+| `--hub-table-list-item-bg`            | `var(--hub-list-item-bg, var(--hub-sys-surface-page, #ffffff))`                   | Fondo de la tarjeta                                         |
+| `--hub-table-list-item-color`         | `var(--hub-list-item-color, var(--hub-sys-text-body, #212529))`                   | Color de texto de la tarjeta                                |
+| `--hub-table-list-item-border-width`  | `var(--hub-list-item-border-width, 1px)`                                          | Grosor del borde de la tarjeta                              |
+| `--hub-table-list-item-border-color`  | `var(--hub-list-item-border-color, var(--hub-sys-border-color-default, #dee2e6))` | Color del borde de la tarjeta                               |
+| `--hub-table-list-item-border-radius` | `var(--hub-list-item-border-radius, var(--hub-ref-radius-sm, 0.25rem))`           | Radio de las esquinas de la tarjeta                         |
+| `--hub-table-list-item-hover-bg`      | `var(--hub-list-item-hover-bg, var(--hub-sys-surface-elevated, #f8f9fa))`         | Fondo de una tarjeta clicable al pasar el cursor            |
+| `--hub-table-list-cell-padding-y`     | `var(--hub-ref-space-1, 0.25rem)`                                                 | Espacio vertical entre las líneas de una tarjeta            |
+| `--hub-table-list-label-gap`          | `var(--hub-ref-space-2, 0.5rem)`                                                  | Espacio entre el título de la columna y su valor            |
+| `--hub-table-list-label-font-weight`  | `600`                                                                             | Grosor del título de la columna                             |
+| `--hub-table-list-label-color`        | `var(--hub-sys-text-muted, #6a737b)`                                              | Color del título de la columna                              |
+| `--hub-table-list-filter-min-width`   | `10rem`                                                                           | Ancho mínimo de un campo de filtro en la barra de controles |
+
+Una tarjeta seleccionada usa `--hub-table-selected-bg` y `--hub-table-accent` de la propia tabla.
+
 ### Responsive Breakpoints
 
 Las variantes responsive de la tabla (`.hub-table__responsive-sm|md|lg|xl|xxl`) se activan en breakpoints **fijos** — `576px`, `768px`, `992px`, `1200px`, `1400px` — definidos directamente en los `@media` del componente. **No** son personalizables mediante variables CSS, porque las custom properties no pueden leerse dentro de las condiciones `@media`.

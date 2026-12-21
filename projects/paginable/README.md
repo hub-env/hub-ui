@@ -50,6 +50,7 @@ This library is part of the **ng-hub-ui** ecosystem:
 - [⚙️ Usage](#️-usage)
 - [🏗️ Table Headers Configuration](#️-table-headers-configuration-paginabletableheader)
 - [🔧 Resizable Columns](#-resizable-columns)
+- [📱 List Mode](#-list-mode)
 - [🎪 Additional Components](#-additional-components)
 - [🪄 API Reference](#-api-reference)
 - [🎠 Templates](#-templates)
@@ -796,6 +797,31 @@ headers: PaginableTableHeader[] = [
   jump to `minWidth` / `maxWidth`. In RTL the arrows are mirrored.
 - Any width on any column switches the table to `table-layout: fixed`; a table wider than its container scrolls inside it.
 
+## 📱 List Mode
+
+Set `listBelow` to a CSS width and the table turns each record into a list row whenever **its own box** is narrower than
+that width: every visible column is stacked as `title: value`, the row actions and the selection box stay inside the row,
+and the sort buttons, menu filters and filter fields collapse into a wrapping bar above the records. Above the width it is
+the ordinary table, and without the input nothing changes.
+
+```html
+<hub-ui-table [headers]="headers" [data]="rows" listBelow="576px" />
+```
+
+- **It follows the table's width, not the viewport**, so the same table is a grid in a wide column and a list in a side
+  panel. A CSS container query cannot read a width handed in as an input, so a `ResizeObserver` makes the comparison and
+  the stylesheet reacts to the `hub-table--list` class it sets on the host. The table's width has to come from its
+  container, not from its rows.
+- **Accessibility:** the markup stays a table. Explicit `table`, `rowgroup`, `row`, `columnheader` and `cell` roles are
+  added while the list is on, because browsers drop table semantics from elements that stop being `display: table-*`.
+  Each cell carries its column title as real text, so a screen reader announces `Name: Ada`.
+- **Custom cell templates** (`cellTpt`) are used as they are, below their title. Columns without a `title` (typically the
+  actions column) get no label.
+- **Not converted:** a `hubPaginableTableRow` template and the rows of an expanding template are your markup; they are
+  left as they are.
+- **Styling:** the cards read `--hub-table-list-*` tokens that fall back to their `--hub-list-*` twins, so a list theme
+  dresses both. See the [CSS variables reference](docs/css-variables-reference.md#list-mode-table).
+
 ## 🎪 Additional Components
 
 ### Icon Component (`<hub-paginable-icon>`)
@@ -1145,6 +1171,7 @@ filters = signal({
 | `flushFields`          | `boolean`                                                | `false`             | Drops the frame from the form controls rendered inside cells, so an editable table reads as a table and not as a grid of inputs. A field that fails validation is ringed in red and shows its message in a tooltip on hover instead of under the control, so the row keeps its height (needs `ng-hub-ui-forms` 22.44.0).                                                                                |
 | `batchActions`         | `Array<PaginableTableDropdown \| PaginableActionButton>` | `[]`                | Actions available for selected rows.                                                                                                                                                                                                                                                                                                                                                                    |
 | `responsive`           | `TableBreakpoint`                                        | `null`              | Responsive breakpoint for table layout.                                                                                                                                                                                                                                                                                                                                                                 |
+| `listBelow`            | `string`                                                 | `null`              | A CSS width (`'576px'`, `'36rem'`). While the table's own box is narrower than this, each record is drawn as a list row. `null` keeps the feature off. See [List mode](#-list-mode).                                                                                                                                                                                                                    |
 | `options`              | `PaginableTableOptions`                                  | `{}`                | Visual configuration (cursor, hover, striped, variant).                                                                                                                                                                                                                                                                                                                                                 |
 | `clickFn`              | `(event: TableRowEvent<T>) => void`                      | `null`              | Handler for row click events.                                                                                                                                                                                                                                                                                                                                                                           |
 | `rowClass`             | `string \| ((item: T) => string)`                        | `null`              | Custom CSS class for a row. Can be a fixed string or a function that returns a class based on item data.                                                                                                                                                                                                                                                                                                |

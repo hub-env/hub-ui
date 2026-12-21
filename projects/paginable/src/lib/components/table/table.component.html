@@ -133,6 +133,7 @@
 	<table
 		class="hub-table__element"
 		hubStickyColumns
+		[attr.role]="listMode() ? 'table' : null"
 		[attr.aria-busy]="loading()"
 		[class.hub-table__hover]="(options().hoverableRows || selectable()) && !loading()"
 		[class.hub-table__striped-odd]="striped === 'rows-odd'"
@@ -159,11 +160,12 @@
 				}
 			</colgroup>
 		}
-		<thead class="hub-table__head" [formGroup]="filtersFG">
-			<tr class="hub-table__head-row">
+		<thead class="hub-table__head" [attr.role]="listMode() ? 'rowgroup' : null" [formGroup]="filtersFG">
+			<tr class="hub-table__head-row" [attr.role]="listMode() ? 'row' : null">
 				@if (selectable()) {
 					<th
 						class="hub-table__header-cell hub-table__header-cell--actions sticky-start"
+						[attr.role]="listMode() ? 'columnheader' : null"
 						scope="col"
 						data-col="__hub_select"
 					>
@@ -185,6 +187,8 @@
 					@if (!(isColumnHidden(header) | async)) {
 						<th
 							class="hub-table__header-cell"
+							[attr.role]="listMode() ? 'columnheader' : null"
+							[class.hub-table__header-cell--plain]="!header.sortable && header.filter?.mode !== 'menu'"
 							scope="col"
 							[attr.aria-sort]="ariaSortFor(header)"
 							[attr.data-col]="header.property"
@@ -285,6 +289,7 @@
 				@if (templateExpandingRows().length) {
 					<th
 						class="hub-table__header-cell hub-table__header-cell--expander sticky-end"
+						[attr.role]="listMode() ? 'columnheader' : null"
 						scope="col"
 						data-col="__hub_expander"
 					></th>
@@ -293,9 +298,13 @@
 
 			<!-- Filtering -->
 			@if (hasColumnFilters()) {
-				<tr class="hub-table__filter-row">
+				<tr class="hub-table__filter-row" [attr.role]="listMode() ? 'row' : null">
 					@if (selectable()) {
-						<th class="hub-table__filter-cell sticky-start" data-col="__hub_select"></th>
+						<th
+							class="hub-table__filter-cell sticky-start"
+							[attr.role]="listMode() ? 'cell' : null"
+							data-col="__hub_select"
+						></th>
 					}
 					@for (header of fixedHeaders(); track $index; let last = $last) {
 						@if (!(isColumnHidden(header) | async)) {
@@ -303,6 +312,7 @@
 							@let filterControl = filterControls()[formControlName];
 							<th
 								class="hub-table__filter-cell"
+								[attr.role]="listMode() ? 'cell' : null"
 								[attr.data-col]="header.property"
 								[class.sticky-start]="header.sticky === 'start'"
 								[class.sticky-end]="header.sticky === 'end'"
@@ -324,10 +334,10 @@
 				</tr>
 			}
 		</thead>
-		<tbody class="hub-table__body">
+		<tbody class="hub-table__body" [attr.role]="listMode() ? 'rowgroup' : null">
 			@if (loading()) {
-				<tr class="hub-table__body-row">
-					<td class="hub-table__cell" [attr.colspan]="fullColspan">
+				<tr class="hub-table__body-row" [attr.role]="listMode() ? 'row' : null">
+					<td class="hub-table__cell" [attr.role]="listMode() ? 'cell' : null" [attr.colspan]="fullColspan">
 						<hub-state-outlet
 							[template]="loadingTpt()"
 							[instanceDefault]="loadingComponent()"
@@ -338,8 +348,8 @@
 					</td>
 				</tr>
 			} @else if (error()) {
-				<tr class="hub-table__body-row">
-					<td class="hub-table__cell" [attr.colspan]="fullColspan">
+				<tr class="hub-table__body-row" [attr.role]="listMode() ? 'row' : null">
+					<td class="hub-table__cell" [attr.role]="listMode() ? 'cell' : null" [attr.colspan]="fullColspan">
 						<hub-state-outlet
 							[template]="errorTpt()"
 							[instanceDefault]="errorComponent()"
@@ -358,8 +368,8 @@
 					</ng-container>
 				}
 			} @else {
-				<tr>
-					<td [attr.colspan]="fullColspan">
+				<tr [attr.role]="listMode() ? 'row' : null">
+					<td [attr.role]="listMode() ? 'cell' : null" [attr.colspan]="fullColspan">
 						<hub-state-outlet
 							[template]="noResultsTpt()"
 							[instanceDefault]="noResultsComponent()"
@@ -463,7 +473,8 @@
 		extra stops in a two-hundred-row table.
 	-->
 	<tr
-		class="hub-table__body-row"
+		class="hub-table__body-row hub-table__body-row--record"
+		[attr.role]="listMode() ? 'row' : null"
 		(click)="onItemClick($event, item)"
 		(keydown.enter)="onItemKeydown($event, item)"
 		(keydown.space)="onItemKeydown($event, item)"
@@ -482,6 +493,7 @@
 			-->
 			<td
 				class="hub-table__cell hub-table__cell--select sticky-start"
+				[attr.role]="listMode() ? 'cell' : null"
 				data-col="__hub_select"
 				(click)="$event.stopPropagation()"
 			>
@@ -510,6 +522,7 @@
 			@if (!(isColumnHidden(header) | async)) {
 				<td
 					class="hub-table__cell"
+					[attr.role]="listMode() ? 'cell' : null"
 					[attr.data-col]="header.property"
 					[class.sticky-start]="header.sticky === 'start'"
 					[class.sticky-end]="header.sticky === 'end'"
@@ -518,6 +531,14 @@
 					[class.text-center]="header.align === 'center'"
 					[style.width]="header.buttons?.length ? '0' : 'auto'"
 				>
+					<!--
+						In list mode the column header is not on screen next to the value, so the cell
+						names itself. Written into the cell rather than drawn from the stylesheet so every
+						screen reader announces it, and only then so the table keeps its markup otherwise.
+					-->
+					@if (listMode() && header.title) {
+						<span class="hub-table__cell-label">{{ header.title | unwrapAsync }}:</span>
+					}
 					<ng-container
 						[ngTemplateOutlet]="getCellTemplate(header) || defaultCellTpt"
 						[ngTemplateOutletContext]="{
@@ -534,6 +555,7 @@
 		@if (templateExpandingRows().length) {
 			<td
 				class="hub-table__cell hub-table__cell--expander sticky-end"
+				[attr.role]="listMode() ? 'cell' : null"
 				data-col="__hub_expander"
 				[class.sticky-end]="stickyActions()"
 			>

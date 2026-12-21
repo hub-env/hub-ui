@@ -1,7 +1,9 @@
-import { AsyncPipe, NgClass, NgTemplateOutlet } from '@angular/common';
+import { AsyncPipe, isPlatformBrowser, NgClass, NgTemplateOutlet } from '@angular/common';
 import {
 	ChangeDetectionStrategy,
 	Component,
+	ElementRef,
+	PLATFORM_ID,
 	TemplateRef,
 	booleanAttribute,
 	computed,
@@ -167,6 +169,7 @@ const DEFAULT_MIN_COLUMN_WIDTH = 48;
 		'[class.hub-table--sticky-header]': 'stickyHeader()',
 		'[class.hub-table--flush]': 'flush()',
 		'[class.hub-table--flush-fields]': 'flushFields()',
+		'[class.hub-table--list]': 'listMode()',
 		'[style.--hub-table-accent]': 'accentVar()'
 	}
 })
@@ -1161,6 +1164,94 @@ export class HubTableComponent<T = any> {
 		}
 		return null;
 	});
+
+	/**
+	 * Width of the table's own box below which every record is drawn as a list row instead of a
+	 * table row: each visible column stacked as "title: value" with the row actions inside the row.
+	 *
+	 * Any CSS length — `'576px'`, `'36rem'`, `'calc(20rem + 4vw)'`. `null` (the default) keeps the
+	 * feature off and the table is untouched. The comparison is against the width of the
+	 * `<hub-table>` element, not the viewport, so the same table is a grid in a wide main column
+	 * and a list in a narrow side panel. It cannot be a plain `@container` rule because a CSS
+	 * container query cannot read a value handed in as an input, so a `ResizeObserver` does the
+	 * comparison and the stylesheet only reacts to the resulting `hub-table--list` host class.
+	 *
+	 * The table's width has to come from its container, not from its content: a host that shrinks
+	 * to fit its rows would change width when the mode changes.
+	 *
+	 * Only the built-in row is converted. A `hubPaginableTableRow` template and the rows of an
+	 * expanding template are the consumer's markup and are left as they are.
+	 */
+	readonly listBelow = input<string | null>(null);
+
+	readonly #hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
+	readonly #platformId = inject(PLATFORM_ID);
+
+	/** Current width of the `<hub-table>` element in pixels, `null` until it has been measured. */
+	readonly #hostWidth = signal<number | null>(null);
+
+	/** `listBelow` resolved to pixels, `null` while the feature is off or the value is not a length. */
+	readonly #listThreshold = signal<number | null>(null);
+
+	/**
+	 * Whether the table is currently drawn as a list. Never `true` on the server or before the
+	 * first measurement, so the first paint is the ordinary table.
+	 */
+	protected readonly listMode = computed(() => {
+		const width = this.#hostWidth();
+		const threshold = this.#listThreshold();
+		return width !== null && threshold !== null && width < threshold;
+	});
+
+	/**
+	 * Keeps `#hostWidth` and `#listThreshold` in step with the element and the input.
+	 * Observes nothing while `listBelow` is unset, so a table that does not use the feature pays
+	 * no observer.
+	 */
+	readonly #watchListMode = effect((onCleanup) => {
+		const below = this.listBelow();
+		if (!below || !isPlatformBrowser(this.#platformId) || typeof ResizeObserver === 'undefined') {
+			this.#hostWidth.set(null);
+			this.#listThreshold.set(null);
+			return;
+		}
+
+		const host = this.#hostRef.nativeElement;
+		this.#listThreshold.set(this.#toPixels(below, host));
+		const observer = new ResizeObserver((entries) => {
+			const entry = entries[entries.length - 1];
+			if (entry) {
+				this.#hostWidth.set(entry.contentRect.width);
+			}
+		});
+		observer.observe(host);
+		onCleanup(() => observer.disconnect());
+	});
+
+	/**
+	 * Resolves a CSS length to pixels. A plain pixel value is read directly; anything else
+	 * (`rem`, `em`, `calc()`) is laid out on a throwaway probe inside the host, so the browser does
+	 * the unit arithmetic against the host's own font size.
+	 *
+	 * @returns The length in pixels, or `null` when the browser does not accept it as a width.
+	 */
+	#toPixels(value: string, host: HTMLElement): number | null {
+		const pixels = /^\s*(\d+(?:\.\d+)?)px\s*$/.exec(value);
+		if (pixels) {
+			return Number(pixels[1]);
+		}
+
+		const probe = document.createElement('div');
+		probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;block-size:0;overflow:hidden';
+		probe.style.inlineSize = value;
+		if (!probe.style.inlineSize) {
+			return null;
+		}
+		host.appendChild(probe);
+		const width = probe.getBoundingClientRect().width;
+		probe.remove();
+		return width;
+	}
 
 	/** Disabled state for the entire table component */
 	disabled: boolean = false;

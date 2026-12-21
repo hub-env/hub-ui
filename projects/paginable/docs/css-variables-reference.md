@@ -600,6 +600,29 @@ including the two-ended range field. A cell whose filter currently holds a value
 | `--hub-table-icon-trash`              | `url("…")` (SVG)                                  | Declared for `.hub-table__icon--trash`; nothing paints that class since 22.18.0 — theme `--hub-filter-icon-trash` instead                                                                             |
 | `--hub-table-icon-plus`               | `url("…")` (SVG)                                  | Declared for `.hub-table__icon--plus`; nothing paints that class since 22.18.0 — theme `--hub-filter-icon-plus` instead                                                                               |
 
+### List Mode (Table)
+
+Used only while `[listBelow]` is set and the table is narrower than it: each record becomes a card. Every token falls back to its `hub-list` twin, so a theme written for the list dresses this mode too.
+
+| Variable                              | Default                                                                           | Description                                         |
+| ------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `--hub-table-list-gap`                | `var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem))`                       | Gap between cards and between the controls          |
+| `--hub-table-list-item-padding-y`     | `var(--hub-list-item-padding-y, var(--hub-ref-space-2, 0.5rem))`                  | Vertical padding of a card                          |
+| `--hub-table-list-item-padding-x`     | `var(--hub-list-item-padding-x, var(--hub-ref-space-3, 1rem))`                    | Horizontal padding of a card                        |
+| `--hub-table-list-item-bg`            | `var(--hub-list-item-bg, var(--hub-sys-surface-page, #ffffff))`                   | Card background                                     |
+| `--hub-table-list-item-color`         | `var(--hub-list-item-color, var(--hub-sys-text-body, #212529))`                   | Card text color                                     |
+| `--hub-table-list-item-border-width`  | `var(--hub-list-item-border-width, 1px)`                                          | Card border width                                   |
+| `--hub-table-list-item-border-color`  | `var(--hub-list-item-border-color, var(--hub-sys-border-color-default, #dee2e6))` | Card border color                                   |
+| `--hub-table-list-item-border-radius` | `var(--hub-list-item-border-radius, var(--hub-ref-radius-sm, 0.25rem))`           | Card corner radius                                  |
+| `--hub-table-list-item-hover-bg`      | `var(--hub-list-item-hover-bg, var(--hub-sys-surface-elevated, #f8f9fa))`         | Background of a clickable card on hover             |
+| `--hub-table-list-cell-padding-y`     | `var(--hub-ref-space-1, 0.25rem)`                                                 | Vertical space between the lines of a card          |
+| `--hub-table-list-label-gap`          | `var(--hub-ref-space-2, 0.5rem)`                                                  | Space between a column title and its value          |
+| `--hub-table-list-label-font-weight`  | `600`                                                                             | Weight of the column title                          |
+| `--hub-table-list-label-color`        | `var(--hub-sys-text-muted, #6a737b)`                                              | Color of the column title                           |
+| `--hub-table-list-filter-min-width`   | `10rem`                                                                           | Minimum width of a filter field in the controls bar |
+
+A selected card uses the table's own `--hub-table-selected-bg` and `--hub-table-accent`.
+
 ### Responsive Breakpoints
 
 The responsive table variants (`.hub-table__responsive-sm|md|lg|xl|xxl`) trigger at **fixed** breakpoints — `576px`, `768px`, `992px`, `1200px`, `1400px` — defined directly in the component's `@media` queries. These are **not** overridable via CSS variables, because CSS custom properties cannot be read inside `@media` conditions.

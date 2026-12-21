@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **`hub-table` can draw each record as a list row on a narrow container.** The new `listBelow` input takes a CSS
+  width (`'576px'`, `'36rem'`); while the table's own box is narrower than that, every visible column is stacked as
+  "title: value", the row actions and the selection box stay in the row, and the sort, menu-filter and filter controls
+  wrap in a bar above the records. Cells keep their custom templates, row click and pagination work as before, and the
+  markup keeps table semantics through explicit ARIA roles. The cards use `hub-list`'s surface tokens through new
+  `--hub-table-list-*` variables. The input defaults to `null`, which leaves every existing table untouched. A
+  `hubPaginableTableRow` template and expanding rows are not converted.
+
 ## [22.33.1] - 2026-12-12
 
 ### Fixed
