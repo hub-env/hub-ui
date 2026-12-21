@@ -124,8 +124,20 @@ export class HubPaginableActionsDirective<T = any> implements OnDestroy {
 
 		return items.length
 			? this.describeMenu(action as PaginableTableDropdown, items, row)
-			: this.describeButton(action as PaginableActionButton, row).pipe(
-					map((item) => (item ? { kind: 'button' as const, ...item } : null))
+			: combineLatest({
+					item: this.describeButton(action as PaginableActionButton, row),
+					holdLabel: this.text((action as PaginableActionButton).holdLabel)
+				}).pipe(
+					map(({ item, holdLabel }) =>
+						item
+							? {
+									kind: 'button' as const,
+									...item,
+									holdToConfirm: (action as PaginableActionButton).holdToConfirm,
+									holdLabel
+								}
+							: null
+					)
 				);
 	}
 

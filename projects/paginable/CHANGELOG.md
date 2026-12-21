@@ -1,5 +1,23 @@
 # Changelog
 
+## [22.35.0] - 2026-12-21
+
+### Added
+
+- **Row actions can ask for a press and hold.** `PaginableActionButton` takes optional `holdToConfirm` and `holdLabel`
+  (a string or an Observable, like the other texts), and the actions directive hands both to the actions adapter in the
+  button description (`HubPaginableButtonAction`). With `hubActionsAdapter` from `ng-hub-ui-buttons` the row button then
+  runs its handler only after the hold, which suits deleting; inside a menu or once the actions fold behind the ⋮
+  trigger it runs on a plain click. An adapter that does not know the fields ignores them, and the deprecated built-in
+  buttons markup is unchanged and ignores them too.
+
+### Fixed
+
+- **`hub-table` with multiple selection works when bound to a signal.** `writeValue` kept the array it was given and
+  ticking a row, select-all and clearing edited that same array and emitted it again, so `signal.set` saw no change and
+  every `computed` built on the selection stayed stale. The table now copies what it is written and emits a new array on
+  each change. `hub-list` already did both.
+
 ## [22.34.0] - 2026-12-21
 
 ### Added

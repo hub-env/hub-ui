@@ -916,6 +916,8 @@ interface PaginableActionButton<T = any> {
 	variant?: 'default' | 'solid' | 'soft' | 'outline' | 'ghost'; // default: 'default'
 	color?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info' | 'neutral' | (string & {});
 	classlist?: string[] | string;
+	holdToConfirm?: boolean; // Press and hold before the handler runs (needs an actions adapter that supports it)
+	holdLabel?: string | Observable<string>; // Instruction announced with a hold-to-confirm button
 }
 ```
 

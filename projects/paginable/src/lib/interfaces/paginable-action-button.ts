@@ -98,4 +98,20 @@ export interface PaginableActionButton<T = any> {
 	 * Tooltip text displayed on hover.
 	 */
 	tooltip?: string | Observable<string>;
+
+	/**
+	 * Asks for a press and hold before the handler runs, for actions such as deleting.
+	 *
+	 * Forwarded to the actions adapter, so it only takes effect where one is registered and
+	 * supports it (`hubActionsAdapter` from `ng-hub-ui-buttons`). Only a button drawn in the
+	 * row holds: inside a menu, or once the actions fold behind the ⋮ trigger, it runs on a
+	 * plain click. The deprecated built-in buttons ignore it.
+	 */
+	holdToConfirm?: boolean;
+
+	/**
+	 * Instruction announced with a hold-to-confirm button (supports Observable for reactive
+	 * translations). Left empty, the adapter's own default is used.
+	 */
+	holdLabel?: string | Observable<string>;
 }

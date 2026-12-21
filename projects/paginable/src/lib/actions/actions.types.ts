@@ -38,6 +38,13 @@ export interface HubPaginableActionItem {
 /** A single action drawn directly in the cell. */
 export interface HubPaginableButtonAction extends HubPaginableActionItem {
 	kind: 'button';
+	/**
+	 * Asks for a press and hold before `onSelect` runs, for actions such as deleting. Optional, so an
+	 * adapter written before it existed ignores it and the action runs on a plain click.
+	 */
+	holdToConfirm?: boolean;
+	/** Instruction announced with a hold-to-confirm button, already translated. */
+	holdLabel?: string;
 }
 
 /** A trigger that opens a panel of actions. */

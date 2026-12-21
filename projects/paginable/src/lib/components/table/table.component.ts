@@ -1384,7 +1384,7 @@ export class HubTableComponent<T = any> {
 	 */
 	writeValue(value: any): void {
 		if (value) {
-			this.value = Array.isArray(value) ? value : [value];
+			this.value = Array.isArray(value) ? [...value] : [value];
 		} else {
 			this.value = [];
 		}
@@ -1869,6 +1869,8 @@ export class HubTableComponent<T = any> {
 		if (!rows) {
 			return;
 		}
+		// A fresh array per change: a consumer binding a signal sees the same reference as "no change".
+		this.value = [...this.value];
 		for (const row of rows) {
 			const bindValue = this.bindValue();
 			const needle = bindValue ? (row.data as Record<string, any>)[bindValue] : row.data;
@@ -1906,6 +1908,7 @@ export class HubTableComponent<T = any> {
 		const needle = bindValue ? (row.data as Record<string, any>)[bindValue] : row.data;
 
 		const index = this.#indexOfValue(needle);
+		this.value = [...this.value];
 		if (index > -1) {
 			this.value.splice(index, 1);
 			row.selected = false;

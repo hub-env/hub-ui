@@ -846,6 +846,8 @@ interface PaginableActionButton<T = any> {
 	variant?: 'default' | 'solid' | 'soft' | 'outline' | 'ghost'; // por defecto: 'default'
 	color?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info' | 'neutral' | (string & {});
 	classlist?: string[] | string;
+	holdToConfirm?: boolean; // Mantener pulsado antes de ejecutar el handler (necesita un adaptador de acciones que lo admita)
+	holdLabel?: string | Observable<string>; // Instrucción que se anuncia con un botón de mantener para confirmar
 }
 ```
 

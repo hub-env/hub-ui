@@ -128,6 +128,19 @@ describe('row actions through an adapter', () => {
 		expect(button().disabled).toBe(false);
 	});
 
+	it('forwards hold-to-confirm and its label to the adapter', async () => {
+		await draw(
+			[
+				{ icon: 'icon--ph--trash', holdToConfirm: true, holdLabel: of('Mantén pulsado'), handler: () => undefined },
+				{ icon: 'icon--ph--eye', handler: () => undefined }
+			],
+			ownRow
+		);
+
+		expect(button(0)).toEqual(expect.objectContaining({ holdToConfirm: true, holdLabel: 'Mantén pulsado' }));
+		expect(button(1).holdToConfirm).toBeUndefined();
+	});
+
 	it('resolves a label declared as a stream', async () => {
 		await draw([{ icon: 'icon--ph--pencil', label: of('Editar'), handler: () => undefined }], ownRow);
 
