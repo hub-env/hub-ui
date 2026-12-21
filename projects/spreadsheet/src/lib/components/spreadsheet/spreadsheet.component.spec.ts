@@ -63,6 +63,7 @@ function lines(): Line[] {
 			[expansion]="rowDetail"
 			[(expandedRow)]="expandedRow"
 			[(filters)]="filters"
+			[groupBy]="groupBy()"
 			[resizableColumns]="resizableColumns()"
 			[reorderableColumns]="reorderableColumns()"
 			[reorderableRows]="reorderableRows()"
@@ -119,6 +120,7 @@ class HostComponent {
 	readonly canRedo = signal(false);
 	readonly expandedRow = signal<string | null>(null);
 	readonly filters = signal<HubSpreadsheetFilters>({});
+	readonly groupBy = signal<string | null>(null);
 	readonly rowKey = (row: Line) => row.id;
 
 	readonly columns = signal<HubSpreadsheetColumn<Line>[]>([
@@ -4370,6 +4372,153 @@ describe('HubSpreadsheetComponent', () => {
 
 			expect(host.filters()).toEqual({});
 			expect(drawn()).toEqual([0, 1, 2]);
+		});
+	});
+
+	describe('a cell drawn by a template beside a list or a date', () => {
+		@Component({
+			standalone: true,
+			imports: [HubSpreadsheetComponent, HubSpreadsheetCellDirective],
+			template: `
+				<hub-spreadsheet [rows]="rows()" [columns]="columns" [rowKey]="rowKey" [readonly]="readonly()">
+					<ng-template hubSpreadsheetCell="status" let-value>
+						<span class="drawn">{{ value }}</span>
+						<button class="pencil" type="button">edit</button>
+					</ng-template>
+					<ng-template hubSpreadsheetCell="owner" hubSpreadsheetCellAction="Open" let-value let-open="open">
+						<a class="way-in" (click)="open()">{{ value }}</a>
+					</ng-template>
+				</hub-spreadsheet>
+			`
+		})
+		class TemplatedListHost {
+			readonly rows = signal<Line[]>(lines());
+			readonly readonly = signal(false);
+			readonly rowKey = (row: Line) => row.id;
+			readonly columns: HubSpreadsheetColumn<Line>[] = [
+				{ key: 'product', header: 'Producto', cell: (row) => ({ value: row.product, editable: true }) },
+				{
+					key: 'status',
+					header: 'Estado',
+					kind: 'select',
+					options: [{ value: 'a', label: 'A' }],
+					cell: () => ({ value: 'a', editable: true })
+				},
+				{
+					key: 'owner',
+					header: 'Responsable',
+					kind: 'select',
+					options: [{ value: 'a', label: 'A' }],
+					cell: () => ({ value: 'a', editable: true })
+				}
+			];
+		}
+
+		let drawn: ComponentFixture<TemplatedListHost>;
+
+		beforeEach(async () => {
+			await TestBed.resetTestingModule()
+				.configureTestingModule({ imports: [TemplatedListHost], providers: [provideHubTranslation()] })
+				.compileComponents();
+
+			drawn = TestBed.createComponent(TemplatedListHost);
+			drawn.detectChanges();
+		});
+
+		const at = (selector: string) => drawn.nativeElement.querySelector(selector) as HTMLElement | null;
+
+		it('keeps the template clear of the caret with a lane at the end of the cell', () => {
+			expect(at('[data-cell="0-1"]')!.classList).toContain('hub-spreadsheet__cell--listed');
+			expect(at('[data-cell="0-1"] .hub-spreadsheet__affordance')).not.toBeNull();
+
+			// A cell the sheet draws itself, in a column that is not a list, has no lane.
+			expect(at('[data-cell="0-0"]')!.classList).not.toContain('hub-spreadsheet__cell--listed');
+		});
+
+		it('draws no caret, and no lane, on a cell whose template says it opens onto something', () => {
+			expect(at('[data-cell="0-2"] .hub-spreadsheet__affordance')).toBeNull();
+			expect(at('[data-cell="0-2"]')!.classList).not.toContain('hub-spreadsheet__cell--listed');
+		});
+
+		it('draws neither while the sheet is read-only', () => {
+			drawn.componentInstance.readonly.set(true);
+			drawn.detectChanges();
+
+			expect(at('[data-cell="0-1"] .hub-spreadsheet__affordance')).toBeNull();
+			expect(at('[data-cell="0-1"]')!.classList).not.toContain('hub-spreadsheet__cell--listed');
+		});
+	});
+
+	describe('grouping rows by a column', () => {
+		/** What each band says, in order. */
+		function bands(): string[] {
+			return (Array.from(fixture.nativeElement.querySelectorAll('.hub-spreadsheet__band')) as HTMLElement[]).map((band) =>
+				(band.textContent ?? '').replace(/\s+/g, ' ').trim()
+			);
+		}
+
+		function rowsDrawn(): number[] {
+			return (Array.from(fixture.nativeElement.querySelectorAll('tbody .hub-spreadsheet__row')) as HTMLElement[]).map(
+				(row) => Number(row.getAttribute('aria-rowindex')) - 1
+			);
+		}
+
+		beforeEach(() => {
+			host.rows.set([
+				{ id: 'a', product: 'Tornillo', units: 100, price: 0.1 },
+				{ id: 'b', product: 'Tornillo', units: 200, price: 0.1 },
+				{ id: 'c', product: 'Tuerca', units: 50, price: 0.1 }
+			]);
+			fixture.detectChanges();
+		});
+
+		it('draws nothing extra while grouping is off', () => {
+			expect(bands()).toEqual([]);
+		});
+
+		it('draws a band above each run with its count and the sum of every figure column', () => {
+			host.groupBy.set('product');
+			fixture.detectChanges();
+
+			expect(bands()).toEqual(['Tornillo (2) 300 30', 'Tuerca (1) 50 5']);
+			// The rows are where they were: a band takes no place among them.
+			expect(rowsDrawn()).toEqual([0, 1, 2]);
+			expect(cell(2, 0).textContent).toContain('Tuerca');
+		});
+
+		it('counts only the rows a filter leaves on screen', () => {
+			host.columns.update((columns) => columns.map((column) => ({ ...column, filterable: true })));
+			host.groupBy.set('product');
+			host.filters.set({ units: { min: 150 } });
+			fixture.detectChanges();
+
+			expect(bands()).toEqual(['Tornillo (1) 200 20']);
+		});
+
+		it('ignores a key that names no column', () => {
+			host.groupBy.set('nothing');
+			fixture.detectChanges();
+
+			expect(bands()).toEqual([]);
+		});
+
+		it('hands a new row the value of the group it lands in, and the one value a filter keeps', () => {
+			host.structure.set({ insertRows: true });
+			host.contextMenu.set(true);
+			host.groupBy.set('product');
+			host.columns.update((columns) =>
+				columns.map((column) => (column.key === 'units' ? { ...column, filterable: true } : column))
+			);
+			host.filters.set({ units: { values: [100] } });
+			fixture.detectChanges();
+
+			click(0, 0);
+			cell(0, 0).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+			fixture.detectChanges();
+			(fixture.nativeElement.querySelectorAll('.hub-spreadsheet__menu-item')[1] as HTMLElement).click();
+			fixture.detectChanges();
+
+			expect(host.inserts.at(-1)).toMatchObject({ axis: 'row', seed: { units: 100, product: 'Tornillo' } });
 		});
 	});
 });

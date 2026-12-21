@@ -13,6 +13,7 @@ falls back to. Set any of them to restyle the sheet without touching the source.
 - [Header](#header)
 - [Cursor and selection](#cursor-and-selection)
 - [Read-only, muted and computed cells](#read-only-muted-and-computed-cells)
+- [Group bands](#group-bands)
 - [The editor](#the-editor)
 - [Save state](#save-state)
 - [Frozen panes](#frozen-panes)
@@ -88,8 +89,8 @@ tokens the component writes itself, `--hub-spreadsheet-cell-edge-inline` and
 
 | Variable                           | Falls back to                                                             | What it does                                                   |
 | ---------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `--hub-spreadsheet-bg`             | `--hub-table-bg` → `--hub-sys-color-surface` → `#fff`                     | Background of the sheet and of every cell.                     |
-| `--hub-spreadsheet-color`          | `--hub-table-color` → `--hub-sys-color-text` → `#212529`                  | Text colour of the values.                                     |
+| `--hub-spreadsheet-bg`             | `--hub-table-bg` → `--hub-sys-surface-page` → `#fff`                      | Background of the sheet and of every cell.                     |
+| `--hub-spreadsheet-color`          | `--hub-table-color` → `--hub-sys-text-body` → `#212529`                   | Text colour of the values.                                     |
 | `--hub-spreadsheet-border-color`   | `--hub-table-border-color` → `--hub-sys-border-color-default` → `#dee2e6` | Grid lines and the outer frame.                                |
 | `--hub-spreadsheet-border-width`   | `--hub-table-border-width` → `1px`                                        | Thickness of those lines.                                      |
 | `--hub-spreadsheet-border-radius`  | `--hub-table-border-radius` → `--hub-sys-radius-lg` → `0.5rem`            | Rounding of the outer frame.                                   |
@@ -104,12 +105,12 @@ grows to fit its rows, and the frozen header has nothing to stay still against.
 
 ## Header
 
-| Variable                               | Falls back to                                                             | What it does                  |
-| -------------------------------------- | ------------------------------------------------------------------------- | ----------------------------- |
-| `--hub-spreadsheet-header-bg`          | `--hub-table-container-bg` → `--hub-sys-color-surface-subtle` → `#f8f9fa` | Background of the header row. |
-| `--hub-spreadsheet-header-color`       | `--hub-sys-text-muted` → `#6a737b`                                        | Header text.                  |
-| `--hub-spreadsheet-header-font-size`   | `0.8125rem`                                                               | Header text size.             |
-| `--hub-spreadsheet-header-font-weight` | `600`                                                                     | Header text weight.           |
+| Variable                               | Falls back to                                                         | What it does                  |
+| -------------------------------------- | --------------------------------------------------------------------- | ----------------------------- |
+| `--hub-spreadsheet-header-bg`          | `--hub-table-container-bg` → `--hub-sys-surface-elevated` → `#f8f9fa` | Background of the header row. |
+| `--hub-spreadsheet-header-color`       | `--hub-sys-text-muted` → `#6a737b`                                    | Header text.                  |
+| `--hub-spreadsheet-header-font-size`   | `0.8125rem`                                                           | Header text size.             |
+| `--hub-spreadsheet-header-font-weight` | `600`                                                                 | Header text weight.           |
 
 ---
 
@@ -141,7 +142,7 @@ around it by the width of a line.
 | `--hub-spreadsheet-suggestion-on-bg`         | `var(--hub-spreadsheet-selection-bg)`      | The suggestion the keyboard is on.                                         |
 | `--hub-spreadsheet-alias-bg`                 | the cursor colour at 12 %                  | Background of the alias chip on a header while a formula is being written. |
 | `--hub-spreadsheet-alias-color`              | `var(--hub-spreadsheet-cursor-color)`      | Its text.                                                                  |
-| `--hub-spreadsheet-menu-bg`                  | `--hub-sys-color-surface` → `#fff`         | Background of the menu.                                                    |
+| `--hub-spreadsheet-menu-bg`                  | `--hub-sys-surface-page` → `#fff`          | Background of the menu.                                                    |
 | `--hub-spreadsheet-menu-color`               | the sheet's text colour                    | Its text.                                                                  |
 | `--hub-spreadsheet-menu-border-color`        | the sheet's border colour                  | Its outline.                                                               |
 | `--hub-spreadsheet-menu-radius`              | `--hub-sys-radius-sm` → `0.25rem`          | Its rounding.                                                              |
@@ -197,11 +198,19 @@ have to look twice at every row.
 | Variable                                | Falls back to                                           | What it does                                                                                       |
 | --------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `--hub-spreadsheet-readonly-bg`         | the header background at 55 % over the sheet background | Background of a cell that cannot be typed into.                                                    |
-| `--hub-spreadsheet-readonly-color`      | `--hub-sys-text-muted` → `#6a737b`                      | Text of a read-only cell, of a muted cell, and of the empty message.                               |
+| `--hub-spreadsheet-readonly-color`      | `--hub-sys-text-body-secondary` → `#495057`             | Text of a read-only cell, of a muted cell, and of the empty message.                               |
 | `--hub-spreadsheet-cell-computed-bg`    | the cursor colour at 6 % over the sheet background      | Background of a computed cell: a column with `formula`, a formula cell, or a cell with `computed`. |
 | `--hub-spreadsheet-cell-computed-color` | `--hub-spreadsheet-readonly-color`                      | Text of a computed cell.                                                                           |
 
 ---
+
+## Group bands
+
+| Variable                             | Falls back to                      | What it does                                                   |
+| ------------------------------------ | ---------------------------------- | -------------------------------------------------------------- |
+| `--hub-spreadsheet-band-bg`          | `var(--hub-spreadsheet-header-bg)` | Background of the band over a group of rows (`groupBy`).       |
+| `--hub-spreadsheet-band-color`       | `var(--hub-spreadsheet-color)`     | Text colour of the group's value and its sums.                 |
+| `--hub-spreadsheet-band-font-weight` | `600`                              | Weight of the value and the sums; the row count stays regular. |
 
 ## The editor
 

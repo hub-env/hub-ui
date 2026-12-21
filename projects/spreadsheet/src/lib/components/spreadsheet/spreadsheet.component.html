@@ -145,6 +145,39 @@
 			}
 
 			@for (rowIndex of drawnRows(); track trackRow(rowIndex)) {
+				<!-- The band above a run of rows grouped by one column: the value and how many rows
+				it holds, then the sum of each figure column under the column it adds up. It is
+				a heading and nothing else, with no cell the cursor can land on and no place of
+				its own among the rows, so the grid's coordinates are the ones it had. -->
+				@if (bandsByRow().get(rowIndex); as band) {
+					<tr class="hub-spreadsheet__band" role="row">
+						@if (columnWindow().before > 0) {
+							<td class="hub-spreadsheet__spacer" role="presentation" aria-hidden="true"></td>
+						}
+						<th
+							class="hub-spreadsheet__band-label"
+							role="rowheader"
+							scope="rowgroup"
+							[attr.colspan]="bandLabelSpan()"
+						>
+							{{ bandLabel(band) }}
+							<span class="hub-spreadsheet__band-count">({{ band.rows.length }})</span>
+						</th>
+						@for (colIndex of bandColumns(); track colIndex) {
+							<td
+								class="hub-spreadsheet__band-sum"
+								role="gridcell"
+								aria-readonly="true"
+								[class.hub-spreadsheet__band-sum--end]="columns()[colIndex].align === 'end'"
+							>
+								{{ bandSum(band, colIndex) }}
+							</td>
+						}
+						@if (columnWindow().after > 0) {
+							<td class="hub-spreadsheet__spacer" role="presentation" aria-hidden="true"></td>
+						}
+					</tr>
+				}
 				<tr
 					class="hub-spreadsheet__row"
 					role="row"
@@ -204,7 +237,9 @@
 									cell.computed || !!column.formula || isFormulaCell(rowIndex, colIndex)
 								"
 								[class.hub-spreadsheet__cell--end]="column.align === 'end'"
-								[class.hub-spreadsheet__cell--listed]="listedAtEnd(column, colIndex)"
+								[class.hub-spreadsheet__cell--listed]="
+									listedAtEnd(column, colIndex) || leavesCaretLane(rowIndex, colIndex)
+								"
 								[class.hub-spreadsheet__cell--center]="column.align === 'center'"
 								[class.hub-spreadsheet__cell--frozen-col]="isFrozenColumn(colIndex)"
 								[class.hub-spreadsheet__cell--frozen-row]="isFrozenRow(rowIndex)"
@@ -388,10 +423,10 @@
 								whether the sheet or a template draws the value. Hidden from assistive
 								technology: the keyboard opens the same cell with Alt and the down arrow,
 								and reads the editor itself. -->
-									@if (editable && affordanceOf(column, colIndex); as affordance) {
+									@if (showsAffordance(rowIndex, colIndex)) {
 										<span
 											class="hub-spreadsheet__affordance"
-											[class.hub-spreadsheet__affordance--date]="affordance === 'date'"
+											[class.hub-spreadsheet__affordance--date]="column.kind === 'date'"
 											aria-hidden="true"
 											(mousedown)="onAffordanceDown($event, rowIndex, colIndex)"
 										></span>

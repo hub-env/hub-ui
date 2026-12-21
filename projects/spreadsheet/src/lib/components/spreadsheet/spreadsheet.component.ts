@@ -102,6 +102,7 @@ import {
 	toggleFilterValue,
 	withFilter
 } from '../../models/row-filters';
+import { HubSpreadsheetRowBand, rowBands } from '../../models/row-grouping';
 import {
 	HubSpreadsheetCell,
 	HubSpreadsheetCellRef,
@@ -559,6 +560,18 @@ export class HubSpreadsheetComponent<TRow> {
 	 */
 	readonly filters = model<HubSpreadsheetFilters>({});
 
+	/**
+	 * The key of a column to group the rows by, or null for no grouping.
+	 *
+	 * A run of neighbouring rows with the same value in that column gets a band above it with the
+	 * value, how many rows are in it and, for every figure column (`number` or `currency`), their
+	 * sum. A band is a view and nothing more: rows are never moved, so sort the data by this column
+	 * to bring each group together, and every coordinate, selection and event keeps naming a row by
+	 * its place in `rows`. Rows a filter hides do not count in a band, and a group that begins in a
+	 * frozen row has none. The whole sheet is drawn while grouping, so it is not virtualised.
+	 */
+	readonly groupBy = input<string | null>(null);
+
 	/** A cell took a new value. */
 	readonly commit = output<HubSpreadsheetCommit<TRow>>();
 	/**
@@ -783,7 +796,7 @@ export class HubSpreadsheetComponent<TRow> {
 		const total = this.rows().length;
 		const frozen = Math.min(this.frozenRows(), total);
 
-		if (!this.virtual() || this.hiddenRows().size) {
+		if (!this.virtual() || this.hiddenRows().size || this.groupColumn() >= 0) {
 			return { start: frozen, end: total - 1, before: 0, after: 0 };
 		}
 
@@ -877,6 +890,62 @@ export class HubSpreadsheetComponent<TRow> {
 
 		return new Set(filtered.size ? [...folded, ...filtered] : folded);
 	});
+
+	/** The index of the column the rows are grouped by, or -1 when there is none or the key names no column. */
+	protected readonly groupColumn = computed(() => {
+		const key = this.groupBy();
+
+		return key === null ? -1 : this.columns().findIndex((column) => column.key === key);
+	});
+
+	/** The figure columns a band sums, in order, leaving out the one the rows are grouped by. */
+	private readonly summedColumns = computed<readonly number[]>(() => {
+		const grouped = this.groupColumn();
+		const hidden = this.hiddenColumns();
+
+		return this.columns()
+			.map((column, index) => ({ column, index }))
+			.filter(
+				({ column, index }) =>
+					(column.kind === 'number' || column.kind === 'currency') && index !== grouped && !hidden.has(index)
+			)
+			.map(({ index }) => index);
+	});
+
+	/** The bands to draw, keyed by the row each one sits above. */
+	protected readonly bandsByRow = computed<ReadonlyMap<number, HubSpreadsheetRowBand>>(() => {
+		const groupCol = this.groupColumn();
+
+		if (groupCol < 0) {
+			return new Map();
+		}
+
+		const hidden = this.hiddenRows();
+		const shown = this.keys()
+			.map((_, index) => index)
+			.filter((index) => !hidden.has(index));
+		const frozen = Math.min(this.frozenRows(), this.rows().length);
+
+		return new Map(
+			rowBands(shown, this.grid(), groupCol, this.summedColumns())
+				.filter((band) => band.first >= frozen)
+				.map((band) => [band.first, band])
+		);
+	});
+
+	/**
+	 * How many drawn columns a band's label takes: everything before the first figure column, so the
+	 * value has room to read and the sums land under the columns they add up.
+	 */
+	protected readonly bandLabelSpan = computed(() => {
+		const sums = new Set(this.summedColumns());
+		const first = this.drawnColumns().findIndex((index) => sums.has(index));
+
+		return first > 0 ? first : 1;
+	});
+
+	/** The drawn columns after a band's label, each of which holds a sum or nothing. */
+	protected readonly bandColumns = computed(() => this.drawnColumns().slice(this.bandLabelSpan()));
 
 	/**
 	 * Whether rows can be moved now: never while a filter is on, since a move counted in the data
@@ -2472,10 +2541,39 @@ export class HubSpreadsheetComponent<TRow> {
 	 * The caret is drawn at the end of the cell, which is where an end-aligned value ends too, and
 	 * on hover it lay over the last characters ("19 %"). The cells and the header both stop short
 	 * of the lane, so the caret never covers a value and the column still reads in one line. Only
-	 * while the sheet can be edited, which is when the caret is drawn at all.
+	 * while the sheet can be edited, which is when the caret is drawn at all, and never for a
+	 * column whose every cell opens onto something, which has no caret to make room for.
 	 */
 	protected listedAtEnd(column: HubSpreadsheetColumn<TRow>, col: number): boolean {
-		return column.align === 'end' && !this.readonly() && this.affordanceOf(column, col) !== null;
+		return (
+			column.align === 'end' &&
+			!this.readonly() &&
+			this.affordanceOf(column, col) !== null &&
+			typeof this.cellTemplateFor(col)?.action() !== 'string'
+		);
+	}
+
+	/**
+	 * Whether a cell the host draws keeps a lane at its end for the caret.
+	 *
+	 * The caret's hit area sits on top of whatever the template drew, so a button or a link at the
+	 * end of the cell was half under it and the other half opened the editor. The lane keeps the
+	 * template's content clear of it instead of leaving each host to guess how wide it is. Left to
+	 * the end-aligned case where the sheet draws the value itself, which already has one.
+	 */
+	protected leavesCaretLane(row: number, col: number): boolean {
+		return !!this.cellTemplateFor(col) && this.showsAffordance(row, col);
+	}
+
+	/**
+	 * Whether the caret or calendar that opens a cell is drawn on it.
+	 *
+	 * Not on a cell that opens onto something instead (`hubSpreadsheetCellAction`): there the template
+	 * draws the way in, and a second target laid over it would open an editor the reader did not ask
+	 * for. The keyboard and a double click still open the editor.
+	 */
+	protected showsAffordance(row: number, col: number): boolean {
+		return this.canEdit(row, col) && !this.cellOpens(row, col) && this.affordanceOf(this.columns()[col], col) !== null;
 	}
 
 	/**
@@ -3085,6 +3183,21 @@ export class HubSpreadsheetComponent<TRow> {
 
 	protected closeMenu(): void {
 		this.menuAt.set(null);
+	}
+
+	/** What a band says about its group: the value as the cells show it, or the empty-cell word. */
+	protected bandLabel(band: HubSpreadsheetRowBand): string {
+		const col = this.groupColumn();
+		const shown = this.displayOf(this.grid()[band.first][col], this.columns()[col]);
+
+		return shown === '' ? this.say('FILTER_BLANK', {}) : shown;
+	}
+
+	/** A band's sum for one column, written the way the column writes a figure; empty when it has none. */
+	protected bandSum(band: HubSpreadsheetRowBand, col: number): string {
+		const sum = band.sums.get(col);
+
+		return sum === undefined ? '' : displayValue(sum, this.columns()[col]);
 	}
 
 	/** Whether a column has a filter in force, which its header button shows. */
@@ -3834,7 +3947,7 @@ export class HubSpreadsheetComponent<TRow> {
 			!this.readonly() &&
 			isStructureAllowed(this.structure().insertRows, rows[active.row] ?? null, active.row)
 		) {
-			this.insertRequested.emit({ axis: 'row', at: rows.length, count: missing });
+			this.insertRequested.emit({ axis: 'row', at: rows.length, count: missing, ...this.seedFor(null) });
 			afterNextRender(() => this.applyPaste(active, block), { injector: this.#injector });
 
 			return;
@@ -3856,8 +3969,40 @@ export class HubSpreadsheetComponent<TRow> {
 		this.insertRequested.emit({
 			axis: 'row',
 			at: resolveInsertIndex(active?.row ?? rows.length, side, rows.length),
-			count: 1
+			count: 1,
+			...this.seedFor(active?.row ?? null)
 		});
+	}
+
+	/**
+	 * What a new row should start with so it does not vanish from the view it is added to.
+	 *
+	 * A filter that keeps a single value says which one the row belongs to, and a new row beside one
+	 * in a group belongs to that group. Anything a filter keeps more of, or a range or a text, leaves
+	 * the row empty: there is no one value to give it. Returned as the property to spread into the
+	 * request, so a sheet with nothing to say sends exactly what it sent before.
+	 *
+	 * @param beside The row the new one goes next to, or null when it goes at the end.
+	 */
+	private seedFor(beside: number | null): { seed?: Readonly<Record<string, HubSpreadsheetValue>> } {
+		const seed: Record<string, HubSpreadsheetValue> = {};
+
+		for (const column of this.columns()) {
+			const kept = column.filterable ? this.filters()[column.key]?.values : undefined;
+
+			if (kept?.length === 1 && kept[0] !== null) {
+				seed[column.key] = kept[0];
+			}
+		}
+
+		const groupCol = this.groupColumn();
+		const grouped = beside === null || groupCol < 0 ? null : (this.grid()[beside]?.[groupCol]?.value ?? null);
+
+		if (grouped !== null && grouped !== '') {
+			seed[this.columns()[groupCol].key] = grouped;
+		}
+
+		return Object.keys(seed).length ? { seed } : {};
 	}
 
 	/** Asks the owner to remove the rows the selection covers, if it allows it. */

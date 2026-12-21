@@ -1,4 +1,4 @@
-import { HubSpreadsheetColumn } from './spreadsheet.types';
+import { HubSpreadsheetColumn, HubSpreadsheetValue } from './spreadsheet.types';
 
 /**
  * Adding and removing rows and columns while the sheet is running.
@@ -34,6 +34,12 @@ export interface HubSpreadsheetInsertRequest {
 	readonly count: number;
 	/** For a column, an alias that is free and has never been used in this sheet. */
 	readonly key?: string;
+	/**
+	 * For a row added while the sheet is filtered or grouped, the values by column key that keep it in
+	 * the view it is added to: the one value a filter keeps, the value of the group it lands in.
+	 * Left out when there is nothing to carry over.
+	 */
+	readonly seed?: Readonly<Record<string, HubSpreadsheetValue>>;
 }
 
 /** The reader asked to delete. */

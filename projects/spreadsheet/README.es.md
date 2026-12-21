@@ -432,6 +432,7 @@ this.sheet().editCell(id, 'description');
 | `columnWidths`       | `Record<string, number>`                                    | `{}`             | De doble vía. Anchos por alias, así uno sobrevive a que muevan su columna.                                                             |
 | `minColumnWidth`     | `number`                                                    | `48`             | El suelo por debajo del cual no baja un arrastre, en píxeles.                                                                          |
 | `filters`            | `HubSpreadsheetFilters`                                     | `{}`             | De doble vía. Los filtros vigentes, por clave de columna; solo se leen las columnas `filterable`. Ver abajo.                           |
+| `groupBy`            | `string \| null`                                            | `null`           | Clave de una columna por la que agrupar las filas. Ver abajo.                                                                          |
 
 ### Salidas
 
@@ -524,7 +525,30 @@ nombra en `focusCell` o `editCell` siguen a la vista hasta que cambian los filtr
 fila que el anfitrión añade por su cuenta se filtra como cualquier otra. El botón y su panel toman los
 textos del diccionario de la hoja (claves `FILTER_*`, en sus ocho idiomas). Se exportan
 `filteredOutRows`, `cellMatchesFilter`, `withFilter` y `toggleFilterValue` para quien filtre fuera con la
-misma regla. Agrupar filas con subtotales no está disponible.
+misma regla.
+
+### Agrupar filas
+
+`groupBy` recibe la clave de una columna y pone una franja sobre cada tramo de filas vecinas que tienen
+el mismo valor en ella: el valor, cuántas filas tiene el tramo y, bajo cada columna `number` o
+`currency`, su suma. Desactivado por defecto.
+
+```html
+<hub-spreadsheet [rows]="rows" [columns]="columns" [rowKey]="key" groupBy="project" />
+```
+
+Agrupar es una vista, como filtrar, y no mueve ninguna fila: un grupo es un tramo de vecinas, y ordenar
+`rows` por la columna corresponde al anfitrión. La franja es un encabezado sin nada donde pueda caer el
+cursor, así que cada coordenada, selección, copia y evento sigue nombrando la fila por su posición en
+`rows`. Un filtro y un pliegue dejan sus filas fuera del recuento y de las sumas, un grupo que empieza
+en una fila congelada no lleva franja, y la hoja se dibuja entera mientras se agrupa, de modo que
+`virtual` no se aplica. Un valor vacío se titula con la palabra «(Vacías)» del filtro. La franja se tematiza
+con `--hub-spreadsheet-band-bg`, `--hub-spreadsheet-band-color` y `--hub-spreadsheet-band-font-weight`.
+
+Una fila añadida desde el menú, o por un pegado que pasa del final, mientras un filtro conserva un solo
+valor de una columna o el cursor está en una fila agrupada, informa de los valores que la mantienen donde
+se añade: la petición lleva `seed`, datos planos por clave de columna (`{ status: 'open', project: 'Atlas' }`),
+para que el anfitrión los escriba en la fila que crea. Se omite cuando no hay nada que trasladar.
 
 ## Fórmulas
 

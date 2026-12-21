@@ -18,8 +18,8 @@
  */
 
 // ── Surface, inherited from the table ──
-$bg: var(--hub-spreadsheet-bg, var(--hub-table-bg, var(--hub-sys-color-surface, #fff)));
-$color: var(--hub-spreadsheet-color, var(--hub-table-color, var(--hub-sys-color-text, #212529)));
+$bg: var(--hub-spreadsheet-bg, var(--hub-table-bg, var(--hub-sys-surface-page, #fff)));
+$color: var(--hub-spreadsheet-color, var(--hub-table-color, var(--hub-sys-text-body, #212529)));
 $border-color: var(--hub-spreadsheet-border-color, var(--hub-table-border-color, var(--hub-sys-border-color-default, #dee2e6)));
 $border-width: var(--hub-spreadsheet-border-width, var(--hub-table-border-width, 1px));
 $border-radius: var(--hub-spreadsheet-border-radius, var(--hub-table-border-radius, var(--hub-sys-radius-lg, 0.5rem)));
@@ -34,10 +34,17 @@ $cell-line-height: var(--hub-spreadsheet-cell-line-height, 1.5em);
 $max-block-size: var(--hub-spreadsheet-max-block-size, var(--hub-table-container-max-block-size, none));
 
 // ── Header, inherited from the table's own surface ──
-$header-bg: var(--hub-spreadsheet-header-bg, var(--hub-table-container-bg, var(--hub-sys-color-surface-subtle, #f8f9fa)));
+$header-bg: var(--hub-spreadsheet-header-bg, var(--hub-table-container-bg, var(--hub-sys-surface-elevated, #f8f9fa)));
 $header-color: var(--hub-spreadsheet-header-color, var(--hub-sys-text-muted, #6a737b));
 $header-font-size: var(--hub-spreadsheet-header-font-size, 0.8125rem);
 $header-font-weight: var(--hub-spreadsheet-header-font-weight, 600);
+
+// ── The band over a group of rows ──
+// Tinted like the header, so it reads as a heading for the rows under it and not as one of them,
+// but in the body's own text colour: it carries the value and the sums, which are content.
+$band-bg: var(--hub-spreadsheet-band-bg, #{$header-bg});
+$band-color: var(--hub-spreadsheet-band-color, #{$color});
+$band-font-weight: var(--hub-spreadsheet-band-font-weight, 600);
 
 // ── The cursor and the selected range ──
 // A sheet needs these; a table does not, so they are the sheet's own and fall back to the accent of
@@ -51,11 +58,13 @@ $selection-bg: var(--hub-spreadsheet-selection-bg, color-mix(in srgb, #{$cursor-
 // looks identical on an ordinary cell and fails on a frozen one, which has scrolling content
 // passing behind it.
 $readonly-bg: var(--hub-spreadsheet-readonly-bg, color-mix(in srgb, #{$header-bg} 55%, #{$bg}));
-$readonly-color: var(--hub-spreadsheet-readonly-color, var(--hub-sys-text-muted, #6a737b));
+// The secondary ink, not the muted one: muted measured 4.44:1 on the computed tint and about 4:1
+// on the header band, just under the 4.5:1 a value is owed.
+$readonly-color: var(--hub-spreadsheet-readonly-color, var(--hub-sys-text-body-secondary, #495057));
 
 // ── A cell whose value is computed ──
-// Tinted against the opaque sheet background, so a frozen computed cell stays opaque. The text keeps
-// the muted token, which is the same contrast a read-only cell already has in light and dark themes.
+// Tinted against the opaque sheet background, so a frozen computed cell stays opaque. The text takes
+// the read-only colour, so both kinds of cell that cannot be typed into read alike.
 $computed-bg: var(--hub-spreadsheet-cell-computed-bg, color-mix(in srgb, #{$cursor-color} 6%, #{$bg}));
 $computed-color: var(--hub-spreadsheet-cell-computed-color, #{$readonly-color});
 
@@ -119,7 +128,7 @@ $state-conflict-color: var(--hub-spreadsheet-state-conflict-color, var(--hub-sys
 $state-bar-width: var(--hub-spreadsheet-state-bar-width, 3px);
 
 // ── The menu of structural changes ──
-$menu-bg: var(--hub-spreadsheet-menu-bg, var(--hub-sys-color-surface, #fff));
+$menu-bg: var(--hub-spreadsheet-menu-bg, var(--hub-sys-surface-page, #fff));
 $menu-color: var(--hub-spreadsheet-menu-color, #{$color});
 $menu-border-color: var(--hub-spreadsheet-menu-border-color, #{$border-color});
 $menu-radius: var(--hub-spreadsheet-menu-radius, var(--hub-sys-radius-sm, 0.25rem));
@@ -1058,7 +1067,8 @@ $move-grip-reach: 1.2rem;
 
 // An end-aligned list keeps a lane for its caret, in its cells and in its header alike: the caret
 // sits where such a value ends, and without the lane it covered the value's last characters on
-// hover. Wider than the cell's own padding, so the lane replaces it rather than adding to it.
+// hover. Wider than the cell's own padding, so the lane replaces it rather than adding to it. A cell
+// the host draws gets it too, so a button at the end of its template stays clear of the caret's hit area.
 .hub-spreadsheet__header--listed,
 .hub-spreadsheet__cell--listed {
 	padding-inline-end: max(#{$cell-padding-x}, calc(#{$affordance-gap} * 2 + #{$affordance-size} * 2));
@@ -1177,6 +1187,27 @@ $append-gap: var(--hub-spreadsheet-append-gap, 0.25em);
 	background: #{$header-bg};
 	white-space: normal;
 	vertical-align: top;
+}
+
+// ── A band over a group of rows ──
+.hub-spreadsheet__band > th,
+.hub-spreadsheet__band > td:not(.hub-spreadsheet__spacer) {
+	padding: #{$cell-padding-y} #{$cell-padding-x};
+	border-block-end: #{$border-width} solid #{$border-color};
+	background: #{$band-bg};
+	color: #{$band-color};
+	font-weight: #{$band-font-weight};
+	white-space: nowrap;
+	text-align: start;
+}
+
+.hub-spreadsheet__band > td.hub-spreadsheet__band-sum--end {
+	text-align: end;
+}
+
+.hub-spreadsheet__band-count {
+	font-weight: normal;
+	color: #{$header-color};
 }
 
 // The `fx` on a cell that holds a formula: a small rounded badge on the corner, off the cell's own

@@ -1,5 +1,40 @@
 # Changelog
 
+## [22.16.0] - 2026-12-21
+
+### Added
+
+- **Grouping rows by a column.** The new `groupBy` input takes a column key and puts a band over
+  every run of neighbouring rows that hold the same value in it: the value, the number of rows and,
+  under each `number` or `currency` column, their sum. Off by default. It is a view like a filter:
+  rows are never moved, so sorting `rows` by the column is the host's to do, and every event and
+  coordinate still names a row by its place in `rows`. Rows hidden by a filter or a fold are left out
+  of the count and the sums, a group that starts in a frozen row has no band, and the whole sheet is
+  drawn while grouping, so `virtual` does not apply. Themed with `--hub-spreadsheet-band-bg`,
+  `--hub-spreadsheet-band-color` and `--hub-spreadsheet-band-font-weight`.
+- **New rows inherit the filters and the group.** A row added from the menu, or by a paste that runs
+  past the end, now reports `seed` on `insertRequested`: the one value a filter keeps in each column
+  and the value of the group the row lands in, keyed by column key, for the host to write into the
+  row it creates so it does not disappear from the view it was added to. Left out when there is
+  nothing to carry over.
+
+### Fixed
+
+- **Read-only and computed cells reach 4.5:1.** Their text used `--hub-sys-text-muted`, which measured 4.44:1 on the computed tint and about 4:1 on the band background. It now uses `--hub-sys-text-body-secondary`. A value set in `--hub-spreadsheet-readonly-color` still wins.
+- **The sheet follows the dark theme.** The surface, text, header and menu colours read
+  `--hub-sys-color-surface` and `--hub-sys-color-text`, which `ng-hub-ui-ds` does not define, so on a
+  dark page the cells stayed white with grey text. They now read `--hub-sys-surface-page`,
+  `--hub-sys-text-body` and `--hub-sys-surface-elevated`, which the design system switches with the
+  theme. The documented fallback chains change accordingly; a project that set the
+  `--hub-spreadsheet-*` variables is unaffected.
+- **A cell drawn by a template no longer fights the caret of a list or date column.** The caret's
+  hit area (about 26px at the end of the cell) lay over the template, so half of a button at the
+  end of it opened the editor instead of being pressed. A templated cell in such a column now keeps
+  a lane at its end, sized by `--hub-spreadsheet-affordance-gap` and `--hub-spreadsheet-affordance-size`
+  as before, and a cell whose template says it opens onto something (`hubSpreadsheetCellAction`)
+  draws no caret at all; the keyboard still opens its editor with `Enter`, as before. A
+  template that already reserved that room itself now has a little more.
+
 ## [22.15.0] - 2026-12-08
 
 ### Added

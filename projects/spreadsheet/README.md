@@ -432,6 +432,7 @@ this.sheet().editCell(id, 'description');
 | `columnWidths`       | `Record<string, number>`                                    | `{}`             | Two-way. Widths keyed by alias, so one survives its column being moved.                                     |
 | `minColumnWidth`     | `number`                                                    | `48`             | The floor a drag cannot go below, in pixels.                                                                |
 | `filters`            | `HubSpreadsheetFilters`                                     | `{}`             | Two-way. The filters in force, keyed by column key; only `filterable` columns are read. See below.          |
+| `groupBy`            | `string \| null`                                            | `null`           | Key of a column to group the rows by. See below.                                                            |
 
 ### Outputs
 
@@ -522,7 +523,29 @@ after the sheet asked for it (menu insert, a paste longer than the sheet) and a 
 on its own is filtered like any other. The button and its panel are labelled through the sheet's own
 dictionary (`FILTER_*` keys, in its eight bundled locales). `filteredOutRows`, `cellMatchesFilter`,
 `withFilter` and `toggleFilterValue` are exported for a host that filters elsewhere by the same rule.
-Grouping rows with subtotals is not available.
+
+### Grouping rows
+
+`groupBy` takes the key of a column and puts a band over every run of neighbouring rows that hold the
+same value in it: the value, how many rows the run has and, under each `number` or `currency` column,
+their sum. Off by default.
+
+```html
+<hub-spreadsheet [rows]="rows" [columns]="columns" [rowKey]="key" groupBy="project" />
+```
+
+Grouping is a view like a filter, so it never moves a row: a group is a run of neighbours, and sorting
+`rows` by the column is the host's to do. The band is a heading with nothing in it for the cursor, so
+every coordinate, selection, copy and event keeps naming a row by its place in `rows`. A filter and a
+fold leave their rows out of the count and the sums, a group that starts in a frozen row gets no band,
+and the whole sheet is drawn while grouping, so `virtual` does not apply. An empty value is headed
+with the filter's "(Empty)" word. The band is themed with `--hub-spreadsheet-band-bg`,
+`--hub-spreadsheet-band-color` and `--hub-spreadsheet-band-font-weight`.
+
+A row added from the menu, or by a paste that runs past the end, while a filter keeps one value of a
+column or the cursor is on a grouped row, reports the values that keep it where it is added: the
+request carries `seed`, plain data keyed by column key (`{ status: 'open', project: 'Atlas' }`), for
+the host to write into the row it creates. It is left out when there is nothing to carry over.
 
 ## Formulas
 
