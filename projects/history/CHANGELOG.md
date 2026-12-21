@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [22.1.0] - 2026-12-21
+
+### Added
+
+- **A commit can carry its own date.** `HistoryCommitOptions` takes an optional `timestamp`, a `Date`
+  or epoch milliseconds, for a change that happened before it was entered, such as a clinical visit
+  recorded afterwards. Without it the entry is still stamped with `Date.now()`, so existing callers
+  see no difference. An invalid date makes `commit` throw rather than store a wrong one. Entries stay
+  in commit order, so undo and redo are unchanged.
+- **A recipe for drawing the timeline.** The package still has no visual part: the README shows
+  `history(id).entries` rendered with `ng-hub-ui-milestones`, newest first by the entry's own date,
+  with undone entries kept on the rail as pending.
+
 ## [22.0.8] - 2026-09-28
 
 ### Changed

@@ -245,4 +245,54 @@ describe('HistoryStore with non-plain state values', () => {
 		expect(store.history('task-3').length).toBe(0);
 		expect(store.canUndo('task-3')).toBe(false);
 	});
+
+	describe('entry timestamp', () => {
+		it('stamps the entry with the moment of the commit when none is given', () => {
+			const store = createHistoryStore<DemoState, string>();
+			store.registerObject('p-1', { name: 'A', meta: { age: 1, tags: [] } });
+
+			const before = Date.now();
+			store.commit('p-1', { name: 'B', meta: { age: 1, tags: [] } });
+			const after = Date.now();
+
+			const [entry] = store.history('p-1').entries;
+			expect(entry.timestamp).toBeGreaterThanOrEqual(before);
+			expect(entry.timestamp).toBeLessThanOrEqual(after);
+		});
+
+		it('keeps a Date or an epoch value supplied by the caller', () => {
+			const store = createHistoryStore<DemoState, string>();
+			store.registerObject('p-2', { name: 'A', meta: { age: 1, tags: [] } });
+
+			const visit = new Date('2025-03-14T09:30:00Z');
+			store.commit('p-2', { name: 'B', meta: { age: 1, tags: [] } }, { label: 'Visit', timestamp: visit });
+			store.commit('p-2', { name: 'C', meta: { age: 1, tags: [] } }, { timestamp: 1_700_000_000_000 });
+
+			expect(store.history('p-2').entries.map((entry) => entry.timestamp)).toEqual([visit.getTime(), 1_700_000_000_000]);
+		});
+
+		it('does not change the commit order that undo and redo follow', () => {
+			const store = createHistoryStore<DemoState, string>();
+			store.registerObject('p-3', { name: 'A', meta: { age: 1, tags: [] } });
+
+			store.commit('p-3', { name: 'B', meta: { age: 1, tags: [] } }, { timestamp: new Date('2025-06-01') });
+			store.commit('p-3', { name: 'C', meta: { age: 1, tags: [] } }, { timestamp: new Date('2024-01-01') });
+
+			store.undo('p-3');
+			expect(store.getState('p-3')?.name).toBe('B');
+			store.undo('p-3');
+			expect(store.getState('p-3')?.name).toBe('A');
+		});
+
+		it('rejects an invalid date without touching the state or the log', () => {
+			const store = createHistoryStore<DemoState, string>();
+			store.registerObject('p-4', { name: 'A', meta: { age: 1, tags: [] } });
+
+			expect(() =>
+				store.commit('p-4', { name: 'B', meta: { age: 1, tags: [] } }, { timestamp: new Date('not a date') })
+			).toThrow(RangeError);
+			expect(store.getState('p-4')?.name).toBe('A');
+			expect(store.history('p-4').length).toBe(0);
+		});
+	});
 });

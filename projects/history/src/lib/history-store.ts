@@ -29,6 +29,21 @@ interface TrackedObjectState<T> {
 }
 
 /**
+ * Turns the optional caller-supplied date into epoch milliseconds, defaulting to now.
+ * Rejects values that are not a finite moment so a bad date cannot end up in the log unnoticed.
+ */
+function resolveTimestamp(value: Date | number | undefined): number {
+	if (value === undefined) {
+		return Date.now();
+	}
+	const epoch = value instanceof Date ? value.getTime() : value;
+	if (!Number.isFinite(epoch)) {
+		throw new RangeError('History entry timestamp must be a valid Date or a finite number of milliseconds.');
+	}
+	return epoch;
+}
+
+/**
  * Creates a signal-based history store for multiple tracked objects.
  */
 export function createHistoryStore<T, K = string | number>(config: HistoryStoreConfig<T, K> = {}): HistoryStore<T, K> {
@@ -80,7 +95,7 @@ export function createHistoryStore<T, K = string | number>(config: HistoryStoreC
 		const backward = diff(next, previous);
 		return {
 			label: options?.label,
-			timestamp: Date.now(),
+			timestamp: resolveTimestamp(options?.timestamp),
 			forward,
 			backward,
 			bytes: estimateBytes({ forward, backward, label: options?.label })

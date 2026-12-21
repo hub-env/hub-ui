@@ -35,6 +35,13 @@ export interface HistoryEntry {
 export interface HistoryCommitOptions {
 	/** Optional label used in history metadata and UI. */
 	label?: string;
+	/**
+	 * Moment the change happened, as a `Date` or Unix epoch milliseconds. Defaults to the moment of
+	 * the commit; set it when the entry records something that took place earlier, such as a visit
+	 * entered after the fact. Entries stay in commit order, so undo and redo are not affected.
+	 * An invalid date makes `commit` throw instead of storing a wrong one.
+	 */
+	timestamp?: Date | number;
 }
 
 /**

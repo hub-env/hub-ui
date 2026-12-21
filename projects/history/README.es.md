@@ -88,6 +88,7 @@ lógica/store, por lo que no tiene sección de variables CSS.
 - Soporte de transacciones para agrupar muchas actualizaciones en una única entrada de historial.
 - Estrategias de diff/patch personalizables de forma opcional.
 - Integración automática con formularios reactivos mediante `watchForm`.
+- Las entradas llevan su propia fecha mediante `timestamp`, listas para un timeline dibujado con `ng-hub-ui-milestones`.
 - Signal `states` reactiva que expone la instantánea actual de cada objeto rastreado.
 
 ## Instalación
@@ -141,6 +142,42 @@ store.commit('a-1', { id: 'a-1', name: 'Step 2' });
 store.endTransaction('a-1'); // Se almacena como una única entrada de historial.
 ```
 
+### Entradas con fecha y un timeline visual
+
+Cada entrada se sella con el momento del commit. Pasa `timestamp` cuando el cambio ocurrió antes,
+por ejemplo una visita que se registra a posteriori:
+
+```ts
+store.commit('a-1', note, { label: 'Primera consulta', timestamp: new Date('2024-11-05T12:00:00') });
+```
+
+El paquete no dibuja nada. `history(id).entries` devuelve la etiqueta y la fecha de cada entrada, y
+[`ng-hub-ui-milestones`](https://www.npmjs.com/package/ng-hub-ui-milestones) ya dibuja un timeline
+vertical, así que renderiza las entradas con él en lugar de construir otro:
+
+```html
+<hub-milestones>
+  @for (row of rows(); track row.date.getTime() + row.label) {
+    <hub-milestone [state]="row.undone ? 'pending' : 'complete'">
+      <h4>{{ row.label }}</h4>
+      <time [attr.datetime]="row.date.toISOString()">{{ row.date | date: 'longDate' }}</time>
+    </hub-milestone>
+  }
+</hub-milestones>
+```
+
+```ts
+const rows = computed(() => {
+  store.states(); // history() no es una señal; leer states() vuelve a ejecutarlo en cada cambio.
+  const { entries, pointer } = store.history('a-1');
+  return entries
+    .map((entry, index) => ({ label: entry.label ?? '', date: new Date(entry.timestamp), undone: index > pointer }))
+    .sort((a, b) => b.date.getTime() - a.date.getTime()); // las más recientes primero, por su propia fecha
+});
+```
+
+Las entradas siguen en orden de commit, así que undo y redo siguen el orden de los commits, no el de las fechas.
+
 ### Seguimiento de un formulario reactivo
 
 ```ts
@@ -193,9 +230,10 @@ tipo de clave (por defecto `string | number`).
 
 ### `HistoryCommitOptions`
 
-| Propiedad | Tipo     | Descripción                                                  |
-| --------- | -------- | ------------------------------------------------------------ |
-| `label`   | `string` | Etiqueta opcional almacenada en los metadatos del historial y la UI. |
+| Propiedad   | Tipo             | Descripción                                                                                   |
+| ----------- | ---------------- | --------------------------------------------------------------------------------------------- |
+| `label`     | `string`         | Etiqueta opcional almacenada en los metadatos del historial y la UI.                          |
+| `timestamp` | `Date \| number` | Momento en que ocurrió el cambio (`Date` o milisegundos epoch). Por defecto, el momento del commit; un valor inválido hace que `commit` lance un error. |
 
 ### `WatchFormOptions`
 

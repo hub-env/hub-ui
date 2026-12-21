@@ -86,6 +86,7 @@ CSS-variables section.
 - Transaction support to group many updates into a single history entry.
 - Optional custom diff/patch strategies.
 - Automatic Reactive Forms integration via `watchForm`.
+- Entries carry their own date through `timestamp`, ready for a timeline drawn with `ng-hub-ui-milestones`.
 - Reactive `states` signal exposing the current snapshot of every tracked object.
 
 ## Installation
@@ -139,6 +140,42 @@ store.commit('a-1', { id: 'a-1', name: 'Step 2' });
 store.endTransaction('a-1'); // Stored as a single history entry.
 ```
 
+### Dated entries and a visual timeline
+
+Every entry is stamped with the moment of the commit. Pass `timestamp` when the change happened
+earlier, for example a visit that is entered after the fact:
+
+```ts
+store.commit('a-1', note, { label: 'First consultation', timestamp: new Date('2024-11-05T12:00:00') });
+```
+
+The package draws nothing. `history(id).entries` returns the label and the date of every entry, and
+[`ng-hub-ui-milestones`](https://www.npmjs.com/package/ng-hub-ui-milestones) already draws a vertical
+timeline, so render the entries with it instead of building another one:
+
+```html
+<hub-milestones>
+  @for (row of rows(); track row.date.getTime() + row.label) {
+    <hub-milestone [state]="row.undone ? 'pending' : 'complete'">
+      <h4>{{ row.label }}</h4>
+      <time [attr.datetime]="row.date.toISOString()">{{ row.date | date: 'longDate' }}</time>
+    </hub-milestone>
+  }
+</hub-milestones>
+```
+
+```ts
+const rows = computed(() => {
+  store.states(); // history() is not a signal; reading states() re-runs this on every change.
+  const { entries, pointer } = store.history('a-1');
+  return entries
+    .map((entry, index) => ({ label: entry.label ?? '', date: new Date(entry.timestamp), undone: index > pointer }))
+    .sort((a, b) => b.date.getTime() - a.date.getTime()); // newest first, by the entry's own date
+});
+```
+
+Entries stay in commit order, so undo and redo follow the order of the commits, not the dates.
+
 ### Watching a Reactive Form
 
 ```ts
@@ -191,9 +228,10 @@ Creates a history store instance. `T` is the tracked object type and `K` is the 
 
 ### `HistoryCommitOptions`
 
-| Property | Type     | Description                                       |
-| -------- | -------- | ------------------------------------------------- |
-| `label`  | `string` | Optional label stored in history metadata and UI. |
+| Property    | Type             | Description                                                                                   |
+| ----------- | ---------------- | --------------------------------------------------------------------------------------------- |
+| `label`     | `string`         | Optional label stored in history metadata and UI.                                             |
+| `timestamp` | `Date \| number` | Moment the change happened (`Date` or epoch milliseconds). Defaults to the moment of the commit; an invalid value makes `commit` throw. |
 
 ### `WatchFormOptions`
 
