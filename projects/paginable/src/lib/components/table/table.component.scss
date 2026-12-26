@@ -1647,6 +1647,12 @@ $hub-table-variants: primary, secondary, success, danger, warning, info, neutral
 				margin-inline-start: var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)));
 			}
 
+			// Only the first line shares its row with the actions, so the rest use the width below them.
+			> .hub-table__cell:not(.hub-table__cell--select, .hub-table__cell--actions)
+				~ .hub-table__cell:not(.hub-table__cell--select, .hub-table__cell--actions, .hub-table__cell--expander) {
+				grid-column: 2 / -1;
+			}
+
 			// An expanding row's toggle is not part of the card's first line.
 			> .hub-table__cell--expander {
 				grid-column: 1 / -1;
@@ -1689,9 +1695,15 @@ $hub-table-variants: primary, secondary, success, danger, warning, info, neutral
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--hub-table-grid-min-width, 16rem)), 1fr));
 		gap: var(--hub-table-grid-gap, var(--hub-ref-space-3, 1rem));
 
-		// Loading, error and empty rows are not cards: they take the whole width instead of one column.
-		> tr:not(.hub-table__body-row--record) {
+		// Loading, error, empty and detail rows are not cards: they take the whole width instead of one
+		// column. `::ng-deep` because the consumer wrote the detail's `<tr>`.
+		::ng-deep > tr:not(.hub-table__body-row--record) {
 			grid-column: 1 / -1;
+		}
+
+		// The grid has its own gap, so closing the one above a detail takes that value and not the list's.
+		::ng-deep > .hub-table__body-row--record ~ tr:not(.hub-table__body-row--record) {
+			margin-block-start: calc(-1 * var(--hub-table-grid-gap, var(--hub-ref-space-3, 1rem)));
 		}
 	}
 }

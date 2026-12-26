@@ -1,5 +1,16 @@
 # Changelog
 
+## [22.36.1] - 2026-12-26
+
+No breaking changes.
+
+### Fixed
+
+- **In the grid layout, the row an expanding template draws sits under its card.** It took a single column and landed next
+  to the card. It now takes the full width right below it, as it already did in the list.
+- **Only the first line of a card leaves room for its actions.** Every line stopped where the actions start, so an email
+  address broke with free space beside it. The lines below the first now use the full width of the card.
+
 ## [22.36.0] - 2026-12-26
 
 No breaking changes.
