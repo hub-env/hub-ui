@@ -846,8 +846,10 @@ viewport, so the same table is a table in a wide column and a list in a side pan
   Each automatic line carries its column title as real text, so a screen reader announces `Name: Ada`.
 - **Custom cell templates** (`cellTpt`) are used as they are, below their title. Columns without a `title`, and the
   actions column whatever it is called, get no label.
-- **Not converted:** a `hubPaginableTableRow` template and the rows of an expanding template are your markup; they are
-  left as they are.
+- **An empty value** is drawn as a dash after its title (`Phone: —`). A `0`, a "No", an icon or a component counts as a value.
+- **Column filters** show their column title above the field while they are in the bar.
+- **Expanding rows** take the full width right under their card. What is inside them is your markup and is left as it is.
+- **Not converted:** a `hubPaginableTableRow` template is your markup and is left as it is.
 - **Styling:** the cards read `--hub-table-list-*` tokens that fall back to their `--hub-list-*` twins, and the grid adds
   `--hub-table-grid-min-width` and `--hub-table-grid-gap`. See the
   [CSS variables reference](docs/css-variables-reference.md#layouts-table).

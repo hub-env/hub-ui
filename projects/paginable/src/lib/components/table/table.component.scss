@@ -1557,6 +1557,13 @@ $hub-table-variants: primary, secondary, success, danger, warning, info, neutral
 			> .hub-table__filter-cell {
 				flex: 1 1 var(--hub-table-list-filter-min-width, 10rem);
 			}
+
+			.hub-table__filter-label {
+				display: block;
+				margin-block-end: var(--hub-ref-space-1, 0.25rem);
+				font-weight: var(--hub-table-list-label-font-weight, 600);
+				color: var(--hub-table-list-label-color, var(--hub-sys-text-muted, #6a737b));
+			}
 		}
 	}
 
@@ -1620,6 +1627,8 @@ $hub-table-variants: primary, secondary, success, danger, warning, info, neutral
 				background-color: transparent;
 				box-shadow: none;
 				text-align: start;
+				// A value with no spaces, such as an email address, breaks instead of leaving the card.
+				overflow-wrap: anywhere;
 			}
 
 			> .hub-table__cell--select,
@@ -1643,6 +1652,28 @@ $hub-table-variants: primary, secondary, success, danger, warning, info, neutral
 				grid-column: 1 / -1;
 			}
 		}
+	}
+
+	/*
+	 * Rows that are not a record: loading, error, no results and the detail an expanding template
+	 * draws. Once the table stops being a table, a cell spanning every column shrinks to its text, so
+	 * a lone cell is given the full width. `::ng-deep` because the consumer wrote the detail's `<tr>`
+	 * and it carries their view's marker, not this component's. A `hubPaginableTableRow` with several
+	 * cells is left alone.
+	 */
+	.hub-table__element > tbody ::ng-deep > tr:not(.hub-table__body-row--record) > td:only-child {
+		display: block;
+		inline-size: 100%;
+	}
+
+	// Closes the gap above a detail, so it reads as part of the card it belongs to.
+	.hub-table__element > tbody ::ng-deep > .hub-table__body-row--record ~ tr:not(.hub-table__body-row--record) {
+		margin-block-start: calc(-1 * var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem))));
+	}
+
+	// A title with nothing after it looks like a failure; the dash says the field is empty.
+	.hub-table__cell--blank::after {
+		content: '—';
 	}
 
 	.hub-table__cell-label {

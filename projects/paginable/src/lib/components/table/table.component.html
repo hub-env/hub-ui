@@ -234,7 +234,9 @@
 												class="hub-table__sort-btn"
 												type="button"
 												[attr.aria-label]="
-													'SORT_BY' | translate: { column: columnName(header) } | ucfirst
+													'SORT_BY'
+														| translate: { column: columnName(header, header.title | unwrapAsync) }
+														| ucfirst
 												"
 												(click)="sort(header)"
 											>
@@ -286,7 +288,11 @@
 									role="separator"
 									aria-orientation="vertical"
 									tabindex="0"
-									[attr.aria-label]="'RESIZE_COLUMN' | translate: { column: columnName(header) } | ucfirst"
+									[attr.aria-label]="
+										'RESIZE_COLUMN'
+											| translate: { column: columnName(header, header.title | unwrapAsync) }
+											| ucfirst
+									"
 									[attr.aria-valuenow]="handleValue(header)"
 									[attr.aria-valuemin]="minWidthOf(header)"
 									[attr.aria-valuemax]="maxWidthOf(header)"
@@ -337,6 +343,15 @@
 								[class.hub-table__filter-cell--active]="activeFilters()[formControlName]"
 							>
 								@if (header.filter && header.filter.mode !== 'menu' && filterControl) {
+									@if (cards() && header.title) {
+										<!--
+											In cards the column title is no longer above its filter, so the field shows it.
+											Hidden from assistive technology because every control already carries it in its name.
+										-->
+										<span class="hub-table__filter-label" aria-hidden="true">{{
+											header.title | unwrapAsync
+										}}</span>
+									}
 									<ng-container
 										[ngTemplateOutlet]="getFilterTemplate(header) || defaultFilterTpt"
 										[ngTemplateOutletContext]="{
@@ -549,7 +564,7 @@
 			</td>
 		}
 		@for (header of fixedHeaders(); track $index) {
-			@if (!(isColumnHidden(header) | async) && (!cardTemplate() || header.buttons)) {
+			@if (!(isColumnHidden(header) | async) && (!cardTemplate() || header.buttons || header.onlyButtons)) {
 				<td
 					class="hub-table__cell"
 					[attr.role]="cards() ? 'cell' : null"
@@ -559,7 +574,8 @@
 					[class.text-start]="header.align === 'start'"
 					[class.text-end]="header.align === 'end'"
 					[class.text-center]="header.align === 'center'"
-					[class.hub-table__cell--actions]="!!header.buttons"
+					[class.hub-table__cell--actions]="!!(header.buttons || header.onlyButtons)"
+					[hubTableBlankCell]="cards() && !!header.title && !header.buttons && !header.onlyButtons"
 					[style.width]="cards() ? null : header.buttons?.length ? '0' : 'auto'"
 				>
 					<!--
@@ -567,7 +583,7 @@
 						names itself. Written into the cell rather than drawn from the stylesheet so every
 						screen reader announces it, and only then so the table keeps its markup otherwise.
 					-->
-					@if (cards() && header.title && !header.buttons) {
+					@if (cards() && header.title && !header.buttons && !header.onlyButtons) {
 						<span class="hub-table__cell-label">{{ header.title | unwrapAsync }}:</span>
 					}
 					<ng-container
@@ -730,7 +746,9 @@
 			<select
 				[formControl]="formControl"
 				class="hub-table__filter-control hub-table__filter-control--select"
-				[attr.aria-label]="'FILTER_BY' | translate: { column: columnName(header) } | ucfirst"
+				[attr.aria-label]="
+					'FILTER_BY' | translate: { column: columnName(header, header.title | unwrapAsync) } | ucfirst
+				"
 			>
 				@if (header.filter.placeholder) {
 					<option [ngValue]="null">
@@ -763,10 +781,12 @@
 			<select
 				[formControl]="formControl"
 				class="hub-table__filter-control hub-table__filter-control--select"
-				[attr.aria-label]="'FILTER_BY' | translate: { column: columnName(header) } | ucfirst"
+				[attr.aria-label]="
+					'FILTER_BY' | translate: { column: columnName(header, header.title | unwrapAsync) } | ucfirst
+				"
 			>
 				<option [ngValue]="null">
-					{{ header.filter.placeholder ?? 'SELECT_ONE' | translate | ucfirst }}
+					{{ header.filter.placeholder ?? ('SELECT_ONE' | translate | ucfirst) }}
 				</option>
 				<option [ngValue]="true">
 					{{ header.filter.trueLabel ?? ('TRUE' | translate | ucfirst) }}
@@ -782,7 +802,9 @@
 				[formControl]="formControl"
 				class="hub-table__filter-control"
 				[placeholder]="header.filter.placeholder || ''"
-				[attr.aria-label]="'FILTER_BY' | translate: { column: columnName(header) } | ucfirst"
+				[attr.aria-label]="
+					'FILTER_BY' | translate: { column: columnName(header, header.title | unwrapAsync) } | ucfirst
+				"
 			/>
 		}
 	}

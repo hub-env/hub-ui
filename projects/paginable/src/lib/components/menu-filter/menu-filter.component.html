@@ -76,7 +76,7 @@
 											formControlName="value"
 										>
 											<option [ngValue]="null">
-												{{ header()?.filter?.placeholder ?? 'SELECT_ONE' | translate | ucfirst }}
+												{{ header()?.filter?.placeholder ?? ('SELECT_ONE' | translate | ucfirst) }}
 											</option>
 											<option [ngValue]="true">
 												{{ $any(header()?.filter).trueLabel ?? ('TRUE' | translate | ucfirst) }}

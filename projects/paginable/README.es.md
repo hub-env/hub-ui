@@ -776,8 +776,11 @@ un panel lateral.
   así que un lector de pantalla anuncia `Nombre: Ada`.
 - **Plantillas de celda** (`cellTpt`) se usan tal cual, bajo su título. Las columnas sin `title`, y la columna de acciones
   se llame como se llame, no llevan etiqueta.
-- **Sin convertir:** una plantilla `hubPaginableTableRow` y las filas de una plantilla expandible son tu marcado; se dejan
-  como están.
+- **Un valor vacío** se dibuja como una raya tras su título (`Teléfono: —`). Un `0`, un «No», un icono o un componente
+  cuentan como valor.
+- **Los filtros de columna** enseñan el título de su columna encima del campo mientras están en la barra.
+- **Las filas expandibles** ocupan todo el ancho justo debajo de su tarjeta. Su contenido es tu marcado y se deja como está.
+- **Sin convertir:** una plantilla `hubPaginableTableRow` es tu marcado y se deja como está.
 - **Estilos:** las tarjetas leen los tokens `--hub-table-list-*`, que recurren a sus gemelos `--hub-list-*`, y la
   cuadrícula añade `--hub-table-grid-min-width` y `--hub-table-grid-gap`. Consulta la
   [referencia de variables CSS](docs/css-variables-reference.es.md#layouts-table).

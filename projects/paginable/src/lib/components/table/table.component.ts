@@ -57,6 +57,7 @@ import { HubPaginableTableHeaderDirective } from '../../directives/paginable-tab
 import { HubPaginableLoadingDirective } from '../../directives/paginable-loading.directive';
 import { HubPaginableTableRowDirective } from '../../directives/paginable-table-row.directive';
 import { HubStickyColumnsDirective } from '../../directives/paginable-sticky-columns.directive';
+import { HubTableBlankCellDirective } from '../../directives/table-blank-cell.directive';
 import { HubTableCardDirective } from '../../directives/table-card.directive';
 import { SelectionTypes } from '../../enums/selection-types';
 import { PaginableActionButton, TableRowEvent } from '../../interfaces';
@@ -146,7 +147,8 @@ const DEFAULT_MIN_COLUMN_WIDTH = 48;
 		HubPaginableStateOutlet,
 		HubPaginableControlDirective,
 		HubPaginableActionsDirective,
-		HubStickyColumnsDirective
+		HubStickyColumnsDirective,
+		HubTableBlankCellDirective
 	],
 	providers: [
 		{ provide: HUB_TRANSLATION_PREFIX, useValue: 'HUBUI.PAGINABLE' },
@@ -1186,8 +1188,8 @@ export class HubTableComponent<T = any> {
 	 * The table's width has to come from its container, not from its content: a host that shrinks
 	 * to fit its rows would change width when the layout changes.
 	 *
-	 * Only the built-in row is converted. A `hubPaginableTableRow` template and the rows of an
-	 * expanding template are the consumer's markup and are left as they are.
+	 * A `hubPaginableTableRow` template is the consumer's markup and is left as it is. The row an
+	 * expanding template draws keeps its content and takes the full width under its card.
 	 */
 	readonly list = input<HubTableLayoutTrigger>(false);
 
@@ -1562,15 +1564,16 @@ export class HubTableComponent<T = any> {
 	/**
 	 * The name to put in the label of a control that acts on one column.
 	 *
-	 * A title given as an observable cannot be read synchronously here, and a control named
-	 * "Sort by [object Object]" is worse than one named after the property, so that case falls
-	 * back to the property name.
+	 * A title given as an observable or a promise cannot be read synchronously here, so the template
+	 * hands in the value it has already unwrapped. Until that value arrives the name falls back to
+	 * the property, because a control named "Sort by [object Object]" would say nothing.
 	 *
 	 * @param header The column the control belongs to.
+	 * @param title The column title once unwrapped; defaults to the header's own when it is text.
 	 * @returns A human-readable column name.
 	 */
-	columnName(header: PaginableTableHeader): string {
-		return typeof header.title === 'string' && header.title.length ? header.title : header.property;
+	columnName(header: PaginableTableHeader, title: unknown = header.title): string {
+		return typeof title === 'string' && title.length ? title : header.property;
 	}
 
 	/**

@@ -1,5 +1,32 @@
 # Changelog
 
+## [22.36.0] - 2026-12-26
+
+No breaking changes.
+
+### Changed
+
+- **An empty value shows a dash in the list and grid layouts.** A line read «Phone:» with nothing after it. It now reads
+  «Phone: —», with cell templates too. A `0`, a «No», an icon or a component is a value and is left as it is.
+- **In cards, the row an expanding template draws belongs to its card.** It takes the full width and sits right under the
+  record it details, without the gap that separates one card from the next. Its content is still the consumer's markup.
+
+### Fixed
+
+- **Column filters say what they filter in the list and grid layouts.** The column title is no longer above its filter
+  there, so each filter in the bar shows it. The text is hidden from assistive technology, which already reads it in the
+  control's name.
+- **The controls of a column with an observable title are named after the title.** Sort, resize and filter controls were
+  read out with the property name («Sort by issueDate»). The property is now used only until the title arrives.
+- **A long value without spaces stays inside its card.** An email address or a reference wider than the card now breaks
+  instead of running past its edge.
+- **The loading, error and no-results rows take the full width in the list layout.** They shrank to the width of their text.
+- **A column marked `onlyButtons` is placed as the actions of the card.** Only columns with `buttons` were, so a menu drawn
+  from a cell template ended up at the foot of the card, at the start side. It also stays next to a `hubTableCard` template.
+- **The empty option of a boolean filter shows its placeholder.** A `placeholder` that was already translated went through
+  the translation again and came out blank, in the header row and in the menu filter. It is now written as given, so a
+  library key such as `SELECT_ONE` passed as `placeholder` is no longer translated; leave it out to get that text.
+
 ## [22.35.0] - 2026-12-21
 
 ### Added
