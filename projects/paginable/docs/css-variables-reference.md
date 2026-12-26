@@ -258,6 +258,8 @@ Defined on `.hub-list`. Control the appearance of the `<hub-ui-list>` component 
 | `--hub-list-item-border-width`  | `0`                                            | Border width of list items                                                                    |
 | `--hub-list-item-border-radius` | `var(--hub-ref-radius-sm, 0.25rem)`            | Border radius of list items                                                                   |
 | `--hub-list-item-gap`           | `var(--hub-ref-space-2, 0.5rem)`               | Internal gap within items                                                                     |
+| `--hub-list-label-overflow`     | `hidden`                                       | `overflow` of an item's text in the list; set it to `visible` when the text wraps             |
+| `--hub-list-label-white-space`  | `nowrap`                                       | `white-space` of an item's text in the list; `normal` lets it wrap instead of ending in dots  |
 | `--hub-list-item-padding-x`     | `var(--hub-ref-space-3, 1rem)`                 | Horizontal padding of items                                                                   |
 | `--hub-list-item-padding-y`     | `var(--hub-ref-space-2, 0.5rem)`               | Vertical padding of items                                                                     |
 | `--hub-list-item-hover-bg`      | `var(--hub-sys-surface-elevated, #f8f9fa)`     | Background color on item hover                                                                |

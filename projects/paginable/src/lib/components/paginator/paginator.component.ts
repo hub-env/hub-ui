@@ -186,11 +186,9 @@ export class HubPaginatorComponent {
 	/**
 	 * Jumps to the first page, unless that control is disabled.
 	 *
-	 * The handlers below exist so the guard lives in one place. The controls are anchors, and
-	 * a disabled one used to be disabled only by CSS (`pointer-events: none`): it kept its
-	 * `href` and its `(click)`, so it stayed in the tab order and Enter still ran the handler.
-	 * The template now also marks them `aria-disabled` and takes them out of the tab order;
-	 * these methods refuse the jump so the outcome is the same however the control is reached.
+	 * The handlers below exist so the guard lives in one place. A disabled control is marked
+	 * `aria-disabled` and leaves the tab order, but it is not natively `disabled`: reaching the
+	 * last page would then drop the keyboard focus. These methods refuse the jump instead.
 	 */
 	goToFirst(): void {
 		if (this.isFirstControlDisabled()) {

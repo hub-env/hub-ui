@@ -582,9 +582,10 @@
 						In list mode the column header is not on screen next to the value, so the cell
 						names itself. Written into the cell rather than drawn from the stylesheet so every
 						screen reader announces it, and only then so the table keeps its markup otherwise.
+						The `<wbr>` lets a value with no spaces drop to the next line before it is broken.
 					-->
 					@if (cards() && header.title && !header.buttons && !header.onlyButtons) {
-						<span class="hub-table__cell-label">{{ header.title | unwrapAsync }}:</span>
+						<span class="hub-table__cell-label">{{ header.title | unwrapAsync }}:<wbr /></span>
 					}
 					<ng-container
 						[ngTemplateOutlet]="getCellTemplate(header) || defaultCellTpt"

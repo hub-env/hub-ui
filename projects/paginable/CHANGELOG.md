@@ -1,5 +1,32 @@
 # Changelog
 
+## [22.37.0] - 2026-12-26
+
+No breaking changes.
+
+### Added
+
+- **`--hub-list-label-white-space` decides whether the text of a list item wraps.** It stays on one line and ends in dots by
+  default. Set it to `normal` and long names or reasons take the lines they need. `--hub-list-label-overflow: visible`
+  goes with it, so the focus ring of a control inside the text is not clipped.
+
+### Changed
+
+- **The paginator's controls are native buttons.** They were links to `javascript:{}`, an address that a strict content
+  security policy blocks. The classes are the same; a stylesheet or a test that looked for `a.hub-paginator__link` has to
+  look for `button.hub-paginator__link`. The «…» between pages is plain text now, so the keyboard no longer stops on it.
+
+### Fixed
+
+- **A row that runs a `clickFn` shows the same focus ring all the way round.** The browser's outline ran under the pinned
+  selection and action cells, so it looked thin there and thick elsewhere. In cards the ring follows the edge of the card.
+  It uses `--hub-sys-focus-ring-width` and `--hub-sys-focus-ring-color`, and appears only with the keyboard. In forced
+  colors the browser draws it.
+- **In cards, the bar with the sort controls and the filters scrolls away with the list.** It stayed pinned with no
+  background and its text ran over the cards.
+- **In cards, a value with no spaces moves to the next line before it is broken.** An email address that fits on a line of
+  its own was cut in half because it started after the column title.
+
 ## [22.36.1] - 2026-12-26
 
 No breaking changes.

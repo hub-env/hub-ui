@@ -46,7 +46,7 @@ describe('HubPaginatorComponent i18n', () => {
 	function accessibleNames(fixture: ComponentFixture<HubPaginatorComponent>): Record<string, string | null> {
 		const host: HTMLElement = fixture.nativeElement;
 		const nav = host.querySelector('nav.hub-paginator-container');
-		const [first, previous, next, last] = Array.from(host.querySelectorAll('a.hub-paginator__link[aria-label]'));
+		const [first, previous, next, last] = Array.from(host.querySelectorAll('button.hub-paginator__link[aria-label]'));
 
 		return {
 			PAGINATION: nav?.getAttribute('aria-label') ?? null,

@@ -1707,3 +1707,69 @@ $hub-table-variants: primary, secondary, success, danger, warning, info, neutral
 		}
 	}
 }
+
+// The header of a stack of cards has no background and may take several rows, so pinned it would sit
+// on top of the cards. It scrolls away instead. The doubled classes outweigh the two sticky rules above.
+:host(.hub-table--cards) .hub-table__container .hub-table__element.hub-table__element > thead {
+	position: static;
+}
+
+/*
+ * Keyboard focus on a row that runs a clickFn. An outline on a `tr` is painted under the background
+ * of the sticky cells, so on the grid each cell draws its part of the ring in its own shadow, on top
+ * of the bar and tint it already carries. A card is a single box and takes the outline itself.
+ */
+:host {
+	.hub-table__body-row--clickable:focus {
+		outline: none;
+	}
+
+	// Forced colors drop the shadows that draw the ring but give a transparent outline a visible color.
+	.hub-table__body-row--clickable:focus-visible {
+		outline: var(--hub-sys-focus-ring-width, 0.125rem) solid transparent;
+		outline-offset: calc(var(--hub-sys-focus-ring-width, 0.125rem) * -1);
+	}
+}
+
+:host(:not(.hub-table--cards)) .hub-table__element > tbody > .hub-table__body-row--clickable:focus-visible > td {
+	$ring: var(--hub-sys-focus-ring-width, 0.125rem);
+	$color: var(--hub-sys-focus-ring-color, #0a58ca);
+	$block:
+		inset 0 $ring 0 $color,
+		inset 0 calc(-1 * #{$ring}) 0 $color;
+	$start: inset var(--_row-ring-side) 0 0 $color;
+	$end: inset calc(-1 * var(--_row-ring-side)) 0 0 $color;
+	$cell:
+		inset var(--hub-table-cell-bar-width, 0) 0 0 0 var(--hub-table-cell-bar-color, transparent),
+		inset 0 0 0 9999px var(--hub-table-bg-state, var(--hub-table-bg-type, var(--hub-table-accent-bg, transparent)));
+
+	// Shadow offsets have no logical form, so the sides change sign with the reading direction.
+	--_row-ring-side: #{$ring};
+	box-shadow: $block, $cell;
+
+	&:dir(rtl) {
+		--_row-ring-side: calc(-1 * #{$ring});
+	}
+
+	&:first-child {
+		box-shadow: $block, $start, $cell;
+	}
+
+	&:last-child {
+		box-shadow: $block, $end, $cell;
+	}
+
+	&:only-child {
+		box-shadow: $block, $start, $end, $cell;
+	}
+}
+
+// The `rtl` option turns the table with CSS alone, which `:dir()` does not see.
+:host(.hub-table--rtl:not(.hub-table--cards)) .hub-table__element > tbody > .hub-table__body-row--clickable:focus-visible > td {
+	--_row-ring-side: calc(-1 * var(--hub-sys-focus-ring-width, 0.125rem));
+}
+
+:host(.hub-table--cards) .hub-table__element > tbody > .hub-table__body-row--clickable:focus-visible {
+	outline: var(--hub-sys-focus-ring-width, 0.125rem) solid var(--hub-sys-focus-ring-color, #0a58ca);
+	outline-offset: calc(var(--hub-sys-focus-ring-width, 0.125rem) * -1);
+}

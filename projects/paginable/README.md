@@ -1968,7 +1968,7 @@ it('should navigate between pages', () => {
 	component.perPage.set(10);
 	fixture.detectChanges();
 
-	// The paginator controls are `<a role="button">` inside `.hub-paginator__item`; their accessible
+	// The paginator controls are `<button>` elements inside `.hub-paginator__item`; their accessible
 	// name comes from the active dictionary, so it reads "Next" under the default English one.
 	const nextButton = fixture.debugElement.query(By.css('.hub-paginator__link[aria-label="Next"]'));
 	nextButton.nativeElement.click();

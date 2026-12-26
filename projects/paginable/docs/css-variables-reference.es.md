@@ -266,6 +266,8 @@ Estos tokens estilizan el paginador embebido desde el host de la lista:
 | `--hub-list-item-border-width`  | `0`                                   | Border width of list items                                                                                   |
 | `--hub-list-item-border-radius` | `var(--hub-ref-radius-sm)`            | Border radius of list items                                                                                  |
 | `--hub-list-item-gap`           | `var(--hub-ref-space-2)`              | Internal gap within items                                                                                    |
+| `--hub-list-label-overflow`     | `hidden`                              | `overflow` del texto de un elemento en la lista; `visible` cuando el texto pasa de línea                     |
+| `--hub-list-label-white-space`  | `nowrap`                              | `white-space` del texto de un elemento en la lista; con `normal` pasa de línea en vez de acabar en puntos    |
 | `--hub-list-item-padding-x`     | `var(--hub-ref-space-3)`              | Horizontal padding of items                                                                                  |
 | `--hub-list-item-padding-y`     | `var(--hub-ref-space-2)`              | Vertical padding of items                                                                                    |
 | `--hub-list-item-hover-bg`      | `var(--hub-ref-surface-2)`            | Background color on item hover                                                                               |

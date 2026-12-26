@@ -442,9 +442,12 @@
 	}
 
 	&__label {
-		overflow: hidden;
+		// Clipping is what draws the dots; a list whose labels wrap lifts it so focus rings inside show whole.
+		overflow: var(--hub-list-label-overflow, hidden);
 		text-overflow: ellipsis;
-		white-space: nowrap;
+		white-space: var(--hub-list-label-white-space, nowrap);
+		// Only reached when the label is allowed to wrap: a value with no spaces breaks too.
+		overflow-wrap: anywhere;
 		flex-grow: 1;
 		// Allow the flex child to shrink below its content's intrinsic width so a
 		// long projected label ellipses (list) / wraps (cards) instead of

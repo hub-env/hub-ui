@@ -199,15 +199,30 @@ describe('HubPaginatorComponent', () => {
 			fixture.componentRef.setInput('numberOfPages', 1);
 			fixture.detectChanges();
 
-			const anchors = Array.from(
-				fixture.nativeElement.querySelectorAll('.hub-paginator__item--disabled a')
-			) as HTMLAnchorElement[];
+			const controls = Array.from(
+				fixture.nativeElement.querySelectorAll('.hub-paginator__item--disabled button')
+			) as HTMLButtonElement[];
 
-			expect(anchors.length).toBe(4);
-			anchors.forEach((anchor) => {
-				expect(anchor.getAttribute('aria-disabled')).toBe('true');
-				expect(anchor.getAttribute('tabindex')).toBe('-1');
+			expect(controls.length).toBe(4);
+			controls.forEach((control) => {
+				expect(control.getAttribute('aria-disabled')).toBe('true');
+				expect(control.getAttribute('tabindex')).toBe('-1');
 			});
+		});
+
+		/** A `javascript:` address is blocked by a strict content security policy. */
+		it('draws native buttons that never submit a form, and plain text for the ellipsis', () => {
+			component.page.set(5);
+			fixture.componentRef.setInput('numberOfPages', 10);
+			fixture.detectChanges();
+
+			const host: HTMLElement = fixture.nativeElement;
+			const buttons = Array.from(host.querySelectorAll('button'));
+
+			expect(host.querySelector('a')).toBeNull();
+			expect(buttons.length).toBe(7);
+			expect(buttons.every((button) => button.type === 'button')).toBe(true);
+			expect(host.querySelectorAll('span.hub-paginator__link').length).toBe(2);
 		});
 
 		it('refuses to advance when the next control is disabled', () => {

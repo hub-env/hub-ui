@@ -1,23 +1,21 @@
 <nav class="hub-paginator-container" [attr.aria-label]="ariaLabelKey() | translate | ucfirst">
 	<ul class="hub-paginator">
 		<li class="hub-paginator__item" [class.hub-paginator__item--disabled]="isFirstControlDisabled()">
-			<a
-				role="button"
+			<button
+				type="button"
 				class="hub-paginator__link"
-				href="javascript:{}"
 				[attr.aria-label]="'FIRST' | translate | ucfirst"
 				[attr.aria-disabled]="isFirstControlDisabled() ? 'true' : null"
 				[attr.tabindex]="isFirstControlDisabled() ? -1 : null"
 				(click)="goToFirst()"
 			>
 				<i class="hub-paginator__icon hub-paginator__icon--angle-double-left"></i>
-			</a>
+			</button>
 		</li>
 		<li class="hub-paginator__item" [class.hub-paginator__item--disabled]="isPreviousControlDisabled()">
-			<a
-				role="button"
+			<button
+				type="button"
 				class="hub-paginator__link"
-				href="javascript:{}"
 				[attr.aria-label]="'PREVIOUS' | translate | ucfirst"
 				[attr.aria-disabled]="isPreviousControlDisabled() ? 'true' : null"
 				[attr.tabindex]="isPreviousControlDisabled() ? -1 : null"
@@ -26,41 +24,36 @@
 				<span class="hub-paginator__icon-wrapper" aria-hidden="true">
 					<i class="hub-paginator__icon hub-paginator__icon--angle-left"></i>
 				</span>
-			</a>
+			</button>
 		</li>
 		@if (page() - 1 > 1) {
 			<li class="hub-paginator__item hub-paginator__item--disabled">
-				<a role="button" class="hub-paginator__link" href="javascript:{}">...</a>
+				<span class="hub-paginator__link" aria-hidden="true">...</span>
 			</li>
 		}
 		@if (page() - 1 >= 1) {
 			<li class="hub-paginator__item">
-				<a role="button" class="hub-paginator__link" href="javascript:{}" (click)="page.set(page() - 1)">{{
-					page() - 1
-				}}</a>
+				<button type="button" class="hub-paginator__link" (click)="page.set(page() - 1)">{{ page() - 1 }}</button>
 			</li>
 		}
 		<li class="hub-paginator__item hub-paginator__item--active">
-			<a role="button" class="hub-paginator__link" href="javascript:{}" aria-current="page">{{ page() }}</a>
+			<button type="button" class="hub-paginator__link" aria-current="page">{{ page() }}</button>
 		</li>
 		@if (numberOfPages()) {
 			@if (page() + 1 <= numberOfPages()!) {
 				<li class="hub-paginator__item">
-					<a role="button" class="hub-paginator__link" href="javascript:{}" (click)="page.set(page() + 1)">{{
-						page() + 1
-					}}</a>
+					<button type="button" class="hub-paginator__link" (click)="page.set(page() + 1)">{{ page() + 1 }}</button>
 				</li>
 			}
 			@if (page() + 1 < numberOfPages()!) {
 				<li class="hub-paginator__item hub-paginator__item--disabled">
-					<a role="button" class="hub-paginator__link" href="javascript:{}">...</a>
+					<span class="hub-paginator__link" aria-hidden="true">...</span>
 				</li>
 			}
 			<li class="hub-paginator__item" [class.hub-paginator__item--disabled]="isNextControlDisabled()">
-				<a
-					role="button"
+				<button
+					type="button"
 					class="hub-paginator__link"
-					href="javascript:{}"
 					[attr.aria-label]="'NEXT' | translate | ucfirst"
 					[attr.aria-disabled]="isNextControlDisabled() ? 'true' : null"
 					[attr.tabindex]="isNextControlDisabled() ? -1 : null"
@@ -69,34 +62,32 @@
 					<span class="hub-paginator__icon-wrapper" aria-hidden="true">
 						<i class="hub-paginator__icon hub-paginator__icon--angle-right"></i>
 					</span>
-				</a>
+				</button>
 			</li>
 			<li class="hub-paginator__item" [class.hub-paginator__item--disabled]="isLastControlDisabled()">
-				<a
-					role="button"
+				<button
+					type="button"
 					class="hub-paginator__link"
-					href="javascript:{}"
 					[attr.aria-label]="'LAST' | translate | ucfirst"
 					[attr.aria-disabled]="isLastControlDisabled() ? 'true' : null"
 					[attr.tabindex]="isLastControlDisabled() ? -1 : null"
 					(click)="goToLast()"
 				>
 					<i class="hub-paginator__icon hub-paginator__icon--angle-double-right"></i>
-				</a>
+				</button>
 			</li>
 		} @else {
 			<li class="hub-paginator__item">
-				<a
-					role="button"
+				<button
+					type="button"
 					class="hub-paginator__link"
-					href="javascript:{}"
 					[attr.aria-label]="'NEXT' | translate | ucfirst"
 					(click)="goToNext()"
 				>
 					<span class="hub-paginator__icon-wrapper" aria-hidden="true">
 						<i class="hub-paginator__icon hub-paginator__icon--angle-right"></i>
 					</span>
-				</a>
+				</button>
 			</li>
 		}
 	</ul>
