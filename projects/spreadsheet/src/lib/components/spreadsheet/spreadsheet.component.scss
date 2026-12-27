@@ -1344,8 +1344,11 @@ $append-gap: var(--hub-spreadsheet-append-gap, 0.25em);
 
 .hub-spreadsheet__empty {
 	padding-block: calc(#{$cell-padding-y} * 4);
+	padding-inline: #{$cell-padding-x};
 	color: #{$readonly-color};
-	text-align: center;
+	// At the start and not centred: the cell spans every column, so on a sheet wider than its
+	// frame the middle falls outside the part on screen.
+	text-align: start;
 	cursor: default;
 }
 

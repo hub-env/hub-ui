@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+No breaking changes.
+
+### Fixed
+
+- **The text of an empty sheet starts at the start edge.** It was centred across all the columns, so on a sheet wider than the screen it fell outside it.
+
 ## [22.16.0] - 2026-12-21
 
 ### Added
