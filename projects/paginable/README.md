@@ -893,6 +893,9 @@ A row menu is configuration, not markup: it is declared in `header.buttons` or i
 > its menus with the design system's dropdown instead. The deprecated component is still
 > exported so that upgrading breaks nobody, but it positions its panel by hand on
 > `document.body`, so it neither flips when it does not fit nor closes on `Escape`.
+>
+> When the button you project into `hub-dropdown` shows only an icon, name it with `toggleLabel`:
+> `<hub-dropdown toggleLabel="Filter by city">`.
 
 ```typescript
 interface PaginableTableDropdown {
@@ -951,6 +954,12 @@ Specialized component for number and date range filters:
 
 ```html
 <hub-table-range-input [type]="'number'" [formControl]="rangeControl" />
+```
+
+`label` goes before "From" and "To" in the accessible name of each field. The table passes the column title:
+
+```html
+<hub-table-range-input type="number" label="Price" [formControl]="rangeControl" />
 ```
 
 ### Menu Filters (automatic in `mode: 'menu'`)

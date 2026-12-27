@@ -824,6 +824,9 @@ y lo dibuja la tabla. Esta es la forma que toma.
 > menús con el dropdown del sistema de diseño. El componente obsoleto se sigue exportando para no
 > romper a nadie al actualizar, pero coloca su panel a mano sobre `document.body`, así que ni se
 > voltea cuando no cabe ni se cierra con `Escape`.
+>
+> Si el botón que proyectas en `hub-dropdown` solo muestra un icono, ponle nombre con `toggleLabel`:
+> `<hub-dropdown toggleLabel="Filtrar por ciudad">`.
 
 ```typescript
 interface PaginableTableDropdown {
@@ -883,6 +886,12 @@ Componente especializado para rangos numéricos y de fecha:
 
 ```html
 <hub-table-range-input [type]="'number'" [formControl]="rangeControl" />
+```
+
+`label` va delante de «Desde» y «Hasta» en el nombre accesible de cada campo. La tabla pasa el título de la columna:
+
+```html
+<hub-table-range-input type="number" label="Precio" [formControl]="rangeControl" />
 ```
 
 ### Filtros de menú (automáticos en `mode: 'menu'`)
