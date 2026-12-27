@@ -941,9 +941,12 @@ export class HubTableComponent<T = any> {
 
 	/**
 	 * Whether there is a page to draw controls for. A table handed no page number is not
-	 * paginated at all, so it gets no bar wherever {@link paginationPosition} points.
+	 * paginated at all, so it gets no bar wherever {@link paginationPosition} points. Neither does
+	 * one with {@link paginate} off, even when `[data]` is a page state that names its page.
 	 */
-	protected readonly paginated = computed<boolean>(() => this.page() !== undefined && this.page() !== null);
+	protected readonly paginated = computed<boolean>(
+		() => this.paginate() && this.page() !== undefined && this.page() !== null
+	);
 
 	/** Whether to show pagination information (e.g., "Showing 1 to 10 of 100 entries") */
 	readonly paginationInfo = input<boolean>(this.#defaults.paginationInfo ?? true);

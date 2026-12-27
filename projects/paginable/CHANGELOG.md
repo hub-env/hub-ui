@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+No breaking changes.
+
+### Fixed
+
+- **`[paginate]="false"` draws no pagination bar on `hub-table`, whatever `[data]` is.** It still drew one when the data was a page state that named its page.
+
 ## [22.37.0] - 2026-12-26
 
 No breaking changes.

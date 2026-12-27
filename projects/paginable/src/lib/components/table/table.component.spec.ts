@@ -738,6 +738,15 @@ describe('HubTableComponent', () => {
 			expect(component.displayedRows().length).toBe(25);
 		});
 
+		it('draws no pagination bar when paginate is false, even if the data names its page', () => {
+			fixture.componentRef.setInput('data', { page: 1, perPage: 10, totalItems: 25, data: dataset.slice(0, 10) });
+			fixture.componentRef.setInput('paginate', false);
+			fixture.detectChanges();
+
+			expect(fixture.nativeElement.querySelector('hub-paginator')).toBeNull();
+			expect(component.displayedRows().length).toBe(10);
+		});
+
 		it('stays in server mode when totalItems is provided', () => {
 			const firstPage = dataset.slice(0, 10);
 			fixture.componentRef.setInput('data', firstPage);
