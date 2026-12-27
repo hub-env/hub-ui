@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [22.37.1] - 2026-12-27
 
 No breaking changes.
 
