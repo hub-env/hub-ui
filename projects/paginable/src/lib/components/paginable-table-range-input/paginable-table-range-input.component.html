@@ -8,6 +8,7 @@
 			[type]="type()"
 			[(ngModel)]="value[0]"
 			[placeholder]="'FROM' | translate | ucfirst"
+			[attr.aria-label]="boundLabel('FROM' | translate | ucfirst)"
 			(change)="onChange($any(value))"
 		/>
 	</div>
@@ -20,6 +21,7 @@
 			[type]="type()"
 			[(ngModel)]="value[1]"
 			[placeholder]="'TO' | translate | ucfirst"
+			[attr.aria-label]="boundLabel('TO' | translate | ucfirst)"
 			(change)="onChange($any(value))"
 		/>
 	</div>

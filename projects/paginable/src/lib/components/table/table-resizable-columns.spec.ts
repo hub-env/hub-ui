@@ -108,6 +108,18 @@ describe('table resizable columns', () => {
 			expect(city.hasAttribute('aria-valuemax')).toBe(false);
 		});
 
+		it('reports a value for a column with no numeric width before its handle takes focus', async () => {
+			await create((host) => {
+				host.headers = [{ title: 'City', property: 'city' }];
+			});
+			await fixture.whenStable();
+			fixture.detectChanges();
+
+			const value = handles()[0].getAttribute('aria-valuenow');
+			expect(value).toMatch(/^\d+$/);
+			expect(handles()[0].getAttribute('aria-valuetext')).toBe(`${value} px`);
+		});
+
 		it('draws no handle and no fixed layout when resizing is off and no width is declared', async () => {
 			await create((host) => {
 				host.resizable.set(false);

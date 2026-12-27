@@ -34,11 +34,20 @@ export class HubPaginableTableRangeInputComponent implements ControlValueAccesso
 	 */
 	readonly type = input<'number' | 'date'>('number');
 
+	/** Name of what is filtered, usually the column title. It goes before "From" and "To" in the name of each field. */
+	readonly label = input<string | null>(null);
+
 	onChange = (value: [string | number, string | number]) => {};
 
 	onTouched = () => {};
 
 	value: [string | number | null, string | number | null] = [null, null];
+
+	/** Accessible name of one of the two fields. A placeholder disappears once there is a value. */
+	protected boundLabel(bound: string): string {
+		const label = this.label();
+		return label ? `${label}: ${bound}` : bound;
+	}
 
 	writeValue(value: [string | number, string | number]): void {
 		if (Array.isArray(value) && value.length === 2) {

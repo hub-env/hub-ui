@@ -41,6 +41,16 @@ describe('HubPaginableTableRangeInputComponent', () => {
 		expect(component).toBeTruthy();
 	});
 
+	it('names each field with the label of the column and its bound', () => {
+		fixture.componentRef.setInput('label', 'Price');
+		fixture.detectChanges();
+
+		const names = Array.from<HTMLInputElement>(fixture.nativeElement.querySelectorAll('input')).map((field) =>
+			field.getAttribute('aria-label')
+		);
+		expect(names).toEqual(['Price: From', 'Price: To']);
+	});
+
 	describe('initial state', () => {
 		it('should have default type as number', () => {
 			expect(component.type()).toBe('number');

@@ -5,6 +5,7 @@ import {
 	ElementRef,
 	PLATFORM_ID,
 	TemplateRef,
+	afterRenderEffect,
 	booleanAttribute,
 	computed,
 	contentChild,
@@ -336,8 +337,34 @@ export class HubTableComponent<T = any> {
 	/** Width being dragged right now. Kept out of `headers` until release so one gesture is one change. */
 	readonly #dragWidth = signal<{ property: string; width: number } | null>(null);
 
-	/** Last measured width of a column that has no numeric `width` yet, so the handle can report a value. */
-	readonly #measuredWidth = signal<{ property: string; width: number } | null>(null);
+	/** Measured widths, by property, of the columns with no numeric `width`, so their handle can report a value. */
+	readonly #measuredWidths = signal<Record<string, number>>({});
+
+	/**
+	 * A focusable separator must always report its value, so the columns sized by the browser are
+	 * measured once drawn. Focusing a handle measures its column again, in case the page changed size.
+	 */
+	readonly #measureHandles = afterRenderEffect({
+		read: () => {
+			const pending = this.fixedHeaders().filter(
+				(header) => this.isResizable(header) && typeof header.width !== 'number'
+			);
+			if (!pending.length) {
+				return;
+			}
+			const cells = Array.from(
+				this.#hostRef.nativeElement.querySelector<HTMLTableElement>('.hub-table__element')?.tHead?.rows[0]?.cells ?? []
+			);
+			const widths: Record<string, number> = {};
+			for (const { property } of pending) {
+				const cell = cells.find((candidate) => candidate.dataset['col'] === property);
+				if (cell) {
+					widths[property] = Math.round(cell.getBoundingClientRect().width);
+				}
+			}
+			this.#measuredWidths.set(widths);
+		}
+	});
 
 	/** In-flight pointer gesture; plain field because nothing renders from it. */
 	#drag: { header: PaginableTableHeader; pointerId: number; startX: number; startWidth: number } | null = null;
@@ -390,8 +417,13 @@ export class HubTableComponent<T = any> {
 		if (typeof header.width === 'number') {
 			return header.width;
 		}
-		const measured = this.#measuredWidth();
-		return measured?.property === header.property ? measured.width : null;
+		return this.#measuredWidths()[header.property] ?? null;
+	}
+
+	/** The value in pixels, because without a maximum a screen reader would read the number as a percentage. */
+	protected handleText(header: PaginableTableHeader): string | null {
+		const value = this.handleValue(header);
+		return value === null ? null : `${value} px`;
 	}
 
 	/** Measures the header cell that holds the handle. */
@@ -401,7 +433,8 @@ export class HubTableComponent<T = any> {
 
 	/** Lets a handle without a numeric `width` report its current size to assistive technology. */
 	protected onHandleFocus(header: PaginableTableHeader, event: FocusEvent): void {
-		this.#measuredWidth.set({ property: header.property, width: Math.round(this.#cellWidth(event.currentTarget)) });
+		const width = Math.round(this.#cellWidth(event.currentTarget));
+		this.#measuredWidths.update((widths) => ({ ...widths, [header.property]: width }));
 	}
 
 	protected onResizeStart(header: PaginableTableHeader, event: PointerEvent): void {
@@ -489,7 +522,6 @@ export class HubTableComponent<T = any> {
 				return (updated = { ...current, width });
 			})
 		);
-		this.#measuredWidth.set(null);
 		this.columnResize.emit({ property: header.property, width, previousWidth, header: updated });
 	}
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## [22.38.0] - 2026-12-27
+
+No breaking changes.
+
+### Added
+
+- **`toggleLabel` on `hub-dropdown`.** Names the toggle for assistive technology when the projected button shows only an icon.
+- **`label` on `hub-table-range-input`.** Goes before «From» and «To» in the name of each field. `hub-table` passes the column title.
+
+### Fixed
+
+- **The button that opens a column's filter menu has a name.** It reads «Filter by {column}», with the number of active rules when there are any.
+- **The resize handle always reports the column width.** A column with no numeric `width` had no `aria-valuenow` until its handle took focus. The value is read in pixels.
+- **The selection and detail columns have a header name**, so every cell of the table has a header a screen reader can announce.
+- **The fields of a range filter keep their name once filled in.** They only had a placeholder.
+
 ## [22.37.1] - 2026-12-27
 
 No breaking changes.

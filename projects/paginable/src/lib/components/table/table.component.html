@@ -180,6 +180,7 @@
 						[attr.role]="cards() ? 'columnheader' : null"
 						scope="col"
 						data-col="__hub_select"
+						[attr.aria-label]="'SELECT_ROW' | translate | ucfirst"
 					>
 						@if (multipleSelectable()) {
 							<label class="hub-table__select-hit">
@@ -249,10 +250,16 @@
 										}
 										@if (header.filter?.mode === 'menu') {
 											@let menuControl = filterControls()[header.filter.key || header.property];
+											@let menuLabel =
+												'FILTER_BY'
+													| translate: { column: columnName(header, header.title | unwrapAsync) }
+													| ucfirst;
+											@let ruleCount = menuControl?.value?.rules?.length;
 											<hub-dropdown
 												#dropdown
 												(open)="onDropdownFilterOpened($event)"
 												class="hub-table__filter-dropdown"
+												[toggleLabel]="ruleCount ? menuLabel + ' (' + ruleCount + ')' : menuLabel"
 											>
 												<div
 													class="hub-table__filter-button button"
@@ -260,6 +267,7 @@
 												>
 													<i
 														class="hub-table__filter-button-icon hub-table__icon hub-table__icon--filter"
+														aria-hidden="true"
 													></i>
 													@if (menuControl?.value?.rules; as rules) {
 														@if (rules.length) {
@@ -296,6 +304,7 @@
 									[attr.aria-valuenow]="handleValue(header)"
 									[attr.aria-valuemin]="minWidthOf(header)"
 									[attr.aria-valuemax]="maxWidthOf(header)"
+									[attr.aria-valuetext]="handleText(header)"
 									[class.hub-table__resize-handle--active]="isDragging(header)"
 									(pointerdown)="onResizeStart(header, $event)"
 									(pointermove)="onResizeMove($event)"
@@ -316,6 +325,7 @@
 						[attr.role]="cards() ? 'columnheader' : null"
 						scope="col"
 						data-col="__hub_expander"
+						[attr.aria-label]="'EXPAND_ROW' | translate | ucfirst"
 					></th>
 				}
 			</tr>
@@ -773,10 +783,20 @@
 			</select>
 		}
 		@case ('number-range') {
-			<hub-table-range-input type="number" [formControl]="formControl"> </hub-table-range-input>
+			<hub-table-range-input
+				type="number"
+				[label]="columnName(header, header.title | unwrapAsync)"
+				[formControl]="formControl"
+			>
+			</hub-table-range-input>
 		}
 		@case ('date-range') {
-			<hub-table-range-input type="date" [formControl]="formControl"> </hub-table-range-input>
+			<hub-table-range-input
+				type="date"
+				[label]="columnName(header, header.title | unwrapAsync)"
+				[formControl]="formControl"
+			>
+			</hub-table-range-input>
 		}
 		@case ('boolean') {
 			<select

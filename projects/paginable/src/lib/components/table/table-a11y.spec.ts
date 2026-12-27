@@ -142,6 +142,16 @@ describe('table accessibility', () => {
 		expect(input.getAttribute('aria-label')?.trim()).toBeTruthy();
 	});
 
+	it('names the selection and detail columns, so their cells have a header', () => {
+		expect(headCells().every((th) => th.textContent?.trim() || th.getAttribute('aria-label')?.trim())).toBe(true);
+	});
+
+	it('names the button that opens the filter menu', () => {
+		const toggle = columnCell('city').querySelector('.hub-dropdown__toggle') as HTMLElement;
+
+		expect(toggle.getAttribute('aria-label')?.toLowerCase()).toContain('filter_by');
+	});
+
 	it('names the page-size control', () => {
 		const select = el().querySelector('.hub-paginator__select') as HTMLElement;
 		const labelled = select.getAttribute('aria-label')?.trim() || labelFor(select.id);

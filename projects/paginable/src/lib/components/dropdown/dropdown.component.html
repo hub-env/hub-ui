@@ -3,6 +3,7 @@
 	[class.hub-dropdown__toggle--open]="isOpened()"
 	type="button"
 	[attr.aria-expanded]="isOpened()"
+	[attr.aria-label]="toggleLabel()"
 	(click)="toggle()"
 >
 	<ng-content select=".button"></ng-content>

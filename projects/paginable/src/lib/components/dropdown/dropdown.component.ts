@@ -112,6 +112,9 @@ export class HubDropdownComponent implements OnDestroy {
 	 */
 	readonly id = input(generateUniqueId(16));
 
+	/** Accessible name of the toggle, for a projected button that shows only an icon. */
+	readonly toggleLabel = input<string | null>(null);
+
 	/**
 	 * Template reference containing the dropdown content.
 	 * This template is projected into the overlay when opened.
