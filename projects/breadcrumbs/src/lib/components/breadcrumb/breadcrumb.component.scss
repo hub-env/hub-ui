@@ -1,5 +1,5 @@
-:root,
-:host {
+// Zero specificity, so `hub-breadcrumb { --hub-…: … }` in the host application wins over these defaults.
+:where(:host) {
 	--hub-breadcrumb-padding-x: var(--hub-ref-space-3, 1rem);
 	--hub-breadcrumb-padding-y: 0.25rem;
 	--hub-breadcrumb-margin-bottom: var(--hub-ref-space-0, 0);

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- **`--hub-breadcrumb-*` variables set on `hub-breadcrumb` are applied.** The defaults of the component had more weight than a rule of the application written with the tag alone.
+
 ## [22.10.3] - 2026-11-04
 
 ### Fixed
