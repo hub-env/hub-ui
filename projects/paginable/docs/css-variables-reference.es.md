@@ -630,6 +630,8 @@ Solo se usa mientras `[list]` o `[grid]` está activo y la tabla es más estrech
 | `--hub-table-list-label-font-weight`  | `600`                                                                             | Grosor del título de la columna                                              |
 | `--hub-table-list-label-color`        | `var(--hub-sys-text-muted, #6a737b)`                                              | Color del título de la columna                                               |
 | `--hub-table-list-filter-min-width`   | `10rem`                                                                           | Ancho mínimo de un campo de filtro en la barra de controles                  |
+| `--hub-table-sort-select-max-width`   | `6.5rem`                                                                          | Ancho máximo del selector de orden cerrado                                   |
+| `--hub-table-sort-select-min-height`  | `2.375rem`                                                                        | Alto del selector de orden y del botón «Filtros»                             |
 | `--hub-table-grid-min-width`          | `16rem`                                                                           | Ancho mínimo de una tarjeta en la cuadrícula antes de que pierda una columna |
 | `--hub-table-grid-gap`                | `var(--hub-ref-space-3, 1rem)`                                                    | Espacio entre las tarjetas de la cuadrícula                                  |
 

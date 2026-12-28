@@ -751,8 +751,18 @@ un panel lateral.
   es una tabla desde 992 px, una cuadrícula de 576 a 991 px y una lista por debajo; `[grid]="true" list="sm"` es una
   cuadrícula que pasa a lista por debajo de 576 px.
 - **Tarjetas automáticas.** Cada columna visible se apila como `título: valor`, las acciones de fila y la casilla de
-  selección se quedan en la tarjeta, y los botones de ordenación, los filtros de menú y los campos de filtro se recogen en
-  una barra que se ajusta por encima de los registros.
+  selección se quedan en la tarjeta.
+- **Una fila de controles sobre las tarjetas.** Lleva el buscador, tu propio [`toolbar`](#disposiciones-toolbar), un botón
+  «Filtros» que despliega los filtros de columna y dice cuántos hay puestos, y un selector que ordena por cualquier columna
+  ordenable en los dos sentidos. La casilla de seleccionar todo y las acciones en lote comparten la línea de debajo.
+- <a id="disposiciones-toolbar"></a>**Tus propios botones en esa fila.** `toolbar` recibe una plantilla y la dibuja solo en
+  tarjetas, por ejemplo para abrir los filtros que una página ancha enseña encima de la tabla.
+
+    ```html
+    <ng-template #tools><button type="button" (click)="openFilters()">Filtros</button></ng-template>
+    <hub-ui-table [headers]="headers" [data]="rows" list="sm" [toolbar]="tools" />
+    ```
+
 - **Tu propia tarjeta.** Proyecta un `<ng-template hubTableCard let-row let-index="index">` y cada tarjeta lo dibuja en
   lugar de las líneas por columna. La casilla de selección, las acciones de fila y el click en la fila siguen siendo de la
   tabla.
@@ -778,7 +788,7 @@ un panel lateral.
   se llame como se llame, no llevan etiqueta.
 - **Un valor vacío** se dibuja como una raya tras su título (`Teléfono: —`). Un `0`, un «No», un icono o un componente
   cuentan como valor.
-- **Los filtros de columna** enseñan el título de su columna encima del campo mientras están en la barra.
+- **Los filtros de columna** enseñan el título de su columna encima del campo al desplegarlos.
 - **Las filas expandibles** ocupan todo el ancho justo debajo de su tarjeta. Su contenido es tu marcado y se deja como está.
 - **Sin convertir:** una plantilla `hubPaginableTableRow` es tu marcado y se deja como está.
 - **Estilos:** las tarjetas leen los tokens `--hub-table-list-*`, que recurren a sus gemelos `--hub-list-*`, y la
@@ -1142,6 +1152,7 @@ filters = signal({
 | `list`                 | `boolean \| 'sm' \| 'md' \| 'lg' \| 'xl' \| 'xxl' \| string` | `false`             | Cuándo se dibujan los registros como lista de tarjetas: `true` siempre, un nombre de breakpoint o una longitud CSS mientras la caja de la propia tabla sea más estrecha. Consulta [Layouts](#-layouts).                                                                                                                                                                                                        |
 | `grid`                 | `boolean \| 'sm' \| 'md' \| 'lg' \| 'xl' \| 'xxl' \| string` | `false`             | El mismo disparador para una cuadrícula responsive de tarjetas. Con ambos activos gana el disparador más estrecho; un empate lo gana la lista.                                                                                                                                                                                                                                                                 |
 | `actionsMenu`          | `boolean \| 'sm' \| 'md' \| 'lg' \| 'xl' \| 'xxl' \| string` | `false`             | El mismo disparador para plegar las acciones de una fila tras un menú ⋮ «Más acciones», y las acciones en lote tras «Acciones en lote». Necesita el adaptador de acciones (`provideHubPaginableActions`). Una fila con una sola acción la mantiene a la vista.                                                                                                                                                 |
+| `toolbar`              | `TemplateRef<unknown> \| null`                               | `null`              | Contenido para la fila del buscador mientras los registros se dibujan como tarjetas. Ver [Disposiciones](#disposiciones-toolbar).                                                                                                                                                                                                                                                                              |
 | `responsive`           | `TableBreakpoint`                                            | `null`              | Breakpoint responsive para el layout de la tabla.                                                                                                                                                                                                                                                                                                                                                              |
 | `options`              | `PaginableTableOptions`                                      | `{}`                | Configuración visual (cursor, hover, striped, variant).                                                                                                                                                                                                                                                                                                                                                        |
 | `clickFn`              | `(event: TableRowEvent<T>) => void`                          | `null`              | Manejador para eventos de click en fila.                                                                                                                                                                                                                                                                                                                                                                       |

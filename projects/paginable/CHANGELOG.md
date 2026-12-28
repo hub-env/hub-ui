@@ -1,5 +1,29 @@
 # Changelog
 
+## [22.39.0] - 2026-12-27
+
+No breaking changes. The bar above the records looks different while `list` or `grid` draws them as cards; the table layout
+is the same as before.
+
+### Added
+
+- **`toolbar` on `hub-table`.** A template drawn beside the search box while the records are cards. It is the place for the
+  button that opens the application's own filters.
+- **A sort select in cards.** One native `<select>` offers every visible sortable column in both directions and shows the sort
+  in force.
+- **A «Filters» button in cards for the column filters.** The fields stay folded until it is pressed, and it shows how many
+  are set.
+- **`--hub-table-sort-select-max-width` and `--hub-table-sort-select-min-height`.** The second one also sizes the «Filters»
+  button.
+- **Texts `SORT`, `ASCENDING`, `DESCENDING` and `FILTERS`** in the eleven bundled languages. An application that supplies its
+  own dictionary has to add them.
+
+### Changed
+
+- **The column titles with their sort arrows no longer stack above the cards.** The sort select replaces them.
+- **The select-all box and the batch actions share a line above the cards.**
+- **In cards the search box has no magnifier button.** The search already runs while the person types.
+
 ## [22.38.0] - 2026-12-27
 
 No breaking changes.

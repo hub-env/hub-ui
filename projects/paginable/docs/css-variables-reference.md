@@ -622,6 +622,8 @@ Used only while `[list]` or `[grid]` is active and the table is narrower than it
 | `--hub-table-list-label-font-weight`  | `600`                                                                             | Weight of the column title                                              |
 | `--hub-table-list-label-color`        | `var(--hub-sys-text-muted, #6a737b)`                                              | Color of the column title                                               |
 | `--hub-table-list-filter-min-width`   | `10rem`                                                                           | Minimum width of a filter field in the controls bar                     |
+| `--hub-table-sort-select-max-width`   | `6.5rem`                                                                          | Widest the closed sort select gets                                      |
+| `--hub-table-sort-select-min-height`  | `2.375rem`                                                                        | Height of the sort select and the «Filters» button                      |
 | `--hub-table-grid-min-width`          | `16rem`                                                                           | Narrowest a card gets in the grid layout before the grid drops a column |
 | `--hub-table-grid-gap`                | `var(--hub-ref-space-3, 1rem)`                                                    | Gap between the cards of the grid layout                                |
 

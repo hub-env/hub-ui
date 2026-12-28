@@ -652,6 +652,9 @@ export class HubTableComponent<T = any> {
 		return this.headerFilters().some(({ filter }) => filter?.mode !== 'menu');
 	});
 
+	/** Whether any column filters from a menu in its header, the only thing the header row keeps in cards. */
+	protected readonly hasMenuFilters = computed(() => this.headerFilters().some(({ filter }) => filter?.mode === 'menu'));
+
 	/**
 	 * Table data input that accepts either raw data array or PaginationState object.
 	 * Automatically transforms data into TableRow format and handles pagination state.
@@ -1298,6 +1301,46 @@ export class HubTableComponent<T = any> {
 
 	/** Whether records are drawn as cards, in the list or the grid layout. */
 	protected readonly cards = computed(() => this.layout() !== 'table');
+
+	/**
+	 * Content for the row of the search box while the table is drawn as cards, such as the button
+	 * that opens the application's own filters. Not rendered in the table layout, where a page has
+	 * room to show its filters above.
+	 */
+	readonly toolbar = input<TemplateRef<unknown> | null>(null);
+
+	/** Whether the column filters are unfolded in cards. The table layout always shows them. */
+	protected readonly cardFiltersOpen = signal(false);
+
+	/** How many column filters narrow the records, for the button that unfolds them in cards. */
+	protected readonly activeFilterCount = computed(() => Object.values(this.activeFilters()).filter(Boolean).length);
+
+	/** Columns offered by the sort select: the sortable ones, and only in cards, where there is no header row. */
+	protected readonly cardSortHeaders = computed(() =>
+		this.cards() ? this.fixedHeaders().filter((header) => header.sortable) : []
+	);
+
+	/** The two ways to sort a column. The arrow is written first so it survives when the closed select is cut short. */
+	protected readonly sortDirections = [
+		{ value: 'ASC', arrow: '↑', label: 'ASCENDING' },
+		{ value: 'DESC', arrow: '↓', label: 'DESCENDING' }
+	] as const;
+
+	/** The sort in force as the select writes it, or `null` when the order is not one it offers. */
+	protected readonly cardSortValue = computed(() => {
+		const ordination = this.ordination();
+		return ordination && this.cardSortHeaders().some(({ property }) => property === ordination.property)
+			? `${ordination.property}:${ordination.direction?.toUpperCase() === 'DESC' ? 'DESC' : 'ASC'}`
+			: null;
+	});
+
+	/** Applies `property:direction`. Split at the last colon because a property may hold one. */
+	protected sortFromSelect(value: string): void {
+		const colon = value.lastIndexOf(':');
+		if (colon > 0) {
+			this.ordination.set({ property: value.slice(0, colon), direction: value.slice(colon + 1) });
+		}
+	}
 
 	/** The consumer's card template while the table is drawn as cards, `undefined` otherwise. */
 	protected readonly cardTemplate = computed(() => (this.cards() ? this.cardTpl() : undefined));

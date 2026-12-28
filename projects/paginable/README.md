@@ -824,7 +824,18 @@ viewport, so the same table is a table in a wide column and a list in a side pan
   is a table from 992 px, a grid from 576 to 991 px and a list below; `[grid]="true" list="sm"` is a grid that becomes a list
   below 576 px.
 - **Automatic cards.** Every visible column is stacked as `title: value`, the row actions and the selection box stay in the
-  card, and the sort buttons, menu filters and filter fields collapse into a wrapping bar above the records.
+  card.
+- **One row of controls above the cards.** It holds the search box, your own [`toolbar`](#layouts-toolbar), a «Filters» button
+  that unfolds the column filters and says how many are set, and a select that sorts by any sortable column in either
+  direction. The select-all box and the batch actions share the line under it.
+- <a id="layouts-toolbar"></a>**Your own buttons in that row.** `toolbar` takes a template and draws it only in cards, for
+  instance to open the filters a wide page shows above the table.
+
+    ```html
+    <ng-template #tools><button type="button" (click)="openFilters()">Filters</button></ng-template>
+    <hub-ui-table [headers]="headers" [data]="rows" list="sm" [toolbar]="tools" />
+    ```
+
 - **Your own card.** Project an `<ng-template hubTableCard let-row let-index="index">` and each card draws it instead of the
   per-column lines. The selection box, the row actions and the row click stay the table's.
 
@@ -847,7 +858,7 @@ viewport, so the same table is a table in a wide column and a list in a side pan
 - **Custom cell templates** (`cellTpt`) are used as they are, below their title. Columns without a `title`, and the
   actions column whatever it is called, get no label.
 - **An empty value** is drawn as a dash after its title (`Phone: —`). A `0`, a "No", an icon or a component counts as a value.
-- **Column filters** show their column title above the field while they are in the bar.
+- **Column filters** show their column title above the field once unfolded.
 - **Expanding rows** take the full width right under their card. What is inside them is your markup and is left as it is.
 - **Not converted:** a `hubPaginableTableRow` template is your markup and is left as it is.
 - **Styling:** the cards read `--hub-table-list-*` tokens that fall back to their `--hub-list-*` twins, and the grid adds
@@ -1217,6 +1228,7 @@ filters = signal({
 | `list`                 | `boolean \| 'sm' \| 'md' \| 'lg' \| 'xl' \| 'xxl' \| string` | `false`             | When records are drawn as a list of cards: `true` always, a breakpoint name or a CSS length while the table's own box is narrower than it. See [Layouts](#-layouts).                                                                                                                                                                                                                                    |
 | `grid`                 | `boolean \| 'sm' \| 'md' \| 'lg' \| 'xl' \| 'xxl' \| string` | `false`             | The same trigger for a responsive grid of cards. With both active the narrower trigger wins; a tie goes to the list.                                                                                                                                                                                                                                                                                    |
 | `actionsMenu`          | `boolean \| 'sm' \| 'md' \| 'lg' \| 'xl' \| 'xxl' \| string` | `false`             | The same trigger for folding a row's actions behind one «More actions» ⋮ menu, and the batch actions behind «Batch actions». Needs the actions adapter (`provideHubPaginableActions`). A row with one action keeps it in view.                                                                                                                                                                          |
+| `toolbar`              | `TemplateRef<unknown> \| null`                               | `null`              | Content for the row of the search box while the records are drawn as cards. See [Layouts](#layouts-toolbar).                                                                                                                                                                                                                                                                                            |
 | `options`              | `PaginableTableOptions`                                      | `{}`                | Visual configuration (cursor, hover, striped, variant).                                                                                                                                                                                                                                                                                                                                                 |
 | `clickFn`              | `(event: TableRowEvent<T>) => void`                          | `null`              | Handler for row click events.                                                                                                                                                                                                                                                                                                                                                                           |
 | `rowClass`             | `string \| ((item: T) => string)`                            | `null`              | Custom CSS class for a row. Can be a fixed string or a function that returns a class based on item data.                                                                                                                                                                                                                                                                                                |

@@ -1482,9 +1482,9 @@ $hub-table-variants: primary, secondary, success, danger, warning, info, neutral
  * template), drawn after `hub-list`'s items so the two read as one family: same surface, border,
  * radius and padding tokens, with the table's own selection tint. The markup is still the table's:
  * the explicit roles bound in the template keep table semantics once the elements stop being
- * `display: table-*`, which browsers otherwise drop. The header row stays only as a bar of the
- * controls that act on the data (sort, menu filter, select all) and the filter row wraps; plain
- * titles are already inside every record. The list stacks the cards in one column; the grid lays
+ * `display: table-*`, which browsers otherwise drop. Search, the host's toolbar and the sort share
+ * one row above; select-all and the batch actions share the next. The header row stays only as a
+ * bar of the menu filters and the filter row wraps; plain titles are already inside every record. The list stacks the cards in one column; the grid lays
  * them out in as many columns of at least `--hub-table-grid-min-width` as the box holds.
  *
  * Kept at the end of the sheet for the same reason as the rules above it: the token catalogue is
@@ -1523,7 +1523,95 @@ $hub-table-variants: primary, secondary, success, danger, warning, info, neutral
 		}
 	}
 
-	// Controls bar: sort, menu filter and select-all, wrapping, with the filter fields under them.
+	// One row for search, the host's toolbar and the sort: the search gives way, the buttons keep their size.
+	.hub-table__top-bar {
+		gap: var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)));
+	}
+
+	.hub-table__selection-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)));
+
+		.hub-table__batch-actions {
+			margin-inline: auto 0;
+		}
+
+		.hub-table__select-hit {
+			display: inline-flex;
+			justify-content: flex-start;
+			gap: var(--hub-table-list-label-gap, var(--hub-ref-space-2, 0.5rem));
+			inline-size: auto;
+		}
+	}
+
+	.hub-table__search {
+		--hub-input-border-radius: var(
+			--hub-table-search-border-radius,
+			var(--hub-table-border-radius, var(--hub-ref-radius-md, 0.375rem))
+		);
+
+		// A grid, because the field may be a control the host supplies, out of reach of this sheet: its cell stretches it.
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		grid-auto-columns: auto;
+		grid-auto-flow: column;
+		flex: 1 1 0;
+		min-inline-size: 0;
+	}
+
+	// The list filters while one types, so the button only repeats what the field already does. Without
+	// it the field closes the group and rounds every corner, unless the clear button is there.
+	.hub-table__search-button {
+		display: none;
+	}
+
+	.hub-table__search-input {
+		border-radius: var(
+			--hub-table-search-border-radius,
+			var(--hub-table-border-radius, var(--hub-ref-radius-md, 0.375rem))
+		);
+	}
+
+	.hub-table__sort-select {
+		flex: 0 1 auto;
+		min-inline-size: 0;
+	}
+
+	// The arrow of the select is the browser's own; both boxes are drawn on the tokens of the search field beside them.
+	.hub-table__sort-select-control {
+		max-inline-size: var(--hub-table-sort-select-max-width, 6.5rem);
+		text-overflow: ellipsis;
+	}
+
+	.hub-table__filters-toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--hub-ref-space-2, 0.5rem);
+		cursor: pointer;
+	}
+
+	// Cleaning is an occasional action, so it takes a line of its own and leaves the search its width.
+	.hub-table__delete-filters {
+		flex: 1 0 100%;
+		order: 1;
+	}
+
+	.hub-table__filters-toggle,
+	.hub-table__sort-select-control {
+		min-block-size: var(--hub-table-sort-select-min-height, 2.375rem);
+		padding-inline: var(--hub-ref-space-2, 0.5rem);
+		overflow: hidden;
+		font: inherit;
+		color: var(--hub-table-search-input-color, var(--hub-sys-text-body, #212529));
+		background-color: var(--hub-table-search-input-bg, var(--hub-sys-surface-page, #fff));
+		border: var(--hub-table-search-border-width, var(--hub-ref-border-width, 1px)) solid
+			var(--hub-table-search-input-border-color, var(--hub-sys-border-color-default, #dee2e6));
+		border-radius: var(--hub-table-search-border-radius, var(--hub-ref-radius-md, 0.375rem));
+	}
+
+	// Controls bar: menu filters, wrapping, with the filter fields under them.
 	.hub-table__element > thead {
 		margin-block-end: var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)));
 
@@ -1542,16 +1630,9 @@ $hub-table-variants: primary, secondary, success, danger, warning, info, neutral
 			}
 
 			> th:empty,
+			> .hub-table__header-cell--actions,
 			> .hub-table__header-cell--plain {
 				display: none;
-			}
-
-			// Select-all reads as a labelled control in the bar, not as a bare box floating at one end.
-			> .hub-table__header-cell--actions .hub-table__select-hit {
-				display: inline-flex;
-				justify-content: flex-start;
-				gap: var(--hub-table-list-label-gap, var(--hub-ref-space-2, 0.5rem));
-				inline-size: auto;
 			}
 
 			> .hub-table__filter-cell {
@@ -1565,6 +1646,12 @@ $hub-table-variants: primary, secondary, success, danger, warning, info, neutral
 				color: var(--hub-table-list-label-color, var(--hub-sys-text-muted, #6a737b));
 			}
 		}
+	}
+
+	// With every cell hidden, a row or a group left in place is announced as an empty one.
+	.hub-table__element > .hub-table__head--idle,
+	.hub-table__element > thead > .hub-table__head-row--idle {
+		display: none;
 	}
 
 	.hub-table__resize-handle {

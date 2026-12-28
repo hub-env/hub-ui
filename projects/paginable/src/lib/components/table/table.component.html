@@ -1,46 +1,13 @@
-@if (batchActions().length || searchable() || headerFilters().length) {
+@if (
+	(batchActions().length && !cards()) ||
+	searchable() ||
+	headerFilters().length ||
+	cardSortHeaders().length ||
+	(cards() && toolbar())
+) {
 	<div class="hub-table__top-bar">
-		@if (batchActions().length && hasActionsAdapter && actionsCollapsed()) {
-			<!-- Narrow: the batch actions fold behind one trigger, like each row's. -->
-			<div class="hub-table__batch-actions">
-				<ng-container
-					[hubPaginableActions]="batchActions()"
-					[collapsed]="true"
-					[moreLabel]="'BATCH_ACTIONS' | translate | ucfirst"
-					placement="bottom-start"
-					[invoke]="runBatchAction"
-					[disabled]="!value.length"
-				></ng-container>
-			</div>
-		} @else if (batchActions().length) {
-			<div class="hub-table__batch-actions">
-				@for (button of batchActions(); track $index) {
-					@if ($any(button).buttons?.length) {
-						<hub-table-dropdown
-							class="hub-table__batch-actions-dropdown"
-							[options]="$any(button)"
-							[disabled]="!value.length"
-						>
-						</hub-table-dropdown>
-					} @else {
-						<button
-							class="hub-table__batch-actions-btn"
-							[ngClass]="getBatchActionClassList(button)"
-							[style.--hub-table-action-accent]="actionAccent(button)"
-							role="button"
-							(click)="handleBatchAction(button)"
-							[disabled]="!value.length"
-						>
-							@if (button.icon) {
-								<i class="hub-table__batch-actions-btn-icon {{ button.icon }}"></i>
-							}
-							@if (batchActionLabel(button); as actionLabel) {
-								<span class="hub-table__batch-actions-btn-title">{{ actionLabel | unwrapAsync }}</span>
-							}
-						</button>
-					}
-				}
-			</div>
+		@if (!cards()) {
+			<ng-container [ngTemplateOutlet]="batchBar"></ng-container>
 		}
 		@if (searchable()) {
 			<div class="hub-table__search">
@@ -125,7 +92,48 @@
 				}
 			</div>
 		}
-		@if (headerFilters().length) {
+		@if (cards() && toolbar(); as toolbarTpt) {
+			<ng-container [ngTemplateOutlet]="toolbarTpt"></ng-container>
+		}
+		@if (cards() && headerFilters().length) {
+			<!-- One field per column would push the first record off the screen, so in cards they wait behind this button. -->
+			<button
+				type="button"
+				class="hub-table__filters-toggle"
+				[attr.aria-expanded]="cardFiltersOpen()"
+				(click)="cardFiltersOpen.set(!cardFiltersOpen())"
+			>
+				<i class="hub-table__icon hub-table__icon--filter" aria-hidden="true"></i>
+				{{ 'FILTERS' | translate | ucfirst }}
+				@if (activeFilterCount(); as count) {
+					<span class="hub-table__filter-count">{{ count }}</span>
+				}
+			</button>
+		}
+		@if (cardSortHeaders().length) {
+			<!-- In cards there is no header row to click, so one select says which column sorts and which way. -->
+			<div class="hub-table__sort-select">
+				<select
+					class="hub-table__sort-select-control"
+					[attr.aria-label]="'SORT' | translate | ucfirst"
+					(change)="sortFromSelect($any($event.target).value)"
+				>
+					<option value="" disabled [selected]="!cardSortValue()">{{ 'SORT' | translate | ucfirst }}</option>
+					@for (header of cardSortHeaders(); track header.property) {
+						@if (!(isColumnHidden(header) | async)) {
+							@let sortTitle = columnName(header, header.title | unwrapAsync);
+							@for (direction of sortDirections; track direction.value) {
+								@let sortValue = header.property + ':' + direction.value;
+								<option [value]="sortValue" [selected]="sortValue === cardSortValue()">
+									{{ direction.arrow }} {{ sortTitle }} ({{ direction.label | translate }})
+								</option>
+							}
+						}
+					}
+				</select>
+			</div>
+		}
+		@if (headerFilters().length && (!cards() || (cardFiltersOpen() && activeFilterCount()))) {
 			<div class="hub-table__delete-filters">
 				<button type="button" class="hub-table__delete-filters-btn" (click)="clearFilters()" [disabled]="filterLoading">
 					<i class="hub-table__delete-filters-icon hub-table__icon hub-table__icon--eraser"></i>
@@ -135,6 +143,71 @@
 		}
 	</div>
 }
+
+<!-- In cards, choosing every record and acting on the chosen ones share a line under the toolbar. -->
+@if (cards() && (batchActions().length || (selectable() && multipleSelectable()))) {
+	<div class="hub-table__selection-bar">
+		@if (selectable() && multipleSelectable()) {
+			<label class="hub-table__select-hit">
+				<input
+					type="checkbox"
+					[(ngModel)]="allRowsSelected"
+					[ngModelOptions]="{ standalone: true }"
+					[attr.aria-label]="'SELECT_ALL_ROWS' | translate | ucfirst"
+					(click)="toggleAll()"
+					[disabled]="disabled"
+				/>
+				<span class="hub-table__select-all-label">{{ 'SELECT_ALL_ROWS' | translate | ucfirst }}</span>
+			</label>
+		}
+		<ng-container [ngTemplateOutlet]="batchBar"></ng-container>
+	</div>
+}
+
+<ng-template #batchBar>
+	@if (batchActions().length && hasActionsAdapter && actionsCollapsed()) {
+		<!-- Narrow: the batch actions fold behind one trigger, like each row's. -->
+		<div class="hub-table__batch-actions">
+			<ng-container
+				[hubPaginableActions]="batchActions()"
+				[collapsed]="true"
+				[moreLabel]="'BATCH_ACTIONS' | translate | ucfirst"
+				placement="bottom-start"
+				[invoke]="runBatchAction"
+				[disabled]="!value.length"
+			></ng-container>
+		</div>
+	} @else if (batchActions().length) {
+		<div class="hub-table__batch-actions">
+			@for (button of batchActions(); track $index) {
+				@if ($any(button).buttons?.length) {
+					<hub-table-dropdown
+						class="hub-table__batch-actions-dropdown"
+						[options]="$any(button)"
+						[disabled]="!value.length"
+					>
+					</hub-table-dropdown>
+				} @else {
+					<button
+						class="hub-table__batch-actions-btn"
+						[ngClass]="getBatchActionClassList(button)"
+						[style.--hub-table-action-accent]="actionAccent(button)"
+						role="button"
+						(click)="handleBatchAction(button)"
+						[disabled]="!value.length"
+					>
+						@if (button.icon) {
+							<i class="hub-table__batch-actions-btn-icon {{ button.icon }}"></i>
+						}
+						@if (batchActionLabel(button); as actionLabel) {
+							<span class="hub-table__batch-actions-btn-title">{{ actionLabel | unwrapAsync }}</span>
+						}
+					</button>
+				}
+			}
+		</div>
+	}
+</ng-template>
 
 @if (paginated() && (paginationPosition() === 'top' || paginationPosition() === 'both')) {
 	<ng-container [ngTemplateOutlet]="paginationBar" [ngTemplateOutletContext]="{ $implicit: 'top' }"></ng-container>
@@ -172,8 +245,17 @@
 				}
 			</colgroup>
 		}
-		<thead class="hub-table__head" [attr.role]="cards() ? 'rowgroup' : null" [formGroup]="filtersFG">
-			<tr class="hub-table__head-row" [attr.role]="cards() ? 'row' : null">
+		<thead
+			class="hub-table__head"
+			[class.hub-table__head--idle]="cards() && !(cardFiltersOpen() && headerFilters().length)"
+			[attr.role]="cards() ? 'rowgroup' : null"
+			[formGroup]="filtersFG"
+		>
+			<tr
+				class="hub-table__head-row"
+				[class.hub-table__head-row--idle]="cards() && !hasMenuFilters()"
+				[attr.role]="cards() ? 'row' : null"
+			>
 				@if (selectable()) {
 					<th
 						class="hub-table__header-cell hub-table__header-cell--actions sticky-start"
@@ -182,7 +264,7 @@
 						data-col="__hub_select"
 						[attr.aria-label]="'SELECT_ROW' | translate | ucfirst"
 					>
-						@if (multipleSelectable()) {
+						@if (multipleSelectable() && !cards()) {
 							<label class="hub-table__select-hit">
 								<input
 									type="checkbox"
@@ -192,12 +274,6 @@
 									(click)="toggleAll()"
 									[disabled]="disabled"
 								/>
-								@if (cards()) {
-									<!-- The header row is a bar of controls in cards, so the box needs words beside it. -->
-									<span class="hub-table__select-all-label">{{
-										'SELECT_ALL_ROWS' | translate | ucfirst
-									}}</span>
-								}
 							</label>
 						}
 					</th>
@@ -207,7 +283,11 @@
 						<th
 							class="hub-table__header-cell"
 							[attr.role]="cards() ? 'columnheader' : null"
-							[class.hub-table__header-cell--plain]="!header.sortable && header.filter?.mode !== 'menu'"
+							[class.hub-table__header-cell--plain]="
+								cards()
+									? !cardFiltersOpen() || header.filter?.mode !== 'menu'
+									: !header.sortable && header.filter?.mode !== 'menu'
+							"
 							scope="col"
 							[attr.aria-sort]="ariaSortFor(header)"
 							[attr.data-col]="header.property"
@@ -230,7 +310,7 @@
 								</ng-container>
 								@if (header.sortable || header.filter?.mode === 'menu') {
 									<div class="hub-table__header-cell-actions d-flex gap-2 ms-auto align-items-center">
-										@if (header.sortable) {
+										@if (header.sortable && !cards()) {
 											<button
 												class="hub-table__sort-btn"
 												type="button"
@@ -331,7 +411,7 @@
 			</tr>
 
 			<!-- Filtering -->
-			@if (hasColumnFilters()) {
+			@if (hasColumnFilters() && (!cards() || cardFiltersOpen())) {
 				<tr class="hub-table__filter-row" [attr.role]="cards() ? 'row' : null">
 					@if (selectable()) {
 						<th

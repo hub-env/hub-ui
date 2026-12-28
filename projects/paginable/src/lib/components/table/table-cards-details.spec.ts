@@ -144,9 +144,61 @@ describe('table cards: the details of a record', () => {
 	});
 
 	describe('column filters', () => {
+		const toggle = () => el().querySelector('.hub-table__filters-toggle') as HTMLButtonElement;
+		const unfold = () => {
+			toggle().click();
+			fixture.detectChanges();
+		};
+
+		it('wait behind a button in cards', () => {
+			expect(el().querySelector('.hub-table__filter-row')).toBeNull();
+			expect(toggle().getAttribute('aria-expanded')).toBe('false');
+
+			unfold();
+
+			expect(el().querySelector('.hub-table__filter-row')).not.toBeNull();
+			expect(toggle().getAttribute('aria-expanded')).toBe('true');
+		});
+
+		it('leave no empty header behind: the group goes while folded, the title row when no menu filters', () => {
+			const head = () => el().querySelector('thead') as HTMLElement;
+			const titles = () => el().querySelector('.hub-table__head-row') as HTMLElement;
+			expect(head().classList).toContain('hub-table__head--idle');
+
+			unfold();
+			expect(head().classList).not.toContain('hub-table__head--idle');
+			expect(titles().classList).toContain('hub-table__head-row--idle');
+
+			fixture.componentInstance.list.set(false);
+			fixture.detectChanges();
+			expect(titles().classList).not.toContain('hub-table__head-row--idle');
+		});
+
+		it('are always in view in the table, with no button', () => {
+			fixture.componentInstance.list.set(false);
+			fixture.detectChanges();
+
+			expect(toggle()).toBeNull();
+			expect(el().querySelector('.hub-table__filter-row')).not.toBeNull();
+		});
+
+		it('count on the button how many are set, and offer to clean them once unfolded', () => {
+			const component = fixture.debugElement.children[0].componentInstance as HubTableComponent;
+			expect(toggle().querySelector('.hub-table__filter-count')).toBeNull();
+
+			component.filterControls()['issueDate'].setValue('2026');
+			fixture.detectChanges();
+			expect(toggle().querySelector('.hub-table__filter-count')?.textContent?.trim()).toBe('1');
+			expect(el().querySelector('.hub-table__delete-filters')).toBeNull();
+
+			unfold();
+			expect(el().querySelector('.hub-table__delete-filters')).not.toBeNull();
+		});
+
 		it('show the column title in cards and not in the table', () => {
 			const titles = () =>
 				Array.from(el().querySelectorAll('.hub-table__filter-label')).map((label) => label.textContent?.trim());
+			unfold();
 			expect(titles()).toEqual(['Issued on', 'Active']);
 
 			fixture.componentInstance.list.set(false);
@@ -155,6 +207,7 @@ describe('table cards: the details of a record', () => {
 		});
 
 		it('writes the placeholder of a boolean filter as given', () => {
+			unfold();
 			const option = el().querySelector('.hub-table__filter-cell select option') as HTMLOptionElement;
 
 			expect(option.textContent?.trim()).toBe('Any state');

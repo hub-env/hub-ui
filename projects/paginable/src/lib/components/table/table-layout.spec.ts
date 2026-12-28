@@ -453,8 +453,9 @@ describe('table layouts', () => {
 		});
 
 		it('names the select-all box with visible text in the bar above the cards', () => {
-			const label = el().querySelector('thead .hub-table__select-hit') as HTMLElement;
+			const label = el().querySelector('.hub-table__selection-bar .hub-table__select-hit') as HTMLElement;
 
+			expect(el().querySelector('thead input[type="checkbox"]')).toBeNull();
 			expect(label.querySelector('.hub-table__select-all-label')?.textContent?.trim()).toContain('SELECT_ALL_ROWS');
 			expect(label.querySelector('input[type="checkbox"]')?.getAttribute('aria-label')).toContain('SELECT_ALL_ROWS');
 		});
