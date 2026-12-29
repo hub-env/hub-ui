@@ -1,0 +1,68 @@
+// ─── Container position token defaults ────────────────────────────────────────
+
+// Zero specificity, so `hub-toast-container { --hub-…: … }` in the host application wins over these defaults.
+:where(:host) {
+	--hub-toast-container-gap: var(--hub-ref-space-2, 0.5rem);
+	--hub-toast-container-zindex: var(--hub-sys-zindex-toast, 1090);
+	--hub-toast-container-offset: var(--hub-ref-space-3, 1rem);
+}
+
+// ─── Container shell ──────────────────────────────────────────────────────────
+
+// :host targets the hub-toast-container element itself (has _nghost attribute).
+// Plain class selectors compile to [_ngcontent] which does not match the host
+// when the container is dynamically appended to document.body via createComponent.
+
+:host {
+	position: fixed;
+	z-index: var(--hub-toast-container-zindex);
+	display: flex;
+	flex-direction: column;
+	gap: var(--hub-toast-container-gap);
+	pointer-events: none;
+
+	hub-toast {
+		pointer-events: all;
+	}
+
+	&.toast-top-right {
+		top: var(--hub-toast-container-offset);
+		inset-inline-end: var(--hub-toast-container-offset);
+		align-items: flex-end;
+	}
+
+	&.toast-top-left {
+		top: var(--hub-toast-container-offset);
+		inset-inline-start: var(--hub-toast-container-offset);
+		align-items: flex-start;
+	}
+
+	&.toast-top-center {
+		top: var(--hub-toast-container-offset);
+		left: 50%;
+		transform: translateX(-50%);
+		align-items: center;
+	}
+
+	&.toast-bottom-right {
+		bottom: var(--hub-toast-container-offset);
+		inset-inline-end: var(--hub-toast-container-offset);
+		align-items: flex-end;
+		flex-direction: column-reverse;
+	}
+
+	&.toast-bottom-left {
+		bottom: var(--hub-toast-container-offset);
+		inset-inline-start: var(--hub-toast-container-offset);
+		align-items: flex-start;
+		flex-direction: column-reverse;
+	}
+
+	&.toast-bottom-center {
+		bottom: var(--hub-toast-container-offset);
+		left: 50%;
+		transform: translateX(-50%);
+		align-items: center;
+		flex-direction: column-reverse;
+	}
+}
