@@ -16,11 +16,11 @@
   <a href="https://hubui.dev/es/paginable/examples/"><strong>Ejemplos en vivo</strong></a> ·
   <a href="#paquetes"><strong>Paquetes</strong></a> ·
   <a href="ROADMAP.md"><strong>Roadmap</strong></a> ·
-  <a href="https://github.com/hub-env/hub-ui/stargazers"><strong>Dale una estrella</strong></a>
+  <a href="https://github.com/hub-env/ng-hub-ui-paginable"><strong>Dale una estrella</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/hub-env/hub-ui/stargazers"><img src="https://img.shields.io/github/stars/hub-env/hub-ui?style=flat&logo=github&label=stars" alt="Estrellas en GitHub"></a>
+  <a href="https://github.com/hub-env/ng-hub-ui-paginable"><img src="https://img.shields.io/github/stars/hub-env/ng-hub-ui-paginable?style=flat&logo=github&label=stars" alt="Estrellas en GitHub"></a>
   <a href="https://angular.dev"><img src="https://img.shields.io/badge/Angular-22-dd0031?logo=angular" alt="Angular 22"></a>
   <a href="#paquetes"><img src="https://img.shields.io/badge/npm%20packages-28-cb3837?logo=npm" alt="26 paquetes npm"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="Licencia MIT"></a>
@@ -230,7 +230,7 @@ En [ROADMAP.md](ROADMAP.md) está lo que ya funciona y lo que viene después.
 
 ## Apoyar el proyecto
 
-Si Hub UI te ahorra tiempo, lo que más ayuda es [darle una estrella a este repositorio](https://github.com/hub-env/hub-ui/stargazers): así es como otros desarrolladores de Angular encuentran el proyecto. También puedes [invitarme a un café](https://buymeacoffee.com/carlosmorcillo).
+Si Hub UI te ahorra tiempo, lo que más ayuda es [darle una estrella a `ng-hub-ui-paginable`](https://github.com/hub-env/ng-hub-ui-paginable), el repositorio donde se reúnen las estrellas de todo el proyecto. Así es como otros desarrolladores de Angular encuentran el proyecto. También puedes [invitarme a un café](https://buymeacoffee.com/carlosmorcillo).
 
 ## Licencia
 
