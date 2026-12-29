@@ -1,0 +1,140 @@
+<div
+	class="hub-field hub-signature"
+	[class.hub-signature--horizontal]="label() && labelType() === _labelTypes.Horizontal"
+	[class.hub-signature--readonly]="readonly()"
+	[class.hub-signature--disabled]="disabled()"
+	[class.hub-signature--invalid]="isInvalid"
+	[class.hub-signature--valid]="showsValid"
+>
+	@if (showsFormTextTooltip()) {
+		<!--
+			The row exists because the hint does, not because the label does. A bare surface with
+			no visible label still has helper text to offer, and the mark is the only place left
+			to offer it from once the block below stands down.
+
+			The hint sits OUTSIDE the label for the same reason it does in every other field:
+			clicking this label focuses the drawing surface, so a button nested in it would open
+			the tooltip and put the pen in the user's hand at once.
+		-->
+		<div class="hub-field__label-row">
+			@if (label() || required()) {
+				<ng-container [ngTemplateOutlet]="hubSignatureLabelTpl" />
+			}
+			<button
+				type="button"
+				class="hub-field__hint"
+				[attr.aria-label]="formText()"
+				[hubTooltip]="formText()"
+				hubTooltipPlacement="top"
+			></button>
+		</div>
+	} @else if (label() || required()) {
+		<ng-container [ngTemplateOutlet]="hubSignatureLabelTpl" />
+	}
+
+	<!--
+		No `for`: it associates only with labelable elements, and a <canvas> is not one, so the
+		attribute would claim an association the browser never makes. The surface is named by
+		`aria-labelledby` pointing back here, and clicking still focuses it.
+	-->
+	<ng-template #hubSignatureLabelTpl>
+		<label [id]="labelId" class="hub-signature__label" (click)="focusSurface()">
+			{{ label() }}
+			@if (required()) {
+				<span class="hub-signature__required" aria-hidden="true">*</span>
+			}
+		</label>
+	</ng-template>
+
+	<!--
+		role="application" is deliberate and load-bearing. Arrow keys ARE the keyboard drawing
+		interaction, and a canvas with tabindex is not a form control, so NVDA and JAWS stay in
+		browse mode over it and consume the arrows for document navigation. Without the role the
+		keyboard path exists in code and never reaches the users it is for.
+	-->
+	<div class="hub-signature__surface">
+		<canvas
+			#canvas
+			[id]="id"
+			class="hub-signature__canvas"
+			tabindex="0"
+			role="application"
+			[attr.aria-labelledby]="label() ? labelId : null"
+			[attr.aria-label]="label() ? null : actionLabels().ariaLabel"
+			[attr.aria-describedby]="keyboardHintId"
+			[attr.aria-required]="required() ? 'true' : null"
+			[attr.aria-invalid]="isInvalid"
+			[attr.aria-readonly]="readonly() ? 'true' : null"
+			[attr.aria-disabled]="disabled() ? 'true' : null"
+			(pointerdown)="startStroke($event)"
+			(pointermove)="moveStroke($event)"
+			(pointerup)="finishStroke($event)"
+			(pointercancel)="cancelStroke($event)"
+			(keydown)="handleKeydown($event)"
+			(focus)="showCaret()"
+			(blur)="cancelStroke()"
+		></canvas>
+
+		@if (caretMarker(); as pen) {
+			<span
+				class="hub-signature__caret"
+				[class.hub-signature__caret--down]="penDown()"
+				[style.left.%]="pen.left"
+				[style.top.%]="pen.top"
+				aria-hidden="true"
+			></span>
+		}
+	</div>
+
+	<p [id]="keyboardHintId" class="hub-signature__instructions">{{ actionLabels().keyboardHint }}</p>
+
+	@if (controls()) {
+		<div class="hub-signature__actions">
+			<button class="hub-signature__action" type="button" [disabled]="disabled() || readonly()" (click)="clear()">
+				{{ actionLabels().clear }}
+			</button>
+			<button class="hub-signature__action" type="button" [disabled]="disabled() || readonly()" (click)="undo()">
+				{{ actionLabels().undo }}
+			</button>
+			<button class="hub-signature__action" type="button" [disabled]="disabled() || readonly()" (click)="redo()">
+				{{ actionLabels().redo }}
+			</button>
+		</div>
+	}
+
+	@if (!showsFormTextTooltip() && (formText() || formTextTmp())) {
+		<div class="hub-field__form-text" [class.hub-field__form-text--disabled]="disabled()">
+			@if (formTextTmp()) {
+				<ng-container [ngTemplateOutlet]="formTextTmp()!"></ng-container>
+			} @else {
+				{{ formText() }}
+			}
+		</div>
+	}
+
+	@if (isInvalid) {
+		<div class="hub-field__feedback" role="alert">
+			<ul>
+				@for (error of errors | keyvalue; track error.key) {
+					<li>
+						<ng-container
+							[ngTemplateOutlet]="_errorTemplates[error.key] ?? defaultErrorTpt"
+							[ngTemplateOutletContext]="{ $implicit: error.value, value: error.value }"
+						></ng-container>
+						<ng-template #defaultErrorTpt>
+							<span class="hub-field__feedback-text">{{
+								getInvalidFeedbackTemplate(error.key, error.value)
+							}}</span>
+						</ng-template>
+					</li>
+				}
+			</ul>
+		</div>
+	}
+
+	@if (showsValid && validFeedback()) {
+		<div class="hub-field__feedback hub-field__feedback--valid" role="status">
+			<span class="hub-field__feedback-text">{{ validFeedback() }}</span>
+		</div>
+	}
+</div>
