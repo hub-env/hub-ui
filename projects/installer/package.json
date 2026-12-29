@@ -1,0 +1,45 @@
+{
+	"name": "ng-hub-ui",
+	"version": "0.2.3",
+	"license": "MIT",
+	"description": "Interactive ng add installer for the ng-hub-ui Angular library family.",
+	"author": "Carlos Morcillo Fernández <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/ng-hub-ui-installer.git"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues"
+	},
+	"homepage": "https://hubui.dev/en/installer/overview/",
+	"keywords": [
+		"angular",
+		"ng-add",
+		"schematics",
+		"ui-components",
+		"ng-hub-ui"
+	],
+	"schematics": "./schematics/collection.json",
+	"files": [
+		"schematics/collection.json",
+		"schematics/ng-add/index.js",
+		"schematics/ng-add/library-packages.js",
+		"schematics/ng-add/models.js",
+		"schematics/ng-add/normalize-libraries.js",
+		"schematics/ng-add/package-json.js",
+		"schematics/ng-add/resolve-dependency-entries.js",
+		"schematics/ng-add/schema.json"
+	],
+	"scripts": {
+		"pretest": "tsc -p tsconfig.spec.json",
+		"test": "node --test schematics/ng-add/index.spec.js"
+	},
+	"peerDependencies": {
+		"@angular/common": ">=18.0.0",
+		"@angular/core": ">=18.0.0"
+	},
+	"dependencies": {
+		"@angular-devkit/schematics": "^22.0.0"
+	},
+	"sideEffects": false
+}
