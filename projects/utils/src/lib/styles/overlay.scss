@@ -1,0 +1,57 @@
+/**
+ * Overlay styles for custom overlay system.
+ *
+ * Every visual property is driven by a `--hub-overlay-*` component token with a
+ * sensible fallback, mirroring the `--hub-tooltip-*` pattern in this library.
+ * Each component token references a canonical `--hub-sys-*` system token so the
+ * overlay stays theme-aware (surface, radius, elevation and z-index all follow
+ * the design-system ladder) while remaining overridable from any scope.
+ */
+
+.hub-overlay-container {
+	/* Component tokens, each backed by a system token. */
+	--hub-overlay-bg: var(--hub-sys-surface-elevated, #f8f9fa);
+	--hub-overlay-border-radius: var(--hub-sys-radius-sm, 0.25rem);
+	--hub-overlay-shadow: var(--hub-sys-shadow, 0 0.5rem 1rem rgba(0, 0, 0, 0.15));
+	--hub-overlay-zindex: var(--hub-sys-zindex-dropdown, 1000);
+	--hub-overlay-backdrop-zindex: calc(var(--hub-sys-zindex-dropdown, 1000) - 1);
+	/* How long the panel takes to cross when it gives up the side it was asked for. Only the
+	   crossing is animated: the panel is re-placed on every scroll, and a blanket transition
+	   would leave it trailing the trigger it belongs to. `0ms` turns it off, and so does
+	   `prefers-reduced-motion`. */
+	--hub-overlay-flip-duration: 140ms;
+
+	position: absolute;
+	z-index: var(--hub-overlay-zindex);
+	/* Glass when an ancestor turns the layer on (ng-hub-ui-ds); opaque otherwise. */
+	background-color: color-mix(in srgb, var(--hub-overlay-bg) var(--hub-sys-glass-opacity, 100%), transparent);
+	background-image: var(--hub-sys-glass-sheen, none);
+	-webkit-backdrop-filter: var(--hub-sys-glass-filter, none);
+	backdrop-filter: var(--hub-sys-glass-filter, none);
+	border-radius: var(--hub-overlay-border-radius);
+	box-shadow: var(--hub-sys-glass-rim, 0 0 #0000), var(--hub-overlay-shadow);
+	overflow: auto;
+}
+
+/* A panel that dresses itself as a glass surface (the dropdown menu) paints the surface the reader
+   sees; the container steps aside so two translucent layers do not stack into a darker, doubly
+   blurred one. */
+.hub-overlay-container:has(> .hub-glass-surface) {
+	background: none;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+	box-shadow: none;
+}
+
+.hub-overlay-backdrop {
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	z-index: var(--hub-overlay-backdrop-zindex, calc(var(--hub-sys-zindex-dropdown, 1000) - 1));
+}
+
+.hub-overlay-transparent-backdrop {
+	background: transparent;
+}
