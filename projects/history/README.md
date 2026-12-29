@@ -262,15 +262,15 @@ We welcome all contributions! Here's how you can help:
 ### Getting Started
 
 ```bash
-# Clone the repository
-git clone https://github.com/hub-env/ng-hub-ui-history.git
-cd ng-hub-ui-history
+# Clone the repository, which holds every Hub UI package
+git clone https://github.com/hub-env/hub-ui.git
+cd hub-ui
 
 # Install dependencies
 npm install
 
 # Run tests
-npm run test
+npm test history
 ```
 
 ### Contributing Guidelines
@@ -278,7 +278,7 @@ npm run test
 1. **Fork** the repository
 2. **Create** a feature branch: `git checkout -b feature/amazing-feature`
 3. **Add tests** for your changes
-4. **Ensure** all tests pass: `npm run test`
+4. **Ensure** all tests pass: `npm test history`
 5. **Commit** your changes: `git commit -m 'Add amazing feature'`
 6. **Push** to your branch: `git push origin feature/amazing-feature`
 7. **Submit** a pull request

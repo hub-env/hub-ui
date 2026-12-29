@@ -24,7 +24,8 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/hub-env/ng-hub-ui-breadcrumbs.git"
+		"url": "git+https://github.com/hub-env/hub-ui.git",
+		"directory": "projects/breadcrumbs"
 	},
 	"bugs": {
 		"url": "https://github.com/hub-env/hub-ui/issues"

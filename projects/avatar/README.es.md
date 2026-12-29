@@ -4,7 +4,7 @@
 
 [![NPM Version](https://img.shields.io/npm/v/ng-hub-ui-avatar.svg)](https://www.npmjs.com/package/ng-hub-ui-avatar)
 [![npm](https://img.shields.io/npm/dt/ng-hub-ui-avatar.svg)](https://www.npmjs.com/package/ng-hub-ui-avatar)
-[![license](https://img.shields.io/npm/l/ng-hub-ui-avatar.svg)](https://github.com/hub-env/ng-hub-ui-avatar/blob/main/LICENSE)
+[![license](https://img.shields.io/npm/l/ng-hub-ui-avatar.svg)](https://github.com/hub-env/hub-ui/blob/main/projects/avatar/LICENSE)
 
 Un componente de avatar universal para aplicaciones Angular que muestra avatares a partir de múltiples fuentes (Gravatar, GitHub, Facebook, imágenes personalizadas, iniciales o texto plano) y aplica una estrategia de reserva automática cuando una fuente falla.
 

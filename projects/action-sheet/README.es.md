@@ -298,17 +298,18 @@ El cristal lo activa la capa de cristal de `ng-hub-ui-ds`: pon `[data-hub-glass]
 ¡Las contribuciones son bienvenidas! Tanto informes de error, ejemplos y documentación como código.
 
 ```bash
-# Clona el repositorio
-git clone https://github.com/hub-env/ng-hub-ui-action-sheet.git
+# Clona el repositorio, que reúne todos los paquetes de Hub UI
+git clone https://github.com/hub-env/hub-ui.git
+cd hub-ui
 
 # Instala las dependencias
 npm install
 
-# Construye la biblioteca
-ng build action-sheet
+# Construye la biblioteca y las que necesita
+npm run build action-sheet
 
 # Ejecuta los tests unitarios
-ng test action-sheet
+npm test action-sheet
 ```
 
 1. **Haz un fork** del repositorio

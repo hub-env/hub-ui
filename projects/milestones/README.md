@@ -3,7 +3,7 @@
 [Español](./README.es.md) | **English**
 
 [![npm version](https://img.shields.io/npm/v/ng-hub-ui-milestones.svg)](https://www.npmjs.com/package/ng-hub-ui-milestones)
-[![license](https://img.shields.io/npm/l/ng-hub-ui-milestones.svg)](https://github.com/hub-env/ng-hub-ui-milestones/blob/main/LICENSE)
+[![license](https://img.shields.io/npm/l/ng-hub-ui-milestones.svg)](https://github.com/hub-env/hub-ui/blob/main/projects/milestones/LICENSE)
 
 A lightweight, presentational timeline / progress-steps component for Angular: lay out milestone nodes vertically or horizontally, project any content into each node, and theme everything with CSS variables.
 
@@ -367,7 +367,7 @@ See the full [CHANGELOG.md](./CHANGELOG.md) for the complete version history.
 
 Contributions are welcome. Please open an issue to discuss significant changes before submitting a pull request, and follow the existing code style and conventions.
 
-- Repository: https://github.com/hub-env/ng-hub-ui-milestones
+- Repository: https://github.com/hub-env/hub-ui/tree/main/projects/milestones
 - Issues: https://github.com/hub-env/hub-ui/issues
 
 ## 📞 Support

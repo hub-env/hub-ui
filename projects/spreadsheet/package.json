@@ -6,7 +6,8 @@
 	"author": "Carlos Morcillo Fernández <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/hub-env/ng-hub-ui-spreadsheet.git"
+		"url": "git+https://github.com/hub-env/hub-ui.git",
+		"directory": "projects/spreadsheet"
 	},
 	"bugs": {
 		"url": "https://github.com/hub-env/hub-ui/issues"

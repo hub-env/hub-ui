@@ -916,28 +916,30 @@ during server rendering, guard the call yourself.
 
 ### Development Setup
 
+The repository holds every Hub UI package:
+
 ```bash
-git clone https://github.com/hub-env/ng-hub-ui-modal.git
-cd ng-hub-ui-modal
+git clone https://github.com/hub-env/hub-ui.git
+cd hub-ui
 npm install
 ```
 
-Build the library in watch mode:
+Build the library and the ones it uses:
 
 ```bash
-ng build modal --watch
+npm run build modal
 ```
 
-Serve the demo application:
+From then on, rebuild it on every change:
 
 ```bash
-ng serve
+npx ng build modal --watch
 ```
 
 ### Testing
 
 ```bash
-ng test modal
+npm test modal
 ```
 
 ### Commit Guidelines

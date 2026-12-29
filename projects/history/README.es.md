@@ -264,15 +264,15 @@ Consulta [CHANGELOG.md](./CHANGELOG.md) para el historial completo de versiones.
 ### Primeros pasos
 
 ```bash
-# Clona el repositorio
-git clone https://github.com/hub-env/ng-hub-ui-history.git
-cd ng-hub-ui-history
+# Clona el repositorio, que reúne todos los paquetes de Hub UI
+git clone https://github.com/hub-env/hub-ui.git
+cd hub-ui
 
 # Instala las dependencias
 npm install
 
 # Ejecuta los tests
-npm run test
+npm test history
 ```
 
 ### Guía de contribución
@@ -280,7 +280,7 @@ npm run test
 1. **Haz un fork** del repositorio
 2. **Crea** una rama de funcionalidad: `git checkout -b feature/amazing-feature`
 3. **Añade tests** para tus cambios
-4. **Asegúrate** de que todos los tests pasan: `npm run test`
+4. **Asegúrate** de que todos los tests pasan: `npm test history`
 5. **Confirma** tus cambios: `git commit -m 'Add amazing feature'`
 6. **Sube** tu rama: `git push origin feature/amazing-feature`
 7. **Envía** una pull request

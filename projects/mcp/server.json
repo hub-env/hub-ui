@@ -4,8 +4,9 @@
 	"description": "Real API, examples and CSS variables of the ng-hub-ui Angular libraries for coding assistants.",
 	"websiteUrl": "https://hubui.dev/en/ai-agents/",
 	"repository": {
-		"url": "https://github.com/hub-env/ng-hub-ui-mcp",
-		"source": "github"
+		"url": "https://github.com/hub-env/hub-ui",
+		"source": "github",
+		"subfolder": "projects/mcp"
 	},
 	"version": "22.0.1",
 	"packages": [

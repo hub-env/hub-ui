@@ -635,11 +635,11 @@ We welcome all contributions! Here's how you can help.
 
 ### Development Setup
 
-1. Clone the repository
+1. Clone the repository, which holds every Hub UI package
 
 ```bash
-git clone https://github.com/hub-env/ng-hub-ui-portal.git
-cd ng-hub-ui-portal
+git clone https://github.com/hub-env/hub-ui.git
+cd hub-ui
 ```
 
 2. Install dependencies
@@ -648,20 +648,16 @@ cd ng-hub-ui-portal
 npm install
 ```
 
-3. Start the development server
+3. Build the library and the ones it uses
 
 ```bash
-npm start
+npm run build portal
 ```
 
 ### Testing
 
 ```bash
-# Unit tests
-npm run test
-
-# Test coverage
-npm run test:coverage
+npm test portal
 ```
 
 ### Commit Guidelines

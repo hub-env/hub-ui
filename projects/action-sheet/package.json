@@ -26,7 +26,8 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/hub-env/ng-hub-ui-action-sheet.git"
+		"url": "git+https://github.com/hub-env/hub-ui.git",
+		"directory": "projects/action-sheet"
 	},
 	"bugs": {
 		"url": "https://github.com/hub-env/hub-ui/issues"

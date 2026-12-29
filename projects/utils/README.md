@@ -1033,22 +1033,15 @@ This library doesn't include visual components, but support utilities used by ot
 
 ## 🛠️ Development
 
+The repository holds every Hub UI package:
+
 ```bash
-git clone https://github.com/hub-env/ng-hub-ui-utils
-cd ng-hub-ui-utils
+git clone https://github.com/hub-env/hub-ui.git
+cd hub-ui
 npm install
-npm run build
-npm run test
-```
-
-### Available Scripts
-
-```bash
-npm run build:lib        # Build library
-npm run test:unit        # Unit tests
-npm run test:e2e         # End-to-end tests
-npm run lint             # Linting
-npm run format           # Format code
+npm run build utils
+npm test utils
+npm run format:check     # Check the format of the code
 ```
 
 ## 🧪 Testing
@@ -1105,7 +1098,7 @@ Recent highlights:
 
 - [Report a bug](https://github.com/hub-env/hub-ui/issues)
 - [Request a feature](https://github.com/hub-env/hub-ui/issues/new?template=feature_request.yml)
-- [Repository](https://github.com/hub-env/ng-hub-ui-utils)
+- [Repository](https://github.com/hub-env/hub-ui/tree/main/projects/utils)
 - **Author**: [Carlos Morcillo](https://www.carlosmorcillo.com)
 
 ## ☕ Support the Project
@@ -1132,7 +1125,7 @@ Contributions are welcome! Please:
 4. 📤 Push to the branch (`git push origin feature/new-utility`)
 5. 🔄 Open a Pull Request
 
-Check our [contribution guidelines](CONTRIBUTING.md) for more details.
+Check our [contribution guidelines](https://github.com/hub-env/hub-ui/blob/main/CONTRIBUTING.md) for more details.
 
 ## 💼 Commercial support
 
@@ -1174,4 +1167,4 @@ SOFTWARE.
 
 ⭐ **If you like this project, don't forget to give it a star on GitHub!**
 
-[![GitHub stars](https://img.shields.io/github/stars/hub-env/ng-hub-ui-paginable.svg?style=social&label=Star)](https://github.com/hub-env/ng-hub-ui-paginable)
+[![GitHub stars](https://img.shields.io/github/stars/hub-env/hub-ui.svg?style=social&label=Star)](https://github.com/hub-env/hub-ui)

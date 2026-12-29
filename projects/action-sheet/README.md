@@ -295,17 +295,18 @@ Glass is switched on by the glass layer of `ng-hub-ui-ds`: put `[data-hub-glass]
 Contributions are welcome — bug reports, examples and documentation as much as code.
 
 ```bash
-# Clone the repository
-git clone https://github.com/hub-env/ng-hub-ui-action-sheet.git
+# Clone the repository, which holds every Hub UI package
+git clone https://github.com/hub-env/hub-ui.git
+cd hub-ui
 
 # Install dependencies
 npm install
 
-# Build the library
-ng build action-sheet
+# Build the library and the ones it uses
+npm run build action-sheet
 
 # Run unit tests
-ng test action-sheet
+npm test action-sheet
 ```
 
 1. **Fork** the repository

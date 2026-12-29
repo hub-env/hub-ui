@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/loading), the repository that now
+  holds every Hub UI package. Nothing changes in how you install or use this one.
+
 ## [22.4.2] - 2026-10-26
 
 ### Changed

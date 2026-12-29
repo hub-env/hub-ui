@@ -583,11 +583,11 @@ We appreciate your interest in contributing to Hub Breadcrumb! Here's how you ca
 
 ### Development Setup
 
-1.  **Clone the repository**
+1.  **Clone the repository**, which holds every Hub UI package
 
     ```bash
-    git clone https://github.com/hub-env/ng-hub-ui-breadcrumbs.git
-    cd ng-hub-ui-breadcrumbs
+    git clone https://github.com/hub-env/hub-ui.git
+    cd hub-ui
     ```
 
 2.  **Install dependencies**
@@ -596,10 +596,11 @@ We appreciate your interest in contributing to Hub Breadcrumb! Here's how you ca
     npm install
     ```
 
-3.  **Start the development server**
+3.  **Build the library and run its tests**
 
     ```bash
-    npm start
+    npm run build breadcrumbs
+    npm test breadcrumbs
     ```
 
 ### Commit Guidelines

@@ -95,7 +95,7 @@ Las respuestas describen la última versión publicada de cada biblioteca. Cada 
 
 ## 🤝 Contribuir
 
-Lee primero la [guía de contribución](https://github.com/hub-env/hub-ui/blob/main/CONTRIBUTING.md). El código del servidor es público en [hub-env/ng-hub-ui-mcp](https://github.com/hub-env/ng-hub-ui-mcp). El catálogo se genera al compilar a partir de las páginas de la web de documentación, así que una respuesta incorrecta casi siempre viene de una página mal documentada: al corregir la página, se corrigen la web y el servidor a la vez.
+Lee primero la [guía de contribución](https://github.com/hub-env/hub-ui/blob/main/CONTRIBUTING.md). El código del servidor es público en [projects/mcp](https://github.com/hub-env/hub-ui/tree/main/projects/mcp). El catálogo se genera al compilar a partir de las páginas de la web de documentación, así que una respuesta incorrecta casi siempre viene de una página mal documentada: al corregir la página, se corrigen la web y el servidor a la vez.
 
 ¿Has encontrado un error o quieres pedir algo? Abre una incidencia: https://github.com/hub-env/hub-ui/issues
 

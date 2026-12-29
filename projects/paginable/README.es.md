@@ -1954,21 +1954,18 @@ Consulta [CHANGELOG.md](./CHANGELOG.md) para el historial completo de versiones,
 ### Primeros pasos
 
 ```bash
-# Clona el repositorio
-git clone https://github.com/hub-env/ng-hub-ui-paginable.git
-cd ng-hub-ui-paginable
+# Clona el repositorio, que reúne todos los paquetes de Hub UI
+git clone https://github.com/hub-env/hub-ui.git
+cd hub-ui
 
 # Instala dependencias
 npm install
 
-# Arranca el servidor de desarrollo
-npm run start
+# Compila la librería y las que necesita
+npm run build paginable
 
 # Ejecuta tests
-npm run test
-
-# Compila la librería
-npm run build:paginable
+npm test paginable
 ```
 
 ### Guía de contribución
@@ -1976,7 +1973,7 @@ npm run build:paginable
 1. **Haz un fork** del repositorio
 2. **Crea** una rama de feature: `git checkout -b feature/amazing-feature`
 3. **Añade tests** para tus cambios
-4. **Asegura** que todos los tests pasan: `npm run test`
+4. **Asegura** que todos los tests pasan: `npm test paginable`
 5. **Commitea** tus cambios: `git commit -m 'Add amazing feature'`
 6. **Haz push** a tu rama: `git push origin feature/amazing-feature`
 7. **Abre** una pull request

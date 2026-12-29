@@ -3,7 +3,7 @@
 **Español** | [English](./README.md)
 
 [![npm version](https://img.shields.io/npm/v/ng-hub-ui-milestones.svg)](https://www.npmjs.com/package/ng-hub-ui-milestones)
-[![license](https://img.shields.io/npm/l/ng-hub-ui-milestones.svg)](https://github.com/hub-env/ng-hub-ui-milestones/blob/main/LICENSE)
+[![license](https://img.shields.io/npm/l/ng-hub-ui-milestones.svg)](https://github.com/hub-env/hub-ui/blob/main/projects/milestones/LICENSE)
 
 Un componente de línea de tiempo / pasos de progreso ligero y presentacional para Angular: distribuye nodos de hitos en vertical u horizontal, proyecta cualquier contenido dentro de cada nodo y personaliza todo mediante variables CSS.
 
@@ -367,7 +367,7 @@ Consulta el [CHANGELOG.md](./CHANGELOG.md) completo para ver el historial de ver
 
 Las contribuciones son bienvenidas. Por favor, abre un issue para discutir cambios importantes antes de enviar un pull request, y sigue el estilo de código y las convenciones existentes.
 
-- Repositorio: https://github.com/hub-env/ng-hub-ui-milestones
+- Repositorio: https://github.com/hub-env/hub-ui/tree/main/projects/milestones
 - Issues: https://github.com/hub-env/hub-ui/issues
 
 ## 📞 Soporte

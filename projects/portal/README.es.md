@@ -636,11 +636,11 @@ La versión actual es la **22.2.0**.
 
 ### Configuración del entorno de desarrollo
 
-1. Clona el repositorio
+1. Clona el repositorio, que reúne todos los paquetes de Hub UI
 
 ```bash
-git clone https://github.com/hub-env/ng-hub-ui-portal.git
-cd ng-hub-ui-portal
+git clone https://github.com/hub-env/hub-ui.git
+cd hub-ui
 ```
 
 2. Instala las dependencias
@@ -649,20 +649,16 @@ cd ng-hub-ui-portal
 npm install
 ```
 
-3. Arranca el servidor de desarrollo
+3. Compila la librería y las que necesita
 
 ```bash
-npm start
+npm run build portal
 ```
 
 ### Pruebas
 
 ```bash
-# Pruebas unitarias
-npm run test
-
-# Cobertura de pruebas
-npm run test:coverage
+npm test portal
 ```
 
 ### Convenciones de commits

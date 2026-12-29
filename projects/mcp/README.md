@@ -95,7 +95,7 @@ The answers describe the latest published version of each library. Every answer 
 
 ## 🤝 Contribution
 
-Read the [contributing guide](https://github.com/hub-env/hub-ui/blob/main/CONTRIBUTING.md) first. The server source is public in [hub-env/ng-hub-ui-mcp](https://github.com/hub-env/ng-hub-ui-mcp). Its catalog is generated from the pages of the documentation site at build time, so a wrong answer is almost always a wrong docs page: once the page is fixed, the site and the server both get the fix.
+Read the [contributing guide](https://github.com/hub-env/hub-ui/blob/main/CONTRIBUTING.md) first. The server source is public in [projects/mcp](https://github.com/hub-env/hub-ui/tree/main/projects/mcp). Its catalog is generated from the pages of the documentation site at build time, so a wrong answer is almost always a wrong docs page: once the page is fixed, the site and the server both get the fix.
 
 Found a bug or have a request? Open an issue: https://github.com/hub-env/hub-ui/issues
 

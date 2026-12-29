@@ -515,7 +515,7 @@ Las contribuciones son bienvenidas.
 4. **Haz push** a tu rama: `git push origin feature/amazing-feature`.
 5. **Abre** un pull request.
 
-Repositorio: https://github.com/hub-env/ng-hub-ui-ds
+Repositorio: https://github.com/hub-env/hub-ui/tree/main/projects/ds
 
 ## ☕ Apoyo
 

@@ -3,7 +3,7 @@
 **Español** | [English](./README.md)
 
 [![npm version](https://img.shields.io/npm/v/ng-hub-ui-calendar.svg)](https://www.npmjs.com/package/ng-hub-ui-calendar)
-[![license](https://img.shields.io/npm/l/ng-hub-ui-calendar.svg)](https://github.com/hub-env/ng-hub-ui-calendar/blob/main/LICENSE)
+[![license](https://img.shields.io/npm/l/ng-hub-ui-calendar.svg)](https://github.com/hub-env/hub-ui/blob/main/projects/calendar/LICENSE)
 
 > **⚠️ CRÍTICO (RELEASE MAYOR):** La versión 21.0.0 introduce cambios arquitectónicos en la definición de variables SCSS, refactorizándolas a la convención estándar (`--hub-calendar-*`). Por favor, lea [BREAKING_CHANGES.md](./BREAKING_CHANGES.md) antes de actualizar.
 

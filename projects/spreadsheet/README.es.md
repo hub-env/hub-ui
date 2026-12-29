@@ -862,8 +862,8 @@ Una cosa que conviene saber de cómo está hecho. Los navegadores solo mandan el
 git clone https://github.com/hub-env/hub-ui.git
 cd hub-ui
 npm install
-npm run build:libs
-ng test spreadsheet
+npm run build spreadsheet
+npm test spreadsheet
 ```
 
 Los commits siguen [Conventional Commits](https://www.conventionalcommits.org/). Las incidencias, la hoja de ruta y las discusiones están en [hub-env/hub-ui](https://github.com/hub-env/hub-ui).

@@ -1,5 +1,12 @@
 # ng-hub-ui-buttons Changelog
 
+## [Unreleased]
+
+### Changed
+
+- The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/buttons), the repository that now
+  holds every Hub UI package. Nothing changes in how you install or use this one.
+
 ## [22.21.0] - 2026-12-28
 
 No breaking changes.

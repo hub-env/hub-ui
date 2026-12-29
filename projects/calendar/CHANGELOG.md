@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/calendar), the repository that now
+  holds every Hub UI package. Nothing changes in how you install or use this one.
+
 ## [22.14.0] - 2026-12-27
 
 ### Added

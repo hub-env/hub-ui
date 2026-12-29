@@ -533,7 +533,7 @@ hub-button,
 
 ## Contribuir
 
-¡Las contribuciones son bienvenidas! Abre una issue o envía un pull request en [GitHub](https://github.com/hub-env/ng-hub-ui-buttons).
+¡Las contribuciones son bienvenidas! Abre una issue o envía un pull request en [GitHub](https://github.com/hub-env/hub-ui).
 
 ### Proceso de Pull Request
 

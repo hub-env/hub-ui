@@ -742,12 +742,15 @@ durante el renderizado en servidor, pon tú la guarda.
 
 ## Contribuciones
 
+El repositorio reúne todos los paquetes de Hub UI:
+
 ```bash
-git clone https://github.com/hub-env/ng-hub-ui-modal.git
+git clone https://github.com/hub-env/hub-ui.git
+cd hub-ui
 npm install
-ng build modal --watch   # compilar en modo observador
-ng serve                 # aplicación de demo
-ng test modal            # tests unitarios
+npm run build modal          # compilar la librería y las que necesita
+npx ng build modal --watch   # volver a compilarla con cada cambio
+npm test modal               # tests unitarios
 ```
 
 Los commits siguen [Conventional Commits](https://www.conventionalcommits.org/):

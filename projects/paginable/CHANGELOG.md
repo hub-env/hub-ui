@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/paginable), the repository that now
+  holds every Hub UI package. Nothing changes in how you install or use this one.
+- The README explains how to build and test the library from that repository.
+
 ## [22.39.0] - 2026-12-27
 
 No breaking changes. The bar above the records looks different while `list` or `grid` draws them as cards; the table layout

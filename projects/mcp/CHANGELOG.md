@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The major version
 tracks the Angular major the ng-hub-ui libraries target, as every package in the family does.
 
+## [Unreleased]
+
+### Changed
+
+- The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/mcp), the repository that now
+  holds every Hub UI package. Nothing changes in how you install or use this one.
+
 ## [22.0.1] - 2026-11-16
 
 ### Fixed

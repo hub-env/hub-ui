@@ -851,8 +851,8 @@ One thing worth knowing about the implementation. Browsers dispatch `paste` only
 git clone https://github.com/hub-env/hub-ui.git
 cd hub-ui
 npm install
-npm run build:libs
-ng test spreadsheet
+npm run build spreadsheet
+npm test spreadsheet
 ```
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/). Issues, roadmap and discussion live in [hub-env/hub-ui](https://github.com/hub-env/hub-ui).

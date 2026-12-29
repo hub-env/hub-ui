@@ -587,11 +587,11 @@ La última versión es la **v22.7.1**, que declara el peer opcional `ng-hub-ui-d
 
 ### Configuración del entorno de desarrollo
 
-1.  **Clona el repositorio**
+1.  **Clona el repositorio**, que reúne todos los paquetes de Hub UI
 
     ```bash
-    git clone https://github.com/hub-env/ng-hub-ui-breadcrumbs.git
-    cd ng-hub-ui-breadcrumbs
+    git clone https://github.com/hub-env/hub-ui.git
+    cd hub-ui
     ```
 
 2.  **Instala las dependencias**
@@ -600,10 +600,11 @@ La última versión es la **v22.7.1**, que declara el peer opcional `ng-hub-ui-d
     npm install
     ```
 
-3.  **Arranca el servidor de desarrollo**
+3.  **Compila la librería y pasa sus tests**
 
     ```bash
-    npm start
+    npm run build breadcrumbs
+    npm test breadcrumbs
     ```
 
 ### Convenciones de commits

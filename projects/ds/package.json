@@ -16,7 +16,8 @@
 	"homepage": "https://hubui.dev/en/design-system/",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/hub-env/ng-hub-ui-ds.git"
+		"url": "git+https://github.com/hub-env/hub-ui.git",
+		"directory": "projects/ds"
 	},
 	"bugs": {
 		"url": "https://github.com/hub-env/hub-ui/issues"

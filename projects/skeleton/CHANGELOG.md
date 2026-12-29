@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/skeleton), the repository that now
+  holds every Hub UI package. Nothing changes in how you install or use this one.
+
 ## [22.3.4] - 2026-09-28
 
 ### Changed

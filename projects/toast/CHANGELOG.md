@@ -1,5 +1,12 @@
 # ng-hub-ui-toast Changelog
 
+## [Unreleased]
+
+### Changed
+
+- The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/toast), the repository that now
+  holds every Hub UI package. Nothing changes in how you install or use this one.
+
 ## [22.13.2] - 2026-12-28
 
 ### Fixed

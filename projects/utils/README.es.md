@@ -1041,22 +1041,15 @@ Esta biblioteca no incluye componentes visuales, sino utilidades de soporte que 
 
 ## 🛠️ Desarrollo
 
+El repositorio reúne todos los paquetes de Hub UI:
+
 ```bash
-git clone https://github.com/hub-env/ng-hub-ui-utils
-cd ng-hub-ui-utils
+git clone https://github.com/hub-env/hub-ui.git
+cd hub-ui
 npm install
-npm run build
-npm run test
-```
-
-### Scripts disponibles
-
-```bash
-npm run build:lib        # Construir biblioteca
-npm run test:unit        # Tests unitarios
-npm run test:e2e         # Tests end-to-end
-npm run lint             # Linting
-npm run format           # Formatear código
+npm run build utils
+npm test utils
+npm run format:check     # Comprobar el formato del código
 ```
 
 ## 🧪 Testing
@@ -1113,7 +1106,7 @@ Cambios destacados recientes:
 
 - [Reportar bug](https://github.com/hub-env/hub-ui/issues)
 - [Solicitar feature](https://github.com/hub-env/hub-ui/issues/new?template=feature_request.yml)
-- [Repositorio](https://github.com/hub-env/ng-hub-ui-utils)
+- [Repositorio](https://github.com/hub-env/hub-ui/tree/main/projects/utils)
 - **Autor**: [Carlos Morcillo Fernández](https://www.carlosmorcillo.com)
 
 ## ☕ Apoya el proyecto
@@ -1140,7 +1133,7 @@ Tu apoyo ayuda a:
 4. 📤 Push a la rama (`git push origin feature/nueva-utilidad`)
 5. 🔄 Abre un Pull Request
 
-Consulta nuestras [guías de contribución](CONTRIBUTING.md) para más detalles.
+Consulta nuestras [guías de contribución](https://github.com/hub-env/hub-ui/blob/main/CONTRIBUTING.md) para más detalles.
 
 ## 💼 Soporte comercial
 
@@ -1182,4 +1175,4 @@ SOFTWARE.
 
 ⭐ **Si te gusta este proyecto, ¡no olvides darle una estrella en GitHub!**
 
-[![GitHub stars](https://img.shields.io/github/stars/hub-env/ng-hub-ui-paginable.svg?style=social&label=Star)](https://github.com/hub-env/ng-hub-ui-paginable)
+[![GitHub stars](https://img.shields.io/github/stars/hub-env/hub-ui.svg?style=social&label=Star)](https://github.com/hub-env/hub-ui)

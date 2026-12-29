@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/modal), the repository that now
+  holds every Hub UI package. Nothing changes in how you install or use this one.
+- The README explains how to build and test the library from that repository.
+
 ## [22.16.3] - 2026-12-29
 
 ### Fixed

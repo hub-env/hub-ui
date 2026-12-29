@@ -25,7 +25,8 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/hub-env/ng-hub-ui-sortable.git"
+		"url": "git+https://github.com/hub-env/hub-ui.git",
+		"directory": "projects/sortable"
 	},
 	"bugs": {
 		"url": "https://github.com/hub-env/hub-ui/issues"

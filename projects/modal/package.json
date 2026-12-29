@@ -36,7 +36,8 @@
 	"description": "Standalone, signal-based modal/dialog service and components for Angular (ng-hub-ui family).",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/hub-env/ng-hub-ui-modal.git"
+		"url": "git+https://github.com/hub-env/hub-ui.git",
+		"directory": "projects/modal"
 	},
 	"author": "Carlos Morcillo Fern\u00e1ndez <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
 	"license": "MIT",

@@ -205,7 +205,7 @@ Después importa y configura cada biblioteca siguiendo su propio README, enlazad
 
 ¡Toda contribución es bienvenida! Así puedes ayudar:
 
-Lee antes la [guía de contribución](https://github.com/hub-env/hub-ui/blob/main/CONTRIBUTING.md); el código del schematic está en [hub-env/ng-hub-ui-installer](https://github.com/hub-env/ng-hub-ui-installer).
+Lee antes la [guía de contribución](https://github.com/hub-env/hub-ui/blob/main/CONTRIBUTING.md); el código del schematic está en [projects/installer](https://github.com/hub-env/hub-ui/tree/main/projects/installer).
 
 1. **Haz un fork** del repositorio
 2. **Crea** una rama de feature: `git checkout -b feature/amazing-feature`

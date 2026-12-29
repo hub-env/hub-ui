@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/utils), the repository that now
+  holds every Hub UI package. Nothing changes in how you install or use this one.
+- The README explains how to build and test the library from that repository.
+
 ## [22.24.1] - 2026-12-10
 
 ### Fixed
