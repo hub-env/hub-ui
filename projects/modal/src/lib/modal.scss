@@ -1,0 +1,811 @@
+@use 'sass:map';
+
+$hub-modal-sizes: (
+	sm: 300px,
+	lg: 800px,
+	xl: 1140px
+);
+
+$hub-modal-side-placements: (
+	start: (
+		margin-right: auto,
+		margin-left: 0,
+		transform: translateX(-100%)
+	),
+	end: (
+		margin-right: 0,
+		margin-left: auto,
+		transform: translateX(100%)
+	)
+);
+
+$hub-modal-vertical-placements: (
+	top: (
+		justify-content: flex-start,
+		transform: translateY(-100%)
+	),
+	bottom: (
+		justify-content: flex-end,
+		transform: translateY(100%)
+	)
+);
+
+$hub-modal-fullscreen-breakpoints: (
+	sm: 575.98px,
+	md: 767.98px,
+	lg: 991.98px,
+	xl: 1199.98px,
+	xxl: 1399.98px
+);
+
+body.hub-modal-open {
+	overflow: hidden;
+}
+
+/*
+ * Document-level tokens: the stacking order, and everything the backdrop reads.
+ *
+ * `.hub-modal__backdrop` is a SIBLING of the dialog, not a descendant, so it cannot inherit
+ * anything declared on `.hub-modal`. These stay on `:root`, which both elements descend from,
+ * and are themed there. `--hub-modal-zindex` is here for the same reason: the backdrop derives
+ * its own from it, and a stacking order is a document-wide decision in any case.
+ */
+:root {
+	// The floor the whole family sits on. A dialog opened over another is lifted two steps
+	// above it, and the stack writes that lift on the element as it attaches it, so the
+	// arithmetic has to start somewhere it can name: this is that somewhere. Theme this one
+	// to move every level at once; `--hub-modal-zindex` still moves the first on its own.
+	--hub-modal-zindex-base: var(--hub-sys-zindex-modal, 1055);
+	--hub-modal-zindex: var(--hub-modal-zindex-base, var(--hub-sys-zindex-modal, 1055));
+	--hub-modal-backdrop-zindex: calc(var(--hub-modal-zindex, var(--hub-sys-zindex-modal, 1055)) - 1);
+	--hub-modal-backdrop-bg: var(--hub-ref-color-black, #000000);
+	--hub-modal-backdrop-opacity: var(--hub-sys-opacity-50, 0.5);
+	--hub-modal-backdrop-opacity-hidden: var(--hub-sys-opacity-0, 0);
+	--hub-modal-backdrop-transition: opacity 0.15s linear;
+}
+
+/*
+ * Where a default is declared decides whether a consumer can move it, and whether anything
+ * derived from it follows. Two rules, learned in that order.
+ *
+ * This stylesheet is injected at runtime, so it always lands after a consumer's own sheet.
+ * Declared on `.hub-modal`, every default here would beat a consumer's `.hub-modal { … }` at
+ * equal specificity by source order alone, and the only way through was to out-specify the
+ * primitive — the opposite of what assigning a token should cost. `:where()` settles that:
+ * it matches the same element and contributes zero specificity, so ANY declaration a consumer
+ * writes wins, whatever the order.
+ *
+ * And it has to be the element rather than `:root`, because a custom property is substituted
+ * where it is DECLARED. On `:root` every derived token resolved against the root's own values
+ * and reached the dialog already cooked: re-basing `--hub-modal-accent` on a variant recoloured
+ * the top bar and the title and left the tint on the brand colour, `--hub-modal-padding-x`
+ * never reached the header, a dark `--hub-modal-bg` kept a white footer. Declared here, every
+ * link of every chain resolves against the value that won ON THIS ELEMENT — a variant class,
+ * a `windowClass`, or a consumer's own rule.
+ *
+ * What stays on `:root` below is what a sibling reads: the backdrop is not a descendant of
+ * `.hub-modal`, so its tokens cannot be inherited from the dialog.
+ */
+:where(.hub-modal) {
+	// Semantic accent — used only when a `variant` is set (e.g. a danger confirm
+	// dialog). The variant re-bases the single `--hub-modal-accent` slot; the role
+	// family is then derived LOCALLY from it (mirroring the ds engine), so one
+	// accent — a known variant or a custom `brand` — recolours the whole dialog
+	// (tinted background + accent border + accent title, and the top bar if the host
+	// turns it on) with no recompilation. `-on` is a grayscale contrast flip driven by
+	// the accent's own lightness, ready for accent-filled surfaces.
+	--hub-modal-accent: var(--hub-sys-color-primary, #0d6efd);
+	// Text in the accent sits on the page or on the accent's own tint, so its lightness is held
+	// inside the theme's emphasis window, the same one ds and hubButton use: a ceiling on light
+	// themes, a floor on dark ones. Mixing with the ink kept `dark` at 1.19:1 on a dark page.
+	--hub-modal-accent-emphasis: oklch(
+		from var(--hub-modal-accent)
+			clamp(var(--hub-sys-emphasis-lightness-min, 0), l, var(--hub-sys-emphasis-lightness-max, 0.45)) c h
+	);
+	--hub-modal-accent-subtle: color-mix(in oklch, var(--hub-modal-accent) 12%, var(--hub-sys-surface-page, #ffffff));
+	--hub-modal-accent-on: oklch(from var(--hub-modal-accent) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+	--hub-modal-accent-border: color-mix(in oklch, var(--hub-modal-accent) 35%, var(--hub-sys-surface-page, #ffffff));
+	// Off by default. The bar was the loudest half of a variant and the half nobody asked
+	// for: a dialog already says `danger` through its tint, its borders and its title, and
+	// the stripe only competed with whatever the host had put at the top of its own chrome.
+	// It stays one assignment away, and that assignment has to land on the dialog — which
+	// `.hub-modal` does for every dialog in the application:
+	//
+	//   .hub-modal { --hub-modal-accent-bar-width: 0.25rem; }
+	//
+	// NOT on `:root`. This token is declared here, on the element, so an ancestor's value is
+	// inherited and loses to it. That is the whole subject of this release, and it applies to
+	// the release's own escape hatch as much as to anything else.
+	--hub-modal-accent-bar-width: 0;
+	--hub-modal-width: auto;
+	--hub-modal-max-width: 500px;
+	--hub-modal-margin-y: 1.75rem;
+	--hub-modal-margin-x: auto;
+	--hub-modal-margin-top: var(--hub-modal-margin-y, 1.75rem);
+	--hub-modal-margin-right: var(--hub-modal-margin-x, auto);
+	--hub-modal-margin-bottom: var(--hub-modal-margin-y, 1.75rem);
+	--hub-modal-margin-left: var(--hub-modal-margin-x, auto);
+	--hub-modal-margin-block: calc(var(--hub-modal-margin-top, 1.75rem) + var(--hub-modal-margin-bottom, 1.75rem));
+	--hub-modal-margin: var(--hub-modal-margin-top) var(--hub-modal-margin-right) var(--hub-modal-margin-bottom)
+		var(--hub-modal-margin-left);
+	--hub-modal-placement-start-margin-top: var(--hub-modal-margin-top, 1.75rem);
+	--hub-modal-placement-start-margin-right: auto;
+	--hub-modal-placement-start-margin-bottom: var(--hub-modal-margin-bottom, 1.75rem);
+	--hub-modal-placement-start-margin-left: 0;
+	--hub-modal-placement-start-margin-block: calc(
+		var(--hub-modal-placement-start-margin-top, 1.75rem) + var(--hub-modal-placement-start-margin-bottom, 1.75rem)
+	);
+	--hub-modal-placement-start-margin: var(--hub-modal-placement-start-margin-top)
+		var(--hub-modal-placement-start-margin-right) var(--hub-modal-placement-start-margin-bottom)
+		var(--hub-modal-placement-start-margin-left);
+	--hub-modal-placement-end-margin-top: var(--hub-modal-margin-top, 1.75rem);
+	--hub-modal-placement-end-margin-right: 0;
+	--hub-modal-placement-end-margin-bottom: var(--hub-modal-margin-bottom, 1.75rem);
+	--hub-modal-placement-end-margin-left: auto;
+	--hub-modal-placement-end-margin-block: calc(
+		var(--hub-modal-placement-end-margin-top, 1.75rem) + var(--hub-modal-placement-end-margin-bottom, 1.75rem)
+	);
+	--hub-modal-placement-end-margin: var(--hub-modal-placement-end-margin-top) var(--hub-modal-placement-end-margin-right)
+		var(--hub-modal-placement-end-margin-bottom) var(--hub-modal-placement-end-margin-left);
+	--hub-modal-placement-top-margin-top: 0;
+	--hub-modal-placement-top-margin-right: auto;
+	--hub-modal-placement-top-margin-bottom: 0;
+	--hub-modal-placement-top-margin-left: auto;
+	--hub-modal-placement-top-margin-block: calc(
+		var(--hub-modal-placement-top-margin-top, 0px) + var(--hub-modal-placement-top-margin-bottom, 0px)
+	);
+	--hub-modal-placement-top-margin: var(--hub-modal-placement-top-margin-top) var(--hub-modal-placement-top-margin-right)
+		var(--hub-modal-placement-top-margin-bottom) var(--hub-modal-placement-top-margin-left);
+	--hub-modal-placement-bottom-margin-top: 0;
+	--hub-modal-placement-bottom-margin-right: auto;
+	--hub-modal-placement-bottom-margin-bottom: 0;
+	--hub-modal-placement-bottom-margin-left: auto;
+	--hub-modal-placement-bottom-margin-block: calc(
+		var(--hub-modal-placement-bottom-margin-top, 0px) + var(--hub-modal-placement-bottom-margin-bottom, 0px)
+	);
+	--hub-modal-placement-bottom-margin: var(--hub-modal-placement-bottom-margin-top)
+		var(--hub-modal-placement-bottom-margin-right) var(--hub-modal-placement-bottom-margin-bottom)
+		var(--hub-modal-placement-bottom-margin-left);
+	--hub-modal-color: var(--hub-sys-text-body, #212529);
+	--hub-modal-bg: var(--hub-sys-surface-page, #ffffff);
+	--hub-modal-border-color: var(--hub-sys-border-color-default, #dee2e6);
+	--hub-modal-border-width: var(--hub-ref-border-width, 1px);
+	--hub-modal-border-radius: var(--hub-ref-radius-lg, 0.5rem);
+	--hub-modal-placement-start-border-radius: 0 var(--hub-modal-border-radius, var(--hub-ref-radius-lg, 0.5rem))
+		var(--hub-modal-border-radius, var(--hub-ref-radius-lg, 0.5rem)) 0;
+	--hub-modal-placement-end-border-radius: var(--hub-modal-border-radius, var(--hub-ref-radius-lg, 0.5rem)) 0 0
+		var(--hub-modal-border-radius, var(--hub-ref-radius-lg, 0.5rem));
+	--hub-modal-placement-top-border-radius: 0 0 var(--hub-modal-border-radius, var(--hub-ref-radius-lg, 0.5rem))
+		var(--hub-modal-border-radius, var(--hub-ref-radius-lg, 0.5rem));
+	--hub-modal-placement-bottom-border-radius: var(--hub-modal-border-radius, var(--hub-ref-radius-lg, 0.5rem))
+		var(--hub-modal-border-radius, var(--hub-ref-radius-lg, 0.5rem)) 0 0;
+	--hub-modal-inner-border-radius: calc(
+		var(--hub-modal-border-radius, var(--hub-ref-radius-lg, 0.5rem)) - var(
+				--hub-modal-border-width,
+				var(--hub-ref-border-width, 1px)
+			)
+	);
+	--hub-modal-box-shadow: var(--hub-sys-shadow-lg, 0 1rem 3rem rgba(0, 0, 0, 0.175));
+	--hub-modal-padding-x: var(--hub-ref-space-3, 1rem);
+	--hub-modal-padding-y: var(--hub-ref-space-3, 1rem);
+	--hub-modal-header-padding-x: var(--hub-modal-padding-x);
+	--hub-modal-header-padding-y: var(--hub-modal-padding-y);
+	--hub-modal-header-gap: var(--hub-ref-space-2, 0.5rem);
+	--hub-modal-header-border-color: var(--hub-sys-border-color-default, #dee2e6);
+	--hub-modal-header-border-width: var(--hub-ref-border-width, 1px);
+	--hub-modal-title-font-size: var(--hub-ref-font-size-lg, 1.25rem);
+	--hub-modal-title-font-weight: var(--hub-ref-font-weight-medium, 500);
+	--hub-modal-title-line-height: var(--hub-ref-line-height-base, 1.5);
+	--hub-modal-title-margin-x: 0;
+	--hub-modal-title-margin-y: 0;
+	// Title colour — neutral by default; a `variant` re-points it to the accent.
+	--hub-modal-title-color: var(--hub-modal-color, var(--hub-sys-text-body, #212529));
+	--hub-modal-body-padding-x: var(--hub-modal-padding-x);
+	--hub-modal-body-padding-y: var(--hub-modal-padding-y);
+	--hub-modal-footer-padding-x: var(--hub-modal-padding-x);
+	--hub-modal-footer-padding-y: var(--hub-modal-padding-y);
+	--hub-modal-footer-gap: var(--hub-ref-space-2, 0.5rem);
+	--hub-modal-footer-bg: var(--hub-modal-bg, var(--hub-sys-surface-page, #ffffff));
+	--hub-modal-footer-border-color: var(--hub-sys-border-color-default, #dee2e6);
+	--hub-modal-footer-border-width: var(--hub-ref-border-width, 1px);
+	--hub-modal-close-color: var(--hub-sys-text-body, #212529);
+	--hub-modal-close-size: var(--hub-ref-font-size-lg, 1.25rem);
+	--hub-modal-close-line-height: 1;
+	--hub-modal-close-padding-x: 0;
+	--hub-modal-close-padding-y: 0;
+	--hub-modal-close-opacity: 0.5;
+	--hub-modal-close-hover-opacity: 0.75;
+	--hub-modal-fade-transform: translate(0, -50px);
+	--hub-modal-show-transform: none;
+	--hub-modal-transition: var(--hub-sys-transition-base, all 0.2s ease-in-out);
+	--hub-modal-resize-duration: 200;
+	--hub-modal-resize-easing: ease-in-out;
+	--hub-modal-scale-transform: scale(1.02);
+
+	// ── Offcanvas ───────────────────────────────────────────────────────────
+	// A drawer's width is not a modal size. `size: 'lg'` is 800px, and on an 853px window
+	// that covers the document the drawer is meant to be read *against*, leaving 53px of it
+	// showing — no context at all. So the mode carries its own measure, and clamps to the
+	// viewport once the window is too small for both.
+	--hub-modal-offcanvas-width: min(28rem, 100%);
+	// The same decision on the other axis: a sheet from the top or bottom takes the full
+	// width and its own height, so the page stays readable above or below it.
+	--hub-modal-offcanvas-height: min(60vh, 100%);
+	// Square by default. A drawer that keeps the rounding of a floating dialog on the side
+	// it slid out of reads as a modal somebody placed badly. Exposed anyway, because
+	// rounding the *far* side is a real choice: `0 1rem 1rem 0` on a start drawer.
+	--hub-modal-offcanvas-border-radius: 0;
+}
+
+.hub-modal {
+	position: fixed;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow-x: hidden;
+	overflow-y: auto;
+	outline: 0;
+	pointer-events: auto;
+	z-index: var(--hub-modal-zindex, var(--hub-sys-zindex-modal, 1055));
+	color: var(--hub-modal-color, var(--hub-sys-text-body, #212529));
+
+	&--placement-top,
+	&--placement-bottom {
+		display: flex;
+		justify-content: center;
+	}
+
+	&--placement-top {
+		align-items: flex-start;
+	}
+
+	&--placement-bottom {
+		align-items: flex-end;
+	}
+
+	&__dialog {
+		position: relative;
+		width: var(--hub-modal-width, auto);
+		max-width: var(--hub-modal-max-width, 500px);
+		margin: var(--hub-modal-margin, 1.75rem auto);
+		pointer-events: none;
+	}
+
+	@each $size-name, $size-width in $hub-modal-sizes {
+		&__dialog--#{$size-name} {
+			--hub-modal-max-width: #{$size-width};
+		}
+	}
+
+	&__dialog--centered {
+		display: flex;
+		align-items: center;
+		min-height: calc(100% - var(--hub-modal-margin-block, 3.5rem));
+	}
+
+	&__dialog--centered-vertical {
+		display: flex;
+		align-items: center;
+		min-height: calc(100% - var(--hub-modal-margin-block, 3.5rem));
+	}
+
+	@each $placement-name, $placement-config in $hub-modal-side-placements {
+		&__dialog--placement-#{$placement-name} {
+			@if $placement-name == start {
+				margin: var(
+					--hub-modal-placement-start-margin,
+					var(--hub-modal-margin-top, 1.75rem) auto var(--hub-modal-margin-bottom, 1.75rem) 0
+				);
+			} @else if $placement-name == end {
+				margin: var(
+					--hub-modal-placement-end-margin,
+					var(--hub-modal-margin-top, 1.75rem) 0 var(--hub-modal-margin-bottom, 1.75rem) auto
+				);
+			}
+			--hub-modal-fade-transform: #{map.get($placement-config, transform)};
+		}
+	}
+
+	@each $placement-name, $placement-config in $hub-modal-vertical-placements {
+		&__dialog--placement-#{$placement-name} {
+			@if $placement-name == top {
+				margin: var(--hub-modal-placement-top-margin, 0 auto 0 auto);
+			} @else if $placement-name == bottom {
+				margin: var(--hub-modal-placement-bottom-margin, 0 auto 0 auto);
+			}
+			--hub-modal-fade-transform: #{map.get($placement-config, transform)};
+		}
+	}
+
+	&__dialog--scrollable {
+		display: flex;
+		max-height: calc(100% - var(--hub-modal-margin-block, 3.5rem));
+	}
+
+	.hub-modal__dialog--placement-start.hub-modal__dialog--centered-vertical {
+		min-height: calc(100% - var(--hub-modal-placement-start-margin-block, 3.5rem));
+	}
+
+	.hub-modal__dialog--placement-end.hub-modal__dialog--centered-vertical {
+		min-height: calc(100% - var(--hub-modal-placement-end-margin-block, 3.5rem));
+	}
+
+	.hub-modal__dialog--placement-start.hub-modal__dialog--scrollable {
+		max-height: calc(100% - var(--hub-modal-placement-start-margin-block, 3.5rem));
+	}
+
+	.hub-modal__dialog--placement-end.hub-modal__dialog--scrollable {
+		max-height: calc(100% - var(--hub-modal-placement-end-margin-block, 3.5rem));
+	}
+
+	.hub-modal__dialog--placement-top.hub-modal__dialog--scrollable {
+		max-height: calc(100% - var(--hub-modal-placement-top-margin-block, 0px));
+	}
+
+	.hub-modal__dialog--placement-bottom.hub-modal__dialog--scrollable {
+		max-height: calc(100% - var(--hub-modal-placement-bottom-margin-block, 0px));
+	}
+
+	&__content {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		pointer-events: auto;
+		outline: 0;
+		color: var(--hub-modal-color, var(--hub-sys-text-body, #212529));
+		// Glass when an ancestor turns the layer on (ng-hub-ui-ds); opaque otherwise.
+		background-color: color-mix(
+			in srgb,
+			var(--hub-modal-bg, var(--hub-sys-surface-page, #ffffff)) var(--hub-sys-glass-opacity, 100%),
+			transparent
+		);
+		background-image: var(--hub-sys-glass-sheen, none);
+		-webkit-backdrop-filter: var(--hub-sys-glass-filter, none);
+		backdrop-filter: var(--hub-sys-glass-filter, none);
+		border: var(--hub-modal-border-width, var(--hub-ref-border-width, 1px)) solid
+			var(--hub-modal-border-color, var(--hub-sys-border-color-default, #dee2e6));
+		border-radius: var(--hub-modal-border-radius, var(--hub-ref-radius-lg, 0.5rem));
+		box-shadow:
+			var(--hub-sys-glass-rim, 0 0 #0000),
+			var(--hub-modal-box-shadow, var(--hub-sys-shadow-lg, 0 1rem 3rem rgba(0, 0, 0, 0.175)));
+	}
+
+	/**
+	 * Every dialog is bounded by the viewport, and its body is what scrolls.
+	 *
+	 * This used to be `scrollable`'s job alone, which put the decision in the wrong hands:
+	 * whether a dialog outgrows the screen depends on its content, on the length of the
+	 * translation and on the height of the window, and the caller knows none of the three
+	 * when it opens the thing. A dialog taller than the screen is never what anyone wanted
+	 * — and what falls off the bottom is the footer, so in a wizard it is the "Next" button.
+	 *
+	 * The cap is stated against the viewport rather than as a percentage of the dialog,
+	 * because `100dvh` is a definite reference and the dialog's own height is `auto`.
+	 * `min-height: 0` is what lets the body shrink below its content so `overflow` has
+	 * something to do — a flex item defaults to `min-height: auto` and refuses.
+	 *
+	 * The discount is a variable so a dialog with no margin around it can zero it instead
+	 * of restating the cap. `scrollable` keeps its own rules: it still says "this dialog
+	 * expects to scroll", and it is what pins the dialog itself.
+	 */
+	&__dialog {
+		--hub-modal-dialog-inset: var(--hub-modal-margin-block, 3.5rem);
+	}
+
+	&__dialog > &__content {
+		max-height: calc(100dvh - var(--hub-modal-dialog-inset));
+		min-height: 0;
+	}
+
+	&__dialog &__body {
+		min-height: 0;
+		overflow-y: auto;
+	}
+
+	&__dialog--scrollable &__content {
+		overflow: hidden;
+	}
+
+	@each $placement-name, $placement-config in $hub-modal-side-placements {
+		&__dialog--placement-#{$placement-name} &__content {
+			@if $placement-name == start {
+				border-radius: var(--hub-modal-placement-start-border-radius);
+			} @else if $placement-name == end {
+				border-radius: var(--hub-modal-placement-end-border-radius);
+			}
+		}
+	}
+
+	@each $placement-name, $placement-config in $hub-modal-vertical-placements {
+		&__dialog--placement-#{$placement-name} &__content {
+			@if $placement-name == top {
+				border-radius: var(--hub-modal-placement-top-border-radius);
+			} @else if $placement-name == bottom {
+				border-radius: var(--hub-modal-placement-bottom-border-radius);
+			}
+		}
+	}
+
+	// ── Semantic variants (open set) ─────────────────────────────────────
+	// Opt-in accent for meaningful dialogs (a destructive confirm, a success
+	// notice…). Activated with the `variant` option on `HubModal.open()` —
+	// `{ variant: 'danger' }` — or directly via `windowClass: 'hub-modal--danger'`.
+	// Each variant re-bases the single `--hub-modal-accent` slot; the derived
+	// emphasis / subtle / on / border roles recompute from it locally, recolouring
+	// the whole dialog: a lightly accent-tinted background, accent-tinted borders
+	// (outer + header + footer rules) and an accent title. The top accent bar is part
+	// of the set too, but ships at zero width — see `--hub-modal-accent-bar-width`.
+	// The nine canonical variants map to the design-system colours. A neutral modal
+	// (no variant) is unaffected — these only apply under a variant modifier (never
+	// on the unrelated `--static` state).
+	//
+	// Open-set escape hatch — any custom accent (e.g. a `brand` the host adds to
+	// the ds `$hub-accents` map) works with ONE rule that re-bases the accent slot.
+	// The roles are declared on the dialog itself, so they re-derive from whichever
+	// accent wins on that element and no recompilation is needed:
+	//
+	//   .hub-modal--brand {
+	//     --hub-modal-accent: var(--hub-sys-color-brand);
+	//     --hub-modal-bg: var(--hub-modal-accent-subtle);
+	//     --hub-modal-border-color: var(--hub-modal-accent-border);
+	//     --hub-modal-title-color: var(--hub-modal-accent-emphasis);
+	//   }
+	//
+	// This was a lie until 22.10.0, and the four lines below are why: the roles used to
+	// be declared on `:root`, where they resolved against the root's accent and reached
+	// the dialog already cooked. The loop only ever re-based the slot, so a variant got a
+	// new title over a tint still mixed from the host's brand colour.
+	@each $variant in (primary, secondary, success, danger, warning, info, neutral, light, dark) {
+		&--#{$variant} {
+			// The fallback names the brand, not `--hub-modal-accent`. Naming the property
+			// inside its own value is a cycle, and a cycle is invalid at computed-value
+			// time: on a host that ships some of the nine `--hub-sys-color-*` but not all,
+			// `variant: 'neutral'` emptied the accent AND every role derived from it, so
+			// the dialog silently rendered with no accent at all. Measured on a host with
+			// no `--hub-sys-color-neutral`: accent, `-subtle` and `-border` all empty.
+			--hub-modal-accent: var(--hub-sys-color-#{$variant}, var(--hub-sys-color-primary, #0d6efd));
+			--hub-modal-bg: var(--hub-modal-accent-subtle);
+			--hub-modal-border-color: var(--hub-modal-accent-border);
+			--hub-modal-header-border-color: var(--hub-modal-accent-border);
+			--hub-modal-footer-border-color: var(--hub-modal-accent-border);
+			--hub-modal-title-color: var(--hub-modal-accent-emphasis);
+
+			// The bar is drawn ON the content, not as its top border. As a border it was a
+			// replacement rather than an addition: taking the width to zero to turn the bar
+			// off also took away the dialog's own 1px top edge, leaving a tinted box with
+			// three sides and an open top. A layer of its own occupies no space at zero
+			// height, and the frame is never the accent's to spend.
+			.hub-modal__content::before {
+				content: '';
+				position: absolute;
+				inset: 0 0 auto;
+				height: var(--hub-modal-accent-bar-width, 0);
+				background-color: var(--hub-modal-accent);
+				border-start-start-radius: inherit;
+				border-start-end-radius: inherit;
+				pointer-events: none;
+			}
+		}
+	}
+
+	&__header {
+		display: flex;
+		align-items: var(--hub-modal-header-align-items, center);
+		gap: var(--hub-modal-header-gap, var(--hub-ref-space-2, 0.5rem));
+		padding: var(--hub-modal-header-padding-y, var(--hub-ref-space-3, 1rem))
+			var(--hub-modal-header-padding-x, var(--hub-ref-space-3, 1rem));
+		border-bottom: var(--hub-modal-header-border-width, var(--hub-ref-border-width, 1px)) solid
+			var(--hub-modal-header-border-color, var(--hub-sys-border-color-default, #dee2e6));
+		border-top-left-radius: var(
+			--hub-modal-inner-border-radius,
+			calc(
+				var(--hub-modal-border-radius, var(--hub-ref-radius-lg, 0.5rem)) - var(
+						--hub-modal-border-width,
+						var(--hub-ref-border-width, 1px)
+					)
+			)
+		);
+		border-top-right-radius: var(
+			--hub-modal-inner-border-radius,
+			calc(
+				var(--hub-modal-border-radius, var(--hub-ref-radius-lg, 0.5rem)) - var(
+						--hub-modal-border-width,
+						var(--hub-ref-border-width, 1px)
+					)
+			)
+		);
+	}
+
+	// Everything the caller projects into the header lands in this box, and the close button
+	// follows it. Keeping those nodes in a box of their own is what lets a heading of two lines,
+	// a title over its subtitle, stack while the button stays beside it. The box takes whatever
+	// room the button leaves, so the button sits at the far end of the header in either writing
+	// direction, and `min-width: 0` lets a long title wrap instead of pushing the button out.
+	//
+	// The defaults (a centred row, spaced by the header's own gap) reproduce the layout the
+	// projected nodes had when they were the header's own children, so a one-line heading
+	// renders as it did.
+	&__heading {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: var(--hub-modal-heading-direction, row);
+		align-items: var(--hub-modal-heading-align-items, center);
+		gap: var(--hub-modal-heading-gap, var(--hub-modal-header-gap, var(--hub-ref-space-2, 0.5rem)));
+		min-width: 0;
+	}
+
+	// The title is authored by the caller, not by this library, so it is matched by class.
+	// `.modal-title` is the name every consumer already writes — it dates from when this
+	// library shipped on top of Bootstrap. `.hub-modal__title` is the name the rest of this
+	// stylesheet uses, and until 22.10.0 it got nothing: a consumer who never used Bootstrap
+	// wrote the house name, read `--hub-modal-title-color` in the README, and saw no accent.
+	// Both are matched. Neither is going away while consumers own the markup.
+	&__header .modal-title,
+	&__header &__title {
+		color: var(--hub-modal-title-color, var(--hub-modal-color, var(--hub-sys-text-body, #212529)));
+		font-size: var(--hub-modal-title-font-size, var(--hub-ref-font-size-lg, 1.25rem));
+		font-weight: var(--hub-modal-title-font-weight, var(--hub-ref-font-weight-medium, 500));
+		line-height: var(--hub-modal-title-line-height, var(--hub-ref-line-height-base, 1.5));
+		margin: var(--hub-modal-title-margin-y, 0) var(--hub-modal-title-margin-x, 0);
+	}
+
+	&__body {
+		position: relative;
+		flex: 1 1 auto;
+		padding: var(--hub-modal-body-padding-y, var(--hub-ref-space-3, 1rem))
+			var(--hub-modal-body-padding-x, var(--hub-ref-space-3, 1rem));
+	}
+
+	&__dialog--scrollable &__body {
+		overflow-y: auto;
+	}
+
+	&__footer {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: var(--hub-modal-footer-gap, var(--hub-ref-space-2, 0.5rem));
+		padding: var(--hub-modal-footer-padding-y, var(--hub-ref-space-3, 1rem))
+			var(--hub-modal-footer-padding-x, var(--hub-ref-space-3, 1rem));
+		color: var(--hub-modal-color, var(--hub-sys-text-body, #212529));
+		// Inside the dialog's glass the footer lets the dialog's tint show through rather than adding its own.
+		background-color: color-mix(
+			in srgb,
+			var(--hub-modal-footer-bg, var(--hub-modal-bg, var(--hub-sys-surface-page, #ffffff)))
+				var(--hub-sys-glass-inner-opacity, 100%),
+			transparent
+		);
+		border-top: var(--hub-modal-footer-border-width, var(--hub-ref-border-width, 1px)) solid
+			var(--hub-modal-footer-border-color, var(--hub-sys-border-color-default, #dee2e6));
+		border-bottom-right-radius: var(
+			--hub-modal-inner-border-radius,
+			calc(
+				var(--hub-modal-border-radius, var(--hub-ref-radius-lg, 0.5rem)) - var(
+						--hub-modal-border-width,
+						var(--hub-ref-border-width, 1px)
+					)
+			)
+		);
+		border-bottom-left-radius: var(
+			--hub-modal-inner-border-radius,
+			calc(
+				var(--hub-modal-border-radius, var(--hub-ref-radius-lg, 0.5rem)) - var(
+						--hub-modal-border-width,
+						var(--hub-ref-border-width, 1px)
+					)
+			)
+		);
+	}
+
+	&__close {
+		margin-left: auto;
+		padding: var(--hub-modal-close-padding-y, 0) var(--hub-modal-close-padding-x, 0);
+		font-size: var(--hub-modal-close-size, var(--hub-ref-font-size-lg, 1.25rem));
+		line-height: var(--hub-modal-close-line-height, 1);
+		background: transparent;
+		border: 0;
+		cursor: pointer;
+		color: var(--hub-modal-close-color, var(--hub-sys-text-body, #212529));
+		opacity: var(--hub-modal-close-opacity, 0.5);
+
+		&::before {
+			content: '\00D7';
+		}
+
+		&:hover,
+		&:focus {
+			opacity: var(--hub-modal-close-hover-opacity, 0.75);
+		}
+
+		// The ring follows the dialog's accent instead of the browser's default blue,
+		// which on a variant dialog is a colour from nowhere: a danger confirm drew a
+		// blue box over a red header. `:focus-visible` rather than `:focus`, so it is
+		// the keyboard that gets the ring and a mouse click does not leave one behind.
+		&:focus-visible {
+			outline: var(--hub-modal-close-focus-ring-width, 2px) solid
+				var(--hub-modal-close-focus-ring-color, var(--hub-modal-accent));
+			outline-offset: var(--hub-modal-close-focus-ring-offset, 2px);
+			border-radius: var(--hub-modal-close-focus-ring-radius, var(--hub-ref-radius-sm, 0.25rem));
+			opacity: 1;
+		}
+	}
+
+	&.fade &__dialog {
+		transform: var(--hub-modal-fade-transform, translate(0, -50px));
+		transition: var(--hub-modal-transition, var(--hub-sys-transition-base, all 0.2s ease-in-out));
+	}
+
+	&.show &__dialog {
+		transform: var(--hub-modal-show-transform, none);
+	}
+
+	&.hub-modal--static &__dialog {
+		transform: var(--hub-modal-scale-transform, scale(1.02));
+	}
+
+	&__dialog--fullscreen {
+		// Covers the viewport, so there is no margin to discount from the cap above.
+		--hub-modal-dialog-inset: 0px;
+
+		width: 100%;
+		max-width: 100%;
+		height: 100%;
+		max-height: 100%;
+		margin: 0;
+	}
+
+	&__dialog--fullscreen &__content {
+		height: 100%;
+		border: 0;
+		border-radius: 0;
+		display: flex;
+		flex-direction: column;
+	}
+
+	&__dialog--fullscreen &__body {
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow-y: auto;
+	}
+
+	/**
+	 * Full screen and scrollable at once: the content fills the dialog.
+	 *
+	 * `scrollable` caps the content at `100% - $margin-block`, which is right for a
+	 * dialog that floats with a margin around it and wrong for one that covers the
+	 * viewport — there is no margin to discount. And it used to win: written with the
+	 * `.hub-modal` prefix it carries one class more than the fullscreen rule, so a
+	 * dialog asked for both ended up 3.5rem shorter than itself, showing a strip of the
+	 * page underneath along its bottom edge.
+	 */
+	&__dialog--fullscreen#{&}__dialog--scrollable &__content {
+		max-height: 100%;
+	}
+
+	/*
+	 * Offcanvas: a dialog that touches the edge it slid out of.
+	 *
+	 * `placement` alone slides a *floating* dialog in from an edge and keeps everything a
+	 * floating dialog has — margins, rounding on all four corners, a height taken from its
+	 * content. Which is right for a dialog that happens to enter from the side, and wrong
+	 * for a drawer: the margins leave a strip of page showing along the bottom, the
+	 * rounding detaches it from its own edge, and a short panel opens as a half-height box
+	 * hanging off the top.
+	 *
+	 * Placed after the placement rules on purpose. These are the library's own declarations
+	 * competing with the library's own, so source order is the honest tool — no selector
+	 * here is deeper than the one it overrides.
+	 */
+	&--offcanvas {
+		// Flush against its edge, with `auto` kept only on the side it is pushed away from.
+		// Plain `margin: 0` would centre a dialog narrower than the viewport.
+		&.hub-modal--placement-start .hub-modal__dialog {
+			margin: 0 auto 0 0;
+		}
+
+		&.hub-modal--placement-end .hub-modal__dialog {
+			margin: 0 0 0 auto;
+		}
+
+		&.hub-modal--placement-top .hub-modal__dialog,
+		&.hub-modal--placement-bottom .hub-modal__dialog {
+			margin: 0 auto;
+		}
+
+		// Its own measure, and the size scale does not reach it. `max-width` has to move
+		// with `width` or the `sm`/`lg`/`xl` cap silently wins the moment somebody passes
+		// both, which is the confusing half of the bug this mode exists to end.
+		&.hub-modal--placement-start .hub-modal__dialog,
+		&.hub-modal--placement-end .hub-modal__dialog {
+			width: var(--hub-modal-offcanvas-width);
+			max-width: var(--hub-modal-offcanvas-width);
+			height: 100%;
+			max-height: 100%;
+		}
+
+		&.hub-modal--placement-top .hub-modal__dialog,
+		&.hub-modal--placement-bottom .hub-modal__dialog {
+			width: 100%;
+			max-width: 100%;
+			height: var(--hub-modal-offcanvas-height);
+			max-height: var(--hub-modal-offcanvas-height);
+		}
+
+		// No margin around a drawer, so nothing to discount from the viewport cap. Left at its
+		// default the cap kept the floating dialog's 3.5rem, and the drawer stopped that far
+		// short of the floor with a strip of page showing under it — the exact defect the mode
+		// exists to remove, on the edge it is hardest to notice.
+		.hub-modal__dialog {
+			--hub-modal-dialog-inset: 0px;
+		}
+
+		// Stretched, not sized by its content: nothing in a floating dialog says the content
+		// should fill its container, because a floating one never does.
+		.hub-modal__content {
+			height: 100%;
+			border-radius: var(--hub-modal-offcanvas-border-radius);
+		}
+
+		// The body is the scroller, so the header and the footer stay put. Not gated on
+		// `scrollable`: a full-height drawer whose body pushes its own close button out of
+		// reach is broken rather than differently configured.
+		.hub-modal__body {
+			min-height: 0;
+			overflow-y: auto;
+		}
+	}
+}
+
+@each $breakpoint-name, $breakpoint-width in $hub-modal-fullscreen-breakpoints {
+	@media (max-width: $breakpoint-width) {
+		.hub-modal {
+			&__dialog--fullscreen-#{$breakpoint-name}-down {
+				// Same reading as `--fullscreen`, which this is below the breakpoint: the dialog
+				// covers the viewport, so there is no margin to discount from the cap. Left at
+				// its default the content kept the floating dialog's 3.5rem and stopped that far
+				// above the floor — a strip of page under a dialog that had already taken the
+				// screen, with the footer and its buttons sitting over it.
+				--hub-modal-dialog-inset: 0px;
+
+				width: 100%;
+				max-width: 100%;
+				height: 100%;
+				max-height: 100%;
+				margin: 0;
+			}
+
+			&__dialog--fullscreen-#{$breakpoint-name}-down &__content {
+				height: 100%;
+				border: 0;
+				border-radius: 0;
+				display: flex;
+				flex-direction: column;
+			}
+
+			&__dialog--fullscreen-#{$breakpoint-name}-down &__body {
+				flex: 1 1 auto;
+				min-height: 0;
+				overflow-y: auto;
+			}
+		}
+	}
+}
+
+.hub-modal__backdrop {
+	position: fixed;
+	inset: 0;
+	opacity: var(--hub-modal-backdrop-opacity-hidden, var(--hub-sys-opacity-0, 0));
+	z-index: var(--hub-modal-backdrop-zindex, 1054);
+	background-color: var(--hub-modal-backdrop-bg, var(--hub-ref-color-black, #000000));
+	pointer-events: none;
+
+	&.fade {
+		transition: var(--hub-modal-backdrop-transition, opacity 0.15s linear);
+	}
+
+	&.show {
+		opacity: var(--hub-modal-backdrop-opacity, var(--hub-sys-opacity-50, 0.5));
+	}
+}

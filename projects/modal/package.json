@@ -1,0 +1,47 @@
+{
+	"name": "ng-hub-ui-modal",
+	"version": "22.16.3",
+	"peerDependencies": {
+		"@angular/common": ">=17.3.0",
+		"@angular/core": ">=17.3.0",
+		"ng-hub-ui-ds": ">=22.14.1",
+		"ng-hub-ui-utils": ">=22.0.0"
+	},
+	"peerDependenciesMeta": {
+		"ng-hub-ui-ds": {
+			"optional": true
+		}
+	},
+	"dependencies": {
+		"tslib": "^2.3.0"
+	},
+	"sideEffects": false,
+	"keywords": [
+		"angular",
+		"modal",
+		"ui",
+		"bootstrap",
+		"popup",
+		"overlay",
+		"dialog",
+		"lightbox",
+		"component",
+		"customizable",
+		"decoupled",
+		"independent",
+		"ng-hub-ui",
+		"signals",
+		"standalone"
+	],
+	"description": "Standalone, signal-based modal/dialog service and components for Angular (ng-hub-ui family).",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/ng-hub-ui-modal.git"
+	},
+	"author": "Carlos Morcillo Fern\u00e1ndez <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"license": "MIT",
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues"
+	},
+	"homepage": "https://hubui.dev/en/modal/overview/"
+}
