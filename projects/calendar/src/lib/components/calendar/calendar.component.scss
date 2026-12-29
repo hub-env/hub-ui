@@ -1,0 +1,1043 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// hub-calendar token contract — the public `--hub-calendar-*` surface.
+//
+// The defaults are READ here, never declared on the host. This component uses
+// emulated encapsulation, so a `:root, :host { … }` block was rewritten into two
+// halves that both failed the consumer: the `:root` half became an attribute
+// selector matching nothing, and the `:host` half landed on `<hub-calendar>`
+// itself — and a declaration on an element beats any value inherited from an
+// ancestor, whatever its specificity. An application setting `--hub-calendar-*`
+// in its own `:root`, or on `hub-calendar`, therefore never reached the grid.
+//
+// Read as `var(--token, <default>)`, the fallback applies only while nobody has
+// set the token, so a rule written anywhere above the calendar wins. Each default
+// keeps the family's chain — component token → sys token → ref token → literal —
+// so re-pointing a design-system token still re-themes the calendar with the app.
+//
+// The derived accent roles resolve at the point of use rather than on the host,
+// which is what lets a consumer re-base the accent alone and have the today tint,
+// the selected day and the chips recompute from it.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Surface
+$bg: var(--hub-calendar-bg, var(--hub-sys-surface-page, #ffffff));
+$color: var(--hub-calendar-color, var(--hub-sys-text-body, #212529));
+$border-color: var(--hub-calendar-border-color, var(--hub-sys-border-color-default, #dee2e6));
+$border-radius: var(--hub-calendar-border-radius, var(--hub-ref-radius-md, 0.375rem));
+$font-family: var(
+	--hub-calendar-font-family,
+	var(--hub-ref-font-family-base, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif)
+);
+// The quiet ink for secondary labels — weekday names, week numbers, hour ruler, the year
+// view's event counts. Derived from the calendar's OWN text and surface rather than aliased
+// to the application's muted grey: a consumer who re-themes the component through
+// `--hub-calendar-bg` and `--hub-calendar-color`, which is all the README asks of them, moves
+// both ends of the pair and never thinks to move a grey they did not set. That is how the
+// light theme's #6a737b ended up on a dark brown header at 3.26:1. Pointing
+// `--hub-calendar-muted` at `var(--hub-sys-text-muted)` restores the old behaviour.
+$muted: var(--hub-calendar-muted, color-mix(in oklch, #{$color} 70%, #{$bg}));
+// The quiet ink for a label that sits INSIDE a day cell — the hour on a timed chip, the
+// "+N more" line. Those two land on a surface the calendar tints per state (today, selected,
+// weekend) and the consumer re-themes per calendar, so their mute has to be taken from the
+// ink of the cell they are in. Mixing `currentColor` with `transparent` does exactly that:
+// what comes out is the cell's own ink at 78% alpha, so it is the cell's own surface that
+// shows through, whichever one it turns out to be. Any opaque grey, derived or not, is
+// chosen against one surface and read on another — the hour measured 1.75:1 on a dark
+// theme's selected day and 4.16:1 on nothing more exotic than the default today tint.
+$day-muted: var(--hub-calendar-day-muted, color-mix(in srgb, currentColor 78%, transparent));
+$transition: var(--hub-calendar-btn-transition, var(--hub-sys-transition-base, all 0.2s ease-in-out));
+
+// Semantic accent — one slot, re-based per `variant`, with the roles derived from
+// whatever it holds so a custom accent yields a coherent family with no recompile.
+// `-on` is a grayscale contrast flip driven by the accent's own lightness.
+$accent: var(--hub-calendar-accent, var(--hub-sys-color-primary, #0d6efd));
+$accent-subtle: var(--hub-calendar-accent-subtle, color-mix(in oklch, #{$accent} 12%, var(--hub-sys-surface-page, #fff)));
+$accent-on: var(--hub-calendar-accent-on, oklch(from #{$accent} clamp(0, (0.62 - l) * 1000, 1) 0 h));
+$primary: var(--hub-calendar-primary, #{$accent});
+
+// Header
+$header-bg: var(--hub-calendar-header-bg, var(--hub-sys-surface-elevated, #f8f9fa));
+$header-padding-x: var(--hub-calendar-header-padding-x, var(--hub-ref-space-3, 1rem));
+$header-padding-y: var(--hub-calendar-header-padding-y, var(--hub-ref-space-3, 1rem));
+// Floor on the distance between the title and either group beside it. It is a gutter, not
+// a suggestion: the title track is what gives when the header runs out of room, so this is
+// what keeps "September 2026" off the month button in a narrow calendar.
+$header-gap: var(--hub-calendar-header-gap, var(--hub-ref-space-3, 1rem));
+
+// Buttons (nav / today / view switcher)
+$btn-bg: var(--hub-calendar-btn-bg, var(--hub-sys-surface-page, #ffffff));
+$btn-color: var(--hub-calendar-btn-color, inherit);
+$btn-border-color: var(--hub-calendar-btn-border-color, var(--hub-sys-border-color-default, #dee2e6));
+$btn-border-radius: var(--hub-calendar-btn-border-radius, var(--hub-ref-radius-sm, 0.25rem));
+$btn-padding-x: var(--hub-calendar-btn-padding-x, var(--hub-ref-space-3, 1rem));
+$btn-padding-y: var(--hub-calendar-btn-padding-y, var(--hub-ref-space-2, 0.5rem));
+$btn-hover-bg: var(--hub-calendar-btn-hover-bg, var(--hub-sys-state-hover-bg, rgba(0, 0, 0, 0.075)));
+$btn-active-bg: var(--hub-calendar-btn-active-bg, #{$accent});
+$btn-active-color: var(--hub-calendar-btn-active-color, #{$accent-on});
+
+// Day cells (month grid)
+$day-padding-x: var(--hub-calendar-day-padding-x, var(--hub-ref-space-1, 0.25rem));
+$day-padding-y: var(--hub-calendar-day-padding-y, var(--hub-ref-space-1, 0.25rem));
+$day-min-height: var(--hub-calendar-day-min-height, 80px);
+$day-hover-bg: var(--hub-calendar-day-hover-bg, var(--hub-sys-state-hover-bg, rgba(0, 0, 0, 0.075)));
+// The tint is a wash of the accent over the calendar's own surface, so it has to fall back to
+// the same surface the calendar does. It used to fall back to `#fff`, which meant a calendar
+// on a dark theme that had not re-pointed `--hub-calendar-bg` painted today's cell nearly
+// white and left its text at 1.89:1. Same reason below for the drag-over wash.
+$day-today-bg: var(--hub-calendar-day-today-bg, color-mix(in oklch, #{$accent} 8%, #{$bg}));
+$day-other-month-bg: var(--hub-calendar-day-other-month-bg, var(--hub-sys-surface-elevated, #f8f9fa));
+$day-other-month-color: var(--hub-calendar-day-other-month-color, var(--hub-sys-text-muted, #6a737b));
+$day-weekend-bg: var(--hub-calendar-day-weekend-bg, var(--hub-sys-surface-elevated, #f8f9fa));
+$day-selected-bg: var(--hub-calendar-day-selected-bg, #{$accent-subtle});
+$day-drag-over-bg: var(--hub-calendar-day-drag-over-bg, color-mix(in oklch, #{$accent} 32%, #{$bg}));
+
+// Event chips
+$event-bg: var(--hub-calendar-event-bg, #{$accent});
+$event-color: var(--hub-calendar-event-color, #{$accent-on});
+$event-border-radius: var(--hub-calendar-event-border-radius, var(--hub-ref-radius-sm, 0.25rem));
+$event-padding-x: var(--hub-calendar-event-padding-x, var(--hub-ref-space-2, 0.5rem));
+$event-padding-y: var(--hub-calendar-event-padding-y, var(--hub-ref-space-1, 0.25rem));
+$event-font-size: var(--hub-calendar-event-font-size, var(--hub-ref-font-size-xs, 0.75rem));
+// The hour, one notch under the title it sits beside. Relative on purpose: re-scale the chip
+// and the hour keeps its proportion instead of catching the title up.
+$event-time-font-size: var(--hub-calendar-event-time-font-size, 0.9em);
+
+// Year-view month cards
+$month-card-bg: var(--hub-calendar-month-card-bg, var(--hub-sys-surface-elevated, #f8f9fa));
+$month-card-hover-bg: var(--hub-calendar-month-card-hover-bg, var(--hub-sys-state-hover-bg, rgba(0, 0, 0, 0.075)));
+$month-card-padding-x: var(--hub-calendar-month-card-padding-x, var(--hub-ref-space-4, 1.5rem));
+$month-card-padding-y: var(--hub-calendar-month-card-padding-y, var(--hub-ref-space-4, 1.5rem));
+
+// Structural columns and rows
+$week-number-width: var(--hub-calendar-week-number-width, 3rem);
+$time-column-width: var(--hub-calendar-time-column-width, 60px);
+$all-day-min-height: var(--hub-calendar-all-day-min-height, 2.5rem);
+$hour-height: var(--hub-calendar-hour-height, 60px);
+$event-min-height: var(--hub-calendar-event-min-height, 1.5rem);
+$event-gutter: var(--hub-calendar-event-gutter, 2px);
+
+// Empty state — the consumer's template, drawn over a view with no events
+$empty-state-bg: var(--hub-calendar-empty-state-bg, color-mix(in srgb, #{$bg} 92%, transparent));
+$empty-state-padding: var(--hub-calendar-empty-state-padding, var(--hub-ref-space-4, 1.5rem));
+
+// Compact (mini-month), read only inside `:host(.hub-calendar--compact)`.
+//
+// The defaults are an arithmetic, not a taste: six week rows at 2rem, a weekday header row
+// and a caption row put a whole month — every month, since the grid is always six rows —
+// in roughly 250px. That is the size a dashboard card gives a calendar, and the size at
+// which the ordinary grid showed one week and scrolled the other five, because a day cell
+// asks for 80px and a week row for 100px before anything is drawn.
+$compact-row-min-height: var(--hub-calendar-compact-row-min-height, 2rem);
+$compact-padding: var(--hub-calendar-compact-padding, var(--hub-ref-space-1, 0.25rem));
+$compact-title-font-size: var(--hub-calendar-compact-title-font-size, var(--hub-ref-font-size-base, 1rem));
+$compact-day-font-size: var(--hub-calendar-compact-day-font-size, var(--hub-ref-font-size-sm, 0.875rem));
+$compact-weekday-font-size: var(--hub-calendar-compact-weekday-font-size, var(--hub-ref-font-size-xs, 0.75rem));
+
+// The dot under a compact day number. It takes the accent by default, so a `variant` marks
+// the month in the same colour the chips would have been.
+$day-marker-size: var(--hub-calendar-day-marker-size, 0.3125rem);
+$day-marker-color: var(--hub-calendar-day-marker-color, #{$accent});
+
+// Height of the whole ruler, and so of every column beside it. `--hub-calendar-grid-hours`
+// is written on the grid by the component from `dayStartHour`/`dayEndHour`; the fallback is
+// the default full day, so the sheet still resolves on its own.
+$grid-height: calc(#{$hour-height} * var(--hub-calendar-grid-hours, 24));
+
+// How tall the calendar is, and therefore whether it scrolls or grows. The `height` input
+// writes this token on the host, so a consumer states a size without opening a stylesheet —
+// which is the point: the CSS route needs an element selector on `hub-calendar`, a scoped
+// one of those outranks this sheet's own `:host`, and a `display` slipped in beside the
+// height silently unstacks the flex column the scrolling depends on. The fallback is the
+// behaviour the component has always had: fill whatever the container gives it.
+$height: var(--hub-calendar-height, 100%);
+
+:host {
+	display: flex;
+	flex-direction: column;
+	height: #{$height};
+	font-family: #{$font-family};
+	background: #{$bg};
+	color: #{$color};
+	border-radius: #{$border-radius};
+	border: 1px solid #{$border-color};
+	overflow: hidden;
+
+	// The header stacks when the room runs out, and the room that decides it is the
+	// CALENDAR's, not the window's: this component often lives in a column far narrower than
+	// the viewport — the examples page is exactly that — so a media query would answer the
+	// wrong question. Naming the host as an inline-size container is what lets the header ask
+	// how wide the calendar itself is.
+	container: hub-calendar / inline-size;
+
+	// The accent's fourth role. The calendar paints nothing with it — it is a hook for a
+	// consumer dressing the grid, declared here so it exists to be read, and derived from
+	// the slot on this same element so a `variant` recomputes it.
+	--hub-calendar-accent-emphasis: color-mix(in oklch, #{$accent} 80%, var(--hub-sys-color-ink, #212529));
+}
+
+.hub-calendar {
+	// Three tracks, not a flex row: `space-between` centred the title on the gap its two
+	// neighbours happened to leave, so a wide view switcher pushed it against the navigation
+	// and in a narrow calendar it touched. The two `1fr` extremes share the free space
+	// equally whatever they hold, which puts the middle track — and so the title — on the
+	// centre of the calendar itself, with one view button or with four.
+	&__header {
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: center;
+		gap: #{$header-gap};
+		padding: #{$header-padding-y} #{$header-padding-x};
+		border-bottom: 1px solid #{$border-color};
+		background: #{$header-bg};
+	}
+
+	&__nav {
+		justify-self: start;
+		// A floor of nothing, and it is the whole priority rule of this header written once:
+		// while there is room to spare it changes no track, and when there is none it is the
+		// button groups that give — never the month, which the calendar must always show in
+		// full. Without it a grid track cannot shrink under its content, so the middle track
+		// was squeezed to zero instead and the month vanished outright.
+		min-width: 0;
+	}
+
+	&__title {
+		// Stretched across the middle track and centred inside it, so the text is centred on
+		// the calendar itself rather than on the gap its neighbours happen to leave. It is
+		// never clipped and never split: `nowrap` keeps "September 2026" on one line, and
+		// when that line no longer fits beside the two groups it is the header that breaks
+		// into rows, not the title.
+		margin: 0;
+		text-align: center;
+		white-space: nowrap;
+		font-size: var(--hub-ref-font-size-lg, 1.25rem);
+		font-weight: var(--hub-ref-font-weight-semibold, 600);
+	}
+
+	&__views {
+		justify-self: end;
+		min-width: 0;
+	}
+
+	// Below this the three pieces cannot share a row without something being cut. The header
+	// stacks instead: the title on a row of its own, still centred on the calendar, and the
+	// two groups on the next one. `wrap` rather than a second fixed grid, so a switcher that
+	// still does not fit beside the navigation drops below it instead of past the calendar's
+	// edge. The threshold is the widest the three have ever needed together — the navigation,
+	// the longest bundled month name and a four-view switcher — with room for a language
+	// whose labels run longer than English's.
+	@container hub-calendar (max-width: 48rem) {
+		&__header {
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: space-between;
+		}
+
+		&__title {
+			// Its own full-width row, and first: the month and the year are the one thing this
+			// header must never lose. Alone on that row it squeezes nothing, so here it may
+			// wrap — a calendar too narrow even for the month name gets it on two lines rather
+			// than not at all.
+			order: -1;
+			flex: 1 0 100%;
+			white-space: normal;
+		}
+
+		&__nav,
+		&__views {
+			flex: 0 1 auto;
+		}
+	}
+
+	// Both header clusters read as one control, the way an input group does: no gaps, one
+	// shared border between neighbours, and rounded corners only at the two ends. The
+	// radii are LOGICAL, so a right-to-left calendar rounds the end the reader sees as
+	// last without a mirrored rule.
+	&__btn-group {
+		display: flex;
+		align-items: stretch;
+
+		.hub-calendar__btn {
+			// Stacking context per button, so the raised ones below can cover a neighbour's
+			// border instead of being covered by it.
+			position: relative;
+			border-radius: 0;
+
+			&:first-child {
+				border-start-start-radius: #{$btn-border-radius};
+				border-end-start-radius: #{$btn-border-radius};
+			}
+
+			&:last-child {
+				border-start-end-radius: #{$btn-border-radius};
+				border-end-end-radius: #{$btn-border-radius};
+			}
+
+			// The active button paints its border in the accent, and the next button's own
+			// border is drawn on top of it by document order — so the state that most needs
+			// an outline is the one that loses it. Hover is raised for the same reason.
+			&:hover,
+			&.hub-calendar__btn--active {
+				z-index: 1;
+			}
+
+			// Above even the active one: a focus ring cut in half by the neighbour is a focus
+			// ring the keyboard user cannot trust.
+			&:focus-visible {
+				z-index: 2;
+			}
+		}
+
+		// The shared border: the two 1px borders would otherwise stack into a 2px seam that
+		// no other edge of the group has.
+		.hub-calendar__btn + .hub-calendar__btn {
+			margin-inline-start: -1px;
+		}
+	}
+
+	&__btn {
+		padding: #{$btn-padding-y} #{$btn-padding-x};
+		border: 1px solid #{$btn-border-color};
+		background: #{$btn-bg};
+		color: #{$btn-color};
+		border-radius: #{$btn-border-radius};
+		cursor: pointer;
+		font-size: var(--hub-ref-font-size-base, 1rem);
+		transition: #{$transition};
+		// The last thing to give, and it gives inside its own box. A four-view switcher is
+		// wider than a very narrow calendar even with a row to itself, and a button cut off
+		// by the calendar's edge reads as a broken layout; a label shortened by a character
+		// or two reads as a tight one. Costs nothing wherever there is room.
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+
+		&:hover {
+			background: #{$btn-hover-bg};
+		}
+
+		// Drawn inward, like every other focus ring in this sheet, so the ring stays inside
+		// the button's own box and cannot be clipped by the neighbour it is joined to.
+		&:focus-visible {
+			outline: 2px solid #{$accent};
+			outline-offset: -2px;
+		}
+
+		&--active {
+			background: #{$btn-active-bg};
+			color: #{$btn-active-color};
+			border-color: #{$btn-active-bg};
+		}
+
+		&--nav {
+			padding: #{$btn-padding-y} 0.75rem;
+		}
+	}
+
+	&__icon {
+		font-size: var(--hub-ref-font-size-sm, 0.875rem);
+	}
+
+	&__month {
+		position: relative;
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		overflow: auto;
+	}
+
+	// Pinned to the top of the month view's scroll box rather than lifted out of it: the
+	// weekday names have to stay put while the weeks scroll, and sharing the scroller with
+	// the grid is what keeps the seven headers on the seven columns they label.
+	&__weekdays {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		display: grid;
+		grid-template-columns: repeat(7, 1fr);
+		border-bottom: 1px solid #{$border-color};
+		background: #{$header-bg};
+
+		&--with-week-numbers {
+			grid-template-columns: #{$week-number-width} repeat(7, 1fr);
+		}
+	}
+
+	&__weekday {
+		padding: 0.75rem;
+		text-align: center;
+		font-weight: var(--hub-ref-font-weight-semibold, 600);
+		font-size: var(--hub-ref-font-size-sm, 0.875rem);
+		text-transform: uppercase;
+		color: #{$muted};
+	}
+
+	&__weeks {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+	}
+
+	&__week {
+		// Grow to share the calendar's height so an ordinary month fills it, but never shrink
+		// below what the row holds: with `flex: 1` a busy day could not push its row taller, so
+		// its last chip and the "+N more" line were cut off by a cell that refused to grow. The
+		// month grid scrolls when a month needs more room than the calendar has.
+		flex: 1 0 auto;
+		display: grid;
+		grid-template-columns: repeat(7, 1fr);
+		min-height: 100px;
+		/* Prevent intrinsic content width from expanding month grid tracks. */
+		min-width: 0;
+
+		&--with-week-numbers {
+			grid-template-columns: #{$week-number-width} repeat(7, 1fr);
+		}
+	}
+
+	&__week-number {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border-right: 1px solid #{$border-color};
+		border-bottom: 1px solid #{$border-color};
+		background: #{$header-bg};
+		color: #{$muted};
+		font-size: var(--hub-ref-font-size-sm, 0.875rem);
+		/* Equal-width digits keep the column from twitching between one- and two-digit weeks. */
+		font-variant-numeric: tabular-nums;
+	}
+
+	&__day {
+		padding: #{$day-padding-y} #{$day-padding-x};
+		border-right: 1px solid #{$border-color};
+		border-bottom: 1px solid #{$border-color};
+		cursor: pointer;
+		transition: background 0.2s ease-in-out;
+		display: flex;
+		flex-direction: column;
+		gap: var(--hub-ref-space-1, 0.25rem);
+		min-height: #{$day-min-height};
+		/* Allow grid items to shrink below min-content width when event text is long. */
+		min-width: 0;
+
+		&:last-child {
+			border-right: none;
+		}
+
+		&:hover {
+			background: #{$day-hover-bg};
+		}
+
+		// Keyboard focus ring for the roving-tabindex grid cell; drawn inward
+		// so it stays visible between adjoining cell borders.
+		&:focus-visible {
+			outline: 2px solid #{$accent};
+			outline-offset: -2px;
+		}
+
+		&--today {
+			background: #{$day-today-bg};
+		}
+
+		&--other-month {
+			color: #{$day-other-month-color};
+			background: #{$day-other-month-bg};
+		}
+
+		&--weekend {
+			background: #{$day-weekend-bg};
+		}
+
+		&--selected {
+			background: #{$day-selected-bg};
+		}
+
+		&--drag-over {
+			background: #{$day-drag-over-bg};
+		}
+	}
+
+	&__day-number {
+		font-weight: var(--hub-ref-font-weight-medium, 500);
+		font-size: var(--hub-ref-font-size-base, 1rem);
+	}
+
+	&__events {
+		display: flex;
+		flex-direction: column;
+		gap: 0.125rem;
+		overflow: hidden;
+		/* Keep event content clipped inside each day cell. */
+		min-width: 0;
+
+		// A flex child shrinks below its content by default, so a cell holding one chip more
+		// than it has room for squashed every chip instead of hiding the last one — the text
+		// spilled out of a box half its height. Chips keep their own height and the cell clips
+		// the overflow, which is what the "+N more" line is there to account for.
+		> * {
+			flex: 0 0 auto;
+		}
+	}
+
+	&__event {
+		padding: #{$event-padding-y} #{$event-padding-x};
+		font-size: #{$event-font-size};
+		background: #{$event-bg};
+		color: #{$event-color};
+		border-radius: #{$event-border-radius};
+		cursor: pointer;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		/* Ensure each event never exceeds the day cell width. */
+		width: 100%;
+		max-width: 100%;
+		min-width: 0;
+		box-sizing: border-box;
+
+		// A timed chip carries three pieces — dot, hour, title — and `inline-block` left them
+		// touching, so the dot read as part of the hour. Laying them in a row is also what lets
+		// the title be the one that gives when the cell is narrow.
+		&--timed {
+			display: flex;
+			align-items: center;
+			gap: var(--hub-calendar-event-gap, var(--hub-ref-space-1, 0.25rem));
+			padding-inline: var(--hub-calendar-event-padding-x-timed, var(--hub-ref-space-1, 0.25rem));
+		}
+
+		&:hover {
+			opacity: 0.9;
+		}
+
+		// Keyboard focus ring for the chip; drawn inward in the contrast
+		// colour so it reads on top of the accent-coloured chip background.
+		&:focus-visible {
+			outline: 2px solid #{$accent-on};
+			outline-offset: -2px;
+		}
+
+		&[draggable='true'] {
+			cursor: grab;
+
+			&:active {
+				cursor: grabbing;
+			}
+		}
+
+		// Month view only: a timed event states its hour and steps back to a dot, so the
+		// filled bars left standing are the all-day ones. The month grid has no room for
+		// the all-day strip the week and day views use, so the contrast is made the other
+		// way round — which is the arrangement every calendar the reader already knows uses.
+		//
+		// The row reads dot · title · hour, with the hour at the far end, as Apple Calendar
+		// lays it out. An all-day chip has neither dot nor hour, so it is a title alone and
+		// the order leaves it no hole to fall into.
+		&--timed {
+			background: transparent;
+			color: inherit;
+
+			// The chip has no fill of its own, so the hour is read against the day cell and
+			// takes the cell's ink, muted. A filled chip keeps the hour at full strength —
+			// see `&__event-time` — because there the surface is the accent, and a grey on a
+			// saturated accent is the pair this whole exercise is about.
+			.hub-calendar__event-time {
+				color: #{$day-muted};
+			}
+
+			&:focus-visible {
+				outline-color: #{$accent};
+			}
+		}
+	}
+
+	// The chip is one control — it says so with `role="button"` — so its parts are parts, not
+	// targets. Hit-testing resolves every point inside the chip to the chip itself, which is
+	// what makes the tooltip listening there reachable over the hour and the dot as surely as
+	// over the title. Without it the pointer lands on whichever span it happens to be over,
+	// and a control answers in some of its own area and not the rest.
+	&__event-dot,
+	&__event-time,
+	&__event-title,
+	&__event-content,
+	&__event-desc {
+		pointer-events: none;
+	}
+
+	&__event-dot {
+		flex: 0 0 auto;
+		width: 0.5rem;
+		height: 0.5rem;
+		border-radius: 50%;
+		background: #{$event-bg};
+	}
+
+	// Pinned to the end of the chip and never given up: the hour is what tells a timed event
+	// from an all-day one, so when the room runs out the title is the half that yields. It is
+	// the flex layout that puts it at the end, so a right-to-left calendar moves it to the
+	// other side without a mirrored rule.
+	&__event-time {
+		flex: 0 0 auto;
+		// Whatever the chip is written in. On a filled chip that is the accent's own contrast
+		// ink, which is the only colour guaranteed to read on the accent; the muted grey that
+		// used to sit here was chosen against the page and printed on the chip.
+		color: inherit;
+		font-size: #{$event-time-font-size};
+		font-variant-numeric: tabular-nums;
+	}
+
+	// The one box in a chip that clips text, in every chip shape, and therefore the one the
+	// overflow tooltip is measured on. It has to be a block: an inline element clips nothing
+	// and reports `scrollWidth` and `clientWidth` as zero, so the tooltip would never fire.
+	//
+	// This is what the timed chip broke by becoming a flex row. The tooltip used to be
+	// measured on the chip, and a flex child that clips its own text hides the overflow from
+	// its parent — so every timed chip silently lost its tooltip while the all-day ones,
+	// still plain blocks, kept theirs. Measuring where the text is actually cut fixes it for
+	// both, and for the week and day views alike.
+	&__event-title {
+		// The only part that gives. A month cell is narrow, and the hour is the half that
+		// distinguishes a timed event from an all-day one, so the title is what gets clipped.
+		display: block;
+		// Takes the room the hour does not need, and is the only piece that gives it back.
+		flex: 1 1 auto;
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		font-weight: var(--hub-ref-font-weight-medium, 500);
+	}
+
+	&__event-content {
+		display: flex;
+		flex-direction: column;
+		gap: var(--hub-ref-space-1, 0.25rem);
+	}
+
+	&__event-desc {
+		font-size: var(--hub-ref-font-size-xs, 0.75rem);
+		opacity: 0.8;
+	}
+
+	&__more {
+		font-size: var(--hub-ref-font-size-xs, 0.75rem);
+		color: #{$day-muted};
+		text-align: center;
+
+		// Its tooltip lists the hidden events one per line. The bubble is portaled to
+		// `<body>`, out of reach of any rule of ours, so the only way to ask for a per-tooltip
+		// setting is to declare it here: the directive resolves the tooltip's own custom
+		// properties on the host and copies them onto the bubble. `pre-line` keeps the line
+		// breaks and still wraps a long title; the list reads as a list, so it is aligned to
+		// the start rather than centred like a one-line label.
+		--hub-tooltip-white-space: pre-line;
+		--hub-tooltip-text-align: start;
+	}
+
+	&__week-view,
+	&__day-view {
+		position: relative;
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		/* The hour grid below owns the scroll, so the day headers and the all-day
+		   strip stay put while the day is scrolled. */
+		overflow: hidden;
+		min-height: 0;
+	}
+
+	&__day-view-header {
+		padding: #{$header-padding-y} #{$header-padding-x};
+		background: #{$header-bg};
+		border-bottom: 1px solid #{$border-color};
+
+		h3 {
+			margin: 0;
+			font-size: var(--hub-ref-font-size-lg, 1.25rem);
+			font-weight: var(--hub-ref-font-weight-semibold, 600);
+		}
+	}
+
+	&__week-header {
+		display: flex;
+		border-bottom: 1px solid #{$border-color};
+		background: #{$header-bg};
+	}
+
+	// Blank corner above the hour ruler, kept exactly as wide as it so the day
+	// headers, the all-day cells and the hour columns stay on the same tracks.
+	&__time-gutter {
+		width: #{$time-column-width};
+		flex-shrink: 0;
+		border-right: 1px solid #{$border-color};
+	}
+
+	// The all-day strip: the row that makes the distinction self-evident. An event
+	// drawn here IS an all-day event, which is why the chips inside need no icon and
+	// no tooltip saying so. It is rendered whether or not the day has one, so the
+	// label stays where the reader learned it and the hour grid does not jump by a
+	// row as the week changes.
+	&__all-day {
+		display: flex;
+		flex-shrink: 0;
+		min-height: #{$all-day-min-height};
+		border-bottom: 1px solid #{$border-color};
+	}
+
+	&__all-day-label {
+		width: #{$time-column-width};
+		flex-shrink: 0;
+		padding: var(--hub-ref-space-1, 0.25rem);
+		border-right: 1px solid #{$border-color};
+		font-size: var(--hub-ref-font-size-xs, 0.75rem);
+		text-transform: uppercase;
+		color: #{$muted};
+	}
+
+	&__all-day-cell {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: var(--hub-ref-space-1, 0.25rem);
+		padding: var(--hub-ref-space-1, 0.25rem);
+		border-right: 1px solid #{$border-color};
+		transition: background 0.2s ease-in-out;
+
+		&:last-child {
+			border-right: none;
+		}
+	}
+
+	&__time-grid {
+		display: flex;
+		flex: 1;
+		overflow: auto;
+		min-height: 0;
+	}
+
+	&__time-column {
+		width: #{$time-column-width};
+		flex-shrink: 0;
+		min-height: #{$grid-height};
+		border-right: 1px solid #{$border-color};
+	}
+
+	&__time-slot {
+		height: #{$hour-height};
+		padding: var(--hub-ref-space-1, 0.25rem);
+		font-size: var(--hub-ref-font-size-sm, 0.875rem);
+		color: #{$muted};
+		border-bottom: 1px solid #{$border-color};
+	}
+
+	&__day-column {
+		flex: 1;
+		border-right: 1px solid #{$border-color};
+		position: relative;
+		transition: background 0.2s ease-in-out;
+		// The grid scrolls, so a stretched flex item stops at the viewport and its
+		// background and border end where the visible hours do, leaving the scrolled ones
+		// bare. The floor is the ruler's own height, which is what the column has to match.
+		min-height: #{$grid-height};
+
+		&:last-child {
+			border-right: none;
+		}
+
+		&--today {
+			background: #{$day-today-bg};
+		}
+
+		&--weekend {
+			background: #{$day-weekend-bg};
+		}
+
+		&--full {
+			flex: 1;
+		}
+	}
+
+	&__day-header {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: var(--hub-ref-space-2, 0.5rem);
+		border-right: 1px solid #{$border-color};
+		background: #{$header-bg};
+
+		&:last-child {
+			border-right: none;
+		}
+
+		&--today {
+			background: #{$day-today-bg};
+		}
+	}
+
+	&__day-name {
+		font-size: var(--hub-ref-font-size-xs, 0.75rem);
+		text-transform: uppercase;
+		color: #{$muted};
+	}
+
+	// The positioning surface of the week and day hour grids. It is exactly as tall as the
+	// ruler beside it, so a percentage of an hour here is the same distance as the same
+	// percentage of an hour there — which is the whole reason an event can be trusted to
+	// sit at its time. Only the horizontal inset survives from when this was a stack: any
+	// vertical padding would shift every band off the hour it names.
+	&__day-events {
+		position: relative;
+		height: #{$grid-height};
+		padding: 0 var(--hub-ref-space-1, 0.25rem);
+
+		// A timed chip is a band, not a row: the component writes its start and duration in
+		// hours and the ruler's own row height turns them into pixels, so re-scaling the
+		// grid with `--hub-calendar-hour-height` moves the events with it. `min-height`
+		// keeps a fifteen-minute event legible without inflating its duration — the top edge
+		// still marks the real start. `left`/`right` are written as insets, so the gutter
+		// between two events sharing a column can be taken out of the box instead of out of
+		// the share each one was given.
+		> .hub-calendar__event {
+			position: absolute;
+			top: calc(#{$hour-height} * var(--hub-calendar-event-offset, 0));
+			height: calc(#{$hour-height} * var(--hub-calendar-event-span, 1));
+			min-height: #{$event-min-height};
+			width: auto;
+			max-width: none;
+			// Physical, like every other side in this sheet: the calendar is laid out
+			// left-to-right throughout, and one logical property here would flip the bands
+			// under a day column that had not flipped with them.
+			margin-right: #{$event-gutter};
+		}
+	}
+
+	&__year-view {
+		position: relative;
+		flex: 1;
+		padding: var(--hub-ref-space-3, 1rem);
+		overflow: auto;
+	}
+
+	// Centred over the view it belongs to, which every view declares as the positioned
+	// ancestor. The layer itself ignores the pointer so the days, hours and month cards under
+	// the empty space stay clickable and droppable; the consumer's content takes it back.
+	&__empty-state {
+		position: absolute;
+		inset: 0;
+		z-index: 3;
+		display: grid;
+		place-items: center;
+		padding: var(--hub-ref-space-3, 1rem);
+		pointer-events: none;
+	}
+
+	&__empty-state-content {
+		max-width: 100%;
+		padding: #{$empty-state-padding};
+		border-radius: #{$border-radius};
+		background: #{$empty-state-bg};
+		text-align: center;
+		pointer-events: auto;
+	}
+
+	&__months-grid {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		gap: var(--hub-ref-space-3, 1rem);
+	}
+
+	&__month-card {
+		padding: #{$month-card-padding-y} #{$month-card-padding-x};
+		text-align: center;
+		background: #{$month-card-bg};
+		border-radius: #{$border-radius};
+		border: 1px solid #{$border-color};
+		cursor: pointer;
+		transition: #{$transition};
+
+		&:hover {
+			background: #{$month-card-hover-bg};
+			border-color: #{$primary};
+		}
+
+		// Keyboard focus ring for the year-view month card.
+		&:focus-visible {
+			outline: 2px solid #{$accent};
+			outline-offset: -2px;
+		}
+	}
+
+	&__month-name {
+		display: block;
+		font-weight: var(--hub-ref-font-weight-semibold, 600);
+		font-size: var(--hub-ref-font-size-lg, 1.25rem);
+	}
+
+	&__month-events {
+		display: block;
+		margin-top: var(--hub-ref-space-2, 0.5rem);
+		font-size: var(--hub-ref-font-size-sm, 0.875rem);
+		color: #{$muted};
+	}
+
+	// ─── Year view, day-level layout ───────────────────────────────────────────
+	&__year-days {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		gap: var(--hub-ref-space-3, 1rem);
+	}
+
+	&__year-month-title {
+		margin: 0 0 var(--hub-ref-space-1, 0.25rem);
+		font-size: var(--hub-ref-font-size-base, 1rem);
+		font-weight: var(--hub-ref-font-weight-semibold, 600);
+	}
+
+	&__year-weekdays,
+	&__year-grid {
+		display: grid;
+		grid-template-columns: repeat(7, 1fr);
+		text-align: center;
+	}
+
+	&__year-weekdays {
+		font-size: var(--hub-ref-font-size-xs, 0.75rem);
+		color: #{$muted};
+	}
+
+	&__year-day {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 1px;
+		min-height: 2.25rem;
+		padding: 2px 0;
+		font: inherit;
+		font-size: var(--hub-ref-font-size-sm, 0.875rem);
+		color: var(--hub-calendar-year-day-fg, inherit);
+		background: var(--hub-calendar-year-day-bg, transparent);
+		border: 1px solid transparent;
+		border-radius: #{$border-radius};
+		cursor: pointer;
+
+		&:hover {
+			background: #{$month-card-hover-bg};
+		}
+
+		&:focus-visible {
+			outline: 2px solid #{$accent};
+			outline-offset: -2px;
+		}
+
+		&--weekend {
+			color: #{$muted};
+		}
+
+		&--today {
+			border-color: #{$accent};
+			font-weight: var(--hub-ref-font-weight-semibold, 600);
+		}
+
+		&--outside,
+		&:disabled {
+			opacity: 0.4;
+			cursor: not-allowed;
+		}
+	}
+
+	&__year-dots {
+		display: flex;
+		gap: 2px;
+		min-height: 6px;
+	}
+
+	// A consumer's class on the dot can set `--hub-calendar-event-bg` (or paint `background`
+	// itself, e.g. an outline for "hollow" dots).
+	&__year-dot {
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		// Two hooks a consumer's class can set on the dot without fighting this rule's specificity:
+		// a fill and a ring, e.g. a transparent fill plus a ring for a "hollow" marker.
+		background: var(--hub-calendar-year-dot-bg, #{$event-bg});
+		box-shadow: var(--hub-calendar-year-dot-ring, none);
+	}
+}
+
+// ─── Compact (mini-month) ────────────────────────────────────────────────────
+// Matched through `:host()` rather than by class. Under emulated encapsulation a
+// `.hub-calendar--compact .hub-calendar__day` rule is rewritten with the CONTENT
+// attribute on both halves, and the host element carries the host attribute
+// instead — so a rule written that way matches the host of no component at all.
+//
+// Everything here is an override of the ordinary grid, never a second layout: an
+// unset `compact` reaches none of it, which is what keeps this a variant of the
+// calendar rather than a fork of it.
+:host(.hub-calendar--compact) {
+	// One track, because the two button clusters are gone and the title is the header's
+	// only child. Left at three, grid auto-placement would put it in the first of them
+	// and the caption would sit against the left edge.
+	.hub-calendar__header {
+		grid-template-columns: 1fr;
+		padding: #{$compact-padding};
+	}
+
+	.hub-calendar__title {
+		font-size: #{$compact-title-font-size};
+	}
+
+	.hub-calendar__weekday {
+		padding: #{$compact-padding} 0;
+		font-size: #{$compact-weekday-font-size};
+	}
+
+	// The two floors this ticket is about. `min-height: 100px` on a week row is 600px of
+	// month before a single date is drawn, so a 260px calendar could only scroll.
+	.hub-calendar__week {
+		min-height: #{$compact-row-min-height};
+	}
+
+	.hub-calendar__day {
+		min-height: 0;
+		padding: 0;
+		align-items: center;
+		justify-content: center;
+		font-size: #{$compact-day-font-size};
+	}
+
+	.hub-calendar__day-number {
+		font-size: inherit;
+		line-height: 1;
+	}
+
+	// The whole of "this day has something on it" on screen. It is drawn rather than
+	// written because a cell this size fits one number and nothing else; the count is
+	// said in the cell's accessible name, where there is room for words.
+	.hub-calendar__day-marker {
+		width: #{$day-marker-size};
+		height: #{$day-marker-size};
+		border-radius: 50%;
+		background: #{$day-marker-color};
+	}
+}
+
+// ─── Semantic variants (open set) ────────────────────────────────────────────
+// A variant is an explicit instruction on this calendar, so it is declared on the
+// host and outranks the application-wide default a `:root` sets — which is the
+// point of asking for one. `:where()` keeps it below anything more targeted the
+// consumer writes. The roles are derived where they are painted, so re-basing the
+// single slot is enough and no per-variant boilerplate is needed:
+//
+//   hub-calendar[data-variant='brand'] { --hub-calendar-accent: var(--hub-sys-color-brand); }
+//
+// The nine canonical variants are emitted here; anything else is resolved inline
+// by the component, since no stylesheet rule backs it.
+@each $variant in (primary, secondary, success, danger, warning, info, neutral, light, dark) {
+	:where(:host([data-variant='#{$variant}'])) {
+		--hub-calendar-accent: var(--hub-sys-color-#{$variant});
+	}
+}

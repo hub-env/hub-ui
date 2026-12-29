@@ -1,0 +1,53 @@
+{
+	"name": "ng-hub-ui-calendar",
+	"version": "22.14.0",
+	"description": "Calendar component for Angular applications with multiple views, native drag-and-drop, and event management",
+	"peerDependencies": {
+		"@angular/common": ">=17.3.0",
+		"@angular/core": ">=17.3.0",
+		"ng-hub-ui-ds": ">=22.14.1",
+		"ng-hub-ui-utils": ">=22.13.0"
+	},
+	"peerDependenciesMeta": {
+		"ng-hub-ui-ds": {
+			"optional": true
+		}
+	},
+	"dependencies": {
+		"tslib": "^2.3.0"
+	},
+	"license": "MIT",
+	"author": "Carlos Morcillo Fern\u00e1ndez <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/ng-hub-ui-calendar.git"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues"
+	},
+	"keywords": [
+		"angular",
+		"calendar",
+		"datepicker",
+		"events",
+		"scheduler",
+		"ng-hub-ui",
+		"drag-drop",
+		"event-calendar",
+		"scheduling",
+		"month-view",
+		"week-view",
+		"day-view",
+		"year-view",
+		"all-day-events",
+		"drag-and-drop",
+		"i18n",
+		"accessibility",
+		"keyboard-navigation",
+		"ui-component",
+		"angular-library",
+		"standalone",
+		"typescript"
+	],
+	"homepage": "https://hubui.dev/en/calendar/overview/"
+}
