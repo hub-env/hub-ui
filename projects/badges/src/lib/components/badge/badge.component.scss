@@ -1,0 +1,320 @@
+@use '../../styles/badge-mixins' as badge;
+
+// ── Local accent slot + runtime-derived role family ───────────────────────
+// `--hub-badge-accent` is the single per-component input. Every visual role
+// (emphasis / subtle / border / on) is derived LOCALLY from this slot with
+// color-mix() / relative color, so the whole family recomputes at runtime
+// whenever the accent changes — no recompilation, no per-variant tokens.
+//
+// OPEN-SET: a known variant only sets `--hub-badge-accent` (see the @each
+// below). Any NEW accent works with ONE rule that sets the slot, e.g.:
+//
+//   .hub-badge[data-variant='brand'] { --hub-badge-accent: var(--hub-sys-color-brand); }
+//
+// emphasis / subtle / border / on are derived here automatically — the open
+// path never touches the @each.
+:where(.hub-badge) {
+	--hub-badge-accent: var(--hub-sys-color-primary, #0d6efd);
+	// Runtime-derived role family (-emphasis / -subtle / -border / -on) shared
+	// with hub-chip through the single `hub-badge-accent-family` mixin.
+	@include badge.hub-badge-accent-family();
+	--hub-badge-bg: var(--hub-badge-accent);
+	--hub-badge-color: var(--hub-badge-accent-on);
+	--hub-badge-border-color: var(--hub-badge-accent);
+	--hub-badge-dot-color: currentColor;
+	--hub-badge-font-family: var(
+		--hub-ref-font-family-base,
+		system-ui,
+		-apple-system,
+		'Segoe UI',
+		Roboto,
+		'Helvetica Neue',
+		Arial,
+		sans-serif
+	);
+	--hub-badge-font-size: var(--hub-ref-font-size-sm, 0.875rem);
+	--hub-badge-font-weight: var(--hub-ref-font-weight-semibold, 600);
+	--hub-badge-line-height: 1;
+	--hub-badge-letter-spacing: 0.01em;
+	--hub-badge-padding-x: var(--hub-ref-space-2, 0.5rem);
+	--hub-badge-padding-y: var(--hub-ref-space-1, 0.25rem);
+	--hub-badge-gap: var(--hub-ref-space-1, 0.25rem);
+	--hub-badge-direction: row;
+	--hub-badge-align: center;
+	--hub-badge-border-width: var(--hub-ref-border-width, 1px);
+	--hub-badge-border-radius: var(--hub-ref-radius-pill, 50rem);
+	--hub-badge-max-width: 100%;
+	--hub-badge-dot-size: var(--hub-ref-space-2, 0.5rem);
+	--hub-badge-remove-size: 1rem;
+	--hub-badge-remove-gap: 0.125rem;
+	--hub-badge-remove-hover-bg: color-mix(in oklch, currentColor 12%, transparent);
+	--hub-badge-focus-ring-width: var(--hub-sys-focus-ring-width, 0.25rem);
+	--hub-badge-focus-ring-color: var(--hub-sys-focus-ring-color, rgba(13, 110, 253, 0.25));
+	--hub-badge-transition: var(--hub-sys-transition-base, all 0.2s ease-in-out);
+	// Emphasised background used while the badge is `active` (interactive toggle).
+	--hub-badge-active-bg: var(--hub-badge-accent-emphasis);
+	// The label on that fill flips against the FILL, not against the accent: emphasis is
+	// steered into the theme's lightness window, so on a pale accent the fill is dark while
+	// the accent's own flip would still be near-black.
+	--hub-badge-active-color: oklch(from var(--hub-badge-active-bg) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+	// Inset of the overlay status dot from the badge corner (both logical axes).
+	--hub-badge-overlay-offset: -0.25rem;
+}
+
+// Known-variant accent assignment (closed set, 9 canonical variants).
+// Each known variant ONLY points the local accent slot at the matching sys
+// accent; the role family (-emphasis / -subtle / -border / -on) is derived
+// from the slot in :where(.hub-badge) above, so this loop never enumerates
+// roles or contrast colours.
+//
+// OPEN-SET guarantee: the appearance modifiers below read ONLY the local slot
+// family, so a consumer can register any new accent (e.g. `brand`) with a
+// single rule that sets `--hub-badge-accent` — emphasis / subtle / border / on
+// derive themselves and every appearance just works, with no recompilation and
+// without appearing in this @each.
+:where(.hub-badge) {
+	@each $color in 'primary', 'secondary', 'success', 'danger', 'warning', 'info', 'neutral', 'light', 'dark' {
+		@include badge.hub-badge-variant-rules($color);
+	}
+}
+
+.hub-badge {
+	display: inline-flex;
+	flex-direction: var(--hub-badge-direction);
+	align-items: var(--hub-badge-align);
+	gap: var(--hub-badge-gap);
+	max-inline-size: var(--hub-badge-max-width, 100%);
+	padding: var(--hub-badge-padding-y) var(--hub-badge-padding-x);
+	color: var(--hub-badge-color);
+	font-family: var(--hub-badge-font-family);
+	font-size: var(--hub-badge-font-size);
+	font-weight: var(--hub-badge-font-weight);
+	line-height: var(--hub-badge-line-height);
+	letter-spacing: var(--hub-badge-letter-spacing);
+	vertical-align: middle;
+	white-space: nowrap;
+	background: var(--hub-badge-bg);
+	border: var(--hub-badge-border-width) solid var(--hub-badge-border-color);
+	border-radius: var(--hub-badge-border-radius);
+	transition: var(--hub-badge-transition);
+}
+
+.hub-badge__content {
+	flex: 0 1 auto;
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	// `overflow: hidden` is here for the ellipsis, and it clips vertically as well as
+	// horizontally. With a line-height of 1 the line box is exactly the font size, so the
+	// tail of a `g` or a `p` fell outside it and was cut off — plain to see on a label like
+	// "Pending". The taller line box gives the descender room; the negative block margin
+	// hands the extra height straight back, so the pill keeps the size it has always had.
+	line-height: 1.35;
+	margin-block: -0.175em;
+}
+
+.hub-badge__dot {
+	inline-size: var(--hub-badge-dot-size);
+	block-size: var(--hub-badge-dot-size);
+	flex: 0 0 auto;
+	background: var(--hub-badge-dot-color);
+	border-radius: 50%;
+}
+
+.hub-badge__remove {
+	// Positioned to paint above the toggle's stretched hit area on an
+	// interactive badge (see `.hub-badge--interactive .hub-badge__content::after`).
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--hub-badge-remove-size);
+	block-size: var(--hub-badge-remove-size);
+	flex: 0 0 auto;
+	margin-inline-start: var(--hub-badge-remove-gap);
+	padding: 0;
+	color: inherit;
+	background: transparent;
+	border: 0;
+	border-radius: 50%;
+	cursor: pointer;
+}
+
+.hub-badge__remove:hover:not(:disabled) {
+	background: var(--hub-badge-remove-hover-bg);
+}
+
+.hub-badge__remove:focus-visible {
+	outline: 0;
+	box-shadow: 0 0 0 var(--hub-badge-focus-ring-width) var(--hub-badge-focus-ring-color);
+}
+
+.hub-badge__remove:disabled {
+	cursor: not-allowed;
+	opacity: 0.55;
+}
+
+.hub-badge--solid {
+	--hub-badge-bg: var(--hub-badge-accent);
+	--hub-badge-color: var(--hub-badge-accent-on);
+	--hub-badge-border-color: var(--hub-badge-accent);
+	--hub-badge-dot-color: currentColor;
+}
+
+.hub-badge--soft {
+	--hub-badge-bg: var(--hub-badge-accent-subtle);
+	--hub-badge-color: var(--hub-badge-accent-emphasis);
+	--hub-badge-border-color: color-mix(in oklch, var(--hub-badge-accent) 12%, transparent);
+	--hub-badge-dot-color: var(--hub-badge-accent);
+}
+
+.hub-badge--outline {
+	--hub-badge-bg: transparent;
+	--hub-badge-color: var(--hub-badge-accent-emphasis);
+	--hub-badge-border-color: var(--hub-badge-accent);
+	--hub-badge-dot-color: var(--hub-badge-accent);
+}
+
+.hub-badge--ghost {
+	--hub-badge-bg: transparent;
+	--hub-badge-color: var(--hub-badge-accent-emphasis);
+	--hub-badge-border-color: transparent;
+	--hub-badge-dot-color: var(--hub-badge-accent);
+}
+
+.hub-badge--subtle {
+	--hub-badge-bg: color-mix(in oklch, var(--hub-badge-accent) 8%, var(--hub-sys-surface-page, #fff));
+	--hub-badge-color: var(--hub-badge-accent-emphasis);
+	--hub-badge-border-color: var(--hub-badge-accent-border);
+	--hub-badge-dot-color: var(--hub-badge-accent);
+}
+
+.hub-badge--surface {
+	--hub-badge-bg: var(--hub-sys-surface-page, #fff);
+	--hub-badge-color: var(--hub-sys-text-body, #212529);
+	--hub-badge-border-color: var(--hub-sys-border-color-default, #dee2e6);
+	--hub-badge-dot-color: var(--hub-badge-accent);
+}
+
+// ── Size scale (every step resolves to the shared ff/ref scale) ───────────
+.hub-badge--xs {
+	--hub-badge-font-size: var(--hub-ref-font-size-xs, 0.75rem);
+	--hub-badge-padding-x: var(--hub-ref-space-1, 0.25rem);
+	--hub-badge-padding-y: var(--hub-ref-space-1, 0.25rem);
+	--hub-badge-gap: var(--hub-ref-space-1, 0.25rem);
+	--hub-badge-dot-size: var(--hub-ref-space-1, 0.25rem);
+}
+
+.hub-badge--sm {
+	--hub-badge-font-size: var(--hub-ref-font-size-xs, 0.75rem);
+	--hub-badge-padding-x: var(--hub-ref-space-2, 0.5rem);
+	--hub-badge-padding-y: var(--hub-ref-space-1, 0.25rem);
+	--hub-badge-gap: var(--hub-ref-space-1, 0.25rem);
+	--hub-badge-dot-size: var(--hub-ref-space-1, 0.25rem);
+}
+
+.hub-badge--md {
+	--hub-badge-font-size: var(--hub-ref-font-size-sm, 0.875rem);
+	--hub-badge-padding-x: var(--hub-ref-space-2, 0.5rem);
+	--hub-badge-padding-y: var(--hub-ref-space-1, 0.25rem);
+	--hub-badge-gap: var(--hub-ref-space-1, 0.25rem);
+	--hub-badge-dot-size: var(--hub-ref-space-2, 0.5rem);
+}
+
+.hub-badge--lg {
+	--hub-badge-font-size: var(--hub-ref-font-size-base, 1rem);
+	--hub-badge-padding-x: var(--hub-ref-space-3, 1rem);
+	--hub-badge-padding-y: var(--hub-ref-space-2, 0.5rem);
+	--hub-badge-gap: var(--hub-ref-space-2, 0.5rem);
+	--hub-badge-dot-size: var(--hub-ref-space-2, 0.5rem);
+}
+
+.hub-badge--pill {
+	--hub-badge-border-radius: var(--hub-ref-radius-pill, 50rem);
+}
+
+.hub-badge--rounded {
+	--hub-badge-border-radius: var(--hub-ref-radius-md, 0.375rem);
+}
+
+.hub-badge--square {
+	--hub-badge-border-radius: var(--hub-ref-radius-sm, 0.25rem);
+}
+
+.hub-badge--disabled {
+	opacity: 0.7;
+}
+
+// ── Interactive toggle ────────────────────────────────────────────────────
+// Opt-in with `interactive`: the CONTENT element takes role=button and emits
+// `selected`, leaving the dismiss button a sibling rather than a control nested
+// inside another one. The host stays a shell and is positioned so the toggle's
+// stretched hit area resolves against it.
+.hub-badge--interactive {
+	position: relative;
+	cursor: pointer;
+	user-select: none;
+}
+
+// The shell owns the padding, so the toggle alone would leave a dead ring around
+// the label. The stretched pseudo-element gives it the whole badge as hit area —
+// and as focus ring. It escapes the content element's `overflow: hidden` because
+// its containing block is the host, not the clipped element.
+.hub-badge--interactive .hub-badge__content::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: var(--hub-badge-border-radius);
+}
+
+.hub-badge--interactive .hub-badge__content:focus-visible {
+	outline: 0;
+}
+
+.hub-badge--interactive .hub-badge__content:focus-visible::after {
+	box-shadow: 0 0 0 var(--hub-badge-focus-ring-width) var(--hub-badge-focus-ring-color);
+}
+
+.hub-badge--interactive.hub-badge--disabled {
+	cursor: not-allowed;
+}
+
+// Pressed / selected state — reads the dedicated active background slot.
+.hub-badge--active {
+	--hub-badge-bg: var(--hub-badge-active-bg);
+	--hub-badge-color: var(--hub-badge-active-color);
+	--hub-badge-border-color: var(--hub-badge-active-bg);
+}
+
+// ── Overlay status dot ────────────────────────────────────────────────────
+// Distinct from the inline leading dot: absolutely positions the dot at a
+// corner of the badge shell. The placement modifier picks the corner.
+.hub-badge--dot-overlay {
+	position: relative;
+}
+
+.hub-badge--dot-overlay .hub-badge__dot {
+	position: absolute;
+	z-index: 1;
+}
+
+.hub-badge--overlay-top-end .hub-badge__dot {
+	inset-block-start: var(--hub-badge-overlay-offset);
+	inset-inline-end: var(--hub-badge-overlay-offset);
+}
+
+.hub-badge--overlay-top-start .hub-badge__dot {
+	inset-block-start: var(--hub-badge-overlay-offset);
+	inset-inline-start: var(--hub-badge-overlay-offset);
+}
+
+.hub-badge--overlay-bottom-end .hub-badge__dot {
+	inset-block-end: var(--hub-badge-overlay-offset);
+	inset-inline-end: var(--hub-badge-overlay-offset);
+}
+
+.hub-badge--overlay-bottom-start .hub-badge__dot {
+	inset-block-end: var(--hub-badge-overlay-offset);
+	inset-inline-start: var(--hub-badge-overlay-offset);
+}

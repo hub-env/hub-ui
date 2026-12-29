@@ -1,0 +1,107 @@
+// ── Badge variant-generation mixins ──────────────────────────────────────────
+//
+// Public API (all forwarded by `styles/_index.scss`, alongside `hub-badge-theme`):
+//
+//   hub-badge-variant-rules($type, $accent)  ← generic primitive
+//   hub-badge-color-rules($type)             ← convenience helper
+//   hub-badge-accent-family()                ← shared runtime role derivation
+//
+// LOCAL ACCENT SLOT — the open-set contract
+// -----------------------------------------
+// The badge reads a single per-component input, `--hub-badge-accent`, and derives
+// its whole role family from it AT RUNTIME (see badge.component.scss):
+//
+//   --hub-badge-accent-emphasis = accent steered into the theme's lightness window
+//   --hub-badge-accent-subtle   = color-mix(in oklch, accent 12%, surface)
+//   --hub-badge-accent-border   = color-mix(in oklch, accent 35%, surface)
+//   --hub-badge-accent-on       = grayscale contrast flip of the accent
+//
+// Because every appearance modifier (solid/soft/outline/ghost/subtle) consumes
+// ONLY these local slot tokens, registering a brand-new accent needs no knowledge
+// of roles and no recompilation — just point the slot at any colour:
+//
+//   .hub-badge[data-variant='brand'] { --hub-badge-accent: var(--hub-sys-color-brand); }
+//
+// emphasis / subtle / border / on derive themselves and every appearance works.
+
+/// Emits the runtime-derived accent role family from the single
+/// `--hub-badge-accent` slot. Every primitive that opts into the badge accent
+/// contract (hub-badge, hub-chip) includes this so the derivation lives in ONE
+/// place — point `--hub-badge-accent` at any colour and the whole family
+/// recomputes live.
+@mixin hub-badge-accent-family() {
+	/**
+	 * The emphasis slot carries the label of a soft, outline, ghost or subtle badge — and of
+	 * every chip — so its luminosity is steered rather than mixed toward the ink.
+	 *
+	 * A percentage cannot darken a pale accent. Measured on the chip's own tinted surface,
+	 * the default amber came out at 2.22:1, the default cyan at 2.68:1 and `light` at
+	 * 1.63:1 — a word with no edge at all, and all three shipped that way with no formula a
+	 * consumer could reach. The theme's emphasis window leaves a dark accent untouched and
+	 * pulls a light one down to where it can carry a letter, keeping hue and chroma, so
+	 * warning stays amber. A dark theme sets the floor instead and the same clamp lifts
+	 * dark accents. Matches the `-emphasis` derivation in ng-hub-ui-ds and ng-hub-ui-buttons.
+	 */
+	--hub-badge-accent-emphasis: oklch(
+		from var(--hub-badge-accent)
+			clamp(var(--hub-sys-emphasis-lightness-min, 0), l, var(--hub-sys-emphasis-lightness-max, 0.45)) c h
+	);
+	--hub-badge-accent-subtle: color-mix(in oklch, var(--hub-badge-accent) 12%, var(--hub-sys-surface-page, #fff));
+	--hub-badge-accent-border: color-mix(in oklch, var(--hub-badge-accent) 35%, var(--hub-sys-surface-page, #fff));
+	// Contrast / on-color: grayscale flip driven by the accent's own lightness.
+	// Dark accents (L < .62) resolve to white text; light accents to near-black.
+	--hub-badge-accent-on: oklch(from var(--hub-badge-accent) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+}
+
+/// Points the local badge accent slot at a semantic colour for one variant, and
+/// — optionally — pins one or more final role slots to a designed value.
+/// Runs inside a selector already targeting `.hub-badge`.
+///
+/// Backward compatible: with only `$type` (and `$accent`) it sets solely the
+/// accent slot and the role family (-emphasis / -subtle / -border / -on) is
+/// derived in the component, exactly as before. Passing any of `$bg`, `$fg`,
+/// `$border` or `$subtle` additionally pins the matching final slot, so a
+/// designed background/foreground pair can be registered without re-deriving it.
+///
+/// @param {string} $type   - Semantic colour name (drives the [data-variant] selector).
+/// @param {value}  $accent - Resting accent colour for the slot. Defaults to the
+///                           matching `--hub-sys-color-{type}`, with a primary fallback.
+/// @param {value}  $bg     - Optional explicit `--hub-badge-bg` (background).
+/// @param {value}  $fg     - Optional explicit `--hub-badge-color` (foreground).
+/// @param {value}  $border - Optional explicit `--hub-badge-border-color`.
+/// @param {value}  $subtle - Optional explicit `--hub-badge-accent-subtle` (tinted role).
+@mixin hub-badge-variant-rules(
+	$type,
+	$accent: var(--hub-sys-color-#{$type}, var(--hub-sys-color-primary)),
+	$bg: null,
+	$fg: null,
+	$border: null,
+	$subtle: null
+) {
+	&[data-variant='#{$type}'] {
+		--hub-badge-accent: #{$accent};
+
+		@if $bg != null {
+			--hub-badge-bg: #{$bg};
+		}
+		@if $fg != null {
+			--hub-badge-color: #{$fg};
+		}
+		@if $border != null {
+			--hub-badge-border-color: #{$border};
+		}
+		@if $subtle != null {
+			--hub-badge-accent-subtle: #{$subtle};
+		}
+	}
+}
+
+/// Registers a new badge accent variant by pointing the local accent slot at its
+/// sys colour. The appearance modifiers baked into the component already read the
+/// slot, so this single declaration is enough — emphasis / subtle / border / on
+/// derive at runtime. Use it inside a selector that targets `.hub-badge`.
+///
+/// @param {string} $type - Semantic colour name.
+@mixin hub-badge-color-rules($type) {
+	@include hub-badge-variant-rules($type);
+}

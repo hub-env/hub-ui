@@ -1,0 +1,55 @@
+{
+	"name": "ng-hub-ui-badges",
+	"version": "22.9.2",
+	"description": "Semantic badges, status pills and removable filter tags for Angular, part of the ng-hub-ui ecosystem",
+	"license": "MIT",
+	"author": "Carlos Morcillo Fern\u00e1ndez <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/ng-hub-ui-badges.git"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues",
+		"email": "carlos.morcillo@me.com"
+	},
+	"homepage": "https://hubui.dev/en/badges/overview/",
+	"keywords": [
+		"angular",
+		"badge",
+		"tag",
+		"pill",
+		"status",
+		"ui-component",
+		"ng-hub-ui",
+		"signals",
+		"badges",
+		"chip",
+		"chips",
+		"chip-set",
+		"filter-chips",
+		"status-dot",
+		"counter",
+		"label",
+		"standalone",
+		"angular-library",
+		"typescript"
+	],
+	"peerDependencies": {
+		"@angular/common": ">=17.3.0",
+		"@angular/core": ">=17.3.0",
+		"ng-hub-ui-ds": ">=22.14.1",
+		"ng-hub-ui-utils": ">=22.7.0"
+	},
+	"peerDependenciesMeta": {
+		"ng-hub-ui-ds": {
+			"optional": true
+		}
+	},
+	"dependencies": {
+		"tslib": "^2.3.0"
+	},
+	"sideEffects": false,
+	"exports": {
+		"./styles": "./styles/_index.scss"
+	}
+}

@@ -1,0 +1,27 @@
+@if (dot() || dotOverlay()) {
+	<span class="hub-badge__dot" aria-hidden="true"></span>
+}
+
+<span
+	#content
+	class="hub-badge__content"
+	[attr.role]="actionRoleAttr"
+	[attr.tabindex]="actionTabIndexAttr"
+	[attr.aria-pressed]="ariaPressedAttr"
+	[attr.aria-disabled]="ariaDisabledAttr"
+	(click)="handleActionClick()"
+	(keydown)="handleActionKeydown($event)"
+	><ng-content></ng-content
+></span>
+
+@if (removable()) {
+	<button
+		type="button"
+		class="hub-badge__remove"
+		[attr.aria-label]="removeLabel()"
+		[disabled]="disabled()"
+		(click)="handleRemove()"
+	>
+		<span aria-hidden="true">&times;</span>
+	</button>
+}
