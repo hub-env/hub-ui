@@ -1,0 +1,49 @@
+{
+	"name": "ng-hub-ui-stepper",
+	"version": "22.13.1",
+	"description": "A flexible and customizable stepper component for Angular applications",
+	"keywords": [
+		"angular",
+		"stepper",
+		"wizard",
+		"multi-step",
+		"form",
+		"ui",
+		"component",
+		"hub-ui",
+		"step-by-step",
+		"progress",
+		"navigation",
+		"workflow",
+		"form-wizard",
+		"ng-hub-ui"
+	],
+	"author": "Carlos Morcillo Fern\u00e1ndez <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/ng-hub-ui-stepper.git"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues"
+	},
+	"homepage": "https://hubui.dev/en/stepper/overview/",
+	"peerDependencies": {
+		"@angular/common": ">=17.3.0",
+		"@angular/core": ">=17.3.0",
+		"ng-hub-ui-ds": ">=22.14.1",
+		"ng-hub-ui-utils": ">=22.8.0"
+	},
+	"peerDependenciesMeta": {
+		"ng-hub-ui-ds": {
+			"optional": true
+		}
+	},
+	"dependencies": {
+		"tslib": "^2.3.0"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"sideEffects": false
+}

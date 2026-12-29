@@ -1,0 +1,619 @@
+// Zero specificity, so `hub-stepper { --hub-…: … }` in the host application wins over these defaults.
+:where(:host) {
+	/* Default design tokens for the stepper component. */
+	/* Semantic accent — drives the active step pill + next/submit controls.
+	   Defaults to primary; a `variant` re-bases it (see @each at the end). */
+	--hub-stepper-accent: var(--hub-sys-color-primary, #0d6efd);
+	/* Roles derived LOCALLY from the single accent slot, so re-basing the accent
+	   (via `variant`, an inline binding or the `hub-stepper-theme()` mixin)
+	   recomputes the whole family at runtime — no recompile, no second token. */
+	--hub-stepper-accent-emphasis: color-mix(in oklch, var(--hub-stepper-accent) 80%, var(--hub-sys-color-ink, #212529));
+	--hub-stepper-accent-subtle: color-mix(in oklch, var(--hub-stepper-accent) 12%, var(--hub-sys-surface-page, #fff));
+	/* Contrast / on-color: text that sits ON the accent (the active step pill +
+	   next/submit controls). Grayscale flip driven by the accent's lightness. */
+	--hub-stepper-accent-on: oklch(from var(--hub-stepper-accent) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+	--hub-stepper-primary-color: var(--hub-stepper-accent);
+	--hub-stepper-background-color: var(--hub-sys-surface-elevated, #f8f9fa);
+	--hub-stepper-text-color: var(--hub-sys-text-body, #212529);
+	--hub-stepper-border-color: var(--hub-sys-border-color-default, #dee2e6);
+	--hub-stepper-surface-color: var(--hub-sys-surface-page, #ffffff);
+	/* The `transparent` fallback is intentional (host degrades to the page background without ds) — do not align it to the ds surface default. */
+	--hub-stepper-nav-bg: var(--hub-sys-surface-page, transparent);
+	--hub-stepper-nav-padding-x: 0;
+	--hub-stepper-nav-padding-y: 0;
+	--hub-stepper-nav-border-width: 0;
+	--hub-stepper-nav-border-color: var(--hub-sys-border-color-default, #dee2e6);
+	--hub-stepper-nav-link-color: var(--hub-sys-text-body, #212529);
+	--hub-stepper-nav-link-hover-color: var(--hub-sys-link-hover-color, #0a58ca);
+	--hub-stepper-nav-link-hover-bg: var(--hub-sys-state-hover-bg, rgba(0, 0, 0, 0.075));
+	--hub-stepper-nav-link-active-color: var(--hub-stepper-accent-on, #ffffff);
+	--hub-stepper-nav-link-active-bg: var(--hub-stepper-accent);
+	--hub-stepper-nav-link-active-border-color: var(--hub-stepper-accent);
+	--hub-stepper-nav-link-disabled-color: var(--hub-sys-text-muted, #6a737b);
+	--hub-stepper-gap: var(--hub-ref-space-3, 1rem);
+	--hub-stepper-nav-gap: var(--hub-ref-space-1, 0.25rem);
+	--hub-stepper-nav-trigger-gap: var(--hub-ref-space-1, 0.25rem);
+	--hub-stepper-nav-trigger-padding-y: var(--hub-ref-space-2, 0.5rem);
+	--hub-stepper-nav-trigger-padding-x: var(--hub-ref-space-3, 1rem);
+	--hub-stepper-nav-trigger-font-size: var(--hub-ref-font-size-sm, 0.875rem);
+	--hub-stepper-nav-trigger-line-height: var(--hub-ref-line-height-sm, 1.25);
+	/* Canonical step-indicator diameter. The default nav renders text-only pill
+	   triggers and draws no indicator; this is the published metric that custom
+	   trigger templates and companion step/lifecycle tracks read, derived from
+	   the space scale so a density re-theme moves it with the rest. */
+	--hub-stepper-indicator-size: calc(var(--hub-ref-space-3, 1rem) * 2);
+	/* ─── Inline track rail (`nav="track"`) ───────────────────────────────────
+	   Its marker reuses the published indicator metric rather than inventing a
+	   second diameter, so a density re-theme still moves the two together. */
+	--hub-stepper-track-marker-size: var(--hub-stepper-indicator-size);
+	--hub-stepper-track-gap: var(--hub-ref-space-2, 0.5rem);
+	--hub-stepper-track-marker-bg: var(--hub-sys-surface-page, #ffffff);
+	--hub-stepper-track-marker-color: var(--hub-sys-text-muted, #6a737b);
+	--hub-stepper-track-marker-border-color: var(--hub-stepper-border-color);
+	--hub-stepper-track-marker-in-order-bg: var(--hub-stepper-accent-subtle);
+	--hub-stepper-track-marker-in-order-color: var(--hub-stepper-accent-emphasis);
+	--hub-stepper-track-marker-current-bg: var(--hub-stepper-accent);
+	--hub-stepper-track-marker-current-color: var(--hub-stepper-accent-on, #ffffff);
+	--hub-stepper-track-marker-out-of-order-color: var(--hub-sys-color-danger, #dc3545);
+	--hub-stepper-track-tick-size: 0.875rem;
+	--hub-stepper-track-tick-bg: var(--hub-stepper-accent);
+	--hub-stepper-track-tick-color: var(--hub-stepper-accent-on, #ffffff);
+	--hub-stepper-track-title-color: var(--hub-stepper-nav-link-color);
+	--hub-stepper-track-title-font-size: var(--hub-stepper-nav-trigger-font-size);
+	--hub-stepper-track-connector-thickness: 2px;
+	--hub-stepper-track-connector-color: var(--hub-stepper-border-color);
+	--hub-stepper-track-connector-in-order-color: var(--hub-stepper-accent);
+	--hub-stepper-controls-justify: flex-end;
+	--hub-stepper-controls-gap: var(--hub-ref-space-2, 0.5rem);
+	--hub-stepper-control-padding-y: 0.375rem;
+	--hub-stepper-control-padding-x: var(--hub-ref-space-3, 1rem);
+	--hub-stepper-control-font-size: var(--hub-ref-font-size-sm, 0.875rem);
+	--hub-stepper-control-line-height: var(--hub-ref-line-height-sm, 1.25);
+	--hub-stepper-disabled-opacity: var(--hub-sys-opacity-50, 0.5);
+	--hub-stepper-sidebar-min-width: 160px;
+	--hub-stepper-sidebar-ideal-width: 20vw;
+	--hub-stepper-sidebar-max-width: 240px;
+	--hub-stepper-sidebar-width: clamp(
+		var(--hub-stepper-sidebar-min-width),
+		var(--hub-stepper-sidebar-ideal-width),
+		var(--hub-stepper-sidebar-max-width)
+	);
+	--hub-stepper-content-padding-x: 0;
+	--hub-stepper-content-padding-y: 0;
+	--hub-stepper-content-border-width: 0;
+	--hub-stepper-animation-duration: var(--hub-sys-transition-duration-base, 260ms);
+	--hub-stepper-animation-easing: var(--hub-sys-transition-timing-function-base, ease);
+	--hub-stepper-animation-distance: var(--hub-ref-space-4, 1.5rem);
+}
+
+:host {
+	display: grid;
+	grid-template-columns: 1fr;
+	grid-template-areas:
+		'nav'
+		'content'
+		'controls';
+	grid-template-rows: auto 1fr auto;
+	gap: var(--hub-stepper-gap);
+	width: 100%;
+	/* Lets the track rail ask how wide the stepper is rather than the viewport: a stepper in a
+	   narrow column needs the compact rail as much as a phone does. */
+	container: hub-stepper / inline-size;
+}
+
+/* Default layout places nav, content and footer in vertical order. */
+:host.hub-stepper--layout-vertical {
+	grid-template-columns: 1fr;
+	grid-template-areas:
+		'nav'
+		'content'
+		'controls';
+	grid-template-rows: auto 1fr auto;
+}
+
+/* Sidebar layout: nav on the left, content+footer stacked on the right. */
+:host.hub-stepper--layout-sidebar {
+	grid-template-columns: var(--hub-stepper-sidebar-width) minmax(0, 1fr);
+	grid-template-areas:
+		'nav content'
+		'nav controls';
+	grid-template-rows: 1fr auto;
+	align-items: stretch;
+}
+
+/* Base layout and spacing rules for all stepper sections. */
+.hub-stepper {
+	&__nav {
+		grid-area: nav;
+		background-color: var(--hub-stepper-nav-bg);
+		border: var(--hub-stepper-nav-border-width) solid var(--hub-stepper-nav-border-color);
+		border-radius: var(--hub-ref-radius-md, 0.375rem);
+		padding: var(--hub-stepper-nav-padding-y, 0) var(--hub-stepper-nav-padding-x, 0);
+		overflow-x: auto;
+	}
+
+	&__nav-list {
+		list-style: none;
+		display: flex;
+		gap: var(--hub-stepper-nav-gap);
+		padding: 0;
+		margin: 0;
+		min-width: max-content;
+	}
+
+	&__nav-item {
+		flex: 0 0 auto;
+	}
+
+	&__nav-trigger {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--hub-stepper-nav-trigger-gap);
+		border: 1px solid transparent;
+		border-radius: var(--hub-sys-radius-pill, 50rem);
+		background-color: transparent;
+		padding: var(--hub-stepper-nav-trigger-padding-y) var(--hub-stepper-nav-trigger-padding-x);
+		cursor: pointer;
+		color: var(--hub-stepper-nav-link-color);
+		font-size: var(--hub-stepper-nav-trigger-font-size);
+		line-height: var(--hub-stepper-nav-trigger-line-height);
+
+		&:hover:not(:disabled) {
+			color: var(--hub-stepper-nav-link-hover-color);
+			background-color: var(--hub-stepper-nav-link-hover-bg);
+		}
+
+		&--current {
+			border-color: var(--hub-stepper-nav-link-active-border-color);
+			background-color: var(--hub-stepper-nav-link-active-bg);
+			color: var(--hub-stepper-nav-link-active-color);
+		}
+
+		&--completed {
+			color: var(--hub-stepper-nav-link-color);
+		}
+
+		&:disabled {
+			color: var(--hub-stepper-nav-link-disabled-color);
+			cursor: not-allowed;
+		}
+	}
+
+	&__content {
+		grid-area: content;
+		border: var(--hub-stepper-content-border-width) solid var(--hub-stepper-border-color);
+		border-radius: var(--hub-ref-radius-md, 0.375rem);
+		background-color: var(--hub-stepper-surface-color);
+		padding: var(--hub-stepper-content-padding-y, 0) var(--hub-stepper-content-padding-x, 0);
+		min-width: 0;
+		position: relative;
+		overflow: hidden;
+	}
+
+	&__content-panel {
+		will-change: transform, opacity;
+	}
+
+	&__controls {
+		grid-area: controls;
+		display: flex;
+		gap: var(--hub-stepper-controls-gap);
+		align-items: center;
+		justify-content: var(--hub-stepper-controls-justify);
+	}
+
+	/* Normalize projected action buttons when examples do not add custom classes. */
+	&__controls :is(button[previousButton], button[nextButton], button[submitButton], .hub-stepper__button) {
+		border: 1px solid var(--hub-stepper-border-color);
+		border-radius: var(--hub-ref-radius-md, 0.375rem);
+		padding: var(--hub-stepper-control-padding-y) var(--hub-stepper-control-padding-x);
+		font-size: var(--hub-stepper-control-font-size);
+		line-height: var(--hub-stepper-control-line-height);
+		cursor: pointer;
+		background-color: var(--hub-stepper-surface-color);
+		color: var(--hub-stepper-text-color);
+	}
+
+	&__button {
+		&--back {
+			background-color: var(--hub-stepper-background-color);
+			color: var(--hub-stepper-text-color);
+		}
+
+		&--next,
+		&--submit {
+			background-color: var(--hub-stepper-primary-color);
+			border-color: var(--hub-stepper-primary-color);
+			color: var(--hub-stepper-accent-on, #ffffff);
+		}
+
+		&:disabled {
+			opacity: var(--hub-stepper-disabled-opacity);
+			cursor: not-allowed;
+		}
+	}
+
+	/* Keep projected directive buttons visually aligned with fallback buttons. */
+	&__controls button[nextButton],
+	&__controls button[submitButton] {
+		background-color: var(--hub-stepper-primary-color);
+		border-color: var(--hub-stepper-primary-color);
+		color: var(--hub-stepper-accent-on, #ffffff);
+	}
+
+	&__controls button[previousButton] {
+		background-color: var(--hub-stepper-background-color);
+	}
+
+	&__controls :is(button[previousButton], button[nextButton], button[submitButton]):disabled {
+		opacity: var(--hub-stepper-disabled-opacity);
+		cursor: not-allowed;
+	}
+}
+
+/* Sidebar-specific nav behavior. */
+:host.hub-stepper--layout-sidebar .hub-stepper__nav {
+	height: 100%;
+	overflow-y: auto;
+	overflow-x: hidden;
+}
+
+:host.hub-stepper--layout-sidebar .hub-stepper__nav-list {
+	flex-direction: column;
+	align-items: stretch;
+}
+
+:host.hub-stepper--layout-sidebar .hub-stepper__nav-item {
+	width: 100%;
+}
+
+:host.hub-stepper--layout-sidebar .hub-stepper__nav-trigger {
+	width: 100%;
+	justify-content: flex-start;
+}
+
+/* RTL mode support configured through stepper options. */
+:host.hub-stepper--rtl {
+	direction: rtl;
+}
+
+:host.hub-stepper--rtl .hub-stepper__nav-list {
+	flex-direction: row;
+}
+
+:host.hub-stepper--rtl.hub-stepper--layout-sidebar .hub-stepper__nav-list {
+	flex-direction: column;
+}
+
+:host.hub-stepper--rtl.hub-stepper--layout-sidebar .hub-stepper__nav-trigger {
+	justify-content: flex-end;
+	text-align: right;
+}
+
+.hub-stepper__button-icon {
+	display: inline-flex;
+	align-items: center;
+	line-height: 1;
+}
+
+/* Content transition classes driven by host classes and CSS variables. */
+.hub-stepper__content--animated.hub-stepper__content--animating .hub-stepper__content-panel {
+	animation-duration: var(--hub-stepper-animation-duration);
+	animation-timing-function: var(--hub-stepper-animation-easing);
+	animation-fill-mode: both;
+}
+
+/* The three transition modifiers are written by the consuming application on the host, so both
+   spellings are matched while the unprefixed one lives: `hub-stepper--animated` is the name from
+   22.10.0 on, `stepper--animated` the one it replaces, removed in 23.0.0. One loop, not two nested
+   ones: the opt-in and the flavour have to share a prefix, so `stepper--animated
+   hub-stepper--anim-fade` on the same host matches nothing. Mixing them is not a migration state
+   worth doubling this block for. */
+$hub-stepper-blocks: 'hub-stepper', 'stepper';
+
+@each $block in $hub-stepper-blocks {
+	:host.#{$block}--animated.#{$block}--anim-fade .hub-stepper__content--animating .hub-stepper__content-panel {
+		animation-name: hub-stepper-fade-in;
+	}
+
+	:host.#{$block}--animated:not(.#{$block}--anim-fade)
+		.hub-stepper__content--animating.hub-stepper__content--forward
+		.hub-stepper__content-panel,
+	:host.#{$block}--animated.#{$block}--anim-slide
+		.hub-stepper__content--animating.hub-stepper__content--forward
+		.hub-stepper__content-panel {
+		animation-name: hub-stepper-slide-in-forward;
+	}
+
+	:host.#{$block}--animated:not(.#{$block}--anim-fade)
+		.hub-stepper__content--animating.hub-stepper__content--backward
+		.hub-stepper__content-panel,
+	:host.#{$block}--animated.#{$block}--anim-slide
+		.hub-stepper__content--animating.hub-stepper__content--backward
+		.hub-stepper__content-panel {
+		animation-name: hub-stepper-slide-in-backward;
+	}
+}
+
+@keyframes hub-stepper-fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes hub-stepper-slide-in-forward {
+	from {
+		opacity: 0;
+		transform: translateX(var(--hub-stepper-animation-distance));
+	}
+	to {
+		opacity: 1;
+		transform: translateX(0);
+	}
+}
+
+@keyframes hub-stepper-slide-in-backward {
+	from {
+		opacity: 0;
+		transform: translateX(calc(-1 * var(--hub-stepper-animation-distance)));
+	}
+	to {
+		opacity: 1;
+		transform: translateX(0);
+	}
+}
+
+/* Ensure projected action buttons keep the component visual style. */
+:host ::ng-deep button.hub-stepper__button {
+	border: 1px solid var(--hub-stepper-border-color);
+	border-radius: var(--hub-ref-radius-md, 0.375rem);
+	padding: var(--hub-stepper-control-padding-y) var(--hub-stepper-control-padding-x);
+	font-size: var(--hub-stepper-control-font-size);
+	line-height: var(--hub-stepper-control-line-height);
+	cursor: pointer;
+	background-color: var(--hub-stepper-surface-color);
+	color: var(--hub-stepper-text-color);
+}
+
+:host ::ng-deep button.hub-stepper__button--back {
+	background-color: var(--hub-stepper-background-color);
+}
+
+:host ::ng-deep button.hub-stepper__button--next,
+:host ::ng-deep button.hub-stepper__button--submit {
+	background-color: var(--hub-stepper-primary-color);
+	border-color: var(--hub-stepper-primary-color);
+	color: var(--hub-stepper-accent-on, #ffffff);
+}
+
+:host ::ng-deep button.hub-stepper__button:disabled {
+	opacity: var(--hub-stepper-disabled-opacity);
+	cursor: not-allowed;
+}
+
+/* ─── Semantic variants ──────────────────────────────────────────────────────
+   Opt-in accent via `<hub-stepper variant="success">`. Each variant re-bases the
+   single `--hub-stepper-accent` slot (the active step pill + next/submit
+   controls); the derived family (`-emphasis` / `-subtle` / `-on`) follows. */
+
+/* Open-set default — ANY variant the host application defines. The derived
+   roles are re-mixed from the single accent slot, so a custom accent
+   (e.g. `variant="brand"` backed by `--hub-sys-color-brand`) interconnects with
+   ONE CSS rule the user writes:
+     :root { --hub-sys-color-brand: #ff6b00; }
+   No per-colour CSS is needed here for custom variants — only the open default. */
+:host([data-variant]) {
+	--hub-stepper-accent-emphasis: color-mix(in oklch, var(--hub-stepper-accent) 80%, var(--hub-sys-color-ink, #212529));
+	--hub-stepper-accent-subtle: color-mix(in oklch, var(--hub-stepper-accent) 12%, var(--hub-sys-surface-page, #fff));
+	--hub-stepper-accent-on: oklch(from var(--hub-stepper-accent) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+}
+
+/* Built-in semantic variants — re-base the slot to the exact design-system
+   `--hub-sys-color-<variant>` tint. The full open accent set: primary,
+   secondary, success, danger, warning, info, neutral, light, dark. */
+@each $variant in (primary, secondary, success, danger, warning, info, neutral, light, dark) {
+	:host([data-variant='#{$variant}']) {
+		--hub-stepper-accent: var(--hub-sys-color-#{$variant});
+	}
+}
+
+/* Opt-in truncation of nav step titles (`truncateTitles` input). Applied only
+   under the host modifier, so the default layout/wrapping is untouched. The
+   `[hubOverflowTooltip]` directive then surfaces the full title on hover when a
+   title actually overflows. `:host(...)` targets the host modifier under the
+   component's emulated encapsulation. */
+:host(.hub-stepper--truncate-titles) .hub-stepper__nav-title {
+	display: inline-block;
+	max-inline-size: var(--hub-stepper-nav-title-max-width, 12rem);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	vertical-align: bottom;
+}
+
+/* ─── Inline track rail ──────────────────────────────────────────────────────
+   Opt-in through `nav="track"`. It lives beside the pills rail rather than on
+   top of it: nothing below matches unless the host carries
+   `hub-stepper--nav-track`, so a stepper that never asks for the track renders
+   exactly the markup and the styles it did before. */
+.hub-stepper__track {
+	list-style: none;
+	display: flex;
+	align-items: flex-start;
+	gap: 0;
+	padding: 0;
+	margin: 0;
+	min-width: max-content;
+}
+
+.hub-stepper__track-item {
+	display: flex;
+	align-items: center;
+	flex: 1 1 auto;
+	min-width: 0;
+
+	&--last {
+		flex: 0 0 auto;
+	}
+}
+
+.hub-stepper__track-step {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--hub-stepper-track-gap);
+	border: 0;
+	background: transparent;
+	padding: var(--hub-stepper-nav-trigger-padding-y) 0;
+	cursor: pointer;
+	color: var(--hub-stepper-track-title-color);
+	font-size: var(--hub-stepper-track-title-font-size);
+	line-height: var(--hub-stepper-nav-trigger-line-height);
+	min-width: 0;
+
+	&:disabled {
+		cursor: not-allowed;
+		opacity: var(--hub-stepper-disabled-opacity);
+	}
+
+	/* Read-only rail: a plain element, so it shows no pointer and takes no hover. */
+	&--readonly {
+		cursor: default;
+	}
+}
+
+/* The marker is the positioning context of the tick, which is why it is
+   `relative` and not merely a circle. */
+.hub-stepper__track-marker {
+	position: relative;
+	flex: 0 0 auto;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--hub-stepper-track-marker-size);
+	block-size: var(--hub-stepper-track-marker-size);
+	border: 1px solid var(--hub-stepper-track-marker-border-color);
+	border-radius: 50%;
+	background-color: var(--hub-stepper-track-marker-bg);
+	color: var(--hub-stepper-track-marker-color);
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+}
+
+/* The number never leaves: the tick sits in the corner beside it, so a step
+   that is in order still says which step it is. */
+.hub-stepper__track-tick {
+	position: absolute;
+	inset-block-start: -0.125rem;
+	inset-inline-end: -0.125rem;
+	inline-size: var(--hub-stepper-track-tick-size);
+	block-size: var(--hub-stepper-track-tick-size);
+	border-radius: 50%;
+	background-color: var(--hub-stepper-track-tick-bg);
+	color: var(--hub-stepper-track-tick-color);
+	padding: 0.125rem;
+	box-sizing: border-box;
+}
+
+.hub-stepper__track-title {
+	min-width: 0;
+	text-align: start;
+}
+
+/* The status text exists for assistive technology only — the tick already says
+   it to anyone who can see it. */
+.hub-stepper__track-status {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+.hub-stepper__track-step--in-order .hub-stepper__track-marker {
+	background-color: var(--hub-stepper-track-marker-in-order-bg);
+	border-color: var(--hub-stepper-track-marker-in-order-color);
+	color: var(--hub-stepper-track-marker-in-order-color);
+}
+
+.hub-stepper__track-step--out-of-order .hub-stepper__track-marker {
+	border-color: var(--hub-stepper-track-marker-out-of-order-color);
+	color: var(--hub-stepper-track-marker-out-of-order-color);
+}
+
+/* Current wins over in order: where the user stands matters more than where
+   they have been. */
+.hub-stepper__track-step--current .hub-stepper__track-marker {
+	background-color: var(--hub-stepper-track-marker-current-bg);
+	border-color: var(--hub-stepper-track-marker-current-bg);
+	color: var(--hub-stepper-track-marker-current-color);
+}
+
+.hub-stepper__track-step--current .hub-stepper__track-title {
+	font-weight: 600;
+}
+
+.hub-stepper__track-connector {
+	flex: 1 1 auto;
+	min-inline-size: var(--hub-ref-space-3, 1rem);
+	block-size: var(--hub-stepper-track-connector-thickness);
+	margin-inline: var(--hub-stepper-track-gap);
+	background-color: var(--hub-stepper-track-connector-color);
+	border-radius: var(--hub-sys-radius-pill, 50rem);
+
+	&--in-order {
+		background-color: var(--hub-stepper-track-connector-in-order-color);
+	}
+}
+
+/* Sidebar layout stacks the track, so the connector turns into a vertical rule
+   drawn beside the markers rather than between them. */
+:host(.hub-stepper--nav-track.hub-stepper--layout-sidebar) .hub-stepper__track {
+	flex-direction: column;
+	align-items: stretch;
+}
+
+:host(.hub-stepper--nav-track.hub-stepper--layout-sidebar) .hub-stepper__track-item {
+	flex-direction: column;
+	align-items: flex-start;
+}
+
+:host(.hub-stepper--nav-track.hub-stepper--layout-sidebar) .hub-stepper__track-connector {
+	inline-size: var(--hub-stepper-track-connector-thickness);
+	block-size: var(--hub-ref-space-3, 1rem);
+	min-inline-size: 0;
+	margin-inline: calc(var(--hub-stepper-track-marker-size) / 2);
+	margin-block: 0;
+}
+
+/* Narrow stepper: the markers stay and only the current step keeps a visible label, so the track
+   fits without a horizontal scroll. The other titles are clipped rather than `display: none`, so a
+   screen reader still hears which step each marker is. */
+@container hub-stepper (max-width: 30rem) {
+	:host(:not(.hub-stepper--layout-sidebar)) .hub-stepper__track {
+		min-width: 0;
+	}
+
+	:host(:not(.hub-stepper--layout-sidebar)) .hub-stepper__track-connector {
+		min-inline-size: 0;
+		margin-inline: var(--hub-ref-space-1, 0.25rem);
+	}
+
+	:host(:not(.hub-stepper--layout-sidebar))
+		.hub-stepper__track-step:not(.hub-stepper__track-step--current)
+		.hub-stepper__track-title {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		margin: -1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+}
