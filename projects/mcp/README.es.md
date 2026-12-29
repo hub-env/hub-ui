@@ -2,6 +2,8 @@
 
 **Español** | [English](./README.md)
 
+[![Servidor MCP hub-env/ng-hub-ui-mcp](https://glama.ai/mcp/servers/hub-env/ng-hub-ui-mcp/badges/score.svg)](https://glama.ai/mcp/servers/hub-env/ng-hub-ui-mcp)
+
 Servidor [MCP](https://modelcontextprotocol.io) con el que los asistentes de programación (Claude Code, Cursor, VS Code con Copilot y cualquier otro cliente MCP) consultan la documentación real de las bibliotecas Angular **ng-hub-ui** mientras escriben código. El asistente puede preguntar qué biblioteca cubre una necesidad, leer sus inputs y outputs, copiar un ejemplo que funciona y consultar las variables CSS en lugar de adivinar una API que no existe.
 
 ## Documentación y ejemplos
