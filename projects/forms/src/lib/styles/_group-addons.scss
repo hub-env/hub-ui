@@ -1,0 +1,456 @@
+// ─────────────────────────────────────────────────────────────────────────
+// Group addons — shared structure for every field that renders as a box with
+// a value: input, select, textarea, datepicker.
+// ─────────────────────────────────────────────────────────────────────────
+// Internal, not forwarded from `index.scss`: this is structure, not theming.
+// Consumers tune it through the `--hub-<field>-*` tokens each component maps.
+//
+// One source of truth on purpose. The rules here encode two things that were
+// each learned the hard way, and that a copy per field would lose:
+//
+//   1. The corner flattening hangs off classes on the group, never off sibling
+//      combinators. 22.13.1 shipped the input with `+`-based rules that never
+//      once matched, because an affix span always sat between the addon and the
+//      control — and a selector that matches nothing raises no error.
+//
+//   2. Projected content brings chrome from its own package (`hubButton` sets a
+//      border width, a radius and vertical padding) through a stylesheet that
+//      loads later. 22.15.1 fixed the select by doubling the class and taking
+//      the field's border, radii and height. Every field that accepts projected
+//      content needs that same treatment or it grows the same seam.
+//
+// @param {String} $field - Token/class prefix, e.g. `input`, `select`.
+
+// Every token falls back to the input's. A field only declares its own when it wants
+// to differ, so adding a group to a field costs no new tokens — and a consumer can
+// still override just that field by setting `--hub-<field>-…` themselves.
+@mixin group-addons($field) {
+	$radius: var(--hub-#{$field}-border-radius, var(--hub-input-border-radius));
+	$border-width: var(--hub-#{$field}-border-width, var(--hub-input-border-width));
+	$border-color: var(--hub-#{$field}-border-color, var(--hub-input-border-color));
+	$padding-x: var(--hub-#{$field}-padding-x, var(--hub-input-padding-x));
+	$font-size: var(--hub-#{$field}-font-size, var(--hub-input-font-size));
+	$addon-bg: var(--hub-#{$field}-group-addon-bg, var(--hub-input-group-addon-bg));
+	$addon-color: var(--hub-#{$field}-group-addon-color, var(--hub-input-group-addon-color));
+	$addon-border: var(--hub-#{$field}-group-addon-border-color, var(--hub-input-group-addon-border-color));
+	$action-bg: var(--hub-#{$field}-group-action-bg, var(--hub-input-group-action-bg));
+	$action-color: var(--hub-#{$field}-group-action-color, var(--hub-input-group-action-color));
+
+	// ── The seam, made governable ─────────────────────────────────────────
+	//
+	// Attached content is welded to the control and to its neighbours: squared corners on the
+	// shared edges, and no space between elements. That is right when the strip has to read as
+	// one continuous line, and wrong the moment the field itself is not drawn as a box — inside
+	// a table cell, say, where the control has no border and a run of welded buttons reads as
+	// one smeared shape rather than as the separate actions they are.
+	//
+	// Both default to today's values, so nothing moves for anyone who does not ask. What they
+	// buy is the ability to ask from OUTSIDE: the tokens are declared at `:root` and never
+	// redeclared on a component host, so an ancestor — a `<td>`, a toolbar, a panel — can set
+	// them and every field inside obeys. No new input on four primitives to express a decision
+	// that belongs to the surroundings rather than to the control.
+	$attached-radius: var(--hub-#{$field}-group-attached-radius, var(--hub-input-group-attached-radius));
+	$attached-gap: var(--hub-#{$field}-group-attached-gap, var(--hub-input-group-attached-gap));
+
+	// The border attached content wears, kept SEPARATE from the field's own.
+	//
+	// It used to be the same token, which reads as an economy until the field stops being
+	// drawn as a box: zeroing the field's border then erased the border of every button
+	// beside it too, and an outline button — transparent fill, its shape carried entirely by
+	// that line — collapsed into a bare glyph floating in the cell. The chrome of an action
+	// is not the chrome of the control it sits next to; they only happened to agree.
+	//
+	// Defaults to the field's width, so a group that says nothing still draws one seam.
+	$attached-border-width: var(--hub-#{$field}-group-attached-border-width, var(--hub-input-group-attached-border-width));
+
+	// And its colour, for the same reason one step further in. Imposing the field's colour is
+	// right while the two form one line; once they do not, a button with a colour of its own —
+	// an outline in the accent, a destructive action in red — has it quietly repainted grey.
+	// Set this to `currentColor` and each action's border takes its own text colour, which is
+	// exactly what an outline button's colour already is.
+	$attached-border-color: var(--hub-#{$field}-group-attached-border-color, var(--hub-input-group-attached-border-color));
+
+	.hub-#{$field}__group {
+		display: flex;
+		align-items: stretch;
+		min-width: 0;
+
+		// The control takes the room; whatever is attached takes only what it needs.
+		> .hub-#{$field}__control,
+		> .hub-field__control {
+			flex: 1 1 auto;
+			min-width: 0;
+		}
+	}
+
+	// ── One focus ring for the whole group ────────────────────────────────
+	//
+	// The ring used to be each box's own, so focusing the number beside a currency select
+	// drew a halo around the number and cut it off at the seam, as though the select were a
+	// separate field. A group with something attached is one field to the reader, so the ring
+	// moves to the group and the boxes inside give theirs up. Only groups that actually carry
+	// attached content: the same wrapper also holds inner affixes and the counter, where the
+	// control already is the whole field.
+	//
+	// `:is()` keeps the group at two classes, so each rule below outranks the box's own focus
+	// rule by one: `.hub-field__control:focus` and its invalid variant are two classes, the
+	// select's focused container is four.
+	.hub-#{$field}__group:is(.hub-#{$field}__group--has-prepend, .hub-#{$field}__group--has-append) {
+		border-radius: #{$radius};
+		transition: var(--hub-input-transition);
+
+		.hub-field__control:focus,
+		.hub-#{$field}__control:focus {
+			box-shadow: none;
+		}
+
+		// Same for the text controls: their own `:focus` paints the accent border, which the group
+		// ring already says, and leaves a line at the joint with the attached button. Invalid and
+		// valid keep their colour, and a read-only control keeps its transparent border.
+		.hub-field__control:focus:not(.hub-field__control--invalid, .hub-field__control--valid, :read-only),
+		.hub-#{$field}__control:focus:not(.hub-field__control--invalid, .hub-field__control--valid, :read-only) {
+			border-color: var(--hub-#{$field}-border-color, var(--hub-input-border-color));
+		}
+
+		// The select's own focus rule is `.hub-select__control.--focused:not(.--opened) .box`, which
+		// ties this group at four classes and wins by coming later in the sheet, so the box kept
+		// its ring and an accent border — a line at the joint with the attached button while the
+		// group already draws the ring. Doubling a class here outranks it without depending on
+		// source order. The invalid border is left alone.
+		.hub-select__control.hub-select__control--focused:not(.hub-select__control--opened, .hub-select__control--invalid)
+			.hub-select__box,
+		.hub-select__control.hub-select__control--opened:not(.hub-select__control--invalid) .hub-select__box {
+			border-color: var(--hub-select-border-color);
+		}
+
+		.hub-select__control.hub-select__control--focused:not(.hub-select__control--opened) .hub-select__box,
+		.hub-select__control.hub-select__control--opened .hub-select__box {
+			box-shadow: none;
+		}
+
+		&:focus-within {
+			box-shadow: var(--hub-#{$field}-focus-box-shadow, var(--hub-input-focus-box-shadow));
+		}
+
+		&:has(.hub-field__control--invalid, .hub-#{$field}__control--invalid):focus-within {
+			box-shadow: 0 0 0 var(--hub-form-focus-ring-width) var(--hub-form-invalid-focus-ring-color);
+		}
+
+		&:has(.hub-field__control--valid, .hub-#{$field}__control--valid):focus-within {
+			box-shadow: 0 0 0 var(--hub-form-focus-ring-width) var(--hub-form-valid-focus-ring-color);
+		}
+	}
+
+	// ── Static addons (`prepend` / `append` strings) ──────────────────────
+	.hub-#{$field}__addon {
+		display: flex;
+		align-items: center;
+		flex: 0 0 auto;
+		padding: 0 #{$padding-x};
+		color: #{$addon-color};
+		background: #{$addon-bg};
+		border: #{$border-width} solid #{$addon-border};
+		border-radius: #{$radius};
+		font-size: #{$font-size};
+		white-space: nowrap;
+
+		// The shared edge belongs to the control, so the addon drops its own there.
+		&--prepend {
+			border-inline-end: 0;
+			border-start-end-radius: 0;
+			border-end-end-radius: 0;
+		}
+
+		&--append {
+			border-inline-start: 0;
+			border-start-start-radius: 0;
+			border-end-start-radius: 0;
+		}
+	}
+
+	// ── Projected content (`[hubPrepend]` / `[hubAppend]`) ────────────────
+	// Named `__attached`, not `__affix`: the input already spends `__affix` on the
+	// glyphs it positions *inside* the box. These sit outside it and share its border,
+	// which is a different thing and deserves a different word.
+	// The doubled class is deliberate: what is projected arrives with chrome from
+	// its own package through a single-class rule in a stylesheet that loads after
+	// this one, so a single class ties on specificity and loses on order.
+	.hub-#{$field}__attached.hub-#{$field}__attached {
+		display: flex;
+		align-items: stretch;
+		flex: 0 0 auto;
+		gap: #{$attached-gap};
+
+		// Positioned so the shared edge belongs to whoever was pulled onto it.
+		//
+		// The elements below carry a negative inline margin, which lands their border in the
+		// same pixel column as the control's. Paint order decides which one you see, and the
+		// select's container is `position: relative` (the engine's own rule) while this slot
+		// was static — so the control painted last and swallowed the attached border. Invisible
+		// wherever both borders share a colour, which is why it survived: the wrong element was
+		// winning all along, and it only showed once a consumer themed the two differently.
+		//
+		// `relative` with no `z-index`: joining the positioned layer is the whole fix, and a
+		// stacking context here would lift the slot over chrome that has nothing to do with
+		// this seam.
+		position: relative;
+
+		> * {
+			// Vertical padding is surrendered to the group: it is what makes a projected
+			// button stand taller than the field. Inline padding is imposed rather than
+			// left alone, because "it brings its own" only holds for what arrives styled:
+			// a `.btn` carries this exact value, a bare `<span>` carries none and collapses
+			// to the width of its glyph. Same rhythm as the string addons either way.
+			padding-block: 0;
+			padding-inline: #{$padding-x};
+			height: auto;
+			align-self: stretch;
+
+			// Centres whatever is inside. A button gets this from its own line-height; an
+			// icon in a plain element does not, and lands against the top edge — which is
+			// most of the way down a textarea.
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			// `stretch` above already matches the row's height; this only matters for the
+			// fields that declare a minimum of their own, so the fallback is plain `auto`.
+			min-height: var(--hub-#{$field}-min-height, auto);
+
+			// The field's border, not whatever arrived, so the seam is one line.
+			border: #{$attached-border-width} solid #{$attached-border-color};
+			border-radius: #{$radius};
+
+			// Pulled onto the control's border so the shared edge is drawn once.
+			margin-inline: calc(-1 * #{$attached-border-width}) 0;
+
+			// Positioned so the raise below has something to raise. Attached actions overlap
+			// by a border width on purpose, so the shared pixel belongs to whichever paints
+			// last — the one further right, always. Hovering the left button then darkened
+			// everything except the edge it shares, which reads as a border that vanished.
+			position: relative;
+		}
+
+		// Under the pointer or the focus ring, the action owns its whole outline. Only then:
+		// raising it permanently would make DOM order stop deciding the seam, which is what
+		// draws the run as one line at rest.
+		> *:hover,
+		> *:focus-visible {
+			z-index: 1;
+		}
+
+		// The colour once more, heavy enough to win on weight alone. `hubButton` compiles
+		// `:host(.hub-btn-outline)` to a class plus its host attribute, the same two points as
+		// the doubled class above, so the tie went to whichever stylesheet was injected last,
+		// and component styles are injected in the order components first render. On one page
+		// the select's attached button came out in the button's own grey while the input's
+		// beside it wore the field's line. Under the pointer or the focus ring the rule steps
+		// aside and the button's own hover border shows, as it always did on the input.
+		> *:not(:hover):not(:focus-visible) {
+			border-color: #{$attached-border-color};
+		}
+
+		&--prepend > * {
+			border-start-end-radius: #{$attached-radius};
+			border-end-end-radius: #{$attached-radius};
+			margin-inline: 0 calc(-1 * #{$attached-border-width});
+		}
+
+		&--append > * {
+			border-start-start-radius: #{$attached-radius};
+			border-end-start-radius: #{$attached-radius};
+		}
+
+		// A slot holds a template, not an element, so it can hand over two buttons as easily
+		// as one — and then the strip has to read as one piece exactly like a run of addons
+		// does. The two rules above square the edge the strip shares with the CONTROL; these
+		// square the edges its elements share with EACH OTHER, leaving the outer corner to
+		// whichever element is actually on the outside.
+		//
+		// The positional test lives here rather than beside the addon one below because the
+		// elements are not children of the group: everything a slot projects is wrapped in a
+		// single `__attached`, so `> .hub-…__addon--append:not(:last-child)` never sees them.
+		// Same failure mode as the two before it — a selector that matches nothing raises no
+		// error, and the first button kept a rounded outer edge in the middle of the strip.
+		&--prepend > *:not(:first-child) {
+			border-start-start-radius: #{$attached-radius};
+			border-end-start-radius: #{$attached-radius};
+		}
+
+		&--append > *:not(:last-child) {
+			border-start-end-radius: #{$attached-radius};
+			border-end-end-radius: #{$attached-radius};
+		}
+
+		// ── A projected FIELD, not a button ───────────────────────────────
+		//
+		// Everything above assumes the slot can reach the box it is squaring. That holds for a
+		// button, an anchor or a bare span: border and radius sit on the very element the slot
+		// selects. A field primitive holds neither on its host — the host is a plain custom
+		// element and the box lives on the control inside it. So the rules above painted a
+		// SECOND border around a control that already had one, and squared corners nobody can
+		// see, while the rounded leading edge the reader does see stayed exactly where it was.
+		// The projected field then read as a separate control parked beside the one it was
+		// meant to join, which is the opposite of attaching it.
+		//
+		// The treatment is forwarded one level down: the host gives up the border and the
+		// padding it should never have taken, and the control inside takes the squaring.
+		//
+		// Not wrapped in `:where()`, unlike the fill below. The select's own radius arrives
+		// from `.hub-select__control .hub-select__box` — three classes — and a
+		// zero-specificity rule would lose to it in silence.
+		> hub-input,
+		> hub-select,
+		> hub-textarea,
+		> hub-datepicker,
+		> hub-timepicker {
+			padding-inline: 0;
+			border: 0;
+			border-radius: 0;
+		}
+
+		&--prepend > hub-input .hub-field__control,
+		&--prepend > hub-select .hub-select__box,
+		&--prepend > hub-textarea .hub-field__control,
+		&--prepend > hub-datepicker .hub-field__control,
+		&--prepend > hub-timepicker .hub-field__control {
+			border-start-end-radius: 0;
+			border-end-end-radius: 0;
+		}
+
+		// And the outer corner handed back, because something else has just taken it.
+		//
+		// The flattening at the bottom of this file is a **descendant** rule on purpose —
+		// the box that paints a field is not always a child of the group — and it reads
+		// `.hub-field__control` inside a group as "the control this group is built around".
+		// A projected field puts a second one of those inside the same scope, so it was
+		// flattened by the rule meant for the main control **and** by the seam rule above
+		// it: all four corners square, on a field whose outer edge is the group's own
+		// rounded edge. Measured on a select with a number prepended: `0 0 0 0` on the
+		// projected input while the select beside it correctly kept `0 6px 6px 0`.
+		//
+		// The comment on that rule states the assumption this breaks — "nothing else
+		// inside a group carries these classes" — which was true until a slot could hold
+		// a field. Given back here rather than excluded there, because the exclusion needs
+		// a complex `:not()` and this says plainly which corner belongs to whom.
+		//
+		// Only the element actually on the outside: a slot may hold two, and the second
+		// one's leading edge is a seam like any other, which `> *:not(:first-child)`
+		// already squares on the host.
+		&--prepend > hub-input:first-child .hub-field__control,
+		&--prepend > hub-textarea:first-child .hub-field__control,
+		&--prepend > hub-datepicker:first-child .hub-field__control,
+		&--prepend > hub-timepicker:first-child .hub-field__control {
+			border-start-start-radius: var(--hub-input-border-radius);
+			border-end-start-radius: var(--hub-input-border-radius);
+		}
+
+		&--prepend > hub-select:first-child .hub-select__box {
+			border-start-start-radius: var(--hub-select-border-radius);
+			border-end-start-radius: var(--hub-select-border-radius);
+		}
+
+		&--append > hub-input .hub-field__control,
+		&--append > hub-select .hub-select__box,
+		&--append > hub-textarea .hub-field__control,
+		&--append > hub-datepicker .hub-field__control,
+		&--append > hub-timepicker .hub-field__control {
+			border-start-start-radius: 0;
+			border-end-start-radius: 0;
+		}
+
+		// The same on the other side, and for the same reason. See above.
+		&--append > hub-input:last-child .hub-field__control,
+		&--append > hub-textarea:last-child .hub-field__control,
+		&--append > hub-datepicker:last-child .hub-field__control,
+		&--append > hub-timepicker:last-child .hub-field__control {
+			border-start-end-radius: var(--hub-input-border-radius);
+			border-end-end-radius: var(--hub-input-border-radius);
+		}
+
+		&--append > hub-select:last-child .hub-select__box {
+			border-start-end-radius: var(--hub-select-border-radius);
+			border-end-end-radius: var(--hub-select-border-radius);
+		}
+	}
+
+	// ── The fill of attached content ──────────────────────────────────────
+	//
+	// Appearance follows what the thing IS, and the fill is the signal: it goes to what can
+	// be operated, never to what merely labels. A grey box holding a glyph reads as a button
+	// whatever the glyph means, so decoration takes the field's own surface and recedes into
+	// the control, exactly like a `prepend` string.
+	//
+	// Wrapped in `:where()`, which zeroes the specificity, so these are DEFAULTS and not
+	// verdicts. The doubled class the rest of the slot uses exists to beat chrome that
+	// arrives from another package — but a `hubButton` declaring `variant` and `color` is
+	// not stray chrome, it is an instruction, and swallowing it made the directive accept
+	// two inputs and discard them without a word. Anything a projected element asks for now
+	// outranks this, while a bare `<span>` still gets a surface to sit on.
+	//
+	// Chained `:not()` rather than `:not(:is(…))`: the compact form is Selectors 4, and this
+	// has to hold everywhere the library renders — jsdom's engine, for one, matches the long
+	// form and silently fails the short one.
+	:where(.hub-#{$field}__attached)
+		> *:not(button):not(a):not(input):not(select):not(textarea):not([role='button']):not([role='link']):not([tabindex]) {
+		background: #{$addon-bg};
+		color: #{$addon-color};
+	}
+
+	:where(.hub-#{$field}__attached) > button,
+	:where(.hub-#{$field}__attached) > a,
+	:where(.hub-#{$field}__attached) > [role='button'],
+	:where(.hub-#{$field}__attached) > [role='link'],
+	:where(.hub-#{$field}__attached) > [tabindex] {
+		background: #{$action-bg};
+		color: #{$action-color};
+	}
+
+	// ── Corner flattening, driven by the group's own classes ──────────────
+	//
+	// Descendant, not child. The element that PAINTS the box is not always a child of
+	// the group: the datepicker wraps its input in a `__trigger` (it is the overlay
+	// origin) and the select paints on `.hub-select__box`, two levels down. A child
+	// combinator here reproduces 22.13.1 one storey lower — the rule reads as though it
+	// covers every field while quietly matching nothing on the nested ones.
+	//
+	// Nothing else inside a group carries these classes: the datepicker's panel is a CDK
+	// overlay attached to the body, so its own controls are out of reach of this scope.
+	//
+	// The select's branch stays spelled out to the engine's own class. Reaching the element
+	// is not enough — the rule has to OUTRANK whatever else paints that corner, and the
+	// select theme claims it with three classes from a stylesheet that loads later. Trimming
+	// this branch to a bare `.hub-select__box` shipped 22.17.0 with every select round
+	// again: the selector still matched, so a test that asks `matches()` stayed green.
+	.hub-#{$field}__group {
+		// Governed by the same token as the strip's own corners: the seam is one decision, not
+		// two. A group that is not welded — a field drawn without a box inside a table cell,
+		// where each control and each action stands on its own — has to give the CONTROL its
+		// corners back too, or the flat side betrays a join that is no longer there.
+		&--has-prepend .hub-#{$field}__control,
+		&--has-prepend .hub-field__control,
+		&--has-prepend .hub-#{$field}__control.hub-select__control .hub-select__box {
+			border-start-start-radius: #{$attached-radius};
+			border-end-start-radius: #{$attached-radius};
+		}
+
+		&--has-append .hub-#{$field}__control,
+		&--has-append .hub-field__control,
+		&--has-append .hub-#{$field}__control.hub-select__control .hub-select__box {
+			border-start-end-radius: #{$attached-radius};
+			border-end-end-radius: #{$attached-radius};
+		}
+
+		// A run of addons on one side reads as one piece: only the outermost rounds
+		// its outer corners. The positional test also covers the addon that ends up
+		// beside projected content, which has to hand its corners over to it.
+		> .hub-#{$field}__addon--prepend:not(:first-child) {
+			border-start-start-radius: 0;
+			border-end-start-radius: 0;
+		}
+
+		> .hub-#{$field}__addon--append:not(:last-child) {
+			border-start-end-radius: 0;
+			border-end-end-radius: 0;
+		}
+	}
+}

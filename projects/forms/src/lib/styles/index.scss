@@ -1,0 +1,27 @@
+// ─────────────────────────────────────────────────────────────────────────
+// ng-hub-ui-forms — global stylesheet
+// ─────────────────────────────────────────────────────────────────────────
+// Import this ONCE in your application styles. It provides the canonical design
+// tokens and the shared field chrome consumed by every ng-hub-ui-forms
+// component. Component-specific structure ships with each component.
+//
+//   // styles.scss
+//   @use 'ng-hub-ui-forms/styles';
+//
+// Fields using `formTextType="tooltip"` also need the tooltip's own sheet, which
+// ships with `ng-hub-ui-utils`: the tooltip element is appended to `<body>`, out of
+// reach of anything declared here. Without it the mark still works and still speaks
+// to a screen reader, but the label it opens is unstyled.
+//
+//   @use 'ng-hub-ui-utils/styles/tooltip';
+// ─────────────────────────────────────────────────────────────────────────
+
+@use 'tokens';
+@use 'field';
+
+// One-call theming mixins (opt-in; forwarded so consumers can `@use` them from the package root).
+// `hub-forms-theme` themes the shared field chrome; the others tune a single control.
+@forward 'mixins/forms-theme';
+@forward 'mixins/segmented-theme';
+@forward 'mixins/file-input-theme';
+@forward 'mixins/select-chip';

@@ -1,0 +1,238 @@
+<div
+	class="hub-field hub-select"
+	[class.hub-field--horizontal]="
+		labelType() === _labelTypes.Horizontal ||
+		(!label() && required()) ||
+		((!label() || labelType() === _labelTypes.VisuallyHidden) && showsFormTextTooltip())
+	"
+	[class.hub-field--disabled]="disabled()"
+	[class.hub-field--readonly]="readonly()"
+	[class.hub-field--invalid]="isInvalid"
+>
+	@if (showsFormTextTooltip()) {
+		<!--
+			The row exists because the hint does, not because the label does. A field with a
+			floating label — or no label at all — still has helper text to offer, and the mark
+			is the only place left to offer it from once the block below stands down.
+		-->
+		<div class="hub-field__label-row">
+			@if ((label() || required()) && !showsFloatingLabel()) {
+				<ng-container [ngTemplateOutlet]="hubFieldLabelTpl" />
+			}
+			<button
+				type="button"
+				class="hub-field__hint"
+				[attr.aria-label]="formText()"
+				[hubTooltip]="formText()"
+				hubTooltipPlacement="top"
+			></button>
+		</div>
+	} @else if ((label() || required()) && !showsFloatingLabel()) {
+		<ng-container [ngTemplateOutlet]="hubFieldLabelTpl" />
+	}
+
+	<ng-template #hubFieldLabelTpl>
+		<label
+			[for]="id"
+			class="hub-field__label"
+			[class.hub-field__label--visually-hidden]="labelType() === _labelTypes.VisuallyHidden"
+		>
+			{{ label() }}
+			@if (required()) {
+				<span class="hub-field__required" aria-hidden="true">*</span>
+			}
+		</label>
+	</ng-template>
+
+	<div class="hub-field__body">
+		@switch (format()) {
+			@case (_selectFormats.Dropdown) {
+				<!-- [disabled] is claimed by the NgModel below (alias of its isDisabled input), not by
+				     hub-select-engine — the engine's own `disabled` is a computed fed by setDisabledState.
+				     Dropping [ngModel] here would silently un-wire the disabled state.
+
+				     It is declared standalone because it is: the value this field holds travels
+				     through the ControlValueAccessor on the host, and this inner binding only
+				     drives the engine. Left undeclared, Angular saw an ngModel under a form it
+				     cannot reach across the component boundary and warned (NG01354) once per
+				     control — eight lines of console for an eight-field dialog. -->
+				<!--
+					The control and its attached action are one field: the group is what makes
+					them share a line and a border, so a select with a button beside it does not
+					read as two unrelated things that happen to be adjacent.
+				-->
+				<div
+					#selectGroup
+					class="hub-select__group"
+					[class.hub-select__group--floating]="showsFloatingLabel()"
+					[class.hub-select__group--raised]="showsFloatingLabel() && isLabelRaised()"
+					[class.hub-select__group--has-prepend]="hasPrepend() || hasPrependTpl()"
+					[class.hub-select__group--has-append]="hasAppend() || hasAppendTpl()"
+				>
+					@if (_prependTpl(); as tpl) {
+						<span class="hub-select__attached hub-select__attached--prepend">
+							<ng-container [ngTemplateOutlet]="tpl" />
+						</span>
+					}
+					@for (addon of _prepend(); track $index) {
+						<span class="hub-select__addon hub-select__addon--prepend">{{ addon }}</span>
+					}
+					<!--
+						The floating label hangs off a zero-width anchor placed exactly where the
+						control starts, not off the group. A group can open with an addon or an
+						attached button, and a label pinned to the group's own leading edge would
+						print on top of it.
+					-->
+					@if (showsFloatingLabel()) {
+						<span class="hub-select__label-anchor">
+							<label [for]="id" class="hub-field__label hub-select__label--floating">
+								{{ label() }}
+								@if (required()) {
+									<span class="hub-field__required" aria-hidden="true">*</span>
+								}
+							</label>
+						</span>
+					}
+					<hub-select-engine
+						class="hub-select__control"
+						[class.hub-select__control--invalid]="isInvalid"
+						[labelForId]="$any(id)"
+						[items]="items()"
+						[bindLabel]="$any(bindLabel())"
+						[searchFn]="$any(searchFn())"
+						[bindValue]="$any(bindValue())"
+						[groupBy]="$any(groupBy())"
+						[multiple]="multiple()"
+						[searchable]="searchable()"
+						[clearable]="clearable()"
+						[closeOnSelect]="closeOnSelect()"
+						[clearSearchOnAdd]="$any(clearSearchOnAdd())"
+						[fixedPlaceholder]="fixedPlaceholder()"
+						[loading]="loading()"
+						[readonly]="readonly()"
+						[disabled]="disabled()"
+						[placeholder]="placeholder() ?? _selectConfig.placeholder"
+						[notFoundText]="notFoundText()"
+						[appendTo]="appendTo()"
+						panelClass="hub-glass-surface hub-select__panel"
+						[addTag]="$any(addTag())"
+						[addTagText]="addTagText()"
+						[minTermLength]="minTermLength()"
+						[typeahead]="$any(typeahead())"
+						[compareWith]="$any(compareWith())"
+						[inputAttrs]="a11yInputAttrs()"
+						[dropdownAnchor]="_dropdownAnchor"
+						[templates]="_templates()"
+						[ngModel]="_value()"
+						[ngModelOptions]="{ standalone: true }"
+						(ngModelChange)="setValue($event)"
+						(change)="change.emit($event)"
+						(focus)="handleControlFocus($event)"
+						(blur)="handleControlBlur($event)"
+						(open)="onOpen.emit()"
+						(close)="onClose.emit()"
+						(clear)="onClear.emit()"
+						(search)="onSearch.emit($event)"
+						(add)="onAdd.emit($event)"
+						(remove)="onRemove.emit($event)"
+						(scroll)="scroll.emit($event)"
+						(scrollToEnd)="scrollToEnd.emit($event)"
+					>
+						<ng-content></ng-content>
+					</hub-select-engine>
+					@for (addon of _append(); track $index) {
+						<span class="hub-select__addon hub-select__addon--append">{{ addon }}</span>
+					}
+					<!--
+						The action goes last, after any append addon, mirroring where hub-input puts
+						its password toggle: addons label the field, the action acts on it.
+					-->
+					@if (_appendTpl(); as tpl) {
+						<span class="hub-select__attached hub-select__attached--append">
+							<ng-container [ngTemplateOutlet]="tpl" />
+						</span>
+					}
+				</div>
+			}
+			@case (_selectFormats.Buttons) {
+				<div
+					class="hub-select__buttons"
+					[class.hub-select__buttons--vertical]="vertical()"
+					role="group"
+					[attr.aria-label]="label() || null"
+				>
+					@for (item of items(); track $index) {
+						<button
+							type="button"
+							class="hub-select__button"
+							[class.hub-select__button--selected]="isSelected(item)"
+							[attr.aria-pressed]="isSelected(item)"
+							[disabled]="disabled() || readonly()"
+							(click)="toggleItem(item)"
+						>
+							{{ itemLabel(item) }}
+						</button>
+					}
+				</div>
+			}
+			@default {
+				<div
+					class="hub-select__options"
+					[class.hub-select__options--vertical]="vertical()"
+					[attr.role]="format() === _selectFormats.Radio ? 'radiogroup' : 'group'"
+					[attr.aria-label]="label() || null"
+				>
+					@for (item of items(); track $index) {
+						<label class="hub-select__option">
+							<input
+								class="hub-select__option-input"
+								[type]="format() === _selectFormats.Radio ? 'radio' : 'checkbox'"
+								[name]="id"
+								[checked]="isSelected(item)"
+								[disabled]="disabled() || readonly()"
+								(change)="toggleItem(item)"
+							/>
+							<span class="hub-select__option-label">{{ itemLabel(item) }}</span>
+						</label>
+					}
+				</div>
+			}
+		}
+	</div>
+
+	@if (!showsFormTextTooltip() && (formText() || formTextTmp())) {
+		<div class="hub-field__form-text" [class.hub-field__form-text--disabled]="disabled()">
+			@if (formTextTmp()) {
+				<ng-container [ngTemplateOutlet]="formTextTmp()!"></ng-container>
+			} @else {
+				{{ formText() }}
+			}
+		</div>
+	}
+
+	@if (isInvalid) {
+		<div
+			class="hub-field__feedback"
+			role="alert"
+			[animate.enter]="feedbackMotion.enter"
+			[animate.leave]="feedbackMotion.leave"
+		>
+			<ul>
+				@for (error of errors | keyvalue; track error.key) {
+					<li>
+						<ng-container
+							[ngTemplateOutlet]="_errorTemplates[error.key] ?? defaultErrorTpt"
+							[ngTemplateOutletContext]="{ $implicit: error.value, value: error.value }"
+						></ng-container>
+						<ng-template #defaultErrorTpt>
+							<span
+								class="hub-field__feedback-text"
+								[innerHTML]="getInvalidFeedbackTemplate(error.key, error.value)"
+							></span>
+						</ng-template>
+					</li>
+				}
+			</ul>
+		</div>
+	}
+</div>

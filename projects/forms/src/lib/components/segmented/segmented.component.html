@@ -1,0 +1,142 @@
+<div
+	class="hub-field hub-segmented-field"
+	[class.hub-field--horizontal]="
+		(label() && labelType() === _labelTypes.Horizontal) ||
+		((!label() || labelType() === _labelTypes.VisuallyHidden) && showsFormTextTooltip())
+	"
+	[class.hub-field--disabled]="disabled()"
+	[class.hub-field--invalid]="isInvalid"
+	[class.hub-field--valid]="showsValid"
+>
+	@if (showsFormTextTooltip()) {
+		<!--
+			The row exists because the hint does, not because the label does. A field with a
+			floating label — or no label at all — still has helper text to offer, and the mark
+			is the only place left to offer it from once the block below stands down.
+		-->
+		<div class="hub-field__label-row">
+			@if (label() || required()) {
+				<ng-container [ngTemplateOutlet]="hubFieldLabelTpl" />
+			}
+			<button
+				type="button"
+				class="hub-field__hint"
+				[attr.aria-label]="formText()"
+				[hubTooltip]="formText()"
+				hubTooltipPlacement="top"
+			></button>
+		</div>
+	} @else if (label() || required()) {
+		<ng-container [ngTemplateOutlet]="hubFieldLabelTpl" />
+	}
+
+	<ng-template #hubFieldLabelTpl>
+		<label
+			[for]="id"
+			class="hub-field__label"
+			[class.hub-field__label--visually-hidden]="labelType() === _labelTypes.VisuallyHidden"
+		>
+			{{ label() }}
+			@if (required()) {
+				<span class="hub-field__required" aria-hidden="true">*</span>
+			}
+		</label>
+	</ng-template>
+
+	<div class="hub-field__body">
+		<div
+			#segmentedBar
+			[id]="id"
+			class="hub-segmented"
+			[class.hub-segmented--sm]="size() === 'sm'"
+			[class.hub-segmented--lg]="size() === 'lg'"
+			[class.hub-segmented--vertical]="vertical()"
+			[class.hub-segmented--multiple]="multiple()"
+			[class.hub-segmented--disabled]="disabled()"
+			[class.hub-segmented--readonly]="readonly()"
+			[attr.data-variant]="color() || null"
+			[style.--hub-segmented-accent]="accentVar()"
+			[attr.role]="multiple() ? 'group' : 'radiogroup'"
+			[attr.aria-label]="label() || null"
+			[attr.aria-required]="multiple() ? null : required() ? 'true' : null"
+			[attr.aria-disabled]="disabled() ? 'true' : null"
+			[attr.aria-readonly]="!multiple() && readonly() ? 'true' : null"
+			(keydown)="onKeydown($event)"
+		>
+			@if (!multiple()) {
+				<span class="hub-segmented__indicator" aria-hidden="true"></span>
+			}
+
+			@for (option of options(); track option.value; let index = $index) {
+				<button
+					#optionButton
+					type="button"
+					class="hub-segmented__option"
+					[class.hub-segmented__option--selected]="isSelected(option)"
+					[attr.role]="multiple() ? null : 'radio'"
+					[attr.aria-checked]="multiple() ? null : isSelected(option)"
+					[attr.aria-pressed]="multiple() ? isSelected(option) : null"
+					[disabled]="disabled() || !!option.disabled"
+					[tabindex]="rovingIndex() === index ? 0 : -1"
+					(click)="select(option)"
+				>
+					@if (optionTpt(); as tpt) {
+						<ng-container
+							[ngTemplateOutlet]="tpt.template"
+							[ngTemplateOutletContext]="{ $implicit: option, selected: isSelected(option), index }"
+						></ng-container>
+					} @else {
+						{{ option.label }}
+					}
+				</button>
+			}
+		</div>
+	</div>
+
+	@if (!showsFormTextTooltip() && (formText() || formTextTmp())) {
+		<div class="hub-field__form-text" [class.hub-field__form-text--disabled]="disabled()">
+			@if (formTextTmp()) {
+				<ng-container [ngTemplateOutlet]="formTextTmp()!"></ng-container>
+			} @else {
+				{{ formText() }}
+			}
+		</div>
+	}
+
+	@if (isInvalid) {
+		<div
+			class="hub-field__feedback"
+			role="alert"
+			[animate.enter]="feedbackMotion.enter"
+			[animate.leave]="feedbackMotion.leave"
+		>
+			<ul>
+				@for (error of errors | keyvalue; track error.key) {
+					<li>
+						<ng-container
+							[ngTemplateOutlet]="_errorTemplates[error.key] ?? defaultErrorTpt"
+							[ngTemplateOutletContext]="{ $implicit: error.value, value: error.value }"
+						></ng-container>
+						<ng-template #defaultErrorTpt>
+							<span
+								class="hub-field__feedback-text"
+								[innerHTML]="getInvalidFeedbackTemplate(error.key, error.value)"
+							></span>
+						</ng-template>
+					</li>
+				}
+			</ul>
+		</div>
+	}
+
+	@if (showsValid && validFeedback()) {
+		<div
+			class="hub-field__feedback hub-field__feedback--valid"
+			role="status"
+			[animate.enter]="feedbackMotion.enter"
+			[animate.leave]="feedbackMotion.leave"
+		>
+			<span class="hub-field__feedback-text">{{ validFeedback() }}</span>
+		</div>
+	}
+</div>

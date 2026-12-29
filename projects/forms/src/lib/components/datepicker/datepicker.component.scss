@@ -1,0 +1,581 @@
+// `<hub-datepicker>` — component-specific structure only. Shared chrome + tokens
+// come from the global `styles/_field.scss` + `_tokens.scss`. The panel is
+// rendered in a CDK overlay (outside the component), so its rules are global.
+
+@use '../../styles/group-addons';
+
+hub-datepicker {
+	display: block;
+}
+
+hub-datepicker.hidden-control {
+	display: none !important;
+}
+
+.hub-datepicker {
+	&__trigger {
+		position: relative;
+	}
+
+	// Floating label. Same three `--hub-field-floating-*` tokens the input and the select read,
+	// so the three fields that can float a label are one field rather than three that resemble
+	// each other — which is exactly how the select had drifted before it was given these.
+	//
+	// Driven by a class rather than by `:focus` / `:placeholder-shown` the way the input is: the
+	// calendar is an overlay, so opening it takes focus out of the input, and a pseudo-class rule
+	// would drop the label back over the value at the one moment the reader is using the field.
+	&__group--floating {
+		.hub-field__control {
+			padding-top: calc(var(--hub-input-padding-y) + var(--hub-field-floating-inset));
+			padding-bottom: var(--hub-input-padding-y);
+		}
+
+		// Centred in the FIELD, not on the value: an empty field is the state most of a form is
+		// in, and a label pinned to the value leaves its top third blank.
+		.hub-datepicker__label--floating {
+			// The FIELD's size, not the label's: at rest it stands in for the placeholder and
+			// has to be indistinguishable from one.
+			font-size: var(--hub-input-font-size);
+			position: absolute;
+			top: 0;
+			inset-inline-start: 0;
+			display: flex;
+			align-items: center;
+			height: 100%;
+			padding: 0 var(--hub-input-padding-x);
+			margin: 0;
+			color: var(--hub-input-placeholder-color);
+			font-weight: var(--hub-ref-font-weight-base, 400);
+			pointer-events: none;
+			transform-origin: 0 0;
+
+			// `transform-origin` has no logical keyword with usable support, and
+			// `:host-context()` is inert here — this component declares `ViewEncapsulation.None`,
+			// so the selector would ship literally and match nothing. Without this the label
+			// anchors to the right edge under RTL and then shrinks away from it.
+			[dir='rtl'] & {
+				transform-origin: 100% 0;
+			}
+
+			transition:
+				opacity 0.1s ease-in-out,
+				transform 0.1s ease-in-out;
+		}
+	}
+
+	&__group--raised {
+		.hub-datepicker__label--floating {
+			transform: scale(var(--hub-field-floating-scale)) translateY(calc(-1 * var(--hub-field-floating-travel)));
+			opacity: 0.9;
+		}
+	}
+
+	&__input {
+		padding-inline-end: var(--hub-datepicker-icon-width);
+		cursor: pointer;
+
+		&--clearable {
+			padding-inline-end: calc(var(--hub-datepicker-icon-width) + 1.5rem);
+		}
+	}
+
+	&__clear {
+		position: absolute;
+		top: 0;
+		inset-inline-end: var(--hub-datepicker-icon-width);
+		height: 100%;
+		width: 1.5rem;
+		padding: 0;
+		color: var(--hub-daterangepicker-nav-arrow-color);
+		font-size: 1.1rem;
+		line-height: 1;
+		background: transparent;
+		border: 0;
+		cursor: pointer;
+
+		&:hover {
+			color: var(--hub-form-invalid-color);
+		}
+	}
+
+	&__icon {
+		position: absolute;
+		top: 0;
+		inset-inline-end: 0;
+		width: var(--hub-datepicker-icon-width);
+		height: 100%;
+		padding: 0;
+		background: transparent;
+		border: 0;
+		cursor: pointer;
+
+		&::after {
+			content: '';
+			display: block;
+			width: var(--hub-datepicker-icon-size);
+			height: var(--hub-datepicker-icon-size);
+			margin: 0 auto;
+			background: var(--hub-datepicker-icon) center / contain no-repeat;
+		}
+
+		&:disabled {
+			cursor: not-allowed;
+			opacity: var(--hub-form-disabled-opacity);
+		}
+	}
+}
+
+// ── Calendar panel (CDK overlay) ─────────────────────────────────────────────
+// The overlay container paints a surface of its own — background, radius, shadow — which is right
+// for a bare panel and wrong for one that already dresses itself. Stripped here rather than in the
+// container, because it is this panel that is opinionated, not the overlay.
+.hub-datepicker__overlay {
+	background: none;
+	border-radius: 0;
+	box-shadow: none;
+}
+
+// ── Panel stacking ───────────────────────────────────────────────────────────
+// The overlay opens on the dropdown layer (1000) and its backdrop on 999 — both under
+// `HubModal` (`--hub-sys-zindex-modal`, 1055) — so a datepicker inside a dialog drew a
+// calendar nobody could see, behind a backdrop that caught none of the clicks meant to
+// dismiss it. It now sits where `hub-select` already puts its own panel
+// (`--hub-select-dropdown-zindex`): two controls of one package, one answer.
+//
+// Set by feeding the overlay's token rather than by declaring `z-index`, because
+// `OverlayRef` writes the z-index INLINE as `var(--hub-overlay-zindex, 1000)` and no
+// stylesheet outranks that. The variable is the way in — and it leaves the overlay's
+// contract alone, unlike `OverlayConfig.zIndex`, which would freeze the layer at a
+// number no theme could reach.
+//
+// Two classes deep because `overlay.scss` declares the same token on
+// `.hub-overlay-container`, and load order is not a library's to decide. The default
+// stays in the `var()` fallback and is never declared here: an element-scoped
+// declaration would silently beat a consumer setting the token at `:root` — the trap
+// `--hub-field-stack-gap` documents in `_tokens.scss`. Held in a Sass variable because
+// panel and backdrop are siblings in `document.body`, so the backdrop cannot inherit
+// the panel's resolved layer and both rules must spell the expression out.
+$panel-zindex: var(--hub-datepicker-overlay-zindex, calc(var(--hub-sys-zindex-modal, 1055) + 5));
+
+.hub-overlay-container.hub-datepicker__overlay {
+	--hub-overlay-zindex: #{$panel-zindex};
+}
+
+// Under its own panel, over the dialog. Both halves matter: at 999 the backdrop sits
+// beneath the modal and the click that should close the calendar lands on the dialog.
+.hub-overlay-backdrop.hub-datepicker__backdrop {
+	--hub-overlay-backdrop-zindex: calc(#{$panel-zindex} - 1);
+}
+
+.hub-datepicker__panel {
+	// The day grid decides how wide the calendar is, because the day grid is what the
+	// calendar is for. Under `max-content` the panel sized itself to whichever child was
+	// widest, and that child was the header: paging from «Mayo de 2026» to «Septiembre de
+	// 2026» made the whole panel jump — measured across twelve months, 270px to 318px —
+	// while the seven columns it frames never moved a pixel. The grid's own width is
+	// arithmetic, not a guess: seven cells and the six gaps between them.
+	width: calc(
+		7 * var(--hub-daterangepicker-cell-size) + 6 * var(--hub-datepicker-grid-gap, 0.125rem) + 2 *
+			var(--hub-daterangepicker-padding-x, var(--hub-ref-space-3, 1rem))
+	);
+	padding: var(--hub-daterangepicker-padding-y, var(--hub-ref-space-3, 1rem))
+		var(--hub-daterangepicker-padding-x, var(--hub-ref-space-3, 1rem));
+	color: var(--hub-daterangepicker-color);
+	// Glass when an ancestor turns the layer on (ng-hub-ui-ds); opaque otherwise.
+	background-color: color-mix(in srgb, var(--hub-daterangepicker-bg) var(--hub-sys-glass-opacity, 100%), transparent);
+	background-image: var(--hub-sys-glass-sheen, none);
+	-webkit-backdrop-filter: var(--hub-sys-glass-filter, none);
+	backdrop-filter: var(--hub-sys-glass-filter, none);
+	border: var(--hub-input-border-width) solid var(--hub-daterangepicker-border-color);
+	border-radius: var(--hub-daterangepicker-border-radius);
+	box-shadow: var(--hub-sys-glass-rim, 0 0 #0000), var(--hub-daterangepicker-box-shadow);
+	font-family: var(--hub-input-font-family);
+
+	.hub-datepicker__header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: var(--hub-ref-space-2, 0.5rem);
+	}
+
+	.hub-datepicker__nav-group {
+		display: inline-flex;
+		gap: 0.125rem;
+	}
+
+	.hub-datepicker__nav {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: var(--hub-daterangepicker-cell-size);
+		height: var(--hub-daterangepicker-cell-size);
+		font-size: 1.25rem;
+		line-height: 1;
+		color: var(--hub-daterangepicker-nav-arrow-color);
+		background: transparent;
+		border: 0;
+		border-radius: var(--hub-daterangepicker-cell-border-radius);
+		cursor: pointer;
+
+		&:hover {
+			color: var(--hub-daterangepicker-nav-arrow-hover-color);
+			background: var(--hub-daterangepicker-cell-hover-bg);
+		}
+	}
+
+	// The only label in the panel that is a PHRASE rather than a word: `Intl` renders the
+	// month-and-year header as "agosto de 2026", and `capitalize` uppercases every word in it
+	// — "Agosto De 2026", which is wrong in every language that joins with a particle.
+	// Raising just the initial is the rule the text actually wants.
+	//
+	// A consumer cannot patch this from the outside: these are component styles, injected
+	// after the global sheet, so an override has to out-specify rather than out-order them.
+	//
+	// `::first-letter` needs a block container. It gets one here — the title is a flex item of
+	// `__header`, and flex items are blockified — which is exactly why the weekday and period
+	// labels below keep `capitalize` instead: those are `inline-flex`, where this rule would
+	// silently do nothing and drop their capital altogether.
+	.hub-datepicker__title {
+		// Takes what the nav groups leave and not a pixel more. Without `min-width: 0` a
+		// flex item refuses to shrink below its text, which is how the header came to
+		// dictate the panel's width in the first place.
+		flex: 1 1 auto;
+		min-width: 0;
+		overflow: hidden;
+		text-align: center;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-weight: var(--hub-ref-font-weight-medium, 500);
+		text-transform: none;
+
+		&::first-letter {
+			text-transform: uppercase;
+		}
+	}
+
+	// The title as a control: it opens the month or year grid. It repeats the title's own text
+	// rules because it is a block of its own inside the `__title` span, whose ellipsis and
+	// first-letter rules only reach direct text. The focus ring is drawn inwards since the span
+	// clips its overflow.
+	.hub-datepicker__title-button {
+		display: inline-block;
+		max-width: 100%;
+		padding: 0.25rem 0.5rem;
+		overflow: hidden;
+		font: inherit;
+		color: inherit;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		vertical-align: bottom;
+		background: transparent;
+		border: 0;
+		border-radius: var(--hub-daterangepicker-cell-border-radius);
+		cursor: pointer;
+
+		&::first-letter {
+			text-transform: uppercase;
+		}
+
+		&:hover {
+			background: var(--hub-daterangepicker-cell-hover-bg);
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--hub-daterangepicker-active-bg);
+			outline-offset: -2px;
+		}
+	}
+
+	.hub-datepicker__weekdays,
+	.hub-datepicker__grid {
+		display: grid;
+		grid-template-columns: repeat(7, var(--hub-daterangepicker-cell-size));
+		// The same token the panel measures itself with. Written twice as a literal, the
+		// two would drift the first time anybody tuned one of them.
+		gap: var(--hub-datepicker-grid-gap, 0.125rem);
+	}
+
+	.hub-datepicker__weekday {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 1.5rem;
+		font-size: var(--hub-ref-font-size-sm, 0.875rem);
+		color: var(--hub-daterangepicker-off-color);
+		// One word — `Intl`'s short weekday, "lun" — so `capitalize` and raising the initial
+		// are the same thing here, and this box is `inline-flex`, where `::first-letter` does
+		// not apply. See `__title` above for the case where the difference is visible.
+		text-transform: capitalize;
+	}
+
+	.hub-datepicker__cell {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: var(--hub-daterangepicker-cell-size);
+		height: var(--hub-daterangepicker-cell-size);
+		color: var(--hub-daterangepicker-cell-color);
+		background: transparent;
+		border: 0;
+		border-radius: var(--hub-daterangepicker-cell-border-radius);
+		font-size: var(--hub-input-font-size);
+		cursor: pointer;
+
+		&:hover {
+			background: var(--hub-daterangepicker-cell-hover-bg);
+		}
+
+		&--outside {
+			color: var(--hub-daterangepicker-off-color);
+		}
+
+		&--today {
+			font-weight: var(--hub-ref-font-weight-bold, 700);
+			box-shadow: inset 0 0 0 1px var(--hub-daterangepicker-border-color);
+		}
+
+		&--in-range {
+			background: var(--hub-daterangepicker-in-range-bg);
+			border-radius: 0;
+		}
+
+		// The band a half-open range WOULD take. Lighter than the committed one on purpose: it
+		// answers "where would this land?", and reading as settled would make choosing the end
+		// feel like it had already happened.
+		//
+		// The hover branch is not redundant. The previewed end is by definition the cell the
+		// pointer sits on, so the plain hover surface would otherwise repaint it and break the
+		// band open right where the user is looking.
+		&--preview,
+		&--preview-end,
+		&--preview:hover,
+		&--preview-end:hover {
+			background: var(--hub-daterangepicker-preview-bg);
+		}
+
+		// Squared off against its neighbours; the previewed end keeps its outer corners, exactly
+		// as a committed endpoint does.
+		&--preview {
+			border-radius: 0;
+		}
+
+		&--range-start {
+			border-start-end-radius: 0;
+			border-end-end-radius: 0;
+		}
+
+		&--range-end {
+			border-start-start-radius: 0;
+			border-end-start-radius: 0;
+		}
+
+		&--selected,
+		&--selected:hover {
+			color: var(--hub-daterangepicker-active-color);
+			background: var(--hub-daterangepicker-active-bg);
+		}
+
+		&:disabled {
+			color: var(--hub-daterangepicker-off-color);
+			background: transparent;
+			cursor: not-allowed;
+			opacity: 0.6;
+		}
+
+		&:focus-visible {
+			outline: 0;
+			box-shadow: var(--hub-input-focus-box-shadow);
+		}
+	}
+
+	// ── Period grid (month / year granularity) ───────────────────────────────
+	.hub-datepicker__period-grid {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 0.125rem;
+		// Three wide cells read as the same block as seven narrow ones.
+		min-width: calc(var(--hub-daterangepicker-cell-size) * 7);
+	}
+
+	.hub-datepicker__period-cell {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: var(--hub-daterangepicker-cell-size);
+		padding: 0 0.5rem;
+		color: var(--hub-daterangepicker-cell-color);
+		background: transparent;
+		border: 0;
+		border-radius: var(--hub-daterangepicker-cell-border-radius);
+		font-size: var(--hub-input-font-size);
+		// A month name or a year number — one token either way, and `inline-flex` besides,
+		// so `capitalize` stays for the same reason as the weekday above.
+		text-transform: capitalize;
+		cursor: pointer;
+
+		&:hover {
+			background: var(--hub-daterangepicker-cell-hover-bg);
+		}
+
+		// The padding years of a decade page, dimmed like the adjacent-month days above.
+		&--outside {
+			color: var(--hub-daterangepicker-off-color);
+		}
+
+		&--current {
+			font-weight: var(--hub-ref-font-weight-bold, 700);
+			box-shadow: inset 0 0 0 1px var(--hub-daterangepicker-border-color);
+		}
+
+		&--in-range {
+			background: var(--hub-daterangepicker-in-range-bg);
+			border-radius: 0;
+		}
+
+		&--range-start {
+			border-start-end-radius: 0;
+			border-end-end-radius: 0;
+		}
+
+		&--range-end {
+			border-start-start-radius: 0;
+			border-end-start-radius: 0;
+		}
+
+		&--selected,
+		&--selected:hover {
+			color: var(--hub-daterangepicker-active-color);
+			background: var(--hub-daterangepicker-active-bg);
+		}
+
+		&:disabled {
+			color: var(--hub-daterangepicker-off-color);
+			background: transparent;
+			cursor: not-allowed;
+			opacity: 0.6;
+		}
+
+		&:focus-visible {
+			outline: 0;
+			box-shadow: var(--hub-input-focus-box-shadow);
+		}
+	}
+
+	// ── Time strip (hour granularity and finer) ──────────────────────────────
+	.hub-datepicker__times {
+		display: grid;
+		gap: 0.25rem;
+		margin-top: var(--hub-ref-space-2, 0.5rem);
+		padding-top: var(--hub-ref-space-2, 0.5rem);
+		border-top: var(--hub-input-border-width) solid var(--hub-daterangepicker-border-color);
+	}
+
+	.hub-datepicker__time {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--hub-ref-space-2, 0.5rem);
+	}
+
+	.hub-datepicker__time-label {
+		font-size: var(--hub-ref-font-size-sm, 0.875rem);
+		color: var(--hub-daterangepicker-off-color);
+	}
+
+	.hub-datepicker__time-fields {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.125rem;
+	}
+
+	.hub-datepicker__time-field {
+		width: 2.25rem;
+		padding: 0.2rem 0;
+		color: var(--hub-daterangepicker-cell-color);
+		font-family: inherit;
+		font-size: var(--hub-input-font-size);
+		text-align: center;
+		background: transparent;
+		border: var(--hub-input-border-width) solid transparent;
+		border-radius: var(--hub-daterangepicker-cell-border-radius);
+
+		&:hover {
+			background: var(--hub-daterangepicker-cell-hover-bg);
+		}
+
+		&:focus-visible {
+			outline: 0;
+			border-color: var(--hub-daterangepicker-border-color);
+			box-shadow: var(--hub-input-focus-box-shadow);
+		}
+	}
+
+	.hub-datepicker__time-separator {
+		color: var(--hub-daterangepicker-off-color);
+	}
+
+	.hub-datepicker__time-meridiem {
+		margin-inline-start: 0.25rem;
+		padding: 0.2rem 0.4rem;
+		color: var(--hub-daterangepicker-cell-color);
+		font-family: inherit;
+		font-size: var(--hub-ref-font-size-sm, 0.875rem);
+		background: transparent;
+		border: var(--hub-input-border-width) solid var(--hub-daterangepicker-border-color);
+		border-radius: var(--hub-daterangepicker-cell-border-radius);
+		cursor: pointer;
+
+		&:hover {
+			background: var(--hub-daterangepicker-cell-hover-bg);
+		}
+
+		&:focus-visible {
+			outline: 0;
+			box-shadow: var(--hub-input-focus-box-shadow);
+		}
+	}
+
+	.hub-datepicker__footer {
+		display: flex;
+		justify-content: flex-end;
+		gap: var(--hub-ref-space-2, 0.5rem);
+		margin-top: var(--hub-ref-space-2, 0.5rem);
+		padding-top: var(--hub-ref-space-2, 0.5rem);
+		border-top: var(--hub-input-border-width) solid var(--hub-daterangepicker-border-color);
+	}
+
+	.hub-datepicker__action {
+		padding: 0.2rem 0.5rem;
+		color: var(--hub-sys-color-primary, #0d6efd);
+		font-size: var(--hub-ref-font-size-sm, 0.875rem);
+		background: transparent;
+		border: 0;
+		border-radius: var(--hub-daterangepicker-cell-border-radius);
+		cursor: pointer;
+
+		&:hover {
+			background: var(--hub-daterangepicker-cell-hover-bg);
+		}
+
+		// The panel no longer closes on a click while a time is being picked, so the way out
+		// has to look like the way out.
+		&--primary {
+			color: var(--hub-daterangepicker-active-color);
+			background: var(--hub-daterangepicker-active-bg);
+
+			&:hover {
+				background: var(--hub-daterangepicker-active-bg);
+				filter: brightness(1.1);
+			}
+		}
+	}
+}
+
+// Shared group/addon structure. The trigger keeps its own relative positioning for the
+// calendar icon and the clear cross, so the group wraps it rather than replacing it.
+@include group-addons.group-addons('datepicker');
+
+.hub-datepicker__group > .hub-datepicker__trigger {
+	flex: 1 1 auto;
+	min-width: 0;
+}

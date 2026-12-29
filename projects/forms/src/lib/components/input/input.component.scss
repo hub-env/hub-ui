@@ -1,0 +1,651 @@
+// `<hub-input>` — component-specific structure only.
+// Shared chrome (label, control skin, feedback, form-text) lives in the global
+// `styles/_field.scss`; tokens in `styles/_tokens.scss`.
+
+@use '../../styles/group-addons';
+
+hub-input {
+	display: block;
+	font-family: var(--hub-input-font-family);
+}
+
+hub-input.hidden-control {
+	display: none !important;
+}
+
+.hub-input {
+	// Control row: control + trailing affordance (password toggle).
+	&__row {
+		display: flex;
+		align-items: stretch;
+		gap: var(--hub-ref-space-2, 0.5rem);
+	}
+
+	// Input group: control surrounded by addons. Structure comes from the shared
+	// mixin (see `styles/_group-addons.scss`) so the box-shaped fields cannot drift
+	// apart; only what is specific to the input stays here.
+	&__group {
+		flex: 1 1 auto;
+		position: relative;
+	}
+
+	// Icon affix: a leading / trailing glyph rendered inside the field (e.g. a search
+	// icon). Positioned with logical properties, so `prefix` sits at the inline-start
+	// (left in LTR, right in RTL) and `suffix` at the inline-end — flips automatically.
+	&__affix {
+		position: absolute;
+		inset-block: 0;
+		display: flex;
+		align-items: center;
+		color: var(--hub-input-icon-color);
+		// A projected <hub-icon> inherits the field's icon tokens.
+		--hub-icon-color: var(--hub-input-icon-color);
+		--hub-icon-size: var(--hub-input-icon-size);
+		pointer-events: none; // decorative by default — clicks reach the control
+		z-index: 2;
+
+		&--prefix {
+			inset-inline-start: var(--hub-input-affix-inset);
+		}
+
+		&--suffix {
+			inset-inline-end: var(--hub-input-affix-inset);
+		}
+	}
+
+	// Projected affix content opts back into pointer events (e.g. a trailing clear button).
+	&__affix-content {
+		pointer-events: auto;
+	}
+
+	// Internal clear (✕) button rendered by [clearable]; glyph is a swappable mask.
+	&__clear {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-end: var(--hub-input-affix-inset);
+		margin-block: auto;
+		display: inline-flex;
+		inline-size: var(--hub-input-clear-size);
+		block-size: var(--hub-input-clear-size);
+		padding: 0;
+		border: 0;
+		background-color: var(--hub-input-clear-color);
+		-webkit-mask: var(--hub-input-clear-icon) center / contain no-repeat;
+		mask: var(--hub-input-clear-icon) center / contain no-repeat;
+		cursor: pointer;
+		z-index: 3;
+		transition: background-color 0.15s ease;
+
+		&:hover,
+		&:focus-visible {
+			background-color: var(--hub-input-clear-hover-color);
+		}
+	}
+
+	// Reserve inline padding so the control text never sits under an affix.
+	&__group--has-prefix > .hub-field__control {
+		padding-inline-start: calc(var(--hub-input-affix-inset) + var(--hub-input-icon-size) + var(--hub-input-affix-gap));
+	}
+
+	&__group--has-suffix > .hub-field__control {
+		padding-inline-end: calc(var(--hub-input-affix-inset) + var(--hub-input-icon-size) + var(--hub-input-affix-gap));
+	}
+
+	// Floating label. Geometry from the shared `--hub-field-floating-*` tokens, never from
+	// numbers of its own: see the block that declares them in `styles/_tokens.scss`.
+	&__group--floating {
+		.hub-field__control {
+			padding-top: calc(var(--hub-input-padding-y) + var(--hub-field-floating-inset));
+			padding-bottom: var(--hub-input-padding-y);
+		}
+
+		// Centred in the FIELD, not on the value it stands in for. Sitting it on the value
+		// looks right in a filled field and wrong in an empty one, which is the state most of
+		// a form is in: the value rides low to leave room for the lifted label, so a label
+		// pinned to it left the top third of every empty box blank and the text stranded at
+		// the bottom. Centred, an empty field reads as a field; Material's does the same.
+		.hub-input__label--floating {
+			// The FIELD's size, not the label's: at rest this label stands in for the
+			// placeholder, so it has to be indistinguishable from one.
+			font-size: var(--hub-input-font-size);
+			position: absolute;
+			top: 0;
+			inset-inline-start: 0;
+			display: flex;
+			align-items: center;
+			height: 100%;
+			padding: 0 var(--hub-input-padding-x);
+			margin: 0;
+			color: var(--hub-input-placeholder-color);
+			font-weight: var(--hub-ref-font-weight-base, 400);
+			pointer-events: none;
+			transform-origin: 0 0;
+
+			// The origin has to flip too, and no logical keyword for it has usable
+			// support, and `:host-context()` is inert here: these components declare
+			// `ViewEncapsulation.None`, so Angular never runs the shim that would translate it and
+			// the selector ships literally, matching nothing. A plain descendant does the job.
+			// `inset-inline-start` already pins the label to the right edge under
+			// RTL; left at `0 0` the scale would still shrink it toward the LEFT, walking
+			// it away from the very edge it is pinned to.
+			[dir='rtl'] & {
+				transform-origin: 100% 0;
+			}
+			transition:
+				color 0.1s ease-in-out,
+				transform 0.1s ease-in-out;
+		}
+
+		.hub-field__control:focus ~ .hub-input__label--floating,
+		.hub-field__control:not(:placeholder-shown) ~ .hub-input__label--floating {
+			transform: scale(var(--hub-field-floating-scale)) translateY(calc(-1 * var(--hub-field-floating-travel)));
+			color: var(--hub-field-floating-raised-color);
+		}
+	}
+
+	// Counter (number with −/+ steppers).
+	&__counter {
+		display: flex;
+		align-items: stretch;
+	}
+
+	&__counter-btn {
+		flex: 0 0 var(--hub-input-counter-button-width);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 1.15rem;
+		line-height: 1;
+		color: var(--hub-input-counter-button-color);
+		background: var(--hub-input-counter-button-bg);
+		border: var(--hub-input-border-width) solid var(--hub-input-border-color);
+		cursor: pointer;
+
+		&:first-child {
+			border-inline-end: 0;
+			border-radius: var(--hub-input-border-radius) 0 0 var(--hub-input-border-radius);
+		}
+
+		&:last-child {
+			border-inline-start: 0;
+			border-radius: 0 var(--hub-input-border-radius) var(--hub-input-border-radius) 0;
+		}
+
+		&:disabled {
+			opacity: var(--hub-form-disabled-opacity);
+			cursor: not-allowed;
+		}
+	}
+
+	&__control--counter {
+		border-radius: 0;
+		text-align: center;
+		appearance: textfield;
+
+		&::-webkit-outer-spin-button,
+		&::-webkit-inner-spin-button {
+			-webkit-appearance: none;
+			margin: 0;
+		}
+	}
+
+	// Classic colour field (no palette): a hex text field with the colour in a square at its start.
+	// The text field is the field's own control, so height, box, radius, focus ring and states are
+	// those of any input; the square is drawn inside that box, over start padding reserved for it.
+	&__color {
+		position: relative;
+		flex: 1 1 auto;
+		min-inline-size: 0;
+	}
+
+	// Three classes deep so the plain-text treatment, which zeroes the inline padding of every
+	// control, cannot slide the hex under the square whichever stylesheet loads last.
+	& &__color > &__control--color {
+		padding-inline-start: calc(var(--hub-input-color-size) + var(--hub-input-padding-x));
+		font-variant-numeric: tabular-nums;
+	}
+
+	// Edge to edge inside the border: no padding, no gap. The start corners take the field's radius
+	// less its border, so the colour is clipped by the same curve as the box (a negative result
+	// clamps to square corners). Logical properties put it on the right under RTL.
+	&__color-swatch {
+		position: absolute;
+		inset-block: var(--hub-input-border-width);
+		inset-inline-start: var(--hub-input-border-width);
+		z-index: 1;
+		inline-size: var(--hub-input-color-size);
+		margin: 0;
+		padding: 0;
+		border: 0;
+		// A hairline on the text side, so a colour the shade of the field still ends somewhere.
+		border-inline-end: var(--hub-input-border-width) solid var(--hub-input-swatch-border-color);
+		border-start-start-radius: calc(var(--hub-input-border-radius) - var(--hub-input-border-width));
+		border-end-start-radius: calc(var(--hub-input-border-radius) - var(--hub-input-border-width));
+		// The colour it holds, or the spectrum while the field is empty.
+		background: var(--hub-input-swatch-color, var(--hub-input-swatch-custom-bg));
+		cursor: pointer;
+
+		&:focus-visible {
+			outline: var(--hub-input-swatch-ring-width) solid var(--hub-input-swatch-focus-ring-color);
+			outline-offset: calc(-1 * var(--hub-input-swatch-ring-width));
+		}
+
+		&:disabled {
+			opacity: var(--hub-form-disabled-opacity);
+			cursor: not-allowed;
+		}
+	}
+
+	.hub-field--readonly &__color-swatch,
+	.hub-field--plaintext &__color-swatch {
+		cursor: default;
+	}
+
+	// Hosts the native picker under the square: sized to it so the browser anchors the dialog
+	// there, invisible, and never the target of a click — the square opens it.
+	&__color-native {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: 0;
+		inline-size: var(--hub-input-color-size);
+		block-size: 100%;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	// Colour swatches (`type="color"` with a palette). The box is the field's own
+	// `.hub-field__control` skin; only the layout is set here, compounded with that class so
+	// the order the two stylesheets load in cannot decide who wins `display` and `padding`.
+	&__swatches.hub-field__control {
+		display: grid;
+		// Equal columns that share the whole width, never narrower than the minimum; past that
+		// the grid opens another row. `auto-fit`, not `auto-fill`: auto-fill keeps the empty
+		// tracks a short palette leaves, so four colours would sit in four narrow cells at the
+		// start of an empty box, while auto-fit collapses them and the cells stretch to fill it.
+		// A grid, not a wrapping flex row, because flex stretches the last line's leftovers wider
+		// than the lines above; grid columns stay the same width on every row.
+		grid-template-columns: repeat(auto-fit, minmax(var(--hub-input-swatch-min-width), 1fr));
+		grid-auto-rows: var(--hub-input-swatch-size);
+		gap: var(--hub-input-swatch-gap);
+		// The field's block padding around rows one line of text tall: one row measures what
+		// every other field does. The inline padding matches it, so the cells sit in an even
+		// frame rather than a text field's wider gutter.
+		padding: var(--hub-input-padding-y);
+	}
+
+	// More than one row: the box goes, by token, so a theme can bring it back. The border keeps
+	// its width whatever its colour, so the cells never move and the wrap measurement cannot flip
+	// back on the next observation.
+	&__swatches--wrapped.hub-field__control {
+		border-color: var(--hub-input-swatch-wrapped-border-color);
+		background-color: var(--hub-input-swatch-wrapped-bg);
+	}
+
+	&__swatch {
+		position: relative;
+		// The column sets the width; the row sets the height.
+		min-inline-size: 0;
+		border-radius: var(--hub-input-swatch-radius);
+		background: var(--hub-input-swatch-color);
+		// A hairline inside the cell, so a swatch the colour of the field is still a swatch.
+		box-shadow: inset 0 0 0 var(--hub-input-border-width) var(--hub-input-swatch-border-color);
+		cursor: pointer;
+		transition: var(--hub-input-transition);
+
+		&:focus-visible {
+			outline: var(--hub-input-swatch-ring-width) solid var(--hub-input-swatch-focus-ring-color);
+			outline-offset: var(--hub-input-swatch-ring-offset);
+		}
+
+		// Selected: a ring around the cell and a mark on it. The mark carries the state; the
+		// ring alone would be a colour cue, and one that vanishes on a swatch of its own colour.
+		&[aria-checked='true'] {
+			box-shadow:
+				inset 0 0 0 var(--hub-input-border-width) var(--hub-input-swatch-border-color),
+				0 0 0 var(--hub-input-swatch-ring-offset) var(--hub-input-bg),
+				0 0 0 calc(var(--hub-input-swatch-ring-offset) + var(--hub-input-swatch-ring-width))
+					var(--hub-input-swatch-ring-color);
+
+			&::after {
+				content: '';
+				position: absolute;
+				inset: 0;
+				// Black or white per swatch, whichever `readableOn` says reads on it; a theme that
+				// wants one colour everywhere sets `--hub-input-swatch-mark-color`.
+				background-color: var(--hub-input-swatch-mark-color, var(--hub-input-swatch-ink));
+				-webkit-mask: var(--hub-input-swatch-mark-icon) center / var(--hub-input-swatch-mark-size) no-repeat;
+				mask: var(--hub-input-swatch-mark-icon) center / var(--hub-input-swatch-mark-size) no-repeat;
+				pointer-events: none;
+			}
+		}
+
+		// The custom cell shows the colour it holds, or the spectrum until it holds one.
+		&--custom {
+			background: var(--hub-input-swatch-color, var(--hub-input-swatch-custom-bg));
+		}
+	}
+
+	// Hosts the native picker under the custom cell: sized to it so the browser anchors the
+	// dialog there, invisible, and never the target of a click — the cell opens it.
+	&__swatch-native {
+		position: absolute;
+		inset: 0;
+		inline-size: 100%;
+		block-size: 100%;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.hub-field--disabled &__swatches {
+		opacity: var(--hub-form-disabled-opacity);
+	}
+
+	.hub-field--disabled &__swatch {
+		cursor: not-allowed;
+	}
+
+	.hub-field--readonly &__swatch,
+	.hub-field--plaintext &__swatch {
+		cursor: default;
+	}
+
+	// File picker.
+	&__file {
+		position: relative;
+		display: flex;
+		align-items: stretch;
+		width: 100%;
+		background: var(--hub-input-bg);
+		border: var(--hub-input-border-width) solid var(--hub-input-border-color);
+		border-radius: var(--hub-input-border-radius);
+		overflow: hidden;
+
+		&--invalid {
+			border-color: var(--hub-form-invalid-border-color);
+		}
+	}
+
+	&__file-native {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+		border: 0;
+	}
+
+	&__file-button {
+		flex: 0 0 auto;
+		padding: var(--hub-input-padding-y) var(--hub-input-padding-x);
+		color: var(--hub-input-group-addon-color);
+		background: var(--hub-input-group-addon-bg);
+		border: 0;
+		border-inline-end: var(--hub-input-border-width) solid var(--hub-input-border-color);
+		font-size: var(--hub-input-font-size);
+		white-space: nowrap;
+		cursor: pointer;
+
+		&:disabled {
+			opacity: var(--hub-form-disabled-opacity);
+			cursor: not-allowed;
+		}
+	}
+
+	&__file-name {
+		flex: 1 1 auto;
+		min-width: 0;
+		padding: var(--hub-input-padding-y) var(--hub-input-padding-x);
+		color: var(--hub-input-placeholder-color);
+		font-size: var(--hub-input-font-size);
+		line-height: var(--hub-input-line-height);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	&__file-clear {
+		flex: 0 0 auto;
+		width: 2rem;
+		color: var(--hub-input-placeholder-color);
+		font-size: 1.1rem;
+		line-height: 1;
+		background: transparent;
+		border: 0;
+		cursor: pointer;
+
+		&:hover {
+			color: var(--hub-form-invalid-color);
+		}
+	}
+
+	// Password reveal toggle — rendered inside the group as a trailing addon-button.
+	&__password-toggle {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex: 0 0 auto;
+		width: var(--hub-input-password-toggle-width);
+		padding: 0;
+		color: var(--hub-input-icon-color);
+		background: var(--hub-input-group-addon-bg);
+		border: var(--hub-input-border-width) solid var(--hub-input-group-addon-border-color);
+		border-inline-start: 0;
+		border-start-end-radius: var(--hub-input-border-radius);
+		border-end-end-radius: var(--hub-input-border-radius);
+		border-start-start-radius: 0;
+		border-end-start-radius: 0;
+		cursor: pointer;
+		transition: var(--hub-input-transition);
+
+		&:disabled {
+			opacity: var(--hub-form-disabled-opacity);
+			cursor: not-allowed;
+		}
+
+		// Border follows the field's validation state instead of staying neutral,
+		// so an invalid/valid control doesn't sit next to a mismatched grey toggle.
+		.hub-field--invalid.hub-input & {
+			border-color: var(--hub-form-invalid-border-color);
+		}
+
+		.hub-field--valid.hub-input & {
+			border-color: var(--hub-form-valid-border-color);
+		}
+	}
+
+	// When the toggle is present, the control (and any append addon before the
+	// toggle) yields its end radius, and the absolutely-positioned clear button /
+	// suffix affix shift inward so they stay over the control.
+	&__group--has-toggle {
+		> .hub-field__control {
+			border-start-end-radius: 0;
+			border-end-end-radius: 0;
+		}
+
+		> .hub-input__addon--append {
+			border-start-end-radius: 0;
+			border-end-end-radius: 0;
+		}
+
+		> .hub-input__clear,
+		> .hub-input__affix--suffix {
+			inset-inline-end: calc(var(--hub-input-affix-inset) + var(--hub-input-password-toggle-width));
+		}
+	}
+
+	&__password-icon {
+		display: block;
+		width: 1.1rem;
+		height: 1.1rem;
+		background-color: currentColor;
+		--hub-input-eye-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8zM1.173 8a13.133 13.133 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13.133 13.133 0 0 1 14.828 8c-.058.087-.122.183-.195.288-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5c-2.12 0-3.879-1.168-5.168-2.457A13.134 13.134 0 0 1 1.172 8z'/%3E%3Cpath d='M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0z'/%3E%3C/svg%3E");
+		-webkit-mask: var(--hub-input-eye-mask) center / contain no-repeat;
+		mask: var(--hub-input-eye-mask) center / contain no-repeat;
+
+		&--visible {
+			--hub-input-eye-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M13.359 11.238C15.06 9.72 16 8 16 8s-3-5.5-8-5.5a7.028 7.028 0 0 0-2.79.588l.77.771A5.944 5.944 0 0 1 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13.134 13.134 0 0 1 14.828 8c-.058.087-.122.183-.195.288-.335.48-.83 1.12-1.465 1.755-.165.165-.337.328-.517.486l.708.709z'/%3E%3Cpath d='M11.297 9.176a3.5 3.5 0 0 0-4.474-4.474l.823.823a2.5 2.5 0 0 1 2.829 2.829l.822.822zm-2.943 1.299.822.822a3.5 3.5 0 0 1-4.474-4.474l.823.823a2.5 2.5 0 0 0 2.829 2.829z'/%3E%3Cpath d='M3.35 5.47c-.18.16-.353.322-.518.487A13.134 13.134 0 0 0 1.172 8l.195.288c.335.48.83 1.12 1.465 1.755C4.121 11.332 5.881 12.5 8 12.5c.716 0 1.39-.133 2.02-.36l.77.772A7.029 7.029 0 0 1 8 13.5C3 13.5 0 8 0 8s.939-1.721 2.641-3.238l.708.709zm10.296 8.884-12-12 .708-.708 12 12-.708.708z'/%3E%3C/svg%3E");
+		}
+	}
+
+	// Caps Lock hint under a focused password field.
+	&__capslock {
+		color: var(--hub-input-capslock-color);
+	}
+
+	// Opt-in password strength meter (4 segments + level label).
+	&__strength {
+		display: flex;
+		align-items: center;
+		gap: var(--hub-ref-space-2, 0.5rem);
+		margin-top: var(--hub-ref-space-1, 0.25rem);
+
+		// Level colour cascades from the container so every active segment shares it.
+		&[data-level='1'] {
+			--hub-input-strength-color: var(--hub-input-strength-1);
+		}
+
+		&[data-level='2'] {
+			--hub-input-strength-color: var(--hub-input-strength-2);
+		}
+
+		&[data-level='3'] {
+			--hub-input-strength-color: var(--hub-input-strength-3);
+		}
+
+		&[data-level='4'] {
+			--hub-input-strength-color: var(--hub-input-strength-4);
+		}
+	}
+
+	&__strength-bar {
+		display: flex;
+		flex: 1 1 auto;
+		gap: var(--hub-input-strength-gap);
+	}
+
+	&__strength-segment {
+		flex: 1 1 0;
+		height: var(--hub-input-strength-height);
+		border-radius: calc(var(--hub-input-strength-height) / 2);
+		background: var(--hub-input-strength-track);
+
+		&--active {
+			background: var(--hub-input-strength-color, var(--hub-input-strength-1));
+		}
+	}
+
+	&__strength-label {
+		font-size: var(--hub-ref-font-size-sm, 0.875rem);
+		color: var(--hub-sys-text-muted, #6a737b);
+	}
+
+	// Checkbox / switch (control with the label beside it).
+	// The box sits on the first line of its label, not halfway down it: a consent text that wraps
+	// onto three lines reads as a sentence that starts with the box.
+	&--checkable .hub-input__check {
+		display: inline-flex;
+		align-items: flex-start;
+		gap: var(--hub-check-label-gap);
+		cursor: pointer;
+	}
+
+	&__check-input {
+		flex: 0 0 auto;
+		width: var(--hub-check-input-width);
+		height: var(--hub-check-input-height);
+		// `1lh` is one line of the label only if the box measures its line the way the label does,
+		// so it takes the label's font size and the inherited line height instead of the browser's
+		// smaller control font.
+		font-size: var(--hub-input-font-size);
+		line-height: inherit;
+		margin: calc((1lh - var(--hub-check-input-height)) / 2) 0 0;
+		appearance: none;
+		background: var(--hub-check-input-bg);
+		border: var(--hub-check-input-border-width) solid var(--hub-check-input-border-color);
+		border-radius: var(--hub-check-input-border-radius);
+		cursor: pointer;
+		transition: var(--hub-input-transition);
+
+		&:checked {
+			background: var(--hub-check-input-checked-bg) var(--hub-check-input-checked-icon) center / 0.85rem no-repeat;
+			border-color: var(--hub-check-input-checked-border-color);
+		}
+
+		// The mixed state reads as a dash. Without this it renders as an empty box —
+		// indistinguishable from "nothing selected", which is the opposite of what it means.
+		&:indeterminate {
+			background: var(--hub-check-input-indeterminate-bg) var(--hub-check-input-indeterminate-icon) center / 0.85rem
+				no-repeat;
+			border-color: var(--hub-check-input-indeterminate-border-color);
+		}
+
+		&:focus-visible {
+			outline: 0;
+			box-shadow: var(--hub-input-focus-box-shadow);
+		}
+
+		&--invalid {
+			border-color: var(--hub-form-invalid-border-color);
+		}
+
+		&:disabled {
+			opacity: var(--hub-form-disabled-opacity);
+			cursor: not-allowed;
+		}
+
+		&--switch {
+			position: relative;
+			width: var(--hub-switch-width);
+			height: var(--hub-switch-height);
+			margin-block-start: calc((1lh - var(--hub-switch-height)) / 2);
+			border: 0;
+			border-radius: var(--hub-ref-radius-pill, 50rem);
+			background: var(--hub-switch-track-off);
+
+			&::after {
+				content: '';
+				position: absolute;
+				top: 50%;
+				inset-inline-start: 0.125rem;
+				width: calc(var(--hub-switch-height) - 0.25rem);
+				height: calc(var(--hub-switch-height) - 0.25rem);
+				border-radius: 50%;
+				background: var(--hub-switch-thumb);
+				transform: translateY(-50%);
+				transition: inset-inline-start 0.15s ease-in-out;
+			}
+
+			&:checked {
+				background: var(--hub-switch-track-on);
+
+				&::after {
+					inset-inline-start: calc(100% - var(--hub-switch-height) + 0.125rem);
+				}
+			}
+		}
+	}
+
+	&__check-label {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 0.15rem;
+		color: var(--hub-input-color);
+		font-size: var(--hub-input-font-size);
+	}
+
+	&--checkable.hub-field--disabled .hub-input__check-label {
+		opacity: var(--hub-form-disabled-opacity);
+	}
+}
+
+// Shared group/addon structure, emitted for this field's prefix.
+@include group-addons.group-addons('input');

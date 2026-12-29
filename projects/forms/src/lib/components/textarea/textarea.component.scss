@@ -1,0 +1,33 @@
+// `<hub-textarea>` — component-specific structure only.
+// Shared chrome + tokens come from the global `styles/_field.scss` + `_tokens.scss`.
+
+@use '../../styles/group-addons';
+
+hub-textarea {
+	display: block;
+}
+
+hub-textarea.hidden-control {
+	display: none !important;
+}
+
+.hub-textarea {
+	&__control {
+		min-height: var(--hub-textarea-min-height);
+		padding: var(--hub-textarea-padding-y) var(--hub-textarea-padding-x);
+		border-radius: var(--hub-textarea-border-radius);
+		resize: vertical;
+	}
+
+	&__counter {
+		margin-top: var(--hub-form-text-margin-top);
+		color: var(--hub-form-text-color);
+		font-size: var(--hub-form-text-font-size);
+		text-align: end;
+	}
+}
+
+// Shared group/addon structure. A textarea grows vertically, so the addons stretch
+// with it: `align-items: stretch` on the group is what keeps a unit beside a box the
+// user has just dragged twice as tall.
+@include group-addons.group-addons('textarea');

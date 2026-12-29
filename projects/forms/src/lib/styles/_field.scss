@@ -1,0 +1,527 @@
+// ─────────────────────────────────────────────────────────────────────────
+// ng-hub-ui-forms — shared field chrome
+// ─────────────────────────────────────────────────────────────────────────
+// Common structure shared by every field (input, textarea, select, slider…):
+// wrapper, label, required mark, helper text, error feedback, and the base
+// control skin. Defined ONCE; components reuse these `.hub-field__*` classes
+// and only add their component-specific bits.
+// ─────────────────────────────────────────────────────────────────────────
+
+// The stacking gap lives on the HOST, not on `.hub-field` inside it: the host is the element
+// a form lays out, and the one `hubFormControlAdapter` can reach when it builds a control into
+// somebody else's chrome. Zero by default, so no existing form moves.
+hub-input,
+hub-select,
+hub-textarea,
+hub-datepicker,
+hub-timepicker {
+	/*
+	 * The space a field leaves under itself when fields are written one under another.
+	 *
+	 * Zero by default, which is what every form has always got: the gap between fields has
+	 * been the container's to give, through its own `gap` or margins. The token exists so a
+	 * form can hand that job to the fields instead — and, more to the point, so a control
+	 * created INTO another component's chrome can opt out of it. `hubFormControlAdapter`
+	 * zeroes it on every control it builds, because a search box inside a table's toolbar
+	 * is not in a stack and must not reserve room below itself.
+	 *
+	 * The default is the fallback here, not a `:root` declaration. A declaration would beat
+	 * a consumer that sets the token, decided by import order alone.
+	 */
+	margin-bottom: var(--hub-field-stack-gap, 0);
+}
+
+.hub-field {
+	// The field is the containing block for anything absolute inside it. Only the
+	// visually-hidden label is absolute and has no closer positioned ancestor of its own —
+	// and with none at all it measured from the page, which in a scroll container put it
+	// thousands of pixels down and stretched the scroll height to reach it.
+	// The field is the containing block for anything absolute inside it. Only the
+	// visually-hidden label is absolute and has no closer positioned ancestor of its own —
+	// and with none at all it measured from the page, which in a scroll container put it
+	// thousands of pixels down and stretched the scroll height to reach it.
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: var(--hub-form-field-gap);
+
+	&--horizontal {
+		display: grid;
+		// Label column shrinks to its content but never grows past the max width;
+		// the control takes whatever space is left.
+		grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+		align-items: center;
+		column-gap: var(--hub-form-row-gap);
+		row-gap: var(--hub-form-field-gap);
+
+		// Label sits in the first column, aligned to the control row. It is capped
+		// at the max width and ellipsizes when its text is longer.
+		//
+		// Two selectors because the label is not always a direct child: with
+		// `formTextType="tooltip"` it shares a `__label-row` with the hint trigger.
+		// Whichever of the two the grid actually lays out takes the column and the cap;
+		// the ellipsis always belongs to the label, wrapped or not.
+		> .hub-field__label,
+		> .hub-field__label-row {
+			grid-column: 1;
+			max-width: var(--hub-form-label-horizontal-max-width);
+		}
+
+		> .hub-field__label,
+		> .hub-field__label-row > .hub-field__label {
+			display: block;
+			min-width: 0;
+			overflow: hidden;
+			white-space: nowrap;
+			text-overflow: ellipsis;
+		}
+
+		// The control sits in the second column, under the label's own row.
+		> .hub-field__body {
+			grid-column: 2;
+			min-width: 0;
+		}
+
+		// Helper text and validation feedback run the full row instead: anchored to the
+		// label's column only, they would start wherever the label happens to end and
+		// read as attached to the control alone; anchored to the control's column only,
+		// as before, they would start short of the label with nothing above them there.
+		// Spanning both keeps one left edge for the field, horizontal or not.
+		> .hub-field__form-text,
+		> .hub-field__feedback {
+			grid-column: 1 / -1;
+			min-width: 0;
+		}
+	}
+
+	&__label {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 0.15rem;
+		margin-bottom: var(--hub-label-margin-bottom);
+		color: var(--hub-label-color);
+		font-size: var(--hub-label-font-size);
+		font-weight: var(--hub-label-font-weight);
+	}
+
+	/**
+	 * `labelType="visually-hidden"`: the label leaves the page but not the accessibility tree.
+	 *
+	 * Not `display: none` and not `visibility: hidden` — either of those takes the name away
+	 * along with the pixels, which is the whole thing this value exists to prevent. The clipped
+	 * one-pixel box is the same pattern the native file input already uses to stay reachable
+	 * while out of sight; being out of flow, it also costs the field neither its stacking gap
+	 * nor a column of the horizontal grid.
+	 */
+	&__label--visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+		border: 0;
+	}
+
+	/**
+	 * Label row: the label, then the helper-text trigger right beside it.
+	 *
+	 * Only rendered when a field asks for `formTextType="tooltip"`. The label stays a
+	 * direct child of `.hub-field` in every other case, because that is what the
+	 * horizontal grid and a good deal of existing markup address.
+	 *
+	 * The mark sits immediately after the label, one `gap` away, in both the stacked and the
+	 * horizontal layout — never pushed to the row's far edge: the row can be as wide as the
+	 * control below it, which the label rarely is, and a mark parked out at that edge reads as
+	 * unrelated to the label it explains.
+	 */
+	&__label-row {
+		display: flex;
+		align-items: center;
+		gap: var(--hub-form-field-gap);
+
+		> .hub-field__label {
+			min-width: 0;
+		}
+	}
+
+	&__required {
+		color: var(--hub-form-required-color);
+	}
+
+	/**
+	 * The helper-text trigger — a question mark in a circle.
+	 *
+	 * A `<button>`, and deliberately outside the `<label>`: activating a label focuses
+	 * the control it names, so a trigger nested in one would fire the tooltip *and*
+	 * jump the caret into the field. Its accessible name is the helper text itself, so
+	 * a screen reader gets what a pointer gets from hovering, without waiting for a
+	 * tooltip it cannot see.
+	 */
+	&__hint {
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		inline-size: var(--hub-form-hint-size);
+		block-size: var(--hub-form-hint-size);
+		padding: 0;
+		color: var(--hub-form-hint-color);
+		background-color: var(--hub-form-hint-bg);
+		border: var(--hub-form-hint-border-width) solid var(--hub-form-hint-border-color);
+		border-radius: 50%;
+		font-family: inherit;
+		font-size: var(--hub-form-hint-font-size);
+		font-weight: var(--hub-form-hint-font-weight);
+		line-height: 1;
+		cursor: help;
+		transition: var(--hub-form-transition);
+
+		// The glyph is decorative: the button already carries the text as its name, and
+		// an `aria-label` overrides generated content anyway.
+		&::before {
+			content: '?';
+		}
+
+		&:hover {
+			color: var(--hub-form-hint-hover-color);
+			background-color: var(--hub-form-hint-hover-bg);
+			border-color: var(--hub-form-hint-hover-border-color);
+		}
+
+		&:focus-visible {
+			outline: 0;
+			color: var(--hub-form-hint-hover-color);
+			box-shadow: 0 0 0 var(--hub-form-focus-ring-width) var(--hub-form-focus-ring-color);
+		}
+	}
+
+	&--disabled .hub-field__label,
+	&--disabled .hub-field__hint {
+		opacity: var(--hub-form-disabled-opacity);
+	}
+}
+
+// Base control skin (input / textarea / counter input share it).
+.hub-field__control {
+	display: block;
+	width: 100%;
+	padding: var(--hub-input-padding-y) var(--hub-input-padding-x);
+	color: var(--hub-input-color);
+	background-color: var(--hub-input-bg);
+	font-family: inherit;
+	font-size: var(--hub-input-font-size);
+	line-height: var(--hub-input-line-height);
+	border: var(--hub-input-border-width) solid var(--hub-input-border-color);
+	border-radius: var(--hub-input-border-radius);
+	transition: var(--hub-input-transition);
+	appearance: none;
+
+	&::placeholder {
+		color: var(--hub-input-placeholder-color);
+		opacity: 1;
+	}
+
+	&:focus {
+		outline: 0;
+		border-color: var(--hub-input-focus-border-color);
+		box-shadow: var(--hub-input-focus-box-shadow);
+	}
+
+	&:disabled {
+		opacity: var(--hub-form-disabled-opacity);
+		cursor: not-allowed;
+	}
+
+	&--invalid {
+		border-color: var(--hub-form-invalid-border-color);
+
+		&:focus {
+			border-color: var(--hub-form-invalid-border-color);
+			box-shadow: 0 0 0 var(--hub-form-focus-ring-width) var(--hub-form-invalid-focus-ring-color);
+		}
+	}
+
+	// Opt-in success state (mirror of `--invalid`); applied only when a field
+	// enables `showValid` and the control is touched + valid.
+	&--valid {
+		border-color: var(--hub-form-valid-border-color);
+
+		&:focus {
+			border-color: var(--hub-form-valid-border-color);
+			box-shadow: 0 0 0 var(--hub-form-focus-ring-width) var(--hub-form-valid-focus-ring-color);
+		}
+	}
+}
+
+// Helper text below the control.
+.hub-field__form-text {
+	margin-top: var(--hub-form-text-margin-top);
+	color: var(--hub-form-text-color);
+	font-size: var(--hub-form-text-font-size);
+
+	&--disabled {
+		opacity: var(--hub-form-disabled-opacity);
+	}
+}
+
+// Validation error feedback.
+.hub-field__feedback {
+	margin-top: var(--hub-form-feedback-margin-top);
+	color: var(--hub-form-feedback-color);
+	font-size: var(--hub-form-feedback-font-size);
+
+	ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+
+	&-text {
+		display: block;
+	}
+
+	// Success feedback (opt-in valid state).
+	&--valid {
+		color: var(--hub-form-valid-feedback-color);
+	}
+}
+
+/**
+ * Feedback motion, picked with `provideHubForms({ feedbackAnimation })`.
+ *
+ * Angular adds `--<preset>-enter` while a message appears and `--<preset>-leave` while it goes,
+ * and waits for the animation before removing the element. `collapse` animates the row height
+ * through `grid-template-rows` (0fr to 1fr), the one way to reach the message's natural height
+ * without measuring it, so the fields below slide down instead of jumping.
+ */
+@keyframes hub-field-feedback-collapse {
+	from {
+		grid-template-rows: 0fr;
+		margin-top: 0;
+		opacity: 0;
+	}
+
+	to {
+		grid-template-rows: 1fr;
+		margin-top: var(--hub-form-feedback-margin-top);
+		opacity: 1;
+	}
+}
+
+@keyframes hub-field-feedback-fade {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes hub-field-feedback-slide {
+	from {
+		opacity: 0;
+		transform: translateY(calc(-1 * var(--hub-form-feedback-slide-distance)));
+	}
+}
+
+@each $preset in collapse, fade, slide {
+	.hub-field__feedback--#{$preset}-enter,
+	.hub-field__feedback--#{$preset}-leave {
+		animation: hub-field-feedback-#{$preset}
+			var(--hub-form-feedback-motion-duration)
+			var(--hub-form-feedback-motion-easing)
+			both;
+	}
+
+	.hub-field__feedback--#{$preset}-leave {
+		animation-direction: reverse;
+	}
+}
+
+.hub-field__feedback--collapse-enter,
+.hub-field__feedback--collapse-leave {
+	display: grid;
+
+	> * {
+		min-height: 0;
+		overflow: hidden;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	@each $preset in collapse, fade, slide {
+		.hub-field__feedback--#{$preset}-enter,
+		.hub-field__feedback--#{$preset}-leave {
+			animation: none;
+		}
+	}
+}
+
+/**
+ * Feedback as a tooltip, asked for by a container through `HUB_FIELD_FEEDBACK` (the paginable
+ * table does it under `flushFields`).
+ *
+ * The message leaves the page but not the accessibility tree, the same clipped box as the
+ * visually-hidden label, so the row keeps its height and the alert is still read out. The
+ * field says it is wrong with a danger ring drawn inside its own box, which survives the
+ * table taking the border away and never moves the layout. The tooltip takes the danger
+ * colour from here: the controller copies `--hub-tooltip-*` off the host when it opens.
+ */
+.hub-field-host--feedback-tooltip {
+	--hub-tooltip-bg: var(--hub-form-invalid-border-color);
+	--hub-tooltip-color: var(--hub-sys-color-danger-on, #fff);
+
+	.hub-field__feedback {
+		position: absolute;
+		animation: none;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+		border: 0;
+	}
+
+	// On the body rather than the field, so a horizontal field's label and required mark stay outside.
+	.hub-field--invalid > .hub-field__body {
+		border-radius: var(--hub-input-border-radius);
+		box-shadow: inset 0 0 0 var(--hub-input-border-width, 1px) var(--hub-form-invalid-border-color);
+	}
+}
+
+/**
+ * Read-only fields.
+ *
+ * Applied from the field's own `readonly` state, so nothing has to be remembered at
+ * the call site: mark a field read-only and it looks read-only.
+ *
+ * The border, the background and the focus ring exist to say "you can type here".
+ * On a field that refuses input they are a promise the field then breaks — and next
+ * to an editable neighbour there was nothing at all to tell the two apart.
+ *
+ * Deliberately not the disabled treatment. Disabled means "not applicable now" and
+ * fades to make that plain; read-only means "this is the value, it is simply not
+ * yours to change here", so the text stays at full contrast and remains selectable —
+ * copying a tax id out of a document is the whole point of showing it.
+ *
+ * The padding stays, so a read-only field keeps the same box and the same baseline
+ * as the editable ones beside it in a grid.
+ */
+.hub-field--readonly {
+	.hub-field__control,
+	.hub-input__control,
+	.hub-textarea__control,
+	.hub-select__control {
+		background-color: var(--hub-input-readonly-bg);
+		border-color: var(--hub-input-readonly-border-color);
+		color: var(--hub-input-readonly-color);
+		cursor: var(--hub-input-readonly-cursor);
+		box-shadow: none;
+	}
+
+	// No focus affordance either: nothing here answers to being focused.
+	.hub-field__control:focus,
+	.hub-field__control:focus-visible,
+	.hub-input__control:focus,
+	.hub-textarea__control:focus,
+	.hub-select__control-focused {
+		border-color: var(--hub-input-readonly-border-color);
+		box-shadow: none;
+		outline: none;
+	}
+
+	// A caret, a clear cross and a calendar all promise a choice that is not on
+	// offer. The datepicker already hides its own clear when read-only; the icon it
+	// opens with is the same promise.
+	.hub-select__control {
+		.hub-select__arrow-wrapper,
+		.hub-select__clear {
+			display: none;
+		}
+	}
+
+	.hub-datepicker__icon {
+		display: none;
+	}
+
+	// The error border survives. Dropping the chrome is about not promising input;
+	// an invalid value is a different message, and one the user still has to see —
+	// the feedback text alone is easy to miss in a long form. Needs the explicit
+	// exception because the rules above outrank `--invalid` on their own.
+	.hub-field__control--invalid,
+	.hub-field__control--invalid:focus,
+	.hub-select__control--invalid {
+		border-color: var(--hub-form-invalid-border-color);
+	}
+}
+
+/**
+ * Plain-text fields: the value with no field around it.
+ *
+ * The other half of read-only, and the difference is who the field is for.
+ * `--readonly` still belongs to somebody filling a form in — it keeps the box so the
+ * field holds its place in the row and looks like the editable ones beside it, only
+ * shut. `--plaintext` is for the value that is simply being *shown*: a record open for
+ * consultation, a figure the server settled, a field a plan has locked. There the box
+ * is noise, and a screen full of them reads as a form that refuses to work.
+ *
+ * Modelled on Bootstrap's `.form-control-plaintext`, deliberately: it is the shape
+ * every reader already knows, and it solves the hard part — the control stays a real
+ * `<input>`/`<textarea>`, so the `<label for>` still points at something labelable and
+ * the text stays selectable. A `<span>` would have broken both.
+ *
+ * The horizontal padding goes and the border turns transparent **without losing its
+ * width**. That is the whole trick: the text lands on the same baseline as an editable
+ * neighbour in the same grid, so a form mixing the two does not stagger.
+ */
+.hub-field--plaintext {
+	.hub-field__control,
+	.hub-input__control,
+	.hub-textarea__control,
+	.hub-select__control {
+		padding-inline: 0;
+		padding-block: var(--hub-input-plaintext-padding-block);
+		font-weight: var(--hub-input-plaintext-font-weight);
+		color: var(--hub-input-plaintext-color);
+		background-color: transparent;
+		border-color: transparent;
+		border-width: var(--hub-input-border-width) 0;
+		box-shadow: none;
+		cursor: text;
+	}
+
+	// Nothing here answers to being focused, but the control still takes focus — it is
+	// still an input, and taking it away would strand keyboard users mid-form.
+	.hub-field__control:focus,
+	.hub-field__control:focus-visible,
+	.hub-input__control:focus,
+	.hub-textarea__control:focus,
+	.hub-select__control-focused {
+		border-color: transparent;
+		box-shadow: none;
+		outline: none;
+	}
+
+	// A textarea shown as plain text is a paragraph, not a box you can drag open.
+	.hub-textarea__control {
+		resize: none;
+	}
+
+	// Every affordance promises a choice that is not on offer here.
+	.hub-select__control {
+		.hub-select__arrow-wrapper,
+		.hub-select__clear {
+			display: none;
+		}
+	}
+
+	.hub-datepicker__icon {
+		display: none;
+	}
+
+	// Unlike read-only, no exception for the invalid border: a field with no box is not
+	// being filled in, so there is no input to reject. If the value is wrong, that is
+	// the record's problem and not this screen's.
+}

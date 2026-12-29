@@ -1,0 +1,334 @@
+@mixin box-sizing() {
+	-webkit-box-sizing: border-box;
+	-moz-box-sizing: border-box;
+	box-sizing: border-box;
+}
+
+@mixin wrap-text() {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.hub-select__control {
+	position: relative;
+	display: block;
+	@include box-sizing;
+
+	div,
+	input,
+	span {
+		@include box-sizing;
+	}
+
+	[hidden] {
+		display: none;
+	}
+
+	&.hub-select__control--searchable {
+		.hub-select__box .hub-select__values .hub-select__search {
+			opacity: 1;
+		}
+	}
+
+	// When search is disabled the input is still present for focus/ARIA, but it must not
+	// intercept clicks intended for the selected value (text selection / copy).
+	&:not(.hub-select__control--searchable) {
+		.hub-select__box .hub-select__values .hub-select__search {
+			pointer-events: none;
+		}
+	}
+
+	&.hub-select__control--opened .hub-select__box {
+		z-index: 1001;
+	}
+
+	&.hub-select__control--disabled {
+		.hub-select__box {
+			.hub-select__values {
+				.hub-select__placeholder,
+				.hub-select__value {
+					user-select: none;
+					cursor: default;
+				}
+			}
+		}
+
+		.hub-select__arrow-wrapper {
+			cursor: default;
+		}
+	}
+
+	&.hub-select__control--filtered {
+		.hub-select__placeholder {
+			display: none;
+		}
+	}
+
+	.hub-select__box {
+		cursor: default;
+		display: flex;
+		outline: none;
+		overflow: hidden;
+		position: relative;
+		width: 100%;
+
+		.hub-select__values {
+			display: flex;
+			flex: 1;
+
+			.hub-select__search {
+				opacity: 0;
+
+				> input {
+					box-sizing: content-box;
+					background: none transparent;
+					border: 0 none;
+					box-shadow: none;
+					outline: none;
+					padding: 0;
+					cursor: default;
+					width: 100%;
+
+					&::-ms-clear {
+						display: none;
+					}
+
+					&[readonly] {
+						user-select: unset;
+						width: 0;
+						padding: 0;
+					}
+				}
+			}
+		}
+	}
+
+	&.hub-select__control--single {
+		&.hub-select__control--filtered {
+			.hub-select__box .hub-select__values .hub-select__value {
+				visibility: hidden;
+			}
+		}
+
+		.hub-select__box {
+			.hub-select__values {
+				@include wrap-text;
+
+				.hub-select__value {
+					@include wrap-text;
+
+					.hub-select__value-remove {
+						display: none;
+					}
+				}
+
+				.hub-select__search {
+					position: absolute;
+					left: 0;
+					width: 100%;
+				}
+			}
+		}
+	}
+
+	&.hub-select__control--multiple {
+		&.hub-select__control--disabled {
+			> .hub-select__box .hub-select__values .hub-select__value {
+				.hub-select__value-remove {
+					display: none;
+				}
+			}
+		}
+
+		.hub-select__box {
+			.hub-select__values {
+				flex-wrap: wrap;
+
+				.hub-select__placeholder {
+					position: absolute;
+				}
+
+				.hub-select__value {
+					white-space: nowrap;
+
+					&.hub-select__value--disabled {
+						.hub-select__value-remove {
+							display: none;
+						}
+					}
+				}
+
+				.hub-select__search {
+					flex: 1;
+					z-index: 2;
+				}
+
+				.hub-select__placeholder {
+					z-index: 1;
+				}
+			}
+		}
+	}
+
+	.hub-select__clear {
+		cursor: pointer;
+		position: relative;
+		width: 17px;
+		user-select: none;
+
+		.hub-select__clear-icon {
+			display: inline-block;
+			font-size: 18px;
+			line-height: 1;
+			pointer-events: none;
+		}
+	}
+
+	.hub-select__spinner {
+		border-radius: 50%;
+		width: 17px;
+		height: 17px;
+		margin-right: 5px;
+		font-size: 10px;
+		position: relative;
+		text-indent: -9999em;
+		border-top: 2px solid rgba(66, 66, 66, 0.2);
+		border-right: 2px solid rgba(66, 66, 66, 0.2);
+		border-bottom: 2px solid rgba(66, 66, 66, 0.2);
+		border-left: 2px solid #424242;
+		transform: translateZ(0);
+		animation: load8 0.8s infinite linear;
+
+		&:after {
+			border-radius: 50%;
+			width: 17px;
+			height: 17px;
+		}
+
+		@-webkit-keyframes load8 {
+			0% {
+				-webkit-transform: rotate(0deg);
+				transform: rotate(0deg);
+			}
+			100% {
+				-webkit-transform: rotate(360deg);
+				transform: rotate(360deg);
+			}
+		}
+		@keyframes load8 {
+			0% {
+				-webkit-transform: rotate(0deg);
+				transform: rotate(0deg);
+			}
+			100% {
+				-webkit-transform: rotate(360deg);
+				transform: rotate(360deg);
+			}
+		}
+	}
+
+	.hub-select__arrow-wrapper {
+		cursor: pointer;
+		position: relative;
+		text-align: center;
+		user-select: none;
+
+		.hub-select__arrow {
+			pointer-events: none;
+			display: inline-block;
+			height: 0;
+			width: 0;
+			position: relative;
+		}
+	}
+}
+
+.hub-select__panel {
+	box-sizing: border-box;
+	// The panel renders in-flow inside the overlay container: the container carries
+	// positioning and stacking, while theme margins on the panel still create the
+	// gap/overlap against the select they were designed for
+	position: relative;
+	// A custom element is inline by default, which ignores the `min-width` the overlay manager
+	// sets from the control; inside a CDK pane it was blockified as a flex item, here it is not.
+	display: block;
+	opacity: 0;
+	-webkit-overflow-scrolling: touch;
+
+	.hub-select__panel-items {
+		display: block;
+		height: auto;
+		-webkit-box-sizing: border-box;
+		-moz-box-sizing: border-box;
+		box-sizing: border-box;
+		max-height: 240px;
+		overflow-y: auto;
+
+		.hub-select__panel-optgroup {
+			@include wrap-text();
+		}
+
+		.hub-select__panel-option {
+			box-sizing: border-box;
+			cursor: pointer;
+			display: block;
+			@include wrap-text();
+
+			.hub-select__panel-option-label:empty:before {
+				content: '\200b';
+			}
+
+			.highlighted {
+				font-weight: bold;
+				text-decoration: underline;
+			}
+		}
+	}
+
+	.scroll-host {
+		overflow: hidden;
+		overflow-y: auto;
+		position: relative;
+		display: block;
+		-webkit-overflow-scrolling: touch;
+	}
+
+	.scrollable-content {
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+		position: absolute;
+	}
+
+	.total-padding {
+		width: 1px;
+		opacity: 0;
+	}
+}
+
+// Themes written for the pre-overlay rendering positioned the panel against the select
+// with absolute offsets (top: 100%, bottom: 100%, left: 0, ...). Inside the overlay container
+// those offsets would displace the panel, so they are neutralized here. This rule is
+// injected after application stylesheets, letting it also cover consumer themes that
+// were copied from the old shipped ones.
+.hub-overlay-container .hub-select__panel {
+	position: relative;
+	top: auto;
+	right: auto;
+	bottom: auto;
+	left: auto;
+}
+
+.hub-select__visually-hidden {
+	position: absolute !important;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	border: 0;
+	white-space: nowrap;
+}

@@ -1,0 +1,144 @@
+<div
+	class="hub-field hub-textarea"
+	[class.hub-field--horizontal]="
+		labelType() === _labelTypes.Horizontal ||
+		(!label() && required()) ||
+		((!label() || labelType() === _labelTypes.VisuallyHidden) && showsFormTextTooltip())
+	"
+	[class.hub-field--disabled]="disabled()"
+	[class.hub-field--readonly]="readonly() && !plaintext()"
+	[class.hub-field--plaintext]="plaintext()"
+	[class.hub-field--invalid]="isInvalid"
+	[class.hub-field--valid]="showsValid"
+>
+	@if (showsFormTextTooltip()) {
+		<!--
+			The row exists because the hint does, not because the label does. A field with a
+			floating label — or no label at all — still has helper text to offer, and the mark
+			is the only place left to offer it from once the block below stands down.
+		-->
+		<div class="hub-field__label-row">
+			@if (label() || required()) {
+				<ng-container [ngTemplateOutlet]="hubFieldLabelTpl" />
+			}
+			<button
+				type="button"
+				class="hub-field__hint"
+				[attr.aria-label]="formText()"
+				[hubTooltip]="formText()"
+				hubTooltipPlacement="top"
+			></button>
+		</div>
+	} @else if (label() || required()) {
+		<ng-container [ngTemplateOutlet]="hubFieldLabelTpl" />
+	}
+
+	<ng-template #hubFieldLabelTpl>
+		<label
+			[for]="id"
+			class="hub-field__label"
+			[class.hub-field__label--visually-hidden]="labelType() === _labelTypes.VisuallyHidden"
+		>
+			{{ label() }}
+			@if (required()) {
+				<span class="hub-field__required" aria-hidden="true">*</span>
+			}
+		</label>
+	</ng-template>
+
+	<div class="hub-field__body">
+		<div
+			class="hub-textarea__group"
+			[class.hub-textarea__group--has-prepend]="hasPrepend()"
+			[class.hub-textarea__group--has-append]="hasAppend()"
+		>
+			@if (_prependTpl(); as tpl) {
+				<span class="hub-textarea__attached hub-textarea__attached--prepend">
+					<ng-container [ngTemplateOutlet]="tpl" />
+				</span>
+			}
+			@for (addon of _prepend(); track $index) {
+				<span class="hub-textarea__addon hub-textarea__addon--prepend">{{ addon }}</span>
+			}
+			<textarea
+				class="hub-field__control hub-textarea__control"
+				[class.hub-field__control--invalid]="isInvalid"
+				[class.hub-field__control--valid]="showsValid"
+				[id]="id"
+				[hubAutoresize]="autoresize()"
+				[ngModel]="_value()"
+				[ngModelOptions]="{ standalone: true }"
+				(ngModelChange)="setValue($event)"
+				[attr.rows]="rows()"
+				[attr.cols]="cols()"
+				[attr.maxlength]="maxlength()"
+				[placeholder]="placeholder()"
+				[disabled]="disabled()"
+				[readonly]="readonly() || plaintext()"
+				[required]="!!required()"
+				[attr.aria-invalid]="isInvalid"
+				[style.width]="cols() ? 'auto' : '100%'"
+			></textarea>
+			@for (addon of _append(); track $index) {
+				<span class="hub-textarea__addon hub-textarea__addon--append">{{ addon }}</span>
+			}
+			@if (_appendTpl(); as tpl) {
+				<span class="hub-textarea__attached hub-textarea__attached--append">
+					<ng-container [ngTemplateOutlet]="tpl" />
+				</span>
+			}
+		</div>
+	</div>
+
+	<!-- A counter tells you how much room is left to type, which promises typing. -->
+	@if (counter() && !plaintext()) {
+		<div class="hub-textarea__counter" [class.hub-field__form-text--disabled]="disabled()">{{ counterText() }}</div>
+	}
+
+	@if (!showsFormTextTooltip() && (formText() || formTextTmp())) {
+		<div class="hub-field__form-text" [class.hub-field__form-text--disabled]="disabled()">
+			@if (formTextTmp()) {
+				<ng-container [ngTemplateOutlet]="formTextTmp()!"></ng-container>
+			} @else {
+				{{ formText() }}
+			}
+		</div>
+	}
+
+	@if (isInvalid) {
+		<div
+			class="hub-field__feedback"
+			role="alert"
+			[animate.enter]="feedbackMotion.enter"
+			[animate.leave]="feedbackMotion.leave"
+		>
+			<ul>
+				@for (error of errors | keyvalue; track error.key) {
+					<li>
+						<ng-container
+							[ngTemplateOutlet]="_errorTemplates[error.key] ?? defaultErrorTpt"
+							[ngTemplateOutletContext]="{ $implicit: error.value, value: error.value }"
+						></ng-container>
+						<ng-template #defaultErrorTpt>
+							<span
+								class="hub-field__feedback-text"
+								[innerHTML]="getInvalidFeedbackTemplate(error.key, error.value)"
+							></span>
+						</ng-template>
+					</li>
+				}
+			</ul>
+		</div>
+	}
+
+	@if (showsValid && validFeedback()) {
+		<div
+			class="hub-field__feedback hub-field__feedback--valid"
+			role="status"
+			[animate.enter]="feedbackMotion.enter"
+			[animate.leave]="feedbackMotion.leave"
+		>
+			<span class="hub-field__feedback-text">{{ validFeedback() }}</span>
+		</div>
+	}
+</div>

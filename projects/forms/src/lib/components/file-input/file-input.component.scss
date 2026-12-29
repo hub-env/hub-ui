@@ -1,0 +1,810 @@
+// ─────────────────────────────────────────────────────────────────────────
+// <hub-file-input> — structure
+// ─────────────────────────────────────────────────────────────────────────
+// Every colour, size and glyph reads a `--hub-file-input-*` token declared in
+// `styles/_tokens.scss`; nothing is hard-coded here. Icons are CSS masks, so a
+// consumer swaps the drawing by overriding the token — no template fork.
+// ─────────────────────────────────────────────────────────────────────────
+
+.hub-file-input {
+	// ── Dropzone ───────────────────────────────────────────────────────────
+	&__dropzone {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: var(--hub-file-input-gap);
+		min-height: var(--hub-file-input-min-height);
+		padding: var(--hub-file-input-padding-y) var(--hub-file-input-padding-x);
+		color: var(--hub-file-input-color);
+		background-color: var(--hub-file-input-bg);
+		border: var(--hub-file-input-border-width) var(--hub-file-input-border-style) var(--hub-file-input-border-color);
+		border-radius: var(--hub-file-input-border-radius);
+		text-align: center;
+		cursor: pointer;
+		transition: var(--hub-file-input-transition);
+
+		&:hover {
+			background-color: var(--hub-file-input-hover-bg);
+			border-color: var(--hub-file-input-hover-border-color);
+		}
+
+		// Keyboard focus lands on the visually hidden native input; the ring belongs on the
+		// dropzone. `:focus-visible` (not `:focus-within`) keeps it off a plain mouse click.
+		&:has(.hub-file-input__native:focus-visible) {
+			border-color: var(--hub-file-input-focus-border-color);
+			box-shadow: var(--hub-file-input-focus-box-shadow);
+			outline: none;
+		}
+
+		// One row: the browse control and the constraints side by side, at the height of any other
+		// control in the form. The panel's own minimum has to be overridden rather than tuned down
+		// — 7rem is what makes the tall one tall, and it is the taller of the two minimums that
+		// would win.
+		&--compact {
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: flex-start;
+			gap: var(--hub-file-input-compact-gap);
+			min-height: var(--hub-file-input-compact-min-height);
+			padding: var(--hub-file-input-compact-padding-y) var(--hub-file-input-compact-padding-x);
+			text-align: start;
+
+			.hub-file-input__prompt {
+				flex-direction: row;
+				align-items: center;
+				justify-content: flex-start;
+			}
+		}
+
+		&--dragover,
+		&--dragover:hover {
+			background-color: var(--hub-file-input-dragover-bg);
+			border-color: var(--hub-file-input-dragover-border-color);
+		}
+
+		&--invalid {
+			border-color: var(--hub-form-invalid-border-color);
+		}
+
+		&:has(.hub-file-input__native:disabled) {
+			cursor: not-allowed;
+
+			&:hover {
+				background-color: var(--hub-file-input-bg);
+				border-color: var(--hub-file-input-border-color);
+			}
+		}
+	}
+
+	// Hidden, but focusable and reachable by the label — never `display: none`.
+	&__native {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+		border: 0;
+	}
+
+	// The element is the medallion; the glyph is painted in its `::before`. With the default
+	// tokens the medallion is transparent and exactly the glyph's box, so nothing moves.
+	&__icon {
+		display: inline-flex;
+		flex: 0 0 auto;
+		align-items: center;
+		justify-content: center;
+		width: var(--hub-file-input-icon-chip-size);
+		height: var(--hub-file-input-icon-chip-size);
+		background-color: var(--hub-file-input-icon-bg);
+		border-radius: var(--hub-file-input-icon-chip-radius);
+
+		&::before {
+			content: '';
+			width: var(--hub-file-input-icon-size);
+			height: var(--hub-file-input-icon-size);
+			background-color: var(--hub-file-input-icon-color);
+			mask: var(--hub-file-input-icon) center / contain no-repeat;
+		}
+	}
+
+	&__prompt {
+		display: flex;
+		flex-direction: var(--hub-file-input-prompt-direction);
+		flex-wrap: wrap;
+		align-items: var(--hub-file-input-prompt-align);
+		justify-content: center;
+		gap: var(--hub-file-input-prompt-gap);
+		color: var(--hub-file-input-prompt-color);
+		font-size: var(--hub-file-input-prompt-font-size);
+	}
+
+	&__drop-text {
+		color: var(--hub-file-input-drop-text-color);
+		font-size: var(--hub-file-input-drop-text-font-size);
+		font-weight: var(--hub-file-input-drop-text-font-weight);
+	}
+
+	&__drop-subtext {
+		color: var(--hub-file-input-drop-subtext-color);
+		font-size: var(--hub-file-input-drop-subtext-font-size);
+	}
+
+	// Transparent underlined text by default; the surface tokens turn it into a button.
+	&__browse {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--hub-file-input-browse-gap);
+		margin-top: var(--hub-file-input-browse-margin-top);
+		padding: var(--hub-file-input-browse-padding-y) var(--hub-file-input-browse-padding-x);
+		color: var(--hub-file-input-browse-color);
+		font-size: var(--hub-file-input-browse-font-size);
+		font-weight: var(--hub-file-input-browse-font-weight);
+		text-decoration: var(--hub-file-input-browse-text-decoration);
+		background-color: var(--hub-file-input-browse-bg);
+		border-radius: var(--hub-file-input-browse-radius);
+		transition: var(--hub-file-input-transition);
+
+		// Optional leading glyph, off until the consumer switches `-display` on.
+		&::before {
+			content: '';
+			display: var(--hub-file-input-browse-icon-display);
+			flex: 0 0 auto;
+			width: var(--hub-file-input-browse-icon-size);
+			height: var(--hub-file-input-browse-icon-size);
+			background-color: currentcolor;
+			mask: var(--hub-file-input-browse-icon) center / contain no-repeat;
+		}
+	}
+
+	&__dropzone:hover .hub-file-input__browse {
+		background-color: var(--hub-file-input-browse-hover-bg);
+	}
+
+	&__hint {
+		color: var(--hub-file-input-hint-color);
+		font-size: var(--hub-file-input-hint-font-size);
+	}
+
+	// ── File list ──────────────────────────────────────────────────────────
+	&__list {
+		display: flex;
+		flex-direction: column;
+		gap: var(--hub-file-input-list-gap);
+		margin: var(--hub-file-input-list-margin-top) 0 0;
+		padding: 0;
+		list-style: none;
+
+		&--grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(var(--hub-file-input-grid-min-width), 1fr));
+			gap: var(--hub-file-input-grid-gap);
+		}
+	}
+
+	&__item {
+		display: flex;
+		align-items: center;
+		gap: var(--hub-file-input-item-gap);
+		padding: var(--hub-file-input-item-padding-y) var(--hub-file-input-item-padding-x);
+		color: var(--hub-file-input-item-color);
+		background-color: var(--hub-file-input-item-bg);
+		border: var(--hub-file-input-border-width) solid var(--hub-file-input-item-border-color);
+		border-radius: var(--hub-file-input-item-border-radius);
+		min-width: 0;
+
+		&[data-status='error'] {
+			border-color: var(--hub-file-input-error-color);
+		}
+
+		&[data-status='done'] {
+			border-color: var(--hub-file-input-done-color);
+		}
+	}
+
+	&__thumb {
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: var(--hub-file-input-thumb-size);
+		height: var(--hub-file-input-thumb-size);
+		overflow: hidden;
+		background-color: var(--hub-file-input-thumb-bg);
+		border-radius: var(--hub-file-input-thumb-radius);
+	}
+
+	&__image {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	&__file-icon {
+		display: block;
+		width: var(--hub-file-input-file-icon-size);
+		height: var(--hub-file-input-file-icon-size);
+		background-color: var(--hub-file-input-file-icon-color);
+		mask: var(--hub-file-input-file-icon) center / contain no-repeat;
+	}
+
+	&__meta {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		gap: 0.125rem;
+		min-width: 0;
+	}
+
+	&__name {
+		overflow: hidden;
+		font-size: var(--hub-file-input-name-font-size);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	&__size {
+		color: var(--hub-file-input-size-color);
+		font-size: var(--hub-file-input-size-font-size);
+	}
+
+	&__error {
+		color: var(--hub-file-input-error-color);
+		font-size: var(--hub-file-input-error-font-size);
+	}
+
+	// ── Progress ───────────────────────────────────────────────────────────
+	&__progress {
+		display: block;
+		width: 100%;
+		height: var(--hub-file-input-progress-height);
+		overflow: hidden;
+		background-color: var(--hub-file-input-progress-track-bg);
+		border-radius: var(--hub-file-input-progress-radius);
+	}
+
+	&__progress-bar {
+		display: block;
+		width: calc(var(--hub-file-input-progress-value, 0) * 1%);
+		height: 100%;
+		background-color: var(--hub-file-input-progress-bar-bg);
+		border-radius: inherit;
+		transition: width 0.15s linear;
+	}
+
+	// A transport that reports no total leaves the value null: sweep the bar rather than
+	// freezing it at 0%, which reads as a stalled upload.
+	&__progress--indeterminate &__progress-bar {
+		width: 33%;
+		animation: hub-file-input-indeterminate var(--hub-file-input-progress-indeterminate-duration) ease-in-out infinite;
+	}
+
+	// ── Actions ────────────────────────────────────────────────────────────
+	&__actions {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 0.25rem;
+	}
+
+	&__action {
+		display: block;
+		width: var(--hub-file-input-action-size);
+		height: var(--hub-file-input-action-size);
+		padding: 0;
+		background-color: var(--hub-file-input-action-color);
+		border: 0;
+		cursor: pointer;
+		transition: var(--hub-file-input-transition);
+
+		&:hover {
+			background-color: var(--hub-file-input-action-hover-color);
+		}
+
+		&--remove {
+			mask: var(--hub-file-input-remove-icon) center / contain no-repeat;
+
+			&:hover {
+				background-color: var(--hub-file-input-remove-hover-color);
+			}
+		}
+
+		&--cancel {
+			mask: var(--hub-file-input-cancel-icon) center / contain no-repeat;
+		}
+
+		&--retry {
+			mask: var(--hub-file-input-retry-icon) center / contain no-repeat;
+		}
+	}
+
+	&__clear {
+		align-self: flex-start;
+		margin-top: var(--hub-file-input-list-margin-top);
+		padding: 0;
+		color: var(--hub-file-input-clear-color);
+		font-size: var(--hub-file-input-clear-font-size);
+		background: none;
+		border: 0;
+		text-decoration: underline;
+		cursor: pointer;
+	}
+
+	// Success tick, drawn after the size of a finished upload.
+	&__item[data-status='done'] &__size::after {
+		display: inline-block;
+		width: 0.75em;
+		height: 0.75em;
+		margin-inline-start: 0.375em;
+		background-color: var(--hub-file-input-done-color);
+		mask: var(--hub-file-input-done-icon) center / contain no-repeat;
+		content: '';
+	}
+
+	// Screen-reader-only live region announcing additions and rejections.
+	&__live {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	// ── Frame and inline box ───────────────────────────────────────────────
+	// The frame carries the drag listeners, so a drop lands anywhere on the field, tiles included.
+	&__frame {
+		position: relative;
+	}
+
+	// A single inline field: the box tokens apply empty and filled alike, so it does not jump when a
+	// file lands.
+	&__body--inline &__frame {
+		width: var(--hub-file-input-inline-width);
+		max-width: 100%;
+	}
+
+	&__body--inline &__dropzone {
+		min-height: var(--hub-file-input-inline-min-height);
+		aspect-ratio: var(--hub-file-input-inline-aspect-ratio);
+		border-radius: var(--hub-file-input-tile-radius);
+	}
+
+	// Inline keeps the native input out of the label, so the ring reaches the dropzone or the add
+	// tile from the frame rather than from inside the label.
+	&__frame:has(> .hub-file-input__native:focus-visible) &__dropzone {
+		border-color: var(--hub-file-input-focus-border-color);
+		box-shadow: var(--hub-file-input-focus-box-shadow);
+		outline: none;
+	}
+
+	&__frame:has(> .hub-file-input__native:disabled) &__dropzone {
+		cursor: not-allowed;
+	}
+
+	// ── Tiles (`inline` and `grid`) ────────────────────────────────────────
+	&__tiles {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(var(--hub-file-input-grid-min-width), 1fr));
+		gap: var(--hub-file-input-grid-gap);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	&__dropzone + &__tiles {
+		margin-top: var(--hub-file-input-list-margin-top);
+	}
+
+	&__tiles--single {
+		display: block;
+	}
+
+	&__tile {
+		position: relative;
+		display: flex;
+		min-width: 0;
+		height: var(--hub-file-input-grid-thumb-height);
+		overflow: hidden;
+		color: var(--hub-file-input-color);
+		background-color: var(--hub-file-input-tile-bg);
+		border: var(--hub-file-input-border-width) var(--hub-file-input-tile-border-style)
+			var(--hub-file-input-tile-border-color);
+		border-radius: var(--hub-file-input-tile-radius);
+		transition: var(--hub-file-input-transition);
+
+		&[data-status='error'] {
+			border-color: var(--hub-file-input-error-color);
+		}
+
+		&[data-status='done'] {
+			border-color: var(--hub-file-input-done-color);
+		}
+	}
+
+	&__tiles--single &__tile {
+		height: auto;
+		min-height: var(--hub-file-input-inline-min-height);
+		aspect-ratio: var(--hub-file-input-inline-aspect-ratio);
+	}
+
+	// The add tile is the dropzone, shrunk to a tile: its own dashed border, no tile border around it.
+	&__tile--add {
+		overflow: visible;
+		background: none;
+		border: 0;
+	}
+
+	&__dropzone--add {
+		flex: 1 1 auto;
+		min-height: 0;
+		padding: var(--hub-file-input-tile-padding);
+		border-radius: var(--hub-file-input-tile-radius);
+	}
+
+	// The whole tile opens its file; the ring goes on the tile, which clips its content but not its
+	// own shadow.
+	&__tile-open {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: var(--hub-file-input-gap);
+		min-width: 0;
+		padding: var(--hub-file-input-tile-padding);
+		color: inherit;
+		font: inherit;
+		text-decoration: none;
+		background: none;
+		border: 0;
+		cursor: pointer;
+
+		&:focus-visible {
+			outline: none;
+		}
+	}
+
+	&__tile:has(> .hub-file-input__tile-open:focus-visible) {
+		border-color: var(--hub-file-input-focus-border-color);
+		box-shadow: var(--hub-file-input-focus-box-shadow);
+	}
+
+	// Out of the flow, so the image fills the tile instead of sizing it.
+	&__tile-image {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		padding: var(--hub-file-input-tile-padding);
+		box-sizing: border-box;
+		object-fit: var(--hub-file-input-tile-fit);
+	}
+
+	&__tile-file {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--hub-file-input-gap);
+		max-width: 100%;
+		min-width: 0;
+	}
+
+	&__kind-icon {
+		display: block;
+		flex: none;
+		width: var(--hub-file-input-kind-icon-size);
+		height: var(--hub-file-input-kind-icon-size);
+		background-color: var(--hub-file-input-kind-icon-color);
+		mask: var(--hub-file-input-kind-generic-icon) center / contain no-repeat;
+	}
+
+	@each $kind in pdf, document, spreadsheet, presentation, archive, audio, video, code, image {
+		&__tile[data-file-kind='#{$kind}'] &__kind-icon {
+			mask-image: var(--hub-file-input-kind-#{$kind}-icon);
+		}
+	}
+
+	// One line; the stem takes the ellipsis and the extension stays whole, so a long name still
+	// ends in ".pdf". The full name remains in the accessible name and in the tile's title.
+	&__tile-name {
+		display: flex;
+		max-width: 100%;
+		min-width: 0;
+		color: var(--hub-file-input-tile-name-color);
+		font-size: var(--hub-file-input-tile-name-font-size);
+	}
+
+	&__tile-stem {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	&__tile-ext {
+		flex: none;
+		white-space: nowrap;
+	}
+
+	// The veil only pushes the content back. What makes the label legible over a white logo, a black
+	// one or a busy photo is the pill: it carries its own solid surface, so nothing behind it can
+	// lower its contrast.
+	&__tile-veil {
+		position: absolute;
+		inset: 0;
+		background-color: var(--hub-file-input-tile-veil-bg);
+		opacity: 0;
+		pointer-events: none;
+		transition: var(--hub-file-input-transition);
+	}
+
+	// Centred with `inset: 0` and auto margins rather than a translate, so it stays centred in RTL.
+	// Out of reach of the pointer until it shows, so a click on the tile never replaces by surprise.
+	&__tile-replace {
+		position: absolute;
+		inset: 0;
+		display: inline-flex;
+		align-items: center;
+		gap: var(--hub-file-input-tile-replace-gap);
+		width: fit-content;
+		max-width: calc(100% - 2 * var(--hub-file-input-tile-padding));
+		height: fit-content;
+		margin: auto;
+		padding: var(--hub-file-input-tile-replace-padding-y) var(--hub-file-input-tile-replace-padding-x);
+		overflow: hidden;
+		color: var(--hub-file-input-tile-replace-color);
+		font-family: inherit;
+		font-size: var(--hub-file-input-tile-replace-font-size);
+		font-weight: var(--hub-file-input-browse-font-weight);
+		line-height: 1.5;
+		white-space: nowrap;
+		background-color: var(--hub-file-input-tile-replace-bg);
+		border: var(--hub-file-input-border-width) solid var(--hub-file-input-tile-replace-border-color);
+		border-radius: var(--hub-file-input-tile-replace-radius);
+		box-shadow: var(--hub-file-input-tile-replace-shadow);
+		cursor: pointer;
+		opacity: 0;
+		pointer-events: none;
+		transition: var(--hub-file-input-transition);
+
+		&::before {
+			content: '';
+			flex: none;
+			width: var(--hub-file-input-tile-replace-icon-size);
+			height: var(--hub-file-input-tile-replace-icon-size);
+			background-color: currentcolor;
+			mask: var(--hub-file-input-tile-replace-icon) center / contain no-repeat;
+		}
+
+		&:focus-visible {
+			border-color: var(--hub-file-input-focus-border-color);
+			box-shadow: var(--hub-file-input-focus-box-shadow);
+			outline: none;
+		}
+	}
+
+	// Kept as separate rules: a selector list fails whole when one of its selectors is not understood,
+	// and `:has()` must not take the hover case down with it.
+	&__tile--changeable:hover &__tile-veil {
+		opacity: 1;
+	}
+
+	&__tile--changeable:hover &__tile-replace {
+		opacity: 1;
+		pointer-events: auto;
+	}
+
+	&__tile--changeable:has(:focus-visible) &__tile-veil {
+		opacity: 1;
+	}
+
+	&__tile--changeable:has(:focus-visible) &__tile-replace {
+		opacity: 1;
+		pointer-events: auto;
+	}
+
+	// A drag over a single field replaces its one file, so its tile shows the layer too.
+	&__frame--dragover &__tiles--single &__tile--changeable &__tile-veil,
+	&__frame--dragover &__tiles--single &__tile--changeable &__tile-replace {
+		opacity: 1;
+	}
+
+	// A file's own icon and name would compete with the label, so they step out while the layer is
+	// up. Scoped to `--changeable`: a read-only tile has no layer, and must not blank its file on hover.
+	&__tile--changeable:hover &__tile-file {
+		opacity: 0;
+	}
+
+	&__tile--changeable:has(:focus-visible) &__tile-file {
+		opacity: 0;
+	}
+
+	&__frame--dragover &__tiles--single &__tile--changeable &__tile-file {
+		opacity: 0;
+	}
+
+	&__tile-progress {
+		position: absolute;
+		inset-inline: var(--hub-file-input-tile-padding);
+		inset-block-end: var(--hub-file-input-tile-padding);
+		width: auto;
+	}
+
+	&__tile-error {
+		position: absolute;
+		inset-inline: 0;
+		inset-block-end: 0;
+		padding: var(--hub-ref-space-1, 0.25rem) var(--hub-file-input-tile-padding);
+		overflow: hidden;
+		color: var(--hub-file-input-error-color);
+		font-size: var(--hub-file-input-error-font-size);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		background-color: var(--hub-file-input-tile-error-bg);
+	}
+
+	&__tile-actions {
+		position: absolute;
+		inset-block-start: var(--hub-file-input-tile-action-inset);
+		inset-inline-end: var(--hub-file-input-tile-action-inset);
+		display: flex;
+		gap: var(--hub-file-input-tile-action-gap);
+	}
+
+	// Corner buttons: a chip with a surface of its own, so it stays visible over any image.
+	&__chip {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: var(--hub-file-input-tile-action-size);
+		height: var(--hub-file-input-tile-action-size);
+		padding: 0;
+		color: var(--hub-file-input-tile-action-color);
+		background-color: var(--hub-file-input-tile-action-bg);
+		border: var(--hub-file-input-border-width) solid var(--hub-file-input-tile-action-border-color);
+		border-radius: var(--hub-file-input-tile-action-radius);
+		box-shadow: var(--hub-file-input-tile-action-shadow);
+		cursor: pointer;
+		transition: var(--hub-file-input-transition);
+
+		&::before {
+			content: '';
+			width: var(--hub-file-input-tile-action-icon-size);
+			height: var(--hub-file-input-tile-action-icon-size);
+			background-color: currentcolor;
+			mask: var(--hub-file-input-remove-icon) center / contain no-repeat;
+		}
+
+		&:hover {
+			color: var(--hub-file-input-tile-action-hover-color);
+		}
+
+		&:focus-visible {
+			border-color: var(--hub-file-input-focus-border-color);
+			box-shadow: var(--hub-file-input-focus-box-shadow);
+			outline: none;
+		}
+
+		&--remove:hover {
+			color: var(--hub-file-input-tile-remove-hover-color);
+		}
+
+		&--cancel::before {
+			mask-image: var(--hub-file-input-cancel-icon);
+		}
+
+		&--retry::before {
+			mask-image: var(--hub-file-input-retry-icon);
+		}
+	}
+
+	&__count {
+		margin: var(--hub-file-input-list-margin-top) 0 0;
+		color: var(--hub-file-input-count-color);
+		font-size: var(--hub-file-input-count-font-size);
+	}
+
+	// ── Viewer ─────────────────────────────────────────────────────────────
+	&__viewer {
+		max-width: var(--hub-file-input-viewer-max-width);
+		max-height: var(--hub-file-input-viewer-max-height);
+		padding: var(--hub-file-input-viewer-padding);
+		color: var(--hub-file-input-viewer-color);
+		background-color: var(--hub-file-input-viewer-bg);
+		border: 0;
+		border-radius: var(--hub-file-input-viewer-radius);
+
+		// `::backdrop` inherits custom properties only in recent engines; the fallback covers the rest.
+		&::backdrop {
+			background-color: var(--hub-file-input-viewer-backdrop, rgb(0 0 0 / 70%));
+		}
+
+		.hub-file-input__chip--close {
+			position: absolute;
+			inset-block-start: var(--hub-file-input-tile-action-inset);
+			inset-inline-end: var(--hub-file-input-tile-action-inset);
+		}
+	}
+
+	&__viewer-figure {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--hub-file-input-gap);
+		margin: 0;
+	}
+
+	&__viewer-image {
+		display: block;
+		max-width: 100%;
+		max-height: calc(var(--hub-file-input-viewer-max-height) - 5rem);
+		object-fit: contain;
+	}
+
+	&__viewer-caption {
+		max-width: 100%;
+		padding-inline-end: var(--hub-file-input-tile-action-size);
+		overflow: hidden;
+		font-size: var(--hub-file-input-viewer-caption-font-size);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	// Kept for assistive technology — it describes the input — but out of sight in the add tile.
+	&__hint--hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	// ── Read-only ──────────────────────────────────────────────────────────
+	&__dropzone--readonly {
+		cursor: default;
+
+		&:hover {
+			background-color: var(--hub-file-input-bg);
+			border-color: var(--hub-file-input-border-color);
+		}
+	}
+
+	// ── Grid preview ───────────────────────────────────────────────────────
+	&__list--grid &__item {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	&__list--grid &__thumb {
+		width: 100%;
+		height: var(--hub-file-input-grid-thumb-height);
+	}
+
+	&__list--grid &__actions {
+		justify-content: flex-end;
+	}
+}
+
+@keyframes hub-file-input-indeterminate {
+	0% {
+		transform: translateX(-100%);
+	}
+	100% {
+		transform: translateX(300%);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hub-file-input__progress--indeterminate .hub-file-input__progress-bar {
+		animation: none;
+		width: 100%;
+		opacity: 0.5;
+	}
+}

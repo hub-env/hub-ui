@@ -1,0 +1,160 @@
+// `<hub-segmented>` — component-specific structure only. The field chrome (label, helper text,
+// validation feedback, layout) is inherited from the shared `.hub-field` styles; here we only style
+// the segmented bar. Colours, radii and spacing come from the `--hub-segmented-*` tokens declared
+// in `styles/_tokens.scss`.
+
+hub-segmented {
+	display: block;
+}
+
+hub-segmented.hidden-control {
+	display: none !important;
+}
+
+.hub-segmented {
+	position: relative; // positioning context for the sliding indicator
+	display: inline-flex;
+	// A bar wider than its container breaks into rows instead of running out of reach.
+	flex-wrap: var(--hub-segmented-wrap);
+	gap: var(--hub-segmented-gap);
+	padding: var(--hub-segmented-gap);
+	background: var(--hub-segmented-bg);
+	border-radius: var(--hub-segmented-radius);
+
+	// Sliding indicator (single mode): the moving pill behind the options. Its position and size
+	// are written as px custom properties by the component; the options render above it (z-index 1).
+	&__indicator {
+		position: absolute;
+		z-index: 0;
+		left: var(--hub-segmented-indicator-x, 0);
+		top: var(--hub-segmented-indicator-y, 0);
+		width: var(--hub-segmented-indicator-width, 0);
+		height: var(--hub-segmented-indicator-height, 0);
+		background: var(--hub-segmented-selected-bg);
+		border-radius: calc(var(--hub-segmented-radius) - var(--hub-segmented-gap));
+		box-shadow: var(--hub-sys-shadow-sm, 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075));
+		pointer-events: none;
+		transition:
+			left var(--hub-segmented-indicator-transition),
+			top var(--hub-segmented-indicator-transition),
+			width var(--hub-segmented-indicator-transition),
+			height var(--hub-segmented-indicator-transition);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.hub-segmented__indicator {
+			transition: none;
+		}
+	}
+
+	// Disabled dims the unselected options only (see `__option:disabled`). Dimming the whole bar made
+	// the selected pill as faint as the rest, so the value could not be read; the selected option
+	// instead takes its own flat surface and full-strength text from the `-disabled-selected-*` tokens.
+	&--disabled {
+		cursor: not-allowed;
+
+		.hub-segmented__indicator,
+		&.hub-segmented--multiple .hub-segmented__option--selected {
+			background: var(--hub-segmented-disabled-selected-bg);
+			box-shadow: none;
+		}
+
+		.hub-segmented__option--selected:disabled {
+			color: var(--hub-segmented-disabled-selected-color);
+			opacity: 1;
+		}
+	}
+
+	// Read-only: full legibility, no pointer affordance. Options stay enabled so they remain focusable.
+	&--readonly .hub-segmented__option {
+		cursor: var(--hub-input-readonly-cursor);
+	}
+
+	// Vertical stack: segments flow top-to-bottom and stretch to a common width.
+	&--vertical {
+		flex-direction: column;
+		flex-wrap: nowrap;
+
+		.hub-segmented__option {
+			width: 100%;
+		}
+	}
+
+	// Multiple mode has no sliding indicator (toggles can be pressed independently), so each pressed
+	// option paints its own pill background.
+	&--multiple .hub-segmented__option--selected {
+		background: var(--hub-segmented-selected-bg);
+		box-shadow: var(--hub-sys-shadow-sm, 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075));
+	}
+
+	&__option {
+		appearance: none;
+		border: 0;
+		margin: 0;
+		position: relative; // sit above the sliding indicator
+		z-index: 1;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		// The track's own padding is taken off here rather than in the token, so a container that
+		// sets `--hub-segmented-min-height` is what the subtraction reads: a custom property whose
+		// value holds a `var()` resolves where it is DECLARED, so the arithmetic kept at `:root`
+		// would have ignored every local override of the height it was subtracting from.
+		min-height: calc(var(--hub-segmented-min-height) - 2 * var(--hub-segmented-gap));
+		padding: var(--hub-segmented-padding-y) var(--hub-segmented-padding-x);
+		color: var(--hub-sys-text-muted, #6a737b);
+		background: transparent;
+		font: inherit;
+		line-height: 1.2;
+		white-space: nowrap;
+		border-radius: calc(var(--hub-segmented-radius) - var(--hub-segmented-gap));
+		cursor: pointer;
+		transition:
+			var(--hub-form-transition),
+			color 0.15s ease-in-out,
+			background-color 0.15s ease-in-out;
+
+		&:focus-visible {
+			outline: 0;
+			box-shadow: 0 0 0 var(--hub-form-focus-ring-width) var(--hub-form-focus-ring-color);
+		}
+
+		// Selected (single: aria-checked) and pressed (multiple: aria-pressed) share the text colour.
+		// In single mode the sliding indicator IS the pill, so the option background stays
+		// transparent; the per-option background is only painted in multiple mode (see below).
+		&--selected {
+			color: var(--hub-segmented-selected-color);
+		}
+
+		&:disabled {
+			cursor: not-allowed;
+			opacity: var(--hub-form-disabled-opacity);
+		}
+	}
+
+	// Size variants. The height comes from the option's own minimum rather than from the padding,
+	// so the three sizes are a scale off one number instead of three sets of arithmetic that drift.
+	&--sm .hub-segmented__option {
+		min-height: calc(var(--hub-segmented-min-height) - 2 * var(--hub-segmented-gap) - var(--hub-segmented-size-step));
+		padding: calc(var(--hub-segmented-padding-y) * 0.5) calc(var(--hub-segmented-padding-x) * 0.65);
+		font-size: var(--hub-ref-font-size-sm, 0.875rem);
+	}
+
+	&--lg .hub-segmented__option {
+		min-height: calc(var(--hub-segmented-min-height) - 2 * var(--hub-segmented-gap) + var(--hub-segmented-size-step));
+		padding: calc(var(--hub-segmented-padding-y) * 1.35) calc(var(--hub-segmented-padding-x) * 1.35);
+		font-size: var(--hub-ref-font-size-lg, 1.125rem);
+	}
+}
+
+// Accent tint — applying a `[color]` puts `data-variant` on the bar and sets the single
+// `--hub-segmented-accent` slot inline (a ds token for a name, or a literal colour). The selected
+// pill then takes that accent as its surface and derives a legible contrast text from it with the
+// same `oklch()` lightness flip the rest of the family uses. Both the sliding indicator and the
+// multiple-mode pressed pill follow, since both read `--hub-segmented-selected-bg`. The `:where()`
+// wrapper keeps zero specificity so any consumer override still wins. Any value works — a built-in
+// name, a registered custom accent, or a literal `#hex` / `rgb()` / `oklch()`.
+:where(.hub-segmented[data-variant]) {
+	--hub-segmented-selected-bg: var(--hub-segmented-accent);
+	--hub-segmented-selected-color: oklch(from var(--hub-segmented-accent) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+}
