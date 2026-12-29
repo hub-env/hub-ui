@@ -1,0 +1,92 @@
+// ── ng-hub-ui-icons base styles ──────────────────────────────────────────────
+//
+// Loaded globally by `<hub-icon>` (ViewEncapsulation.None). For directive-only
+// usage (`[hubIcon]` without ever rendering `<hub-icon>`), include this sheet:
+//
+//   @use 'ng-hub-ui-icons/styles' as *;   // or 'ng-hub-ui-icons/styles/icon'
+//
+// Theme any icon set uniformly through the `--hub-icon-*` tokens below.
+//
+// ── Why every rule that lands on the icon element is wrapped in `:where()` ──
+//
+// This stylesheet is injected at RUNTIME, so it always lands after the sheet the
+// consuming application shipped. Written as `.hub-icon { … }` — one class, like
+// `.text-danger` or any other utility — the primitive tied on specificity and won on
+// source order, so `<hub-icon class="text-danger">` came out in the default ink and
+// the class did nothing at all. It was not a colour bug either: `.d-none` on an icon
+// lost to `display: inline-flex` the same way, and so would every utility anyone
+// writes next.
+//
+// `:where()` matches exactly the same element and contributes ZERO specificity, so
+// any declaration a consumer writes — a design-system utility, a class of their own,
+// a plain `hub-icon { … }` rule — outranks the primitive whatever the order. It is the
+// same move, for the same reason, that `ng-hub-ui-modal` documents in `modal.scss`.
+//
+// Descendant rules keep their specificity on purpose: `.hub-icon__glyph` and friends
+// dress elements the library itself creates, which no consumer class lands on.
+
+:where(.hub-icon) {
+	--hub-icon-size: 1em;
+	--hub-icon-color: currentColor;
+
+	// Material Symbols (and other variable icon fonts) variable-font axes.
+	// Ignored by non-variable sets such as Font Awesome or Bootstrap Icons.
+	--hub-icon-fill: 0;
+	--hub-icon-weight: 400;
+	--hub-icon-grade: 0;
+	--hub-icon-optical-size: 24;
+
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--hub-icon-size);
+	block-size: var(--hub-icon-size);
+	font-size: var(--hub-icon-size);
+	line-height: 1;
+	color: var(--hub-icon-color);
+	vertical-align: middle;
+	flex: 0 0 auto;
+}
+
+.hub-icon__glyph {
+	font-size: inherit;
+	line-height: 1;
+	font-variation-settings:
+		'FILL' var(--hub-icon-fill),
+		'wght' var(--hub-icon-weight),
+		'GRAD' var(--hub-icon-grade),
+		'opsz' var(--hub-icon-optical-size);
+}
+
+.hub-icon__svg,
+.hub-icon > svg,
+.hub-icon__img {
+	inline-size: var(--hub-icon-size);
+	block-size: var(--hub-icon-size);
+}
+
+.hub-icon__svg {
+	display: inline-flex;
+}
+
+// `currentColor`, not `var(--hub-icon-color)`: the element's own `color` is where the
+// token, a consumer utility and the `color` input have already been resolved against
+// each other, so reading it back is what keeps a drawn glyph and a filled path the
+// same colour. Reading the token instead left an SVG icon on the themed value while
+// the utility recoloured everything around it.
+.hub-icon__svg svg,
+.hub-icon > svg {
+	inline-size: 100%;
+	block-size: 100%;
+	fill: currentColor;
+}
+
+:where(.hub-icon--spin) {
+	animation: hub-icon-spin 1s linear infinite;
+}
+
+@keyframes hub-icon-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
