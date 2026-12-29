@@ -1,0 +1,187 @@
+@if (!isAccordionView() && !isCardView() && !hidesSingleTab()) {
+	@if (multiple()) {
+		<div class="hub-panels__multiple-layout">
+			@for (group of multipleHeaderGroups(); track group.activePanel ?? group.headers[0]) {
+				<div
+					#multipleBlock
+					class="hub-panels hub-panels__multiple-block"
+					[class.hub-panels--tabs]="type() === 'tabs'"
+					[class.hub-panels--pills]="type() === 'pills'"
+					[class.hub-panels--vertical]="vertical()"
+				>
+					<div class="hub-panels__header">
+						<ul
+							class="hub-panels__nav"
+							role="tablist"
+							[attr.aria-label]="config.ariaLabel"
+							[attr.aria-orientation]="vertical() ? 'vertical' : null"
+							[class.hub-panels__nav--tabs]="type() === 'tabs'"
+							[class.hub-panels__nav--pills]="type() === 'pills'"
+							[class.hub-panels__nav--vertical]="vertical()"
+							[class.hub-panels__nav--justified]="justified()"
+						>
+							@for (panel of group.headers; track panel) {
+								<li
+									class="hub-panels__nav-item"
+									role="presentation"
+									[class]="panel.customClass()"
+									[class.hub-panels__nav-item--active]="panel.active()"
+									[class.hub-panels__nav-item--disabled]="panel.disabled()"
+								>
+									<button
+										type="button"
+										class="hub-panels__nav-link"
+										role="tab"
+										[id]="panel.id() + '-link'"
+										[class.hub-panels__nav-link--active]="panel.active()"
+										[class.hub-panels__nav-link--disabled]="panel.disabled()"
+										[disabled]="panel.disabled() || formDisabled()"
+										[attr.aria-controls]="panel.id()"
+										[attr.aria-selected]="panel.active()"
+										[attr.tabindex]="
+											panel.active() || (!activePanel() && panelIndex(panel) === 0) ? null : -1
+										"
+										(click)="selectPanel(panel)"
+										(keydown)="onPanelKeydown($event, panelIndex(panel))"
+									>
+										@if (panel.headingRef(); as headingRef) {
+											<ng-container [ngTemplateOutlet]="headingRef" />
+										} @else {
+											{{ panel.heading() }}
+										}
+									</button>
+									<!-- Real sibling button: a control nested inside the tab
+										 button would be invalid HTML and unreachable by keyboard.
+										 It overlays the tab's reserved end padding, so the ✕ keeps
+										 its visual spot inside the tab chrome. -->
+									@if (panel.removable()) {
+										<button
+											type="button"
+											class="hub-panels__remove-btn"
+											[disabled]="panel.disabled() || formDisabled()"
+											[attr.aria-label]="panel.removeLabel()"
+											(click)="removePanelAndRefocus(panel)"
+										>
+											&times;
+										</button>
+									}
+								</li>
+							}
+						</ul>
+						@if (!justified() && type() !== 'pills' && !vertical()) {
+							<div class="hub-panels__spacer"></div>
+						}
+					</div>
+
+					@if (group.activePanel) {
+						<div class="hub-panels__content" [class.hub-panels__content--pills]="type() === 'pills'">
+							<div
+								#multiplePaneHost
+								class="hub-panels__multiple-pane-host"
+								[attr.data-panel-id]="group.activePanel.id()"
+							></div>
+						</div>
+					}
+				</div>
+			}
+		</div>
+	} @else {
+		<div class="hub-panels__header">
+			@if (scrollable() && !backwardIsDisabled()) {
+				<button
+					#prevBtn
+					type="button"
+					class="hub-panels__scroll-btn hub-panels__scroll-btn--backward"
+					[attr.aria-label]="config.scrollBackwardAriaLabel"
+					(click)="navBackward()"
+				></button>
+			}
+
+			<div #navScroller class="hub-panels__nav-scroller" (scroll)="onScroll()">
+				<ul
+					class="hub-panels__nav"
+					role="tablist"
+					[attr.aria-label]="config.ariaLabel"
+					[attr.aria-orientation]="vertical() ? 'vertical' : null"
+					[class.hub-panels__nav--tabs]="type() === 'tabs'"
+					[class.hub-panels__nav--pills]="type() === 'pills'"
+					[class.hub-panels__nav--vertical]="vertical()"
+					[class.hub-panels__nav--justified]="justified()"
+				>
+					@for (panel of panels(); track panel; let index = $index) {
+						<li
+							class="hub-panels__nav-item"
+							role="presentation"
+							[class]="panel.customClass()"
+							[class.hub-panels__nav-item--active]="panel.active()"
+							[class.hub-panels__nav-item--disabled]="panel.disabled()"
+						>
+							<button
+								type="button"
+								class="hub-panels__nav-link"
+								role="tab"
+								[id]="panel.id() + '-link'"
+								[class.hub-panels__nav-link--active]="panel.active()"
+								[class.hub-panels__nav-link--disabled]="panel.disabled()"
+								[disabled]="panel.disabled() || formDisabled()"
+								[attr.aria-controls]="panel.id()"
+								[attr.aria-selected]="panel.active()"
+								[attr.tabindex]="panel.active() || (!activePanel() && index === 0) ? null : -1"
+								(click)="selectPanel(panel)"
+								(keydown)="onPanelKeydown($event, index)"
+							>
+								@if (panel.headingRef(); as headingRef) {
+									<ng-container [ngTemplateOutlet]="headingRef" />
+								} @else {
+									{{ panel.heading() }}
+								}
+							</button>
+							<!-- Real sibling button: a control nested inside the tab
+								 button would be invalid HTML and unreachable by keyboard.
+								 It overlays the tab's reserved end padding, so the ✕ keeps
+								 its visual spot inside the tab chrome. -->
+							@if (panel.removable()) {
+								<button
+									type="button"
+									class="hub-panels__remove-btn"
+									[disabled]="panel.disabled() || formDisabled()"
+									[attr.aria-label]="panel.removeLabel()"
+									(click)="removePanelAndRefocus(panel)"
+								>
+									&times;
+								</button>
+							}
+						</li>
+					}
+				</ul>
+				@if (!justified() && type() !== 'pills') {
+					<div class="hub-panels__spacer"></div>
+				}
+			</div>
+
+			@if (scrollable() && !forwardIsDisabled()) {
+				<button
+					#nextBtn
+					type="button"
+					class="hub-panels__scroll-btn hub-panels__scroll-btn--forward"
+					[attr.aria-label]="config.scrollForwardAriaLabel"
+					(click)="navForward()"
+				></button>
+			}
+		</div>
+	}
+}
+
+<div
+	#contentRoot
+	class="hub-panels__content"
+	[class.hub-panels__content--pills]="type() === 'pills'"
+	[class.hub-panels__content--accordion]="isAccordionView()"
+	[class.hub-panels__content--multiple-parking]="!isAccordionView() && multiple()"
+>
+	@if (activePanelHasRouter()) {
+		<router-outlet />
+	} @else {
+		<ng-content />
+	}
+</div>

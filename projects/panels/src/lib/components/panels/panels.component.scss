@@ -1,0 +1,521 @@
+// ─────────────────────────────────────────────────────────────────────────
+// `<hub-panels>` functional stylesheet — `tabs` / `pills` views + shared shell
+// ─────────────────────────────────────────────────────────────────────────
+//
+// Consumes the public token contract declared in `panels.variables.scss`
+// (loaded first via the component's `styleUrls`); the accordion view lives in
+// `panels.accordion.scss`. The three sheets are split by concern so each stays
+// inside the `anyComponentStyle` budget.
+//
+// ViewEncapsulation.None: all rules stay namespaced under `.hub-panels*`.
+// ─────────────────────────────────────────────────────────────────────────
+
+.hub-panels {
+	display: block;
+	width: 100%;
+	box-sizing: border-box;
+
+	&,
+	*,
+	*::before,
+	*::after {
+		box-sizing: border-box;
+	}
+
+	&__header {
+		display: flex;
+		flex-direction: var(--hub-panels-flex-direction);
+		align-items: stretch;
+		background: var(--hub-panels-header-bg);
+	}
+
+	&__scroll-btn {
+		flex: 0 0 auto;
+		align-self: center;
+		width: var(--hub-panels-nav-btn-width);
+		height: var(--hub-panels-nav-btn-height);
+		padding: 0;
+		border: 0;
+		cursor: pointer;
+		background-color: transparent;
+		background-position: center;
+		background-repeat: no-repeat;
+		background-size: 1rem 1rem;
+
+		&--backward {
+			background-image: var(--hub-panels-backward-btn-bg);
+		}
+
+		&--forward {
+			background-image: var(--hub-panels-forward-btn-bg);
+		}
+	}
+
+	&__nav-scroller {
+		display: flex;
+		flex: 1 1 auto;
+		overflow-x: auto;
+		background: var(--hub-panels-header-bg);
+		// Smooth, eased scrolling for the strip's scroll buttons.
+		scroll-behavior: smooth;
+		scrollbar-width: none;
+
+		&::-webkit-scrollbar {
+			display: none;
+		}
+	}
+
+	&__nav {
+		display: flex;
+		flex: 0 0 auto;
+		flex-wrap: nowrap;
+		gap: var(--hub-panels-nav-gap);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+
+		&--tabs {
+			border-bottom: var(--hub-panels-border-width) solid var(--hub-panels-border-color);
+
+			.hub-panels__nav-link {
+				// Overlap the strip border so the active tab paints on top of it.
+				margin-bottom: calc(-1 * var(--hub-panels-border-width));
+			}
+		}
+
+		&--pills {
+			gap: var(--hub-panels-pill-gap);
+
+			.hub-panels__nav-link {
+				border-radius: var(--hub-panels-pill-border-radius);
+			}
+
+			.hub-panels__nav-link--active {
+				color: var(--hub-panels-pill-color-active);
+				background: var(--hub-panels-pill-bg-active);
+				border-color: transparent;
+			}
+
+			// The ✕ overlays the active pill's fill, so it follows its text colour.
+			.hub-panels__nav-item--active > .hub-panels__remove-btn:not(:disabled) {
+				color: var(--hub-panels-pill-color-active);
+			}
+		}
+
+		&--justified {
+			flex: 1 1 auto;
+
+			.hub-panels__nav-item {
+				flex: 1 1 0;
+			}
+
+			.hub-panels__nav-link {
+				width: 100%;
+				justify-content: center;
+			}
+		}
+
+		&--vertical {
+			flex-direction: column;
+
+			&.hub-panels__nav--tabs {
+				border-bottom: 0;
+				border-inline-end: var(--hub-panels-border-width) solid var(--hub-panels-border-color);
+
+				.hub-panels__nav-link {
+					margin-bottom: 0;
+					margin-inline-end: calc(-1 * var(--hub-panels-border-width));
+				}
+			}
+		}
+	}
+
+	&__nav-item {
+		// Containing block for the overlaid ✕ remove button below.
+		position: relative;
+		display: flex;
+		flex: 0 0 auto;
+	}
+
+	// Removable tab: the ✕ is a real sibling `<button>` of the nav link (a
+	// control nested in a control is invalid HTML and invisible to keyboard and
+	// AT). The link reserves the glyph's footprint at its inline end and the ✕
+	// overlays that padding, so it keeps the old in-flow position — label · gap
+	// · ✕ — inside the tab chrome.
+	&__nav-item:has(> .hub-panels__remove-btn) > .hub-panels__nav-link {
+		padding-inline-end: calc(var(--hub-panels-tab-padding-x) + var(--hub-panels-tab-gap) + 1em);
+	}
+
+	&__nav-item > .hub-panels__remove-btn {
+		position: absolute;
+		// Above the nav link, which raises itself to `z-index: 1` while focused.
+		z-index: 2;
+		inset-block: 0;
+		inset-inline-end: var(--hub-panels-tab-padding-x);
+		margin-block: auto;
+		color: var(--hub-panels-tab-color);
+	}
+
+	// Mirror the tab's text-colour states, which the ✕ no longer inherits now
+	// that it sits beside the link rather than inside it. The `:not(:disabled)`
+	// guards keep the shared disabled tint in charge of a disabled ✕.
+	&__nav-item:hover:not(.hub-panels__nav-item--active):not(.hub-panels__nav-item--disabled)
+		> .hub-panels__remove-btn:not(:disabled) {
+		color: var(--hub-panels-tab-color-hover);
+	}
+
+	&__nav-item--active > .hub-panels__remove-btn {
+		color: var(--hub-panels-tab-color-active);
+	}
+
+	&__nav-link {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		gap: var(--hub-panels-tab-gap);
+		padding: var(--hub-panels-tab-padding-y) var(--hub-panels-tab-padding-x);
+		font-family: var(--hub-panels-tab-font-family);
+		font-size: var(--hub-panels-tab-font-size);
+		font-weight: var(--hub-panels-tab-font-weight);
+		line-height: var(--hub-panels-tab-line-height);
+		white-space: nowrap;
+		color: var(--hub-panels-tab-color);
+		background: var(--hub-panels-tab-bg);
+		border-style: var(--hub-panels-tab-border-style);
+		border-width: var(--hub-panels-tab-border-width);
+		border-color: var(--hub-panels-tab-border-color);
+		border-start-start-radius: var(--hub-panels-tab-border-radius);
+		border-start-end-radius: var(--hub-panels-tab-border-radius);
+		cursor: pointer;
+		transition: var(--hub-panels-tab-transition);
+
+		&:hover:not(:disabled):not(.hub-panels__nav-link--active) {
+			color: var(--hub-panels-tab-color-hover);
+			background: var(--hub-panels-tab-bg-hover);
+		}
+
+		&:focus-visible {
+			z-index: 1;
+			outline: 0;
+			box-shadow: 0 0 0 var(--hub-panels-tab-focus-ring-width) var(--hub-panels-tab-focus-ring-color);
+		}
+
+		&--active {
+			color: var(--hub-panels-tab-color-active);
+			background: var(--hub-panels-tab-bg-active);
+			border-color: var(--hub-panels-tab-border-color-active);
+		}
+
+		&:disabled {
+			color: var(--hub-panels-tab-color-disabled);
+			background: var(--hub-panels-tab-bg-disabled);
+			cursor: not-allowed;
+		}
+	}
+
+	// Real `<button>` since 22.9.0 (it was an `aria-hidden` `<span>` nested in the
+	// header button): reset the UA chrome, pin the glyph to a 1em square so its
+	// footprint is predictable, and keep the tab font tokens so it renders the
+	// same beside a nav link and inside the accordion header row (an `<h2>`,
+	// whose font it must not inherit).
+	&__remove-btn {
+		display: inline-flex;
+		flex: 0 0 auto;
+		align-items: center;
+		justify-content: center;
+		width: 1em;
+		height: 1em;
+		padding: 0;
+		font-family: var(--hub-panels-tab-font-family);
+		font-size: var(--hub-panels-tab-font-size);
+		font-weight: var(--hub-panels-tab-font-weight);
+		line-height: 1;
+		color: inherit;
+		background: transparent;
+		border: 0;
+		cursor: pointer;
+		opacity: var(--hub-panels-remove-btn-opacity);
+
+		&:hover:not(:disabled) {
+			opacity: var(--hub-panels-remove-btn-opacity-hover);
+		}
+
+		&:focus-visible {
+			outline: 0;
+			opacity: var(--hub-panels-remove-btn-opacity-hover);
+			box-shadow: 0 0 0 var(--hub-panels-tab-focus-ring-width) var(--hub-panels-tab-focus-ring-color);
+		}
+
+		&:disabled {
+			color: var(--hub-panels-tab-color-disabled);
+			cursor: not-allowed;
+		}
+	}
+
+	&__spacer {
+		flex: 1 1 auto;
+		background: var(--hub-panels-header-bg);
+		border-bottom: var(--hub-panels-border-width) solid var(--hub-panels-border-color);
+	}
+
+	&__content {
+		padding: var(--hub-panels-content-padding-y) var(--hub-panels-content-padding-x);
+		background: var(--hub-panels-content-bg);
+		box-shadow: var(--hub-panels-content-box-shadow);
+
+		// Accordion view: the panels own their chrome — the content wrapper
+		// becomes a bare stacking container.
+		&--accordion {
+			padding: 0;
+			background: transparent;
+			box-shadow: none;
+		}
+
+		&--multiple-parking {
+			display: none;
+		}
+	}
+
+	&__multiple-layout {
+		display: flex;
+		align-items: stretch;
+		gap: var(--hub-panels-pane-gap);
+		overflow-x: auto;
+		overflow-y: hidden;
+		scroll-behavior: smooth;
+	}
+
+	&__multiple-block {
+		display: flex;
+		flex-direction: column;
+		flex: 1 0 var(--hub-panels-pane-min-width);
+		align-self: stretch;
+		min-width: var(--hub-panels-pane-min-width);
+		min-height: 100%;
+
+		&.hub-panels--vertical {
+			flex-direction: row;
+			flex: 1 1 auto;
+			width: 100%;
+			min-width: 100%;
+			min-height: var(--hub-panels-pane-min-height);
+		}
+
+		> .hub-panels__content {
+			display: flex;
+			flex: 1 1 auto;
+			min-height: 0;
+		}
+
+		&.hub-panels--vertical > .hub-panels__content {
+			flex: 1 1 auto;
+			width: auto;
+			min-width: max(var(--hub-panels-pane-min-width), var(--hub-panels-multiple-vertical-panel-min-width, 0px));
+		}
+	}
+
+	&__multiple-pane-host {
+		display: flex;
+		flex: 1 1 auto;
+		width: 100%;
+		min-height: 0;
+
+		> .hub-panels__panel {
+			flex: 1 1 auto;
+			width: 100%;
+			height: 100%;
+		}
+
+		> .hub-panels__panel.hub-panels__panel--active {
+			display: flex;
+			flex-direction: column;
+		}
+
+		> .hub-panels__panel.hub-panels__panel--active > div {
+			flex: 1 1 auto;
+			min-height: 0;
+		}
+	}
+
+	&--vertical.hub-panels--multiple {
+		> .hub-panels__multiple-layout {
+			flex-direction: column;
+			align-items: stretch;
+			width: 100%;
+		}
+	}
+
+	&--pills.hub-panels--multiple.hub-panels--vertical {
+		> .hub-panels__multiple-layout > .hub-panels__multiple-block + .hub-panels__multiple-block {
+			padding-top: var(--hub-panels-nav-content-gap);
+			border-top: var(--hub-panels-border-width) solid var(--hub-panels-border-color);
+		}
+	}
+
+	&__panel {
+		display: none;
+
+		&--active {
+			display: block;
+		}
+	}
+
+	// ── Boxed `tabs` view ────────────────────────────────────────────────
+	// A SINGLE border surrounds the whole component (header + content together).
+	// The strip's bottom border is the internal divider; the active tab merges
+	// into the content below it by erasing that divider underneath itself.
+	&--tabs:not(.hub-panels--vertical):not(.hub-panels--multiple) {
+		// The panel is bordered on its left, right and bottom; the seam under the
+		// tabs is its top edge. The active tab keeps its top/left/right border and
+		// drops its bottom one, so a SINGLE outline wraps the active tab together
+		// with the panel below it. Inactive tabs sit on that seam.
+		> .hub-panels__header {
+			// Breathing room so the active tab's elevation shadow is visible.
+			margin-top: var(--hub-panels-strip-margin-top);
+		}
+
+		> .hub-panels__content {
+			border: var(--hub-panels-border-width) solid var(--hub-panels-border-color);
+			border-top: 0;
+			border-end-start-radius: var(--hub-panels-border-radius);
+			border-end-end-radius: var(--hub-panels-border-radius);
+		}
+
+		// With no strip above it the panel closes its own top edge.
+		&.hub-panels--single-tab > .hub-panels__content {
+			border-top: var(--hub-panels-border-width) solid var(--hub-panels-border-color);
+			border-radius: var(--hub-panels-border-radius);
+		}
+
+		.hub-panels__nav--tabs .hub-panels__nav-link--active {
+			border-color: var(--hub-panels-border-color);
+			border-bottom-color: var(--hub-panels-tab-bg-active);
+			box-shadow: var(--hub-panels-tab-active-shadow);
+		}
+	}
+
+	// ── `pills` view ─────────────────────────────────────────────────────
+	// Detached strip with breathing room above a bordered content card.
+	&--pills {
+		> .hub-panels__header {
+			margin-bottom: var(--hub-panels-nav-content-gap);
+		}
+
+		> .hub-panels__content {
+			border: var(--hub-panels-pill-content-border-width) solid var(--hub-panels-border-color);
+			border-radius: var(--hub-panels-border-radius);
+		}
+	}
+
+	// ── Vertical strip (`tabs` / `pills`) ────────────────────────────────
+	&--vertical {
+		display: flex;
+		align-items: stretch;
+
+		.hub-panels__header {
+			flex-direction: column;
+		}
+
+		.hub-panels__nav-scroller {
+			overflow: visible;
+		}
+
+		.hub-panels__content {
+			flex: 1 1 auto;
+			min-width: 0;
+		}
+	}
+
+	// Boxed vertical tabs — the same effect as the horizontal strip, rotated:
+	// the panel carries the full border and its inline-start side is the seam.
+	// The active tab keeps its top/inline-start/bottom border and opens into the
+	// panel on its inline-end, so a SINGLE outline wraps [active tab + panel].
+	&--tabs.hub-panels--vertical:not(.hub-panels--multiple) {
+		> .hub-panels__header {
+			// Breathing room so the active tab's elevation shadow is visible.
+			margin-inline-start: var(--hub-panels-strip-margin-top);
+			align-self: stretch;
+			min-height: 0;
+		}
+
+		// The horizontal spacer is meaningless here and would widen the strip.
+		.hub-panels__spacer {
+			display: none;
+		}
+
+		// The strip fills the full height so its inline-end border (the seam)
+		// runs the whole length of the panel, exactly like the horizontal
+		// strip's bottom border spans the full width.
+		.hub-panels__nav-scroller {
+			flex: 1 1 auto;
+			align-self: stretch;
+			min-height: 100%;
+		}
+
+		.hub-panels__nav--vertical {
+			flex: 1 1 auto;
+			align-self: stretch;
+			min-height: 100%;
+		}
+
+		// Tabs fill the strip width so their inline-end edge meets the seam.
+		.hub-panels__nav--vertical .hub-panels__nav-item {
+			width: 100%;
+		}
+
+		.hub-panels__nav--vertical .hub-panels__nav-link {
+			width: calc(100% + var(--hub-panels-border-width));
+			justify-content: flex-start;
+			margin-bottom: 0;
+			border-start-start-radius: var(--hub-panels-tab-border-radius);
+			border-start-end-radius: var(--hub-panels-tab-border-end-radius, 0);
+			border-end-start-radius: var(--hub-panels-tab-border-radius);
+			border-end-end-radius: var(--hub-panels-tab-border-end-radius, 0);
+			// Overlap the strip's inline-end seam so the active tab can erase it.
+			margin-inline-end: calc(-1 * var(--hub-panels-border-width));
+		}
+
+		// The panel is bordered on top/inline-end/bottom; the strip's inline-end
+		// border is its seam side. The active tab keeps its top/inline-start/
+		// bottom border and drops its inline-end one, so a SINGLE outline wraps
+		// [active tab + panel] and the touching sides carry no border.
+		> .hub-panels__content {
+			border: var(--hub-panels-border-width) solid var(--hub-panels-border-color);
+			border-inline-start: 0;
+			border-start-end-radius: var(--hub-panels-border-radius);
+			border-end-end-radius: var(--hub-panels-border-radius);
+		}
+
+		.hub-panels__nav--tabs .hub-panels__nav-link--active {
+			z-index: 1;
+			border-color: var(--hub-panels-border-color);
+			border-inline-end-color: var(--hub-panels-tab-bg-active);
+			box-shadow: var(--hub-panels-tab-active-shadow-vertical);
+		}
+	}
+
+	// Vertical pills: strip beside the content with an inline gap.
+	&--pills.hub-panels--vertical {
+		> .hub-panels__header {
+			margin-bottom: 0;
+			margin-inline-end: var(--hub-panels-nav-content-gap);
+		}
+	}
+
+	// ── Card view ────────────────────────────────────────────────────────
+	// No navigation strip: the content area becomes a bare vertical stack of
+	// cards (each `<hub-panel>` styles itself via panel.component.scss).
+	&--card {
+		display: flex;
+
+		> .hub-panels__content {
+			display: flex;
+			flex-direction: column;
+			gap: var(--hub-panels-card-gap, var(--hub-ref-space-3, 1rem));
+			width: 100%;
+			padding: 0;
+			background: transparent;
+			box-shadow: none;
+		}
+	}
+}

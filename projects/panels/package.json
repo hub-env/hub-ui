@@ -1,0 +1,47 @@
+{
+	"name": "ng-hub-ui-panels",
+	"version": "22.22.0",
+	"license": "MIT",
+	"description": "A versatile, accessible content-panels container for Angular with four visualizations (tabs, pills, accordion, card), standalone cards, content header/footer slots, routing, reactive forms and keyboard navigation. Part of the ng-hub-ui family.",
+	"author": "Carlos Morcillo Fern\u00e1ndez <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/ng-hub-ui-panels.git"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues"
+	},
+	"homepage": "https://hubui.dev/en/panels/overview/",
+	"keywords": [
+		"angular",
+		"tabs",
+		"pills",
+		"accordion",
+		"card",
+		"panels",
+		"tabset",
+		"ui-component",
+		"angular-library",
+		"ng-hub-ui",
+		"typescript",
+		"signals",
+		"angular21"
+	],
+	"peerDependencies": {
+		"@angular/common": ">=17.3.0",
+		"@angular/core": ">=17.3.0",
+		"@angular/forms": ">=17.3.0",
+		"@angular/router": ">=17.3.0",
+		"ng-hub-ui-ds": ">=22.14.1",
+		"ng-hub-ui-utils": ">=22.7.0"
+	},
+	"peerDependenciesMeta": {
+		"ng-hub-ui-ds": {
+			"optional": true
+		}
+	},
+	"dependencies": {
+		"tslib": "^2.3.0"
+	},
+	"sideEffects": false
+}

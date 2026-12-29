@@ -1,0 +1,269 @@
+// ─────────────────────────────────────────────────────────────────────────
+// `<hub-panels type="accordion">` view — disclosure panels
+// ─────────────────────────────────────────────────────────────────────────
+//
+// Consumes the `--hub-panels-accordion-*` tokens declared in
+// `panels.variables.scss` (each falling back to the ng-hub-ui
+// `--hub-accordion-*` contract). Split from the main stylesheet so each sheet
+// stays inside the `anyComponentStyle` budget.
+// ─────────────────────────────────────────────────────────────────────────
+
+.hub-panels {
+	// Accordion view: the panel is always visible (it owns its header); the
+	// body visibility is handled by the animated collapse wrapper below.
+	&__panel--accordion {
+		display: block;
+		color: var(--hub-panels-accordion-color);
+		background-color: var(--hub-panels-accordion-bg);
+		border: var(--hub-panels-accordion-border-width) solid var(--hub-panels-accordion-border-color);
+
+		&:not(:first-of-type) {
+			border-top: 0;
+		}
+
+		&:first-of-type {
+			border-start-start-radius: var(--hub-panels-accordion-border-radius);
+			border-start-end-radius: var(--hub-panels-accordion-border-radius);
+
+			// The header row carries the surface, so it must round with the button.
+			> .hub-panels__accordion-header,
+			> .hub-panels__accordion-header .hub-panels__accordion-btn {
+				border-start-start-radius: var(--hub-panels-accordion-inner-border-radius);
+				border-start-end-radius: var(--hub-panels-accordion-inner-border-radius);
+			}
+		}
+
+		&:last-of-type {
+			border-end-start-radius: var(--hub-panels-accordion-border-radius);
+			border-end-end-radius: var(--hub-panels-accordion-border-radius);
+
+			> .hub-panels__accordion-header:not(.hub-panels__accordion-header--expanded),
+			> .hub-panels__accordion-header .hub-panels__accordion-btn--collapsed {
+				border-end-start-radius: var(--hub-panels-accordion-inner-border-radius);
+				border-end-end-radius: var(--hub-panels-accordion-inner-border-radius);
+			}
+
+			> .hub-panels__accordion-collapse {
+				border-end-start-radius: var(--hub-panels-accordion-border-radius);
+				border-end-end-radius: var(--hub-panels-accordion-border-radius);
+			}
+		}
+	}
+
+	// The header row hosts the disclosure button and, when the consumer supplies
+	// `hubPanelHeadingActions`, the row affordances beside it. It carries the row
+	// surface so the actions area matches the button in both states.
+	&__accordion-header {
+		// Containing block for the trailing chevron, which is anchored to the ROW's
+		// end rather than the button's — see `&__accordion-btn::after`.
+		position: relative;
+		display: flex;
+		align-items: stretch;
+		margin: 0;
+		background-color: var(--hub-panels-accordion-btn-bg);
+		transition: var(--hub-panels-accordion-transition);
+
+		// Space the trailing chevron occupies at the row's end. Whatever sits last
+		// in the row — the heading, or the actions when present — reserves it, so
+		// nothing runs under the glyph.
+		--hub-panels-accordion-toggle-gutter: calc(var(--hub-panels-accordion-btn-icon-width) + var(--hub-panels-tab-gap));
+
+		// The hairline that closes an open row belongs to the HEADER, not to the
+		// disclosure button: the button is `flex: 1 1 auto` and yields its trailing
+		// space to `hubPanelHeadingActions`, so a shadow drawn on it stops short of
+		// the row's end. The header always spans the full row, with or without
+		// actions.
+		&--expanded {
+			background-color: var(--hub-panels-accordion-active-bg);
+			box-shadow: inset 0 calc(-1 * var(--hub-panels-accordion-border-width)) 0 var(--hub-panels-accordion-border-color);
+		}
+	}
+
+	// Row affordances (edit, delete, a menu): outside the disclosure button, so
+	// they may be real controls, and outside the collapse region, so they stay
+	// visible while the row is closed.
+	&__accordion-actions {
+		display: flex;
+		flex-shrink: 0;
+		align-items: center;
+		gap: var(--hub-panels-tab-gap);
+		// The actions are last in the row, so they carry the chevron's gutter.
+		padding-inline-end: calc(var(--hub-panels-accordion-btn-padding-x) + var(--hub-panels-accordion-toggle-gutter));
+	}
+
+	// The ✕ remove button no longer inherits the disclosure button's colour (it
+	// sits in the actions slot beside it), so mirror the button's collapsed and
+	// expanded text colours explicitly.
+	&__accordion-actions > .hub-panels__remove-btn:not(:disabled) {
+		color: var(--hub-panels-accordion-btn-color);
+	}
+
+	&__accordion-header--expanded > .hub-panels__accordion-actions > .hub-panels__remove-btn:not(:disabled) {
+		color: var(--hub-panels-accordion-active-color);
+	}
+
+	// Without actions the heading is last, so the button carries the gutter itself.
+	&__accordion-header:not(:has(> .hub-panels__accordion-actions)) > .hub-panels__accordion-btn {
+		padding-inline-end: calc(var(--hub-panels-accordion-btn-padding-x) + var(--hub-panels-accordion-toggle-gutter));
+	}
+
+	&__accordion-btn {
+		display: flex;
+		flex: 1 1 auto;
+		align-items: center;
+		min-width: 0;
+		gap: var(--hub-panels-tab-gap);
+		padding: var(--hub-panels-accordion-btn-padding-y) var(--hub-panels-accordion-btn-padding-x);
+		font-family: var(--hub-panels-tab-font-family);
+		font-size: var(--hub-panels-tab-font-size);
+		line-height: var(--hub-panels-tab-line-height);
+		text-align: start;
+		color: var(--hub-panels-accordion-btn-color);
+		// The HEADER paints the row surface, and this button stretches to its full
+		// height: an opaque background here would cover the parent's inset bottom
+		// hairline across the button's width, leaving the line showing only under
+		// the actions. Stay transparent and let the header's surface through.
+		background-color: transparent;
+		border: 0;
+		border-radius: 0;
+		overflow-anchor: none;
+		transition: var(--hub-panels-accordion-transition);
+		cursor: pointer;
+
+		// Chevron — masked so the icon colour stays tokenized, and anchored to the
+		// HEADER's inline end, not the button's. `togglePosition="end"` means the end
+		// of the ROW: with `hubPanelHeadingActions` the button stops before the
+		// affordances, so a chevron laid out in the button's flow would sit *between*
+		// the heading and the actions. It stays a child of the button, so clicking it
+		// still toggles and no control is nested inside another.
+		//
+		// Centred with `inset-block` + `margin-block`, never `transform` — that slot
+		// belongs to the open/closed rotation.
+		&::after {
+			position: absolute;
+			// The actions slot follows the button in the DOM, so it paints over the
+			// chevron's gutter and would swallow the click. The button establishes no
+			// stacking context, so raising the glyph lifts it within the HEADER's,
+			// above that sibling: clicking the chevron reaches the button again.
+			z-index: 1;
+			inset-block: 0;
+			inset-inline-end: var(--hub-panels-accordion-btn-padding-x);
+			flex-shrink: 0;
+			width: var(--hub-panels-accordion-btn-icon-width);
+			height: var(--hub-panels-accordion-btn-icon-width);
+			margin-block: auto;
+			content: '';
+			background-color: var(--hub-panels-accordion-icon-active-color);
+			mask-image: var(--hub-panels-accordion-btn-icon-mask);
+			mask-repeat: no-repeat;
+			mask-size: contain;
+			mask-position: center;
+			transform: var(--hub-panels-accordion-btn-icon-transform);
+			transition: var(--hub-panels-accordion-btn-icon-transition);
+		}
+
+		// Expanded state (button without the collapsed modifier). Neither the closing
+		// hairline nor the active surface is drawn here — both belong to
+		// `&__accordion-header--expanded`, which spans the row and sits behind this
+		// button rather than under an opaque fill.
+		&:not(.hub-panels__accordion-btn--collapsed) {
+			color: var(--hub-panels-accordion-active-color);
+		}
+
+		&--collapsed::after {
+			background-color: var(--hub-panels-accordion-icon-color);
+			transform: none;
+		}
+
+		&:hover:not(:disabled) {
+			z-index: 2;
+		}
+
+		&:focus-visible {
+			z-index: 3;
+			outline: 0;
+			box-shadow: var(--hub-panels-accordion-btn-focus-box-shadow);
+		}
+
+		&:disabled {
+			color: var(--hub-panels-tab-color-disabled);
+			cursor: not-allowed;
+		}
+	}
+
+	// Animated disclosure: the grid row collapses from 1fr to 0fr while the
+	// body fades and loses its vertical padding.
+	&__accordion-collapse {
+		display: grid;
+		grid-template-rows: 1fr;
+		transition: grid-template-rows var(--hub-panels-accordion-collapse-transition-duration)
+			var(--hub-panels-accordion-collapse-transition-easing);
+
+		&--collapsed {
+			grid-template-rows: 0fr;
+		}
+
+		> .hub-panels__accordion-body {
+			min-height: 0;
+			overflow: hidden;
+			opacity: 1;
+			padding: var(--hub-panels-accordion-body-padding-y) var(--hub-panels-accordion-body-padding-x);
+			transition:
+				opacity var(--hub-panels-accordion-collapse-transition-duration)
+					var(--hub-panels-accordion-collapse-transition-easing),
+				padding var(--hub-panels-accordion-collapse-transition-duration)
+					var(--hub-panels-accordion-collapse-transition-easing);
+		}
+
+		&--collapsed > .hub-panels__accordion-body {
+			opacity: 0;
+			padding-top: 0;
+			padding-bottom: 0;
+		}
+	}
+
+	// `togglePosition="start"`: the chevron leads the heading instead of trailing
+	// it. Only the visual order moves — the DOM is untouched — and the offsets are
+	// logical, so the chevron lands on the right edge under `dir="rtl"`.
+	//
+	// The flag rides the PANEL, not the container: an accordion nested in a panel
+	// body is a DOM descendant of the outer container, so a descendant selector
+	// here would push the inner chevrons around too.
+	// Leading the heading means leading it IN FLOW, so the chevron comes back out of
+	// the absolute anchoring the trailing variant uses, and nothing reserves an end
+	// gutter any more.
+	&__panel--toggle-start > .hub-panels__accordion-header {
+		--hub-panels-accordion-toggle-gutter: 0px;
+
+		> .hub-panels__accordion-btn::after {
+			position: static;
+			z-index: auto;
+			order: -1;
+			margin-block: 0;
+			margin-inline-start: 0;
+			margin-inline-end: var(--hub-panels-tab-gap);
+		}
+	}
+
+	// Flush accordion: edge-to-edge panels without outer chrome.
+	&--flush {
+		.hub-panels__panel--accordion {
+			border-right: 0;
+			border-left: 0;
+			border-radius: 0;
+
+			&:first-of-type {
+				border-top: 0;
+			}
+
+			&:last-of-type {
+				border-bottom: 0;
+			}
+
+			> .hub-panels__accordion-collapse,
+			> .hub-panels__accordion-header .hub-panels__accordion-btn {
+				border-radius: 0;
+			}
+		}
+	}
+}

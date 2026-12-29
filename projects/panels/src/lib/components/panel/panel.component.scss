@@ -1,0 +1,308 @@
+// ─────────────────────────────────────────────────────────────────────────
+// `<hub-panel>` card view + content header/footer bands
+// ─────────────────────────────────────────────────────────────────────────
+//
+// These styles ship with the PanelComponent (not the container) so a standalone
+// `<hub-panel>` — rendered outside any `<hub-panels>` — is fully styled as a
+// card on its own. The token defaults are declared on the panel itself, at zero
+// specificity (`:where`), so a theme rule (`hub-panel { … }` or
+// `.hub-panels { … }`) overrides them.
+//
+// The content header/footer bands (`[hubPanelHeader]` / `[hubPanelFooter]`)
+// render in EVERY view; the card frame is added only in the card view.
+// ─────────────────────────────────────────────────────────────────────────
+
+:where(.hub-panels__panel--card) {
+	--hub-panels-card-bg: var(--hub-sys-surface-page, #fff);
+	--hub-panels-card-color: var(--hub-sys-text-body, #212529);
+	--hub-panels-card-border-width: var(--hub-ref-border-width, 1px);
+	--hub-panels-card-border-style: solid;
+	--hub-panels-card-border-color: var(--hub-sys-border-color-default, #dee2e6);
+	--hub-panels-card-border-radius: var(--hub-ref-radius-md, 0.375rem);
+	// Local accent slot for the semantic card tint (mirrors the alert). Set inline
+	// to `var(--hub-sys-color-<variant>)` by the component when `[variant]` is present.
+	--hub-panels-card-accent: var(--hub-sys-border-color-default, #dee2e6);
+	--hub-panels-card-padding-x: var(--hub-ref-space-4, 1.5rem);
+	--hub-panels-card-padding-y: var(--hub-ref-space-3, 1rem);
+	// Gap between stacked children when the body is a flex column (`fill`). No-op otherwise.
+	--hub-panels-body-gap: 0;
+	// NOTE: `--hub-panels-card-box-shadow` is intentionally NOT declared here — it is
+	// consumed with its default as a `var()` fallback at the usage site so an ancestor
+	// (a page shell) can set it and have it inherit through to the card.
+}
+
+:where(.hub-panels__panel-header, .hub-panels__panel-footer) {
+	// NOTE: `--hub-panels-panel-header-bg` is intentionally NOT declared here — see the
+	// card box-shadow note above; the default lives in the usage-site `var()` fallback
+	// so a region ancestor can re-tint the header/footer band via inheritance.
+	--hub-panels-panel-header-color: var(--hub-sys-text-body, #212529);
+	--hub-panels-panel-header-padding-x: var(--hub-ref-space-4, 1.5rem);
+	--hub-panels-panel-header-padding-y: var(--hub-ref-space-3, 1rem);
+	--hub-panels-panel-header-font-weight: var(--hub-ref-font-weight-semibold, 600);
+	--hub-panels-panel-header-border-width: var(--hub-ref-border-width, 1px);
+	--hub-panels-panel-header-border-color: var(--hub-sys-border-color-default, #dee2e6);
+	// Content layout of the header / footer band (icon + title + actions). Mirrors
+	// the alert body's content-layout tokens so a consumer re-flows it (column,
+	// centered, different spacing…) with NO custom CSS — the band is a flex row by
+	// default. Header packs content to the start; footer packs actions to the end
+	// (set per band below). A trailing header child / leading footer child floats
+	// to the far edge (the canonical "title left · actions right" card flow).
+	--hub-panels-panel-header-content-direction: row;
+	--hub-panels-panel-header-content-align: center;
+	--hub-panels-panel-header-content-justify: flex-start;
+	--hub-panels-panel-footer-content-justify: flex-end;
+	--hub-panels-panel-header-content-gap: var(--hub-sys-gap-3, 0.75rem);
+}
+
+// ── Content header / footer bands (all views) ────────────────────────────
+.hub-panels__panel-header {
+	display: flex;
+	flex-direction: var(--hub-panels-panel-header-content-direction);
+	align-items: var(--hub-panels-panel-header-content-align);
+	justify-content: var(--hub-panels-panel-header-content-justify);
+	gap: var(--hub-panels-panel-header-content-gap);
+	padding: var(--hub-panels-panel-header-padding-y) var(--hub-panels-panel-header-padding-x);
+	color: var(--hub-panels-panel-header-color);
+	// Inside a glass card the band lets the card's tint show through instead of adding its own.
+	background-color: color-mix(
+		in srgb,
+		var(--hub-panels-panel-header-bg, var(--hub-sys-surface-elevated, #f8f9fa)) var(--hub-sys-glass-inner-opacity, 100%),
+		transparent
+	);
+	font-weight: var(--hub-panels-panel-header-font-weight);
+	border-bottom: var(--hub-panels-panel-header-border-width) solid var(--hub-panels-panel-header-border-color);
+
+	// Canonical card-header flow: a trailing action (status badge / buttons)
+	// floats to the far edge, so "title · actions" needs no per-consumer CSS.
+	> :last-child:not(:only-child) {
+		margin-inline-start: auto;
+	}
+}
+
+.hub-panels__panel-footer {
+	display: flex;
+	flex-direction: var(--hub-panels-panel-header-content-direction);
+	align-items: var(--hub-panels-panel-header-content-align);
+	justify-content: var(--hub-panels-panel-footer-content-justify);
+	gap: var(--hub-panels-panel-header-content-gap);
+	padding: var(--hub-panels-panel-header-padding-y) var(--hub-panels-panel-header-padding-x);
+	color: var(--hub-panels-panel-header-color);
+	// Inside a glass card the band lets the card's tint show through instead of adding its own.
+	background-color: color-mix(
+		in srgb,
+		var(--hub-panels-panel-header-bg, var(--hub-sys-surface-elevated, #f8f9fa)) var(--hub-sys-glass-inner-opacity, 100%),
+		transparent
+	);
+	border-top: var(--hub-panels-panel-header-border-width) solid var(--hub-panels-panel-header-border-color);
+
+	// Canonical card-footer flow: leading meta (e.g. a timestamp) floats to the
+	// start while the actions stay at the end (meta · actions).
+	> :first-child:not(:only-child) {
+		margin-inline-end: auto;
+	}
+}
+
+// ── Card frame ───────────────────────────────────────────────────────────
+// The double class beats the container's `.hub-panels__panel { display: none }`
+// and `--active { display: block }` rules (loaded globally when a container is
+// also on the page), so card panels are always visible.
+.hub-panels__panel.hub-panels__panel--card {
+	display: flex;
+	flex-direction: column;
+	color: var(--hub-panels-card-color);
+	// Glass when an ancestor turns the layer on (ng-hub-ui-ds); opaque otherwise. Tint, sheen and rim
+	// only, no backdrop blur: a card sits in the page flow, where the blur has nothing behind it but
+	// the page backdrop, and Chrome darkens its edge while the card is half off screen.
+	background-color: color-mix(in srgb, var(--hub-panels-card-bg) var(--hub-sys-glass-opacity, 100%), transparent);
+	background-image: var(--hub-sys-glass-sheen, none);
+	border: var(--hub-panels-card-border-width) var(--hub-panels-card-border-style) var(--hub-panels-card-border-color);
+	border-radius: var(--hub-panels-card-border-radius);
+	box-shadow:
+		var(--hub-sys-glass-rim, 0 0 #0000),
+		var(--hub-panels-card-box-shadow, var(--hub-sys-shadow-sm, 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075)));
+	overflow: hidden; // clip the header/footer bands to the rounded corners
+
+	// Card body padding (only in card view; in strip/accordion views the
+	// container/accordion supplies the content padding).
+	.hub-panels__panel-body {
+		padding: var(--hub-panels-card-padding-y) var(--hub-panels-card-padding-x);
+	}
+}
+
+// ── Flush card — zero body padding (`<hub-panel flush>`) ──────────────────
+// Replaces the per-site inline `--hub-panels-card-padding-*: 0` overrides.
+.hub-panels__panel--flush {
+	--hub-panels-card-padding-x: 0;
+	--hub-panels-card-padding-y: 0;
+}
+
+// ── Fill card — grows to the parent's height and lets the body scroll, so an
+// inner `flex: 1; min-height: 0` region (e.g. a tab strip + scroll pane) is
+// finally bounded (`<hub-panel fill>`). The parent must be a flex column. ───
+.hub-panels__panel--card.hub-panels__panel--fill {
+	flex: 1 1 auto;
+	min-height: 0;
+
+	.hub-panels__panel-collapse,
+	.hub-panels__panel-region {
+		display: flex;
+		flex-direction: column;
+		flex: 1 1 auto;
+		min-height: 0;
+	}
+
+	.hub-panels__panel-body {
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow: auto;
+		display: flex;
+		flex-direction: column;
+		gap: var(--hub-panels-body-gap);
+	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Alert appearance — `<hub-panel appearance="alert" [variant]="…">`
+// ─────────────────────────────────────────────────────────────────────────
+//
+// A semantic callout. The alert owns NO colour values: it exposes a generic set
+// of tokens (bg / color / border / accent) and derives them from a single accent
+// the component sets inline (`var(--hub-sys-color-<variant>)`). Any variant the
+// host app defines therefore works via `color-mix`, and the built-in semantic
+// variants additionally pick up the exact `ng-hub-ui-ds` tints. All
+// theming and dark mode come from those shared tokens — nothing is duplicated
+// here.
+// ─────────────────────────────────────────────────────────────────────────
+
+:where(.hub-panels__panel--alert) {
+	--hub-panels-alert-bg: var(--hub-sys-surface-elevated, #f8f9fa);
+	--hub-panels-alert-color: var(--hub-sys-text-body, #212529);
+	--hub-panels-alert-border-color: var(--hub-sys-border-color-default, #dee2e6);
+	--hub-panels-alert-accent: var(--hub-sys-border-color-default, #dee2e6);
+	--hub-panels-alert-padding-x: var(--hub-ref-space-4, 1.5rem);
+	--hub-panels-alert-padding-y: var(--hub-ref-space-3, 1rem);
+	--hub-panels-alert-border-radius: var(--hub-ref-radius-md, 0.375rem);
+	--hub-panels-alert-accent-width: 0.25rem;
+	// Content layout of the alert body (e.g. icon + message). Defaults to a row
+	// aligned to the top, driven by the canonical structural scale — override any
+	// of these to re-flow the content (column, centered, different gap…).
+	--hub-panels-alert-content-direction: row;
+	--hub-panels-alert-content-align: flex-start;
+	--hub-panels-alert-content-justify: flex-start;
+	--hub-panels-alert-content-gap: var(--hub-sys-gap-2, 0.5rem);
+}
+
+// Open default — ANY variant the host application defines. The component sets
+// `--hub-panels-alert-accent` to `var(--hub-sys-color-<variant>)` inline, and
+// the whole look is derived from that single accent with `color-mix`. So a
+// consumer with a custom accent palette (e.g. `variant="brand"` backed by
+// `--hub-sys-color-brand`) interconnects with zero per-colour CSS in this file.
+:where(.hub-panels__panel--alert[data-variant]) {
+	// Canonical design-system derivations (subtle / emphasis) from the single
+	// accent slot — same tints the ds `--hub-sys-color-*-subtle/-emphasis`
+	// families ship, so a custom variant renders exactly like a built-in.
+	--hub-panels-alert-bg: color-mix(in oklch, var(--hub-panels-alert-accent) 12%, var(--hub-sys-surface-page, #ffffff));
+	// Steered into the theme's emphasis window rather than mixed toward the ink: a percentage
+	// cannot darken a pale accent, so a custom amber or cyan came out unreadable on its own
+	// tint. Same derivation the built-in variants get from `--hub-sys-color-*-emphasis`.
+	--hub-panels-alert-color: oklch(
+		from var(--hub-panels-alert-accent)
+			clamp(var(--hub-sys-emphasis-lightness-min, 0), l, var(--hub-sys-emphasis-lightness-max, 0.45)) c h
+	);
+	--hub-panels-alert-border-color: color-mix(in oklch, var(--hub-panels-alert-accent) 30%, transparent);
+}
+
+// Built-in semantic variants use the exact, accessibility-tuned design-system
+// tints. NO colour values live here — only the variant names and the token
+// contract (`ng-hub-ui-ds`). When the tokens are absent the values
+// fall through to the open color-mix default above, and ultimately to the
+// neutral fallback at the usage site below. Custom variants are not listed here;
+// they are served entirely by that open default.
+$hub-alert-variants: primary, secondary, success, danger, warning, info, neutral, light, dark;
+
+// The alert variant is generated through this mixin: it maps a variant name to
+// the exact `ng-hub-ui-ds` tints. Adding or auditing a variant — or registering a
+// custom one in a consuming app — is a one-line `@include`, with no duplicated
+// colour values.
+@mixin hub-panels-alert-variant($variant) {
+	--hub-panels-alert-bg: var(--hub-sys-color-#{$variant}-subtle);
+	--hub-panels-alert-color: var(--hub-sys-color-#{$variant}-emphasis);
+	--hub-panels-alert-border-color: var(--hub-sys-color-#{$variant}-border-subtle);
+}
+
+@each $variant in $hub-alert-variants {
+	:where(.hub-panels__panel--alert[data-variant='#{$variant}']) {
+		@include hub-panels-alert-variant($variant);
+	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Card semantic variant tint — `<hub-panel [variant]="…">` on a plain card
+// ─────────────────────────────────────────────────────────────────────────
+//
+// Mirrors the alert exactly: the card owns NO colour values. A single inline
+// accent (`--hub-panels-card-accent`, set by the component to
+// `var(--hub-sys-color-<variant>)`) drives the open color-mix derivation, and
+// the built-in variants pick up the exact ds tints. Declared AFTER the base card
+// token block so it wins (both are zero-specificity `:where`).
+:where(.hub-panels__panel--card[data-variant]) {
+	--hub-panels-card-bg: color-mix(in oklch, var(--hub-panels-card-accent) 12%, var(--hub-sys-surface-page, #ffffff));
+	--hub-panels-card-color: oklch(
+		from var(--hub-panels-card-accent)
+			clamp(var(--hub-sys-emphasis-lightness-min, 0), l, var(--hub-sys-emphasis-lightness-max, 0.45)) c h
+	);
+	--hub-panels-card-border-color: color-mix(in oklch, var(--hub-panels-card-accent) 30%, transparent);
+}
+
+// The header / footer bands follow the variant too — a slightly stronger tint
+// than the body so they still read as bands, the label in the variant's emphasis
+// tone and a divider matching the card frame. Declared ON the band elements (not
+// the host) so they override the neutral defaults the bands set on themselves.
+// Same accent, so a custom variant colours the whole card exactly like a built-in.
+// The band background is set directly (not through `--hub-panels-panel-header-bg`,
+// which is intentionally left undeclared so an ancestor can re-tint the band via
+// inheritance) so a scoped variant tint never masquerades as the token default.
+:where(.hub-panels__panel--card[data-variant]) :where(.hub-panels__panel-header, .hub-panels__panel-footer) {
+	background: color-mix(in oklch, var(--hub-panels-card-accent) 22%, var(--hub-sys-surface-page, #ffffff));
+	--hub-panels-panel-header-color: oklch(
+		from var(--hub-panels-card-accent)
+			clamp(var(--hub-sys-emphasis-lightness-min, 0), l, var(--hub-sys-emphasis-lightness-max, 0.45)) c h
+	);
+	--hub-panels-panel-header-border-color: color-mix(in oklch, var(--hub-panels-card-accent) 40%, transparent);
+}
+
+// Built-in semantic variants — exact ds tints (same variant list as the alert).
+@each $variant in $hub-alert-variants {
+	:where(.hub-panels__panel--card[data-variant='#{$variant}']) {
+		--hub-panels-card-bg: var(--hub-sys-color-#{$variant}-subtle);
+		--hub-panels-card-color: var(--hub-sys-color-#{$variant}-emphasis);
+		--hub-panels-card-border-color: var(--hub-sys-color-#{$variant}-border-subtle);
+	}
+}
+
+// The double class beats the container's `.hub-panels__panel { display: none }`
+// rule (loaded globally when a container also lives on the page).
+.hub-panels__panel.hub-panels__panel--alert {
+	display: flex;
+	flex-direction: column;
+	// The neutral fallbacks here are the alert's only safety net: if a variant's
+	// design-system token is missing (tokens not loaded), the alert degrades to a
+	// neutral callout instead of an uncoloured one.
+	color: var(--hub-panels-alert-color, var(--hub-sys-text-body, #212529));
+	background: var(--hub-panels-alert-bg, var(--hub-sys-surface-elevated, #f8f9fa));
+	border: var(--hub-ref-border-width, 1px) solid
+		var(--hub-panels-alert-border-color, var(--hub-sys-border-color-default, #dee2e6));
+	border-inline-start: var(--hub-panels-alert-accent-width) solid
+		var(--hub-panels-alert-accent, var(--hub-sys-border-color-default, #dee2e6));
+	border-radius: var(--hub-panels-alert-border-radius);
+	overflow: hidden; // clip header/footer bands to the rounded corners
+
+	.hub-panels__panel-body {
+		display: flex;
+		flex-direction: var(--hub-panels-alert-content-direction);
+		align-items: var(--hub-panels-alert-content-align);
+		justify-content: var(--hub-panels-alert-content-justify);
+		gap: var(--hub-panels-alert-content-gap);
+		padding: var(--hub-panels-alert-padding-y) var(--hub-panels-alert-padding-x);
+	}
+}

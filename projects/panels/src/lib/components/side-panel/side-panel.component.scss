@@ -1,0 +1,169 @@
+// ─────────────────────────────────────────────────────────────────────────
+// `<hub-side-panel>` — non-modal panel docked to one edge of its container
+// ─────────────────────────────────────────────────────────────────────────
+//
+// Tokens are read at the point of use with their default as the `var()` fallback and are never
+// declared on the host. A declaration on the host would beat any value inherited from an ancestor,
+// so `.app-shell { --hub-side-panel-width: 28rem }` on the container would silently do nothing;
+// read this way, the token can be set on the panel, the container or any ancestor.
+//
+// Open/close is one mechanism for both modes: the panel keeps its width, and while closed a
+// negative margin on its outer edge (`margin-inline-end` for an end panel) pushes it past the
+// container edge, where the container clips it. In the docked row
+// that margin also cancels the space the panel takes, so animating it to zero narrows the content
+// and slides the panel in within the same frames. `visibility` flips only once the slide ends, so
+// the closed panel stops painting (and its shadow stops bleeding into the content) without cutting
+// the animation short.
+
+// Capped at the container so an `over` panel never overflows a phone-width one. `100%` and not
+// `100cqi`: a query container applies layout containment, and a layout-contained box is the
+// containing block for every `position: fixed` descendant, so a fullscreen overlay written
+// anywhere inside the container measured from it instead of from the window. The percentage
+// resolves against the same box — the container's content box for a docked panel, its padding
+// box for an `over` one.
+$width: min(var(--hub-side-panel-width, 24rem), 100%);
+$border-width: var(--hub-side-panel-border-width, var(--hub-ref-border-width, 1px));
+$border-color: var(--hub-side-panel-border-color, var(--hub-sys-border-color-default, #dee2e6));
+$border: $border-width solid $border-color;
+$duration: var(--hub-side-panel-transition-duration, var(--hub-sys-transition-duration-base, 260ms));
+$easing: var(--hub-side-panel-transition-easing, var(--hub-sys-transition-timing-function-base, ease));
+$padding-y: var(--hub-side-panel-padding-y, var(--hub-ref-space-3, 1rem));
+$padding-x: var(--hub-side-panel-padding-x, var(--hub-ref-space-3, 1rem));
+
+// Shape: how round the panel is, and how far it keeps from the edges of its container. Both are
+// `0px` by default, so a panel that sets neither paints exactly as it did before they existed.
+// `0px` and not `0`, because both are read inside `min()` and `calc()`, where a unitless zero is
+// not a length and the whole expression would be dropped as invalid.
+$radius: var(--hub-side-panel-border-radius, 0px);
+$inset: var(--hub-side-panel-inset, 0px);
+
+// Which corners the radius lands on is decided here rather than by a token per corner: the pair
+// facing the content takes it whole, and the pair against the container edge takes as much of it
+// as the gap the panel keeps from that edge allows. Flush (`inset: 0`) they stay square, because a
+// corner rounded against an edge it is touching only shows the container through it — the same
+// reason `--hub-modal-offcanvas-border-radius` defaults to `0`. Once the panel floats free, all
+// four round alike and the one token is still the only dial.
+$outer-radius: min(#{$radius}, #{$inset});
+
+// The same reasoning for the border. Flush, the panel draws one line, on the side facing the
+// content: the other three sides touch the container and a line there would double its edge. Held
+// off the edge, it is a card and needs its whole outline, or that one line reads as a loose stroke
+// beside the rounded corners. CSS cannot branch on a length, but `min()` can: the inset times a
+// thousand is `0px` while flush and dwarfs any border width once there is a gap at all.
+$edge-border-width: min(#{$border-width}, calc(#{$inset} * 1000));
+$slide:
+	margin-inline-start $duration $easing,
+	margin-inline-end $duration $easing;
+
+:host {
+	position: relative;
+	display: flex;
+	flex: 0 0 auto;
+	flex-direction: column;
+	order: 1;
+	box-sizing: border-box;
+	inline-size: $width;
+	min-block-size: 0;
+	// The closed position has to clear the gap as well as the panel, or a panel held off the edge
+	// would leave a sliver of itself showing while shut.
+	margin-block: #{$inset};
+	margin-inline-start: #{$inset};
+	margin-inline-end: calc(-1 * (#{$width} + #{$inset}));
+	visibility: hidden;
+	color: var(--hub-side-panel-color, var(--hub-sys-text-body, #212529));
+	background: var(--hub-side-panel-bg, var(--hub-sys-surface-page, #fff));
+	border: $edge-border-width solid $border-color;
+	border-inline-start-width: $border-width;
+	border-start-start-radius: #{$radius};
+	border-end-start-radius: #{$radius};
+	border-start-end-radius: #{$outer-radius};
+	border-end-end-radius: #{$outer-radius};
+	transition:
+		$slide,
+		visibility 0s linear $duration;
+}
+
+:host(.hub-side-panel--start) {
+	order: -1;
+	margin-inline-end: #{$inset};
+	margin-inline-start: calc(-1 * (#{$width} + #{$inset}));
+	border-inline-start-width: $edge-border-width;
+	border-inline-end-width: $border-width;
+	border-start-start-radius: #{$outer-radius};
+	border-end-start-radius: #{$outer-radius};
+	border-start-end-radius: #{$radius};
+	border-end-end-radius: #{$radius};
+}
+
+:host(.hub-side-panel--over) {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-end: 0;
+	// Local to the container, which isolates its stacking context: the panel only has to beat the
+	// page content, which the container keeps at level 0.
+	z-index: var(--hub-side-panel-zindex, 1);
+	// Glass when an ancestor turns the layer on (ng-hub-ui-ds), and only while the panel floats over
+	// the page; docked beside it there is nothing behind to see through.
+	background-color: color-mix(
+		in srgb,
+		var(--hub-side-panel-bg, var(--hub-sys-surface-page, #fff)) var(--hub-sys-glass-opacity, 100%),
+		transparent
+	);
+	background-image: var(--hub-sys-glass-sheen, none);
+	-webkit-backdrop-filter: var(--hub-sys-glass-filter, none);
+	backdrop-filter: var(--hub-sys-glass-filter, none);
+	box-shadow:
+		var(--hub-sys-glass-rim, 0 0 #0000),
+		var(--hub-side-panel-box-shadow, var(--hub-sys-shadow-lg, 0 1rem 3rem rgba(0, 0, 0, 0.175)));
+}
+
+:host(.hub-side-panel--over.hub-side-panel--start) {
+	inset-inline-start: 0;
+	inset-inline-end: auto;
+}
+
+// After the position rules on purpose: same specificity, and `open` has to win the margin.
+:host(.hub-side-panel--open) {
+	margin-inline: #{$inset};
+	visibility: visible;
+	transition:
+		$slide,
+		visibility 0s linear 0s;
+}
+
+:host(:focus-visible) {
+	outline-offset: -2px;
+}
+
+.hub-side-panel__header,
+.hub-side-panel__footer {
+	flex: 0 0 auto;
+	padding: $padding-y $padding-x;
+
+	// A slot nobody filled renders nothing, instead of an empty padded band with a border.
+	&:empty {
+		display: none;
+	}
+}
+
+.hub-side-panel__header {
+	border-block-end: $border;
+}
+
+.hub-side-panel__footer {
+	border-block-start: $border;
+}
+
+.hub-side-panel__body {
+	flex: 1 1 auto;
+	min-block-size: 0;
+	overflow: auto;
+	padding: var(--hub-side-panel-body-padding, #{$padding-y $padding-x});
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:host,
+	:host(.hub-side-panel--open) {
+		transition: none;
+	}
+}
