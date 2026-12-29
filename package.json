@@ -1,0 +1,56 @@
+{
+	"name": "hub-ui",
+	"private": true,
+	"description": "Workspace of the ng-hub-ui-* packages: Angular components, design tokens and tooling, published to npm one by one.",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/hub-ui.git"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues"
+	},
+	"homepage": "https://hubui.dev/en/",
+	"engines": {
+		"node": "^22.22.3 || ^24.15.0 || >=26.0.0"
+	},
+	"scripts": {
+		"build": "node scripts/build-libs.mjs",
+		"test": "node scripts/test-libs.mjs",
+		"format:check": "prettier --check \"projects/**/src/**/*.{ts,html,scss}\" \"projects/*/package.json\" \"scripts/*.mjs\"",
+		"tokens:parity": "node scripts/tokens-parity.mjs",
+		"peers:floors": "node scripts/peer-floors.mjs",
+		"floors:matrix": "node scripts/angular-floor-matrix.mjs",
+		"publish": "node scripts/publish.mjs"
+	},
+	"dependencies": {
+		"@angular/common": "^22.0.8",
+		"@angular/compiler": "^22.0.8",
+		"@angular/core": "^22.0.8",
+		"@angular/forms": "^22.0.8",
+		"@angular/platform-browser": "^22.0.8",
+		"@angular/router": "^22.0.8",
+		"rxjs": "~7.8.0",
+		"sortablejs": "^1.15.7",
+		"ts-md5": "^2.0.1",
+		"tslib": "^2.3.0"
+	},
+	"devDependencies": {
+		"@angular-devkit/schematics": "^22.0.8",
+		"@angular/animations": "^22.0.8",
+		"@angular/build": "^22.0.8",
+		"@angular/cli": "^22.0.8",
+		"@angular/compiler-cli": "^22.0.8",
+		"@modelcontextprotocol/sdk": "^1.32.2",
+		"@types/node": "^22.18.0",
+		"@types/sortablejs": "^1.15.9",
+		"jsdom": "^30.0.0",
+		"ng-packagr": "^22.0.2",
+		"prettier": "^3.9.6",
+		"sass": "^1.99.0",
+		"typescript": "~6.0.3",
+		"vitest": "^4.0.8",
+		"zod": "^4.6.7",
+		"zone.js": "~0.16.2"
+	}
+}

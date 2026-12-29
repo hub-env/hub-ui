@@ -1,0 +1,26 @@
+# Build output
+/dist/
+/out-tsc/
+/.angular/
+*.tgz
+
+# Dependencies
+node_modules/
+
+# Tests
+/coverage/
+
+# Editors and system files
+.idea/
+.vscode/
+.DS_Store
+
+# Local notes and instructions of coding assistants
+.claude/
+CLAUDE.md
+AGENTS.md
+
+# Local environment
+.env
+.env.*
+*.log
