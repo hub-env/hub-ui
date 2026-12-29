@@ -1,0 +1,787 @@
+<!--
+	The off-screen field exists for one reason: a browser only dispatches `paste` to something
+	editable. The paste shortcut parks the focus here for the length of the event and the cell
+	takes it straight back, so the reader never notices and the grid keeps its own focus model.
+-->
+<textarea class="hub-spreadsheet__sink" tabindex="-1" aria-hidden="true" readonly (paste)="onPaste($event)"></textarea>
+
+<!-- Read out, never seen: what the sheet did that only shows, such as a row moved from the keyboard. -->
+<div class="hub-spreadsheet__status" role="status" aria-live="polite" aria-atomic="true">{{ announcement() }}</div>
+
+<div class="hub-spreadsheet__viewport" #viewport (scroll)="onViewportScroll()">
+	<table
+		class="hub-spreadsheet__table"
+		role="grid"
+		[attr.aria-rowcount]="bounds().rows"
+		[attr.aria-colcount]="bounds().cols"
+		[attr.aria-readonly]="readonly() || null"
+		(keydown)="onKeydown($event)"
+		(copy)="onCopy($event, false)"
+		(cut)="onCopy($event, true)"
+	>
+		<thead class="hub-spreadsheet__head">
+			<tr role="row">
+				<!-- Holds the width of the columns that are not drawn, so the sheet is as wide as it
+				says it is and the ones that are drawn land where they belong. -->
+				@if (columnWindow().before > 0) {
+					<!-- A minimum, not a width: in a table that shares its space out, a width is a
+					suggestion the algorithm is free to ignore, and an empty cell asked for three
+					thousand pixels came out two wide. -->
+					<th
+						class="hub-spreadsheet__spacer"
+						role="presentation"
+						[style.min-inline-size.px]="columnWindow().before"
+						[style.inline-size.px]="columnWindow().before"
+					></th>
+				}
+
+				@for (columnIndex of drawnColumns(); track trackColumn(columnIndex, columns()[columnIndex])) {
+					@let column = columns()[columnIndex];
+					<th
+						class="hub-spreadsheet__header"
+						role="columnheader"
+						scope="col"
+						[class.hub-spreadsheet__header--frozen]="isFrozenColumn(columnIndex)"
+						[class.hub-spreadsheet__header--frozen-edge]="isColumnEdge(columnIndex)"
+						[class.hub-spreadsheet__header--end]="column.align === 'end'"
+						[class.hub-spreadsheet__header--listed]="listedAtEnd(column, columnIndex)"
+						[class.hub-spreadsheet__header--center]="column.align === 'center'"
+						[class.hub-spreadsheet__grouped]="groupedColumns().has(columnIndex)"
+						[style.inset-inline-start.px]="columnOffsetOf(columnIndex)"
+						[style.min-width]="column.minWidth"
+						[style.width.px]="widthOf(columnIndex)"
+						[attr.data-header]="columnIndex"
+						[class.hub-spreadsheet__header--end-of-sheet]="columnIndex === bounds().cols - 1"
+						[class.hub-spreadsheet__move-source]="isMoveSource('column', columnIndex)"
+						[class.hub-spreadsheet__move-back]="moveShift('column', columnIndex) === 'back'"
+						[class.hub-spreadsheet__move-forward]="moveShift('column', columnIndex) === 'forward'"
+						(pointerdown)="startHeaderMove($event, columnIndex)"
+						(mouseenter)="hoveredColumn.set(columnIndex); hoveredRow.set(null)"
+						[attr.aria-colindex]="columnIndex + 1"
+					>
+						@let ownHeader = headerTemplateFor(columnIndex);
+						@if (ownHeader) {
+							<ng-container
+								[ngTemplateOutlet]="ownHeader.template"
+								[ngTemplateOutletContext]="headerContext(columnIndex)"
+							/>
+						} @else {
+							<span [class.hub-spreadsheet__header-text--hidden]="column.headerHidden">
+								{{ column.header }}
+							</span>
+						}
+
+						<!-- Ticks or clears the whole column. Its pointer press is its own, so it never
+						starts dragging the header it sits in. -->
+						@if (column.kind === 'boolean' && column.checkAll) {
+							@let checkState = checkAllState(columnIndex);
+							<input
+								class="hub-spreadsheet__check hub-spreadsheet__check-all"
+								type="checkbox"
+								[checked]="checkState === 'on'"
+								[indeterminate]="checkState === 'mixed'"
+								[disabled]="readonly() || !rows().length"
+								[attr.aria-label]="checkAllLabel(column)"
+								(pointerdown)="$event.stopPropagation()"
+								(change)="checkAll(columnIndex)"
+							/>
+						}
+
+						<!-- Opens the column's filter. A press here is its own, so it neither drags the header
+						nor closes the panel it is about to open; keys stay off the grid for the same reason. -->
+						@if (column.filterable) {
+							@let filtered = isColumnFiltered(column);
+							<button
+								class="hub-spreadsheet__filter-toggle"
+								type="button"
+								aria-haspopup="dialog"
+								[class.hub-spreadsheet__filter-toggle--active]="filtered"
+								[attr.data-filter-toggle]="columnIndex"
+								[attr.aria-expanded]="filterOpen()?.col === columnIndex"
+								[attr.aria-label]="filterLabel(column, filtered)"
+								(mousedown)="$event.stopPropagation()"
+								(keydown)="onFilterToggleKeydown($event)"
+								(click)="toggleFilter($event, columnIndex)"
+							></button>
+						}
+
+						@if (column.subheader && !ownHeader) {
+							<small class="hub-spreadsheet__subheader">{{ column.subheader }}</small>
+						}
+
+						@if (resizableColumns()) {
+							<!-- Sits inside the header's trailing edge. Hidden from assistive technology:
+							a width is a matter of taste, and a screen reader has no use for a drag
+							target it cannot aim at. -->
+							<span
+								class="hub-spreadsheet__resize-grip"
+								aria-hidden="true"
+								(pointerdown)="$event.stopPropagation()"
+								(mousedown)="onResizeStart($event, columnIndex)"
+							></span>
+						}
+					</th>
+				}
+
+				@if (columnWindow().after > 0) {
+					<th
+						class="hub-spreadsheet__spacer"
+						role="presentation"
+						[style.min-inline-size.px]="columnWindow().after"
+						[style.inline-size.px]="columnWindow().after"
+					></th>
+				}
+			</tr>
+		</thead>
+
+		<tbody class="hub-spreadsheet__body">
+			<!-- The rows above the window are not in the document; this holds their height, so the
+			scrollbar still says how long the sheet is and the rows that are drawn land where they
+			belong. Hidden from assistive technology, which reads `aria-rowindex` instead. -->
+			@if (rowWindow().before > 0) {
+				<tr class="hub-spreadsheet__spacer" role="presentation" aria-hidden="true">
+					<td [attr.colspan]="drawnCellCount()" [style.block-size.px]="rowWindow().before"></td>
+				</tr>
+			}
+
+			@for (rowIndex of drawnRows(); track trackRow(rowIndex)) {
+				<!-- The band above a run of rows grouped by one column: the value and how many rows
+				it holds, then the sum of each figure column under the column it adds up. It is
+				a heading and nothing else, with no cell the cursor can land on and no place of
+				its own among the rows, so the grid's coordinates are the ones it had. -->
+				@if (bandsByRow().get(rowIndex); as band) {
+					<tr class="hub-spreadsheet__band" role="row">
+						@if (columnWindow().before > 0) {
+							<td class="hub-spreadsheet__spacer" role="presentation" aria-hidden="true"></td>
+						}
+						<th
+							class="hub-spreadsheet__band-label"
+							role="rowheader"
+							scope="rowgroup"
+							[attr.colspan]="bandLabelSpan()"
+						>
+							{{ bandLabel(band) }}
+							<span class="hub-spreadsheet__band-count">({{ band.rows.length }})</span>
+						</th>
+						@for (colIndex of bandColumns(); track colIndex) {
+							<td
+								class="hub-spreadsheet__band-sum"
+								role="gridcell"
+								aria-readonly="true"
+								[class.hub-spreadsheet__band-sum--end]="columns()[colIndex].align === 'end'"
+							>
+								{{ bandSum(band, colIndex) }}
+							</td>
+						}
+						@if (columnWindow().after > 0) {
+							<td class="hub-spreadsheet__spacer" role="presentation" aria-hidden="true"></td>
+						}
+					</tr>
+				}
+				<tr
+					class="hub-spreadsheet__row"
+					role="row"
+					[class.hub-spreadsheet__row--frozen]="isFrozenRow(rowIndex)"
+					[class.hub-spreadsheet__row--frozen-edge]="isRowEdge(rowIndex)"
+					[class.hub-spreadsheet__move-source]="isMoveSource('row', rowIndex)"
+					[class.hub-spreadsheet__move-back]="moveShift('row', rowIndex) === 'back'"
+					[class.hub-spreadsheet__move-forward]="moveShift('row', rowIndex) === 'forward'"
+					[attr.aria-rowindex]="rowIndex + 1"
+				>
+					@if (columnWindow().before > 0) {
+						<td class="hub-spreadsheet__spacer" role="presentation" aria-hidden="true"></td>
+					}
+
+					@for (colIndex of drawnColumns(); track trackColumn(colIndex, columns()[colIndex])) {
+						@let column = columns()[colIndex];
+						<!-- A cell swallowed by a merge is not rendered at all: the anchor's rowspan and
+						colspan already occupy its place, and drawing it would push the row out of shape. -->
+						@if (!isHidden(rowIndex, colIndex)) {
+							@let cell = grid()[rowIndex][colIndex];
+							@let state = stateOf(rowIndex, colIndex);
+							@let error = errorOf(rowIndex, colIndex);
+							@let editable = canEdit(rowIndex, colIndex);
+							<!-- Worked out once per cell, and only for the one that is open: the config a
+						registered control adapter is asked for, or null when there is nothing to host. -->
+							@let hosted = editing() && isActive(rowIndex, colIndex) ? hostedControl(rowIndex, colIndex) : null;
+							@let corner = cornerOf(rowIndex, colIndex);
+
+							<td
+								class="hub-spreadsheet__cell"
+								[class.hub-spreadsheet__grouped]="groupedColumns().has(colIndex) || groupedRows().has(rowIndex)"
+								role="gridcell"
+								[attr.data-cell]="rowIndex + '-' + colIndex"
+								[attr.tabindex]="tabIndexOf(rowIndex, colIndex)"
+								[attr.aria-colindex]="colIndex + 1"
+								[attr.rowspan]="rowSpanOf(rowIndex, colIndex)"
+								[attr.colspan]="colSpanOf(rowIndex, colIndex)"
+								[attr.aria-rowspan]="rowSpanOf(rowIndex, colIndex)"
+								[attr.aria-colspan]="colSpanOf(rowIndex, colIndex)"
+								[attr.aria-selected]="isSelected(rowIndex, colIndex)"
+								[attr.aria-readonly]="!editable || null"
+								[attr.aria-keyshortcuts]="keyShortcutsOf(rowIndex, colIndex)"
+								[attr.aria-invalid]="(isActive(rowIndex, colIndex) && invalid()) || error ? true : null"
+								[attr.aria-busy]="state === 'saving' || null"
+								[hubTooltip]="error ?? cell.title ?? ''"
+								[class.hub-spreadsheet__cell--active]="isActive(rowIndex, colIndex)"
+								[class.hub-spreadsheet__cell--editing]="editing() && isActive(rowIndex, colIndex)"
+								[class.hub-spreadsheet__cell--selected]="isSelected(rowIndex, colIndex)"
+								[class.hub-spreadsheet__cell--pointed]="isPointed(rowIndex, colIndex)"
+								[class.hub-spreadsheet__cell--end-of-sheet]="reachesEnd(rowIndex, colIndex)"
+								[class.hub-spreadsheet__cell--corner-start]="corner === 'start' || corner === 'both'"
+								[class.hub-spreadsheet__cell--corner-end]="corner === 'end' || corner === 'both'"
+								[class.hub-spreadsheet__cell--filling]="isFillPreview(rowIndex, colIndex)"
+								[class.hub-spreadsheet__cell--readonly]="!editable"
+								[class.hub-spreadsheet__cell--muted]="cell.muted"
+								[class.hub-spreadsheet__cell--computed]="
+									cell.computed || !!column.formula || isFormulaCell(rowIndex, colIndex)
+								"
+								[class.hub-spreadsheet__cell--end]="column.align === 'end'"
+								[class.hub-spreadsheet__cell--listed]="
+									listedAtEnd(column, colIndex) || leavesCaretLane(rowIndex, colIndex)
+								"
+								[class.hub-spreadsheet__cell--center]="column.align === 'center'"
+								[class.hub-spreadsheet__cell--frozen-col]="isFrozenColumn(colIndex)"
+								[class.hub-spreadsheet__cell--frozen-row]="isFrozenRow(rowIndex)"
+								[class.hub-spreadsheet__cell--frozen-col-edge]="isColumnEdge(colIndex)"
+								[class.hub-spreadsheet__cell--frozen-row-edge]="isRowEdge(rowIndex)"
+								[class.hub-spreadsheet__move-source]="isMoveSource('column', colIndex)"
+								[class.hub-spreadsheet__move-back]="moveShift('column', colIndex) === 'back'"
+								[class.hub-spreadsheet__move-forward]="moveShift('column', colIndex) === 'forward'"
+								[style.inset-inline-start.px]="columnOffsetOf(colIndex)"
+								[style.inset-block-start.px]="rowOffsetOf(rowIndex)"
+								[class.hub-spreadsheet__cell--invalid]="
+									(isActive(rowIndex, colIndex) && invalid()) ||
+									!!error ||
+									hasFormulaError(rowIndex, colIndex)
+								"
+								[attr.data-state]="state"
+								(mousedown)="onMouseDown($event, rowIndex, colIndex)"
+								(mouseenter)="onMouseEnter(rowIndex, colIndex)"
+								(mouseup)="onMouseUp($event, rowIndex, colIndex)"
+								(dblclick)="onDoubleClick()"
+								(contextmenu)="onContextMenu($event, rowIndex, colIndex)"
+							>
+								@if (editing() && isActive(rowIndex, colIndex)) {
+									@if (editorFor(colIndex); as custom) {
+										<!-- The host supplied an editor for this column. It reports a value through
+									`commit`, or walks away through `cancel`; the sheet also closes it on Escape,
+									on Tab and when the focus leaves it for anything but its own popup, so a
+									picker may still take as many clicks as it needs. -->
+										<div class="hub-spreadsheet__custom-editor" #suppliedEditor>
+											<ng-container
+												[ngTemplateOutlet]="custom.template"
+												[ngTemplateOutletContext]="editorContext(rowIndex, colIndex)"
+											/>
+										</div>
+									} @else if (hosted) {
+										<!-- A control adapter is registered and this column is a list, so the cell
+									opens with whatever the project wired instead of the native list. The
+									wrapper is the supplied editor's, because from the sheet's side this is
+									one: something it did not build, filling the cell. -->
+										<div class="hub-spreadsheet__custom-editor" #suppliedEditor>
+											<ng-container [hubSpreadsheetControl]="hosted" />
+										</div>
+									} @else if (column.kind === 'select') {
+										<select
+											class="hub-spreadsheet__editor hub-spreadsheet__editor--select"
+											[attr.aria-label]="column.header"
+											(change)="commitFromEditor($any($event.target).value || null)"
+											(keydown)="onEditorKeydown($event)"
+											(blur)="onEditorBlur()"
+										>
+											<option value="" [selected]="cell.value === null"></option>
+											@for (option of column.options ?? []; track option.value) {
+												<option
+													[value]="option.value"
+													[selected]="isChosen(option, column)"
+													[disabled]="option.disabled && option.value !== cell.value"
+												>
+													{{ option.label }}
+												</option>
+											}
+										</select>
+										<!-- The open list keeps the caret the cell showed, in the same place, instead
+									of the browser's own, so the arrow does not change shape on the click. -->
+										<span
+											class="hub-spreadsheet__affordance hub-spreadsheet__affordance--open"
+											aria-hidden="true"
+										></span>
+									} @else {
+										@if (writingFormula()) {
+											<!-- The draft again, in colour, drawn behind the field — which keeps the
+										text transparent so this is what the reader sees. Named by kind so a
+										function, a column alias and a place are told apart at a glance. Hidden
+										from assistive technology: it is a second copy of the field's own text. -->
+											<div class="hub-spreadsheet__tokens" aria-hidden="true" #tokens>
+												@for (token of draftTokens(); track $index) {
+													<span
+														[class]="'hub-spreadsheet__token hub-spreadsheet__token--' + token.kind"
+														>{{ token.text }}</span
+													>
+												}
+											</div>
+										}
+
+										<input
+											class="hub-spreadsheet__editor"
+											[class.hub-spreadsheet__editor--coloured]="writingFormula()"
+											[type]="column.kind === 'date' ? 'date' : 'text'"
+											[value]="draft()"
+											[attr.aria-label]="column.header"
+											[attr.aria-invalid]="invalid() || null"
+											(input)="onDraftInput($event)"
+											(scroll)="syncTokens($event)"
+											(keydown)="onEditorKeydown($event)"
+											(blur)="onEditorBlur()"
+										/>
+									}
+								} @else {
+									<!-- A yes/no column's box is the sheet's whatever the host draws: it is the
+								editor as much as the display, turned over in one click. A cell template sits
+								beside it. -->
+									@if (column.kind === 'boolean') {
+										<input
+											class="hub-spreadsheet__check"
+											type="checkbox"
+											[checked]="isOn(cell)"
+											[disabled]="!editable"
+											[attr.aria-label]="column.header"
+											(change)="toggleBoolean(rowIndex, colIndex)"
+											(click)="$event.stopPropagation()"
+										/>
+									}
+
+									@if (cellTemplateFor(colIndex); as own) {
+										<!-- The host draws this column's cells. The value still travels to the
+									clipboard rather than the drawing, and the cell is still what the
+									keyboard is on: the template is inside it, not instead of it. -->
+										<ng-container
+											[ngTemplateOutlet]="own.template"
+											[ngTemplateOutletContext]="cellContext(rowIndex, colIndex)"
+										/>
+									} @else if (column.kind !== 'boolean') {
+										<!-- Text the reader left here unsaved is shown instead of the stored value,
+									ringed and explained by the cell's message, so it is not mistaken for gone. -->
+										@let unsaved = invalidDraftOf(rowIndex, colIndex);
+										<span class="hub-spreadsheet__value">{{ unsaved ?? displayOf(cell, column) }}</span>
+
+										@if (appendOf(rowIndex, colIndex); as part) {
+											<!-- The appended value sits right after the main one, in a quieter tone. An
+										empty one on a cell that can take it is only a hint, shown while the cell is
+										hovered or active, so a reader can find where to set it. Pressing it opens
+										the list; the keyboard reaches the same list with Alt and the down arrow
+										through the cell, so it adds no tab stop of its own. -->
+											@if (isAppendOpen(rowIndex, colIndex)) {
+												<select
+													class="hub-spreadsheet__append-select"
+													[attr.aria-label]="column.append!.label"
+													(mousedown)="$event.stopPropagation()"
+													(mouseup)="$event.stopPropagation()"
+													(change)="onAppendChange($event, rowIndex, colIndex)"
+													(keydown)="onAppendKeydown($event)"
+													(blur)="closeAppend()"
+												>
+													<option value="" [selected]="part.value === null"></option>
+													@for (option of column.append!.options; track $index) {
+														<option
+															[value]="$index"
+															[selected]="option.value === part.value"
+															[disabled]="option.disabled && option.value !== part.value"
+														>
+															{{ option.label }}
+														</option>
+													}
+												</select>
+											} @else if (part.label || part.editable) {
+												<span
+													class="hub-spreadsheet__append"
+													[class.hub-spreadsheet__append--hint]="!part.label"
+													[class.hub-spreadsheet__append--editable]="part.editable"
+													[attr.aria-hidden]="part.label ? null : 'true'"
+													(mousedown)="onAppendDown($event, rowIndex, colIndex)"
+													(mouseup)="$event.stopPropagation()"
+													>&ngsp;{{ part.label || column.append!.label }}</span
+												>
+											}
+										}
+
+										@if (
+											unsaved === undefined &&
+											(cell.placeholder ?? column.placeholder) &&
+											!displayOf(cell, column)
+										) {
+											<span class="hub-spreadsheet__placeholder" aria-hidden="true">
+												{{ cell.placeholder ?? column.placeholder }}
+											</span>
+										}
+									}
+
+									<!-- Says the cell opens onto a list or a calendar rather than a field, and
+								opens it on one click — as a spreadsheet drops the list of a cell that has
+								one. Shown on the cell the reader is on and on the one under the pointer,
+								whether the sheet or a template draws the value. Hidden from assistive
+								technology: the keyboard opens the same cell with Alt and the down arrow,
+								and reads the editor itself. -->
+									@if (showsAffordance(rowIndex, colIndex)) {
+										<span
+											class="hub-spreadsheet__affordance"
+											[class.hub-spreadsheet__affordance--date]="column.kind === 'date'"
+											aria-hidden="true"
+											(mousedown)="onAffordanceDown($event, rowIndex, colIndex)"
+										></span>
+									}
+
+									@if (cell.secondary) {
+										<small class="hub-spreadsheet__secondary">{{ cell.secondary }}</small>
+									}
+
+									@if (hasFillHandle(rowIndex, colIndex)) {
+										<!-- Drawn inside the corner cell so it travels with the selection. Hidden from
+									assistive technology: filling is available from the keyboard through the
+									clipboard, and a screen reader has no use for a drag target. -->
+										<span
+											class="hub-spreadsheet__fill-handle"
+											aria-hidden="true"
+											(mousedown)="onFillHandleDown($event)"
+										></span>
+									}
+								}
+
+								<!-- A cell worked out from a formula rather than typed, marked with a small `fx`
+								in its corner. Shown on the cell under the pointer only: a mark on every formula
+								cell at once would read as content. Pressing it opens the cell for writing, if the
+								formula can be edited at all. Hidden from assistive technology — the value is what
+								matters, and the marker says nothing a reader needs. -->
+								@if (isFormulaCell(rowIndex, colIndex)) {
+									<button
+										class="hub-spreadsheet__fx"
+										type="button"
+										tabindex="-1"
+										aria-hidden="true"
+										[class.hub-spreadsheet__fx--editable]="canEdit(rowIndex, colIndex)"
+										(mousedown)="editFormula(rowIndex, colIndex, $event)"
+									></button>
+								}
+							</td>
+						}
+					}
+
+					@if (columnWindow().after > 0) {
+						<td class="hub-spreadsheet__spacer" role="presentation" aria-hidden="true"></td>
+					}
+				</tr>
+
+				<!-- What the row holds behind its figures, opened in place. A dialog used to be the
+				only shape for this and it is the wrong one: it hides the row it is about and cannot
+				be read against the one above. -->
+				@if (expansion() && isExpanded(rowIndex)) {
+					<tr class="hub-spreadsheet__expansion" role="row">
+						<td class="hub-spreadsheet__expansion-cell" role="gridcell" [attr.colspan]="drawnCellCount()">
+							<ng-container
+								[ngTemplateOutlet]="expansion()!"
+								[ngTemplateOutletContext]="expansionContext(rowIndex)"
+							/>
+						</td>
+					</tr>
+				}
+			} @empty {
+				<tr class="hub-spreadsheet__row hub-spreadsheet__row--empty" role="row">
+					<td class="hub-spreadsheet__empty" role="gridcell" [attr.colspan]="bounds().cols || 1">
+						{{ emptyText() }}
+					</td>
+				</tr>
+			}
+			@if (rowWindow().after > 0) {
+				<tr class="hub-spreadsheet__spacer" role="presentation" aria-hidden="true">
+					<td [attr.colspan]="drawnCellCount()" [style.block-size.px]="rowWindow().after"></td>
+				</tr>
+			}
+		</tbody>
+	</table>
+</div>
+
+<!-- The coordinates, outside the sheet's frame while a formula is written: a column's letter and the
+alias a formula calls it by over the table, the row's number down its leading edge. The viewport
+shifts to make room, so the frame stays between these and the table. Measured off the drawn table
+(the grid already names every cell by its indices, so these are decoration), and the column badge is
+clickable to write its alias into the formula. -->
+@if (writingFormula()) {
+	<div class="hub-spreadsheet__coords" aria-hidden="true">
+		@for (column of coordColumns(); track $index) {
+			<button
+				class="hub-spreadsheet__coord hub-spreadsheet__coord--column"
+				type="button"
+				tabindex="-1"
+				[style.--coord-start]="column.start + 'px'"
+				[style.--coord-width]="column.width + 'px'"
+				(mousedown)="$event.preventDefault(); insertAlias(column.alias)"
+			>
+				<span class="hub-spreadsheet__coord-letter">{{ column.letter }}</span>
+				<span class="hub-spreadsheet__coord-alias">{{ column.alias }}</span>
+			</button>
+		}
+
+		@for (row of coordRows(); track $index) {
+			<span class="hub-spreadsheet__coord-row" [style.inset-block-start.px]="row.top" [style.block-size.px]="row.height">
+				<span class="hub-spreadsheet__coord hub-spreadsheet__coord--row">{{ row.number }}</span>
+			</span>
+		}
+	</div>
+}
+
+@if (expandToggle() && expansion()) {
+	<!-- PROTOTYPE: a floating toggle per row, over the frame's leading edge, that opens and closes
+	the row's expansion. Its place is measured against the frame and put back on every scroll, so it
+	stays where its row is rather than travelling with the cells. -->
+	<div class="hub-spreadsheet__toggles">
+		@for (toggle of expansionToggles(); track toggle.key) {
+			<button
+				class="hub-spreadsheet__toggle hub-spreadsheet__toggle--start"
+				type="button"
+				tabindex="-1"
+				[class.hub-spreadsheet__toggle--open]="toggle.open"
+				[style.inset-block-start.px]="toggle.top"
+				[style.block-size.px]="toggle.height"
+				[attr.aria-expanded]="toggle.open"
+				[attr.aria-label]="expandToggleLabel() || null"
+				(mousedown)="$event.preventDefault(); $event.stopPropagation()"
+				(click)="toggleByKey(toggle.key)"
+			></button>
+			<button
+				class="hub-spreadsheet__toggle hub-spreadsheet__toggle--end"
+				type="button"
+				tabindex="-1"
+				[class.hub-spreadsheet__toggle--open]="toggle.open"
+				[style.inset-block-start.px]="toggle.top"
+				[style.block-size.px]="toggle.height"
+				[attr.aria-expanded]="toggle.open"
+				[attr.aria-label]="expandToggleLabel() || null"
+				(mousedown)="$event.preventDefault(); $event.stopPropagation()"
+				(click)="toggleByKey(toggle.key)"
+			></button>
+		}
+	</div>
+}
+
+@if (!move() && !pressing()) {
+	<!-- The grips that move a row or a column: one over the leading edge of the row under the
+	pointer, one over the top edge of the column under it, drawn like the coordinate badges and
+	arriving the same way. Separate elements rather than cells, so the cell underneath still
+	answers hover and click as it always did. -->
+	<div class="hub-spreadsheet__move-grips">
+		@for (handle of rowHandles(); track handle.row) {
+			@if (handle.row === hoveredRow()) {
+				<button
+					class="hub-spreadsheet__move-grip hub-spreadsheet__move-grip--row"
+					type="button"
+					tabindex="-1"
+					[style.inset-block-start.px]="handle.top"
+					[style.block-size.px]="handle.height"
+					[attr.aria-label]="rowHandleLabel() || null"
+					(pointerdown)="startMove($event, 'row', handle.row)"
+				>
+					<span class="hub-spreadsheet__move-grip-badge"></span>
+				</button>
+			}
+		}
+
+		@for (handle of columnHandles(); track handle.col) {
+			@if (handle.col === hoveredColumn()) {
+				<button
+					class="hub-spreadsheet__move-grip hub-spreadsheet__move-grip--column"
+					type="button"
+					tabindex="-1"
+					aria-hidden="true"
+					[style.inset-inline-start.px]="handle.start"
+					[style.inline-size.px]="handle.width"
+					(pointerdown)="startMove($event, 'column', handle.col)"
+				>
+					<span class="hub-spreadsheet__move-grip-badge"></span>
+				</button>
+			}
+		}
+	</div>
+}
+
+@if (rowGroupToggles().length) {
+	<!-- The row groups: a line across the sheet where a run is folded away, and a button at the
+	middle of the row whose fold it is. -->
+	<div class="hub-spreadsheet__row-toggles">
+		@for (toggle of rowGroupToggles(); track toggle.id) {
+			@if (!toggle.open) {
+				<span
+					class="hub-spreadsheet__fold hub-spreadsheet__fold--row"
+					[style.inset-block-start.px]="toggle.toggle"
+				></span>
+			}
+			<button
+				class="hub-spreadsheet__row-toggle"
+				type="button"
+				tabindex="-1"
+				[class.hub-spreadsheet__row-toggle--open]="toggle.open"
+				[style.inset-block-start.px]="toggle.toggle"
+				[attr.aria-expanded]="toggle.open"
+				[attr.aria-label]="rowToggleLabel() || null"
+				(mousedown)="$event.preventDefault(); $event.stopPropagation()"
+				(click)="toggleRowGroup(toggle.id)"
+			></button>
+		}
+	</div>
+}
+
+@if (columnToggles().length) {
+	<!-- The column groups: a bracket over the headers across the run it folds — a coloured mark
+	wider than zero once the run is folded away — and a button at the bracket's end. -->
+	<div class="hub-spreadsheet__column-toggles">
+		@for (toggle of columnToggles(); track toggle.id) {
+			@if (!toggle.open) {
+				<span class="hub-spreadsheet__fold" [style.inset-inline-start.px]="toggle.toggle"></span>
+			}
+			<button
+				class="hub-spreadsheet__column-toggle"
+				type="button"
+				tabindex="-1"
+				[class.hub-spreadsheet__column-toggle--open]="toggle.open"
+				[style.inset-inline-start.px]="toggle.toggle"
+				[attr.aria-expanded]="toggle.open"
+				[attr.aria-label]="columnToggleLabel() || null"
+				(mousedown)="$event.preventDefault(); $event.stopPropagation()"
+				(click)="toggleColumnGroup(toggle.id)"
+			></button>
+		}
+	</div>
+}
+
+@if (suggesting()) {
+	<!-- What can go into the formula being written. Anchored to the host, never to the cell: drawn
+	inside the cell the scroll area cut it, and on the last row — the row a total is written in —
+	it was never seen at all. The position is the component's; these are the looks. Hidden from
+	assistive technology: the field owns the conversation. -->
+	<div
+		class="hub-spreadsheet__suggestions hub-glass-surface"
+		role="presentation"
+		aria-hidden="true"
+		[style.inset-inline-start.px]="suggestionsAt()?.x"
+		[style.inset-block-start.px]="suggestionsAt()?.top"
+		[style.inset-block-end.px]="suggestionsAt()?.bottom"
+		[style.max-inline-size.px]="suggestionsAt()?.maxWidth"
+	>
+		@for (suggestion of suggestions(); track suggestion.label; let index = $index) {
+			<button
+				class="hub-spreadsheet__suggestion"
+				type="button"
+				tabindex="-1"
+				[class.hub-spreadsheet__suggestion--on]="index === suggestionIndex()"
+				(mousedown)="$event.preventDefault(); useSuggestion(suggestion)"
+			>
+				<span class="hub-spreadsheet__suggestion-name">{{ suggestion.label }}</span>
+				@if (suggestion.hint) {
+					<span class="hub-spreadsheet__suggestion-hint">{{ suggestion.hint }}</span>
+				}
+			</button>
+		}
+	</div>
+}
+
+@if (menuAt(); as at) {
+	<!-- Positioned against the host, which is the sheet's own corner, so the menu travels with a
+	scrolled page and never has to be repositioned on scroll. -->
+	<div
+		class="hub-spreadsheet__menu hub-glass-surface"
+		role="menu"
+		[attr.aria-label]="'ROW_ACTIONS' | hubTranslate"
+		[style.inset-inline-start.px]="at.x"
+		[style.inset-block-start.px]="at.y"
+		(mousedown)="$event.stopPropagation()"
+	>
+		@for (entry of menuEntries(); track entry.id) {
+			<button class="hub-spreadsheet__menu-item" type="button" role="menuitem" (click)="runMenuEntry(entry.id)">
+				{{ entry.label | hubTranslate: { count: entry.count } }}
+			</button>
+		}
+	</div>
+}
+
+@if (filterOpen(); as open) {
+	@if (columns()[open.col]; as column) {
+		@let filter = filterOf(column);
+		<!-- A column's filter, against the host like the menu above. Changes apply as they are made;
+		a figure's bounds on Enter or on leaving the field, so half a number never filters. -->
+		<div
+			class="hub-spreadsheet__filter hub-glass-surface"
+			role="dialog"
+			[attr.aria-label]="filterLabel(column, false)"
+			[style.inset-inline-start.px]="open.x"
+			[style.inset-block-start.px]="open.y"
+			(mousedown)="$event.stopPropagation()"
+			(keydown)="onFilterKeydown($event)"
+		>
+			@switch (filterKindOf(column)) {
+				@case ('values') {
+					<div class="hub-spreadsheet__filter-values" role="group" [attr.aria-label]="column.header">
+						@for (choice of filterChoices(column); track $index) {
+							<label class="hub-spreadsheet__filter-choice">
+								<input
+									type="checkbox"
+									[checked]="isValueKept(filter, choice.value)"
+									(change)="toggleFilterChoice(column, choice.value)"
+								/>
+								{{ choice.label }}
+							</label>
+						}
+					</div>
+				}
+				@case ('range') {
+					<label class="hub-spreadsheet__filter-field">
+						<span>{{ filterText('FILTER_MIN') }}</span>
+						<input
+							type="text"
+							inputmode="decimal"
+							[value]="boundText(filter.min)"
+							(change)="setFilterBound(column, 'min', $any($event.target).value)"
+						/>
+					</label>
+					<label class="hub-spreadsheet__filter-field">
+						<span>{{ filterText('FILTER_MAX') }}</span>
+						<input
+							type="text"
+							inputmode="decimal"
+							[value]="boundText(filter.max)"
+							(change)="setFilterBound(column, 'max', $any($event.target).value)"
+						/>
+					</label>
+				}
+				@default {
+					<label class="hub-spreadsheet__filter-field">
+						<span>{{ filterText('FILTER_CONTAINS') }}</span>
+						<input
+							type="search"
+							[value]="filter.contains ?? ''"
+							(input)="setFilterContains(column, $any($event.target).value)"
+						/>
+					</label>
+				}
+			}
+
+			<div class="hub-spreadsheet__filter-actions">
+				<button
+					class="hub-spreadsheet__filter-action"
+					type="button"
+					[attr.aria-disabled]="!isColumnFiltered(column)"
+					(click)="isColumnFiltered(column) && clearColumnFilter(column)"
+				>
+					{{ filterText('FILTER_CLEAR') }}
+				</button>
+				<button
+					class="hub-spreadsheet__filter-action"
+					type="button"
+					[attr.aria-disabled]="!filtering()"
+					(click)="filtering() && clearAllFilters()"
+				>
+					{{ filterText('FILTER_CLEAR_ALL') }}
+				</button>
+			</div>
+		</div>
+	}
+}
