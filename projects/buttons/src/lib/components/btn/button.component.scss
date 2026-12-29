@@ -1,0 +1,361 @@
+@use '../../styles/btn-mixins' as *;
+
+// ── Token defaults (zero specificity — any consumer rule wins) ────────────
+:where(:host) {
+	--hub-button-padding-x: var(--hub-ref-space-3, 1rem);
+	--hub-button-padding-y: var(--hub-ref-space-1, 0.25rem);
+	--hub-button-border-radius: var(--hub-sys-radius-md, 0.375rem);
+	--hub-button-border-width: 1.5px;
+	--hub-button-font-size: var(--hub-ref-font-size-base, 1rem);
+	// Set rather than inherited: a page with a tighter line height used to give the button a
+	// different height on every screen.
+	--hub-button-line-height: var(--hub-ref-line-height-base, 1.5);
+	// A medium button stands as tall as a form field, so the two line up in one row. This is the
+	// field's own arithmetic (one line of text, 0.375rem of padding and a 1px border on each side),
+	// 38px by default. A floor rather than padding sums, because the button's 1.5px border is drawn
+	// 1px wide on a standard-density screen and a sum would come out a pixel short there.
+	--hub-button-min-height: calc(
+		var(--hub-button-line-height) * var(--hub-button-font-size) + 2 * 0.375rem + 2 * var(--hub-ref-border-width, 1px)
+	);
+	--hub-button-font-weight: var(--hub-ref-font-weight-medium, 500);
+	--hub-button-gap: var(--hub-ref-space-2, 0.5rem);
+	--hub-button-transition: var(--hub-sys-transition-fast, all 0.15s ease-in-out);
+	--hub-button-spinner-size: 0.875em;
+	--hub-button-spinner-duration: 0.7s;
+	// The loading glyph itself — a swappable SVG. Painted through `mask`, so its
+	// colour follows the button text (`currentColor`) and only the SVG's alpha
+	// matters. Point this at any `url("data:image/svg+xml,…")` to replace the
+	// spinner (a custom brand loader, a set of dots, an icon-font glyph, …).
+	--hub-button-spinner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' d='M12 3a9 9 0 1 0 9 9'/%3E%3C/svg%3E");
+	--hub-button-disabled-opacity: var(--hub-sys-opacity-disabled, 0.65);
+	// Hold to confirm: the fill reads the label's own colour, so it tints every appearance
+	// the same way (a white wash on a solid fill, an accent wash on an outline).
+	--hub-button-hold-fill: currentColor;
+	--hub-button-hold-fill-opacity: 0.3;
+
+	// ── Local accent slot + runtime-derived role family ───────────────────
+	// `--hub-btn-accent` is the single per-component input. Every visual role
+	// (emphasis / subtle / on) is derived LOCALLY from this slot with
+	// color-mix() / relative color, so the whole family recomputes at runtime
+	// whenever the accent changes — no recompilation, no per-variant tokens.
+	//
+	// OPEN-SET: a known variant only sets `--hub-btn-accent` (see the @each
+	// below). Any NEW accent works with ONE rule that sets the slot, e.g.:
+	//
+	//   .hub-btn[data-variant='brand'] { --hub-btn-accent: var(--hub-sys-color-brand); }
+	//
+	// emphasis / subtle / on are then derived here automatically — the open
+	// path never touches the @each.
+	--hub-btn-accent: var(--hub-sys-color-primary, #0d6efd);
+	/**
+	 * The emphasis slot carries the label of an outline, soft, ghost or link button, so
+	 * its luminosity is capped rather than mixed toward the ink.
+	 *
+	 * A percentage cannot darken a pale accent: an outline button in the default warning
+	 * measured 2.5:1 against the page, and a link button in the default info 2.9:1. Both
+	 * are shipped colours, so the label was unreadable out of the box and no consumer
+	 * could reach the formula. `min(l, .45)` leaves a dark accent untouched and pulls a
+	 * light one down to where it can carry a letter, keeping hue and chroma. Matches the
+	 * `-emphasis` derivation in ng-hub-ui-ds, which had the same defect.
+	 *
+	 * A fixed ceiling, though, is written for ink on paper: on a dark theme it pushed the label
+	 * down into the page (terminal's green came out near 2.9:1 on its black). So the window is
+	 * the theme's, as in ds: a light theme keeps the 0.45 ceiling, a dark one sets a floor.
+	 * Without ds the fallbacks reproduce the old ceiling.
+	 */
+	--hub-btn-accent-emphasis: oklch(
+		from var(--hub-btn-accent)
+			clamp(var(--hub-sys-emphasis-lightness-min, 0), l, var(--hub-sys-emphasis-lightness-max, 0.45)) c h
+	);
+	--hub-btn-accent-subtle: color-mix(in oklch, var(--hub-btn-accent) 12%, var(--hub-sys-surface-page, #ffffff));
+	// Contrast / on-color: grayscale flip driven by the accent's own lightness.
+	// Dark accents (L < .62) resolve to white text; light accents to near-black.
+	--hub-btn-accent-on: oklch(from var(--hub-btn-accent) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+
+	// ── Interaction slots (overridable hover / pressed families) ──────────
+	// Each interaction property is a slot so consumers can retune a single
+	// hover/pressed colour without recompiling. Defaults reproduce the ghost
+	// hover look; each appearance re-points the slots it needs (see below).
+	// The pressed default deepens the accent toward the contextual ink.
+	--hub-btn-hover-bg: var(--hub-btn-accent-subtle);
+	--hub-btn-hover-border: transparent;
+	--hub-btn-hover-color: var(--hub-btn-accent-emphasis);
+	--hub-btn-active-bg: color-mix(in oklch, var(--hub-btn-accent) 70%, var(--hub-sys-color-ink, #212529));
+	--hub-btn-active-border: transparent;
+	--hub-btn-active-color: var(--hub-btn-accent-on);
+}
+
+// ── Base styles ───────────────────────────────────────────────────────────
+:host {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--hub-button-gap);
+	padding: var(--hub-button-padding-y) var(--hub-button-padding-x);
+	border-radius: var(--hub-button-border-radius);
+	border: var(--hub-button-border-width) solid transparent;
+	font-size: var(--hub-button-font-size);
+	font-weight: var(--hub-button-font-weight);
+	line-height: var(--hub-button-line-height);
+	min-block-size: var(--hub-button-min-height);
+	cursor: pointer;
+	text-decoration: none;
+	transition: var(--hub-button-transition);
+	user-select: none;
+	white-space: nowrap;
+}
+
+:host(.hub-btn-disabled),
+:host([disabled]) {
+	opacity: var(--hub-button-disabled-opacity);
+	pointer-events: none;
+}
+
+:host(.hub-btn-loading) {
+	pointer-events: none;
+}
+
+// The browser draws its own blue outline on a focused host, which clashes with every accent but
+// the default one. The ring follows the shared focus tokens instead, so a theme retunes it once.
+:host(:focus-visible) {
+	outline: 0;
+	box-shadow: 0 0 0 var(--hub-sys-focus-ring-width, 0.25rem) var(--hub-sys-focus-ring-color, rgba(13, 110, 253, 0.25));
+}
+
+// ── Size modifiers (every step resolves to the shared ff/ref scale) ───────
+:host(.hub-btn-sm) {
+	--hub-button-padding-x: var(--hub-ref-space-2, 0.5rem);
+	--hub-button-padding-y: var(--hub-ref-space-1, 0.25rem);
+	--hub-button-font-size: var(--hub-ref-font-size-sm, 0.875rem);
+	--hub-button-border-radius: var(--hub-sys-radius-sm, 0.25rem);
+	// Smaller than a field on purpose: it sits in toolbars and table rows, not beside inputs.
+	--hub-button-min-height: 0px;
+}
+
+:host(.hub-btn-lg) {
+	--hub-button-padding-x: var(--hub-ref-space-4, 1.5rem);
+	--hub-button-padding-y: var(--hub-ref-space-2, 0.5rem);
+	--hub-button-font-size: var(--hub-ref-font-size-lg, 1.25rem);
+}
+
+:host(.hub-btn-xl) {
+	--hub-button-padding-x: var(--hub-ref-space-4, 1.5rem);
+	--hub-button-padding-y: var(--hub-ref-space-3, 1rem);
+	--hub-button-font-size: var(--hub-ref-font-size-lg, 1.25rem);
+}
+
+// ── Hold to confirm ───────────────────────────────────────────────────────
+// The fill is a layer behind the content that grows from the inline start edge, so it follows
+// RTL on its own. `isolation` keeps the layer above the button's background and below its label.
+:host(.hub-btn-hold) {
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	-webkit-touch-callout: none;
+}
+
+:host(.hub-btn-hold)::before {
+	content: '';
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: 0;
+	inline-size: 0;
+	z-index: -1;
+	background-color: var(--hub-button-hold-fill);
+	opacity: var(--hub-button-hold-fill-opacity);
+	pointer-events: none;
+}
+
+:host(.hub-btn-holding)::before {
+	animation: hub-btn-hold-fill var(--hub-button-hold-duration, 1.5s) linear forwards;
+}
+
+// The wait still applies, but the fill does not move: it shows the pressed state at once.
+@media (prefers-reduced-motion: reduce) {
+	:host(.hub-btn-holding)::before {
+		animation: none;
+		inline-size: 100%;
+	}
+}
+
+@keyframes hub-btn-hold-fill {
+	from {
+		inline-size: 0;
+	}
+
+	to {
+		inline-size: 100%;
+	}
+}
+
+// ── Spinner (child element — Angular scopes this correctly) ───────────────
+.hub-btn__spinner {
+	display: inline-block;
+	width: var(--hub-button-spinner-size);
+	height: var(--hub-button-spinner-size);
+	// The SVG comes from `--hub-button-spinner` and is tinted with the current text
+	// colour via `mask` (only the glyph's alpha shows through). Swap the token to
+	// replace the loader with any SVG; the rotation keeps it in motion.
+	background-color: currentColor;
+	-webkit-mask: var(--hub-button-spinner) center / contain no-repeat;
+	mask: var(--hub-button-spinner) center / contain no-repeat;
+	animation: hub-btn-spin var(--hub-button-spinner-duration, 0.7s) linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hub-btn__spinner {
+		animation-duration: 1.6s;
+	}
+}
+
+@keyframes hub-btn-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+// ── Known-variant accent assignment (closed set, 9 canonical variants) ────
+// Each known class ONLY points the local accent slot at the matching sys
+// accent. The role family (-emphasis / -subtle / -on) is derived from the
+// slot in :where(:host) above, so this loop never enumerates roles.
+//
+// OPEN-SET guarantee: the visual rules below read ONLY the local slot, so a
+// consumer can register any new accent (e.g. `brand`) with a single rule
+// that sets `--hub-btn-accent` — emphasis / subtle / on derive themselves
+// and every appearance (solid/outline/soft/ghost/link) just works, with no
+// recompilation and without appearing in this @each.
+$hub-btn-types: primary, secondary, success, danger, warning, info, neutral, light, dark;
+
+@each $type in $hub-btn-types {
+	:host(.hub-btn-#{$type}) {
+		--hub-btn-accent: var(--hub-sys-color-#{$type}, var(--hub-sys-color-primary));
+	}
+}
+
+// `light` keeps a light border, and gets its own ceiling to do it.
+//
+// The shared ceiling of 0.62 exists to make an accent carry a boundary on a light page, and it
+// does that by darkening. An accent that is near-white and has almost no chroma has nothing left
+// once it is darkened that far: it lands on the same grey `neutral` already occupies, and two of
+// the nine accents stop being distinguishable. Which is what the accent is for decides the
+// answer here — `light` is a surface colour, meant for a dark header or hero, and on a light
+// page a faint edge is what it is supposed to look like. The ceiling is only lowered from
+// "invisible" to "a hairline": enough to see the shape of the control, still plainly lighter
+// than `neutral`.
+//
+// Same `max()` shape as the base rule, so a dark theme — where the theme's own ceiling is
+// looser — leaves `light` alone entirely, which is the surface it was made for.
+// `light` keeps a light outline, border and label together.
+//
+// The emphasis window exists to make an accent carry a letter on a light page, and it does that
+// by darkening. An accent that is near-white and has almost no chroma has nothing left once it
+// is darkened that far: it lands on the same grey `neutral` already occupies, and two of the
+// nine stop being distinguishable. What the accent is for decides it — `light` is a surface
+// colour, for a dark header or hero, and on a light page a faint mark is what it is supposed to
+// look like. It is not readable there, and it is not meant to be used there.
+//
+// Scoped to the outline appearance on purpose: `soft`, `ghost` and `link` paint their label on
+// a light fill of their own, where a pale ink would be a bug rather than a statement of intent.
+:host(.hub-btn-outline.hub-btn-light) {
+	--hub-btn-accent-emphasis: oklch(from var(--hub-btn-accent) min(l, 0.77) c h);
+}
+
+// ── Appearance rules (accent-agnostic — consume only the local slot) ──────
+// The label of a solid button is fixed by the accent at rest (white under L .62, black over it),
+// so the hovered and pressed fills move away from that label and never towards it. The emphasis
+// ink cannot be used here: it caps every accent at .45, which left black text on a dark yellow
+// at 2.8:1, and on a dark theme it lifts the fill under white text.
+//
+// The `clamp` is 0 under .62 and 1 over it, the same switch `--hub-btn-accent-on` uses: a dark
+// accent takes the first term and a light one the second, whose .6 floor keeps black at 4.5:1.
+:host(.hub-btn-solid) {
+	--hub-btn-solid-hover: oklch(
+		from var(--hub-btn-accent) max(min(l, 0.45), clamp(0, (l - 0.62) * 1000, 1) * max(l - 0.08, 0.6)) c h
+	);
+	--hub-btn-solid-active: oklch(
+		from var(--hub-btn-accent) max(min(l, 0.45) - 0.06, clamp(0, (l - 0.62) * 1000, 1) * max(l - 0.14, 0.6)) c h
+	);
+
+	@include hub-btn-variant-rules(
+		$bg: var(--hub-btn-accent),
+		$color: var(--hub-btn-accent-on),
+		$border: var(--hub-btn-accent),
+		$hover-bg: var(--hub-btn-solid-hover),
+		$hover-border: var(--hub-btn-hover-bg),
+		$hover-color: var(--hub-btn-accent-on),
+		$active-bg: var(--hub-btn-solid-active),
+		$active-border: var(--hub-btn-active-bg),
+		$active-color: var(--hub-btn-accent-on)
+	);
+}
+
+// An outline button is a label with a line around it, and the two are one mark: the border takes
+// the same ink as the text. That also settles which rule governs — a boundary asks 3:1 and a
+// label asks 4.5:1, and a colour shared by both has to satisfy the stricter of the two.
+:host(.hub-btn-outline) {
+	@include hub-btn-variant-rules(
+		$bg: var(--hub-sys-glass-veil, transparent),
+		$border: var(--hub-btn-accent-emphasis),
+		$hover-border: var(--hub-btn-accent-emphasis),
+		$active-bg: color-mix(in oklch, var(--hub-btn-accent-subtle) 70%, var(--hub-btn-accent)),
+		$active-border: var(--hub-btn-accent),
+		$active-color: var(--hub-btn-accent-emphasis)
+	);
+}
+
+:host(.hub-btn-soft) {
+	@include hub-btn-variant-rules(
+		$bg: var(--hub-btn-accent-subtle),
+		$hover-bg: color-mix(in oklch, var(--hub-btn-accent-subtle) 80%, var(--hub-btn-accent)),
+		$active-bg: color-mix(in oklch, var(--hub-btn-accent-subtle) 60%, var(--hub-btn-accent)),
+		$active-color: var(--hub-btn-accent-emphasis)
+	);
+}
+
+:host(.hub-btn-ghost) {
+	@include hub-btn-variant-rules(
+		$active-bg: color-mix(in oklch, var(--hub-btn-accent-subtle) 80%, var(--hub-btn-accent)),
+		$active-color: var(--hub-btn-accent-emphasis)
+	);
+}
+
+// ── Glass (ng-hub-ui-ds glass layer) ──────────────────────────────────────
+// When an ancestor turns the layer on, every appearance but link takes the gloss (light caught on
+// the upper half), the light rim and the sheen that follows the pointer. Outline, soft and ghost
+// also go translucent, and outline gains a frosted veil at rest. Solid keeps its fill opaque: it is
+// the action the reader is meant to find first, and its label needs the full contrast of its accent.
+// No backdrop blur on a button: a row of them would mean a row of blurs for an effect too small
+// to see.
+:host(.hub-btn-outline),
+:host(.hub-btn-soft),
+:host(.hub-btn-ghost) {
+	--hub-btn-glass-opacity: var(--hub-sys-glass-opacity, 100%);
+}
+
+:host(.hub-btn-solid),
+:host(.hub-btn-outline),
+:host(.hub-btn-soft) {
+	background-image: var(--hub-sys-glass-gloss, none), var(--hub-sys-glass-sheen, none);
+}
+
+:host(.hub-btn-ghost:hover) {
+	background-image: var(--hub-sys-glass-gloss, none), var(--hub-sys-glass-sheen, none);
+}
+
+// The rim yields to the focus ring, which is drawn with box-shadow too.
+:host(.hub-btn-solid:not(:focus-visible)),
+:host(.hub-btn-outline:not(:focus-visible)),
+:host(.hub-btn-soft:not(:focus-visible)) {
+	box-shadow: var(--hub-sys-glass-rim, none);
+}
+
+:host(.hub-btn-link) {
+	@include hub-btn-variant-rules(
+		$hover-bg: transparent,
+		$hover-color: var(--hub-btn-accent),
+		$active-bg: transparent,
+		$active-color: color-mix(in oklch, var(--hub-btn-accent) 70%, var(--hub-sys-color-ink, #212529)),
+		$text-decoration: underline,
+		$padding-inline: 0.125rem
+	);
+}

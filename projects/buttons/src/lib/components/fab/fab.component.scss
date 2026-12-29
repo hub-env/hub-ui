@@ -1,0 +1,145 @@
+@use '../../styles/fab-mixins' as *;
+
+// ── Token defaults ────────────────────────────────────────────────────────
+:where(.hub-fab) {
+	--hub-fab-size-mini: 2.5rem;
+	--hub-fab-size-standard: 3.5rem;
+	--hub-fab-size-large: 4.5rem;
+	--hub-fab-border-radius: 50%;
+	--hub-fab-shadow: var(--hub-sys-shadow-md, 0 0.5rem 1rem rgba(0, 0, 0, 0.15));
+	--hub-fab-shadow-hover: var(--hub-sys-shadow-lg, 0 1rem 3rem rgba(0, 0, 0, 0.175));
+	--hub-fab-offset: var(--hub-ref-space-3, 1rem);
+	--hub-fab-extended-height: 3.5rem;
+	--hub-fab-extended-radius: 1.75rem;
+	--hub-fab-extended-padding-x: 1.25rem;
+	--hub-fab-transition: box-shadow 0.2s ease, transform 0.15s ease, translate 0.15s ease;
+	--hub-fab-zindex: var(--hub-sys-zindex-fixed, 1030);
+
+	// Open-set accent slot. Built-in colours (see the @each below) paint their own
+	// `background` and win the cascade, so this base slot only takes effect for
+	// custom / literal colours set through `[style.--hub-fab-accent]` on the host.
+	--hub-fab-accent: var(--hub-sys-color-primary, #0d6efd);
+}
+
+// ── Base (hub-fab is on both the component host and the speed-dial inner button) ──
+.hub-fab {
+	position: fixed;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--hub-fab-size-standard);
+	height: var(--hub-fab-size-standard);
+	border-radius: var(--hub-fab-border-radius);
+	border: none;
+	cursor: pointer;
+	box-shadow: var(--hub-fab-shadow);
+	z-index: var(--hub-fab-zindex);
+	transition: var(--hub-fab-transition);
+	// Base fallback background from the accent slot. Built-in `.hub-fab-<type>`
+	// rules below override this for the nine canonical colours; a custom / literal
+	// colour has no such rule, so it paints through this slot instead.
+	background: var(--hub-fab-accent);
+	color: oklch(from var(--hub-fab-accent) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+	font-size: 1.4rem;
+
+	&:hover {
+		box-shadow: var(--hub-fab-shadow-hover);
+		// `translate`, not `transform`: the centred placements (`.hub-fab-middle-*`,
+		// `.hub-fab-center`, the `-center` ones) centre themselves with `transform`,
+		// so a hover that wrote `transform` replaced the centring and the button
+		// jumped. The individual `translate` property composes with `transform`.
+		translate: 0 -1px;
+	}
+
+	&.hub-fab-disabled {
+		opacity: 0.45;
+		pointer-events: none;
+	}
+
+	// Extended pill variant
+	&.hub-fab-extended {
+		width: auto;
+		height: var(--hub-fab-extended-height);
+		border-radius: var(--hub-fab-extended-radius);
+		padding-inline: var(--hub-fab-extended-padding-x);
+		gap: var(--hub-ref-space-2, 0.5rem);
+		font-size: 0.95rem;
+		font-weight: var(--hub-ref-font-weight-semibold, 600);
+	}
+}
+
+// ── Size modifiers ────────────────────────────────────────────────────────
+.hub-fab-mini {
+	width: var(--hub-fab-size-mini);
+	height: var(--hub-fab-size-mini);
+	font-size: var(--hub-ref-font-size-base, 1rem);
+}
+
+.hub-fab-large {
+	width: var(--hub-fab-size-large);
+	height: var(--hub-fab-size-large);
+	font-size: 1.75rem;
+}
+
+// ── Semantic color loop ───────────────────────────────────────────────────
+$hub-fab-types: primary, secondary, success, danger, warning, info;
+
+@each $type in $hub-fab-types {
+	@include hub-fab-color($type);
+}
+
+// ── 9-position grid (inset logical properties for RTL) ───────────────────
+// When nested inside hub-speed-dial (which is already position:fixed), override to position:static
+.hub-speed-dial .hub-fab {
+	position: static;
+}
+
+.hub-fab-top-start {
+	inset-block-start: var(--hub-fab-offset);
+	inset-inline-start: var(--hub-fab-offset);
+}
+
+.hub-fab-top-center {
+	inset-block-start: var(--hub-fab-offset);
+	inset-inline-start: 50%;
+	transform: translateX(-50%);
+}
+
+.hub-fab-top-end {
+	inset-block-start: var(--hub-fab-offset);
+	inset-inline-end: var(--hub-fab-offset);
+}
+
+.hub-fab-middle-start {
+	inset-block-start: 50%;
+	inset-inline-start: var(--hub-fab-offset);
+	transform: translateY(-50%);
+}
+
+.hub-fab-center {
+	inset-block-start: 50%;
+	inset-inline-start: 50%;
+	transform: translate(-50%, -50%);
+}
+
+.hub-fab-middle-end {
+	inset-block-start: 50%;
+	inset-inline-end: var(--hub-fab-offset);
+	transform: translateY(-50%);
+}
+
+.hub-fab-bottom-start {
+	inset-block-end: var(--hub-fab-offset);
+	inset-inline-start: var(--hub-fab-offset);
+}
+
+.hub-fab-bottom-center {
+	inset-block-end: var(--hub-fab-offset);
+	inset-inline-start: 50%;
+	transform: translateX(-50%);
+}
+
+.hub-fab-bottom-end {
+	inset-block-end: var(--hub-fab-offset);
+	inset-inline-end: var(--hub-fab-offset);
+}

@@ -1,0 +1,155 @@
+// ── Button variant-generation mixins ─────────────────────────────────────────
+//
+// Public API: two mixins.
+//
+//   hub-btn-variant-rules(...)   ← generic primitive: full control
+//   hub-btn-color-rules($type)   ← convenience: register a new accent variant
+//
+// LOCAL ACCENT SLOT — the open-set contract
+// -----------------------------------------
+// The button reads a single per-component input, `--hub-btn-accent`, and derives
+// its whole role family from it AT RUNTIME (see button.component.scss):
+//
+//   --hub-btn-accent-emphasis = the accent with its luminosity capped at .45
+//   --hub-btn-accent-subtle   = color-mix(in oklch, accent 12%, surface)
+//   --hub-btn-accent-on       = grayscale contrast flip of the accent
+//
+// Because every appearance rule (solid/outline/soft/ghost/link) consumes ONLY
+// these local slot tokens, registering a brand-new accent needs no knowledge of
+// roles and no recompilation — just point the slot at any colour:
+//
+//   .hub-btn-brand { --hub-btn-accent: var(--hub-sys-color-brand); }
+//
+// emphasis / subtle / on derive themselves and every appearance just works.
+//
+// Usage — register a "brand" accent on the canonical selector shape:
+//
+//   @use 'ng-hub-ui-buttons/styles' as hub;
+//
+//   :root { --hub-sys-color-brand: #ff6b00; }   // ds derives -emphasis/-subtle/-on
+//
+//   hub-button, [hubButton] {
+//     @include hub.hub-btn-color-rules('brand');
+//   }
+//
+// Usage — create a fully custom "inverted" variant:
+//
+//   hub-button, [hubButton] {
+//     &.hub-btn-inverted.hub-btn-brand {
+//       @include hub.hub-btn-variant-rules(
+//         $bg:          var(--hub-btn-accent-on),
+//         $color:       var(--hub-btn-accent),
+//         $border:      var(--hub-btn-accent),
+//         $hover-bg:    var(--hub-btn-accent),
+//         $hover-color: var(--hub-btn-accent-on)
+//       );
+//     }
+//   }
+
+/// Outputs button appearance CSS rules from the local accent slot.
+/// Parameter defaults match the ghost variant's resting/hover look — override
+/// only the values that differ. All colour inputs read the `--hub-btn-accent*`
+/// slot family, so the rules are accent-agnostic and work for any variant, known
+/// or user-registered.
+///
+/// INTERACTION SLOTS — the hover/active states are fully overridable
+/// -----------------------------------------------------------------
+/// The `:hover` and `:active` branches ALWAYS consume the overridable slots
+/// `--hub-btn-hover-*` / `--hub-btn-active-*` (defaults declared on the host in
+/// button.component.scss). Each `$hover-*` / `$active-*` parameter, when given,
+/// simply re-points the matching slot for this appearance, so a consumer can
+/// retune any interaction colour by setting the CSS variable — no recompilation:
+///
+///   hub-button.hub-btn-solid { --hub-btn-hover-bg: rebeccapurple; }
+///
+/// @param {value}  $bg              - `background` in resting state.
+/// @param {value}  $color           - `color` in resting state.
+/// @param {value}  $border          - `border-color` in resting state.
+/// @param {value}  $hover-bg        - Override for `--hub-btn-hover-bg` (null = keep host default).
+/// @param {value}  $hover-border    - Override for `--hub-btn-hover-border` (null = keep host default).
+/// @param {value}  $hover-color     - Override for `--hub-btn-hover-color` (null = keep host default).
+/// @param {value}  $active-bg       - Override for `--hub-btn-active-bg` (null = keep host default).
+/// @param {value}  $active-border   - Override for `--hub-btn-active-border` (null = keep host default).
+/// @param {value}  $active-color    - Override for `--hub-btn-active-color` (null = keep host default).
+/// @param {value}  $text-decoration - Extra text-decoration (null = skip).
+/// @param {value}  $padding-inline  - Extra padding-inline override (null = skip).
+@mixin hub-btn-variant-rules(
+	$bg: transparent,
+	$color: var(--hub-btn-accent-emphasis),
+	$border: transparent,
+	$hover-bg: null,
+	$hover-border: null,
+	$hover-color: null,
+	$active-bg: null,
+	$active-border: null,
+	$active-color: null,
+	$text-decoration: null,
+	$padding-inline: null
+) {
+	// `--hub-btn-glass-opacity` is set only by the appearances that turn to glass (outline, soft,
+	// ghost); everywhere else it is unset and the fill stays opaque.
+	background-color: color-mix(in srgb, #{$bg} var(--hub-btn-glass-opacity, 100%), transparent);
+	color: $color;
+	border-color: $border;
+
+	@if $text-decoration {
+		text-decoration: $text-decoration;
+	}
+
+	@if $padding-inline {
+		padding-inline: $padding-inline;
+	}
+
+	// Per-appearance overrides of the interaction slots. When a value is given it
+	// re-points the slot for this appearance; when null the host default stands.
+	@if $hover-bg {
+		--hub-btn-hover-bg: #{$hover-bg};
+	}
+
+	@if $hover-border {
+		--hub-btn-hover-border: #{$hover-border};
+	}
+
+	@if $hover-color {
+		--hub-btn-hover-color: #{$hover-color};
+	}
+
+	@if $active-bg {
+		--hub-btn-active-bg: #{$active-bg};
+	}
+
+	@if $active-border {
+		--hub-btn-active-border: #{$active-border};
+	}
+
+	@if $active-color {
+		--hub-btn-active-color: #{$active-color};
+	}
+
+	&:hover:not([disabled]):not(.hub-btn-disabled) {
+		background-color: color-mix(in srgb, var(--hub-btn-hover-bg) var(--hub-btn-glass-opacity, 100%), transparent);
+		border-color: var(--hub-btn-hover-border);
+		color: var(--hub-btn-hover-color);
+	}
+
+	&:active:not([disabled]):not(.hub-btn-disabled) {
+		background-color: color-mix(in srgb, var(--hub-btn-active-bg) var(--hub-btn-glass-opacity, 100%), transparent);
+		border-color: var(--hub-btn-active-border);
+		color: var(--hub-btn-active-color);
+	}
+}
+
+/// Registers a new accent variant by pointing the local accent slot at its sys
+/// colour. The appearance rules baked into the component already read the slot,
+/// so this single declaration is enough — emphasis / subtle / on derive at
+/// runtime. Call inside a selector that targets hub-button or [hubButton]:
+///
+///   hub-button, [hubButton] {
+///     @include hub-btn-color-rules('brand');
+///   }
+///
+@mixin hub-btn-color-rules($type) {
+	&.hub-btn-#{$type} {
+		--hub-btn-accent: var(--hub-sys-color-#{$type}, var(--hub-sys-color-primary));
+	}
+}

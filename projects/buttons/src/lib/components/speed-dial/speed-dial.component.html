@@ -1,0 +1,17 @@
+<button
+	class="hub-fab"
+	[class]="'hub-fab-' + color() + ' hub-fab-' + size()"
+	[style.--hub-fab-accent]="_accent"
+	(click)="trigger() === 'click' && toggle()"
+	type="button"
+	[attr.aria-expanded]="isOpen()"
+	aria-haspopup="true"
+>
+	<ng-content select="[hubTrigger]"></ng-content>
+</button>
+
+@if (isOpen()) {
+	<div class="hub-speed-dial__actions" [attr.data-direction]="direction()">
+		<ng-content></ng-content>
+	</div>
+}

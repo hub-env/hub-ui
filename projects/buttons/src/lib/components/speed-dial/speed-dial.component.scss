@@ -1,0 +1,85 @@
+:where(:host) {
+	--hub-speed-dial-gap: 0.625rem;
+	--hub-speed-dial-zindex: var(--hub-sys-zindex-fixed, 1030);
+	--hub-speed-dial-animation: 0.2s ease;
+}
+
+:host {
+	position: fixed;
+	display: flex;
+	flex-direction: column-reverse;
+	align-items: center;
+	gap: var(--hub-speed-dial-gap);
+	z-index: var(--hub-speed-dial-zindex);
+}
+
+// Actions list (child element — Angular scopes via _ngcontent)
+.hub-speed-dial__actions {
+	display: flex;
+	flex-direction: column-reverse;
+	align-items: center;
+	gap: var(--hub-speed-dial-gap);
+	animation: hub-sd-fade-in var(--hub-speed-dial-animation) both;
+}
+
+// Position classes (mirror FAB grid)
+// align-items matches the anchor side so the trigger stays flush when items expand
+:host(.hub-speed-dial-top-start) {
+	inset-block-start: 1rem;
+	inset-inline-start: 1rem;
+	flex-direction: column;
+	align-items: flex-start;
+}
+
+:host(.hub-speed-dial-top-end) {
+	inset-block-start: 1rem;
+	inset-inline-end: 1rem;
+	flex-direction: column;
+	align-items: flex-end;
+}
+
+:host(.hub-speed-dial-bottom-start) {
+	inset-block-end: 1rem;
+	inset-inline-start: 1rem;
+	align-items: flex-start;
+}
+
+:host(.hub-speed-dial-bottom-end) {
+	inset-block-end: 1rem;
+	inset-inline-end: 1rem;
+	align-items: flex-end;
+}
+
+:host(.hub-speed-dial-center) {
+	inset-block-start: 50%;
+	inset-inline-start: 50%;
+	transform: translate(-50%, -50%);
+}
+
+// Direction: horizontal
+:host(.hub-speed-dial-left) {
+	flex-direction: row-reverse;
+
+	.hub-speed-dial__actions {
+		flex-direction: row-reverse;
+	}
+}
+
+:host(.hub-speed-dial-right) {
+	flex-direction: row;
+
+	.hub-speed-dial__actions {
+		flex-direction: row;
+	}
+}
+
+@keyframes hub-sd-fade-in {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
