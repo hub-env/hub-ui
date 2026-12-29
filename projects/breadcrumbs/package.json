@@ -1,0 +1,48 @@
+{
+	"name": "ng-hub-ui-breadcrumbs",
+	"version": "22.10.4",
+	"description": "A flexible and reusable breadcrumb component for Angular applications that automatically generates breadcrumbs based on routing configuration",
+	"keywords": [
+		"angular",
+		"customizable",
+		"bootstrap",
+		"breadcrumb",
+		"breadcrumbs",
+		"navigation",
+		"routing",
+		"component",
+		"typescript",
+		"ng-hub-ui",
+		"hub-ui",
+		"router",
+		"ui-component",
+		"angular-library",
+		"standalone",
+		"accessibility"
+	],
+	"author": "Carlos Morcillo Fern\u00e1ndez <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/ng-hub-ui-breadcrumbs.git"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues"
+	},
+	"homepage": "https://hubui.dev/en/breadcrumbs/overview/",
+	"peerDependencies": {
+		"@angular/common": ">=17.3.0",
+		"@angular/core": ">=17.3.0",
+		"@angular/router": ">=17.3.0",
+		"ng-hub-ui-ds": ">=22.14.1"
+	},
+	"peerDependenciesMeta": {
+		"ng-hub-ui-ds": {
+			"optional": true
+		}
+	},
+	"dependencies": {
+		"tslib": "^2.3.0"
+	},
+	"sideEffects": false
+}
