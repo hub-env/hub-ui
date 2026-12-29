@@ -1,0 +1,166 @@
+<nav class="hub-glass-surface" [attr.aria-label]="ariaLabel()" [class]="navClass()">
+	<!-- Toggler: visible when collapsed (below breakpoint) -->
+	@if (isCollapsed()) {
+		@if (startTemplate()) {
+			<div class="hub-nav-slot hub-nav-slot--start">
+				<ng-container [ngTemplateOutlet]="startTemplate()!" [ngTemplateOutletContext]="startContext()" />
+			</div>
+		}
+
+		@if (endTemplate()) {
+			<div class="hub-nav-slot hub-nav-slot--end">
+				<ng-container [ngTemplateOutlet]="endTemplate()!" [ngTemplateOutletContext]="endContext()" />
+			</div>
+		}
+
+		<hub-nav-toggler [isOpen]="isMobileOpen()" (toggle)="onMobileToggle()" />
+	}
+
+	<!-- Desktop horizontal navigation: split into two explicit rows -->
+	@if (!isCollapsed() && resolvedOrientation() === 'horizontal') {
+		<div class="hub-nav__horizontal-top-row">
+			@if (startTemplate()) {
+				<div class="hub-nav-slot hub-nav-slot--start">
+					<ng-container [ngTemplateOutlet]="startTemplate()!" [ngTemplateOutletContext]="startContext()" />
+				</div>
+			}
+
+			<div #rootScroll class="hub-nav__horizontal-root-scroll">
+				<hub-nav-item-list
+					class="hub-nav__horizontal-root-list"
+					[items]="items()"
+					[depth]="0"
+					[itemTemplate]="resolvedItemTemplate()"
+					[dropdownRenderMode]="dropdownRenderMode()"
+					[overlayOwnerClass]="overlayOwnerClass"
+					[overlayOrientationClass]="overlayOrientationClass()"
+					(itemClick)="onItemClick($event)"
+					(dropdownToggle)="onDropdownToggle($event)"
+					(panelOpen)="onPanelOpen($event)"
+				/>
+			</div>
+
+			@if (outOfViewHint() !== 'off') {
+				<hub-nav-active-hint
+					[container]="rootScrollElement()"
+					[items]="items()"
+					[url]="currentUrl()"
+					[mode]="outOfViewHint()"
+				/>
+			}
+
+			@if (endTemplate()) {
+				<div class="hub-nav-slot hub-nav-slot--end">
+					<ng-container [ngTemplateOutlet]="endTemplate()!" [ngTemplateOutletContext]="endContext()" />
+				</div>
+			}
+		</div>
+
+		@if (hasPanels()) {
+			<div class="hub-nav__horizontal-panel-row">
+				<hub-nav-panel-container
+					[panels]="state.panelStack()"
+					[headerTemplate]="panelHeaderTemplate()"
+					[sidebarSide]="sidebarSide()"
+					[panelWidth]="panelWidth()"
+					[hideFirstPanelHeader]="true"
+					[outOfViewHint]="outOfViewHint()"
+					[url]="currentUrl()"
+					[itemTemplate]="resolvedItemTemplate()"
+					[dropdownRenderMode]="dropdownRenderMode()"
+					[overlayOwnerClass]="overlayOwnerClass"
+					[overlayOrientationClass]="overlayOrientationClass()"
+					(panelClose)="onPanelClose($event)"
+					(panelBack)="onPanelBack($event)"
+					(itemClick)="onItemClick($event)"
+					(dropdownToggle)="onDropdownToggle($event)"
+					(panelOpen)="onPanelOpen($event)"
+				/>
+			</div>
+		}
+	}
+
+	<!-- Desktop vertical navigation -->
+	@if (!isCollapsed() && resolvedOrientation() === 'vertical') {
+		<div class="hub-nav__main-and-panels">
+			<div class="hub-nav__primary-column">
+				@if (showRailToggle()) {
+					<hub-nav-rail-toggle (toggle)="onRailToggle()" />
+				}
+				<!-- Start slot in vertical desktop mode: constrained to the primary column only -->
+				@if (startTemplate()) {
+					<div class="hub-nav-slot hub-nav-slot--start">
+						<ng-container [ngTemplateOutlet]="startTemplate()!" [ngTemplateOutletContext]="startContext()" />
+					</div>
+				}
+				<hub-nav-item-list
+					#rootScroll
+					[items]="items()"
+					[depth]="0"
+					[class.hub-nav-item-list--rail]="isRailActive()"
+					[itemTemplate]="resolvedItemTemplate()"
+					[dropdownRenderMode]="dropdownRenderMode()"
+					[overlayOwnerClass]="overlayOwnerClass"
+					[overlayOrientationClass]="overlayOrientationClass()"
+					(itemClick)="onItemClick($event)"
+					(dropdownToggle)="onDropdownToggle($event)"
+					(panelOpen)="onPanelOpen($event)"
+				/>
+
+				@if (outOfViewHint() !== 'off') {
+					<hub-nav-active-hint
+						[container]="rootScrollElement()"
+						[items]="items()"
+						[url]="currentUrl()"
+						[mode]="outOfViewHint()"
+						[descend]="rootHintDescends()"
+					/>
+				}
+
+				<!-- End slot in vertical desktop mode: anchored to the bottom of the primary column -->
+				@if (endTemplate()) {
+					<div class="hub-nav-slot hub-nav-slot--end">
+						<ng-container [ngTemplateOutlet]="endTemplate()!" [ngTemplateOutletContext]="endContext()" />
+					</div>
+				}
+			</div>
+
+			@if (hasPanels()) {
+				<hub-nav-panel-container
+					[panels]="state.panelStack()"
+					[headerTemplate]="panelHeaderTemplate()"
+					[sidebarSide]="sidebarSide()"
+					[panelWidth]="panelWidth()"
+					[hideFirstPanelHeader]="true"
+					[outOfViewHint]="outOfViewHint()"
+					[url]="currentUrl()"
+					[itemTemplate]="resolvedItemTemplate()"
+					[dropdownRenderMode]="dropdownRenderMode()"
+					[overlayOwnerClass]="overlayOwnerClass"
+					[overlayOrientationClass]="overlayOrientationClass()"
+					(panelClose)="onPanelClose($event)"
+					(panelBack)="onPanelBack($event)"
+					(itemClick)="onItemClick($event)"
+					(dropdownToggle)="onDropdownToggle($event)"
+					(panelOpen)="onPanelOpen($event)"
+				/>
+			}
+		</div>
+	}
+
+	<!-- Mobile panel: shown when collapsed and open -->
+	@if (isCollapsed()) {
+		<hub-nav-mobile-panel
+			[items]="items()"
+			[isOpen]="isMobileOpen()"
+			[mode]="collapseMode()"
+			[offcanvasPosition]="offcanvasPosition()"
+			[itemTemplate]="resolvedItemTemplate()"
+			[startTemplate]="startTemplate()"
+			[endTemplate]="endTemplate()"
+			(closePanel)="onMobilePanelClose()"
+			(itemClick)="onItemClick($event)"
+			(dropdownToggle)="onDropdownToggle($event)"
+		/>
+	}
+</nav>

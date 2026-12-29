@@ -1,0 +1,300 @@
+:host {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-width: 0;
+	flex-shrink: 0;
+	position: relative;
+	z-index: var(--hub-nav-panel-zindex, 1000);
+	// Inside a glass nav (ng-hub-ui-ds glass layer) the panel sits beside the items on the nav's own
+	// tint, so it adds none (two tints stack into an almost opaque white) and no blur either (inside
+	// the nav it could only blur the nav's own fill, which flattens it to white).
+	background-color: color-mix(in srgb, var(--hub-nav-panel-bg) var(--hub-sys-glass-inner-opacity, 100%), transparent);
+	color: var(--hub-nav-panel-color);
+	border-inline-start: var(--hub-nav-panel-border-width) solid var(--hub-nav-panel-border-color);
+	box-shadow: var(--hub-nav-panel-shadow);
+	overflow: hidden;
+}
+
+/*
+ * Horizontal mode turns the panel into an inline second row:
+ * - Header occupies the logical start side.
+ * - Body takes the remaining width and scrolls horizontally if needed.
+ *
+ * The host width is forced to 100% to override the inline `[style.width]`
+ * binding used by vertical stacked panels.
+ */
+:host-context(.hub-nav--horizontal) {
+	width: 100% !important;
+	height: auto;
+	min-height: 0;
+	flex-direction: row;
+	border-inline-start: none;
+	border-inline-end: none;
+	border-top: var(--hub-nav-panel-border-width) solid var(--hub-nav-panel-border-color);
+	box-shadow: none;
+	animation: none;
+}
+
+.hub-nav-panel__header {
+	display: flex;
+	align-items: center;
+	gap: var(--hub-ref-space-2, 0.5rem);
+	height: var(--hub-nav-panel-header-height);
+	min-height: var(--hub-nav-panel-header-height);
+	padding: 0 var(--hub-nav-panel-header-padding-x);
+	background-color: color-mix(in srgb, var(--hub-nav-panel-header-bg) var(--hub-sys-glass-inner-opacity, 100%), transparent);
+	border-bottom: var(--hub-nav-panel-border-width, 1px) solid var(--hub-nav-panel-header-border-color);
+	font-size: var(--hub-nav-panel-header-font-size);
+	font-weight: var(--hub-nav-panel-header-font-weight);
+}
+
+:host-context(.hub-nav--horizontal) .hub-nav-panel__header {
+	flex: 0 0 var(--hub-nav-panel-width, 16rem);
+	height: auto;
+	min-height: 0;
+	max-height: none;
+	border-bottom: none;
+	border-inline-end: var(--hub-nav-panel-border-width, 1px) solid var(--hub-nav-panel-header-border-color);
+}
+
+/* A projected header sizes to what it holds, and one left empty by its template takes no room. */
+.hub-nav-panel__header--custom {
+	justify-content: center;
+	height: auto;
+	padding-block: var(--hub-nav-panel-header-padding-x);
+}
+
+.hub-nav-panel__header--custom:empty {
+	display: none;
+}
+
+/* In RTL, keep header at logical right side for horizontal layout. */
+:host-context(.hub-nav--horizontal):host-context([dir='rtl']) .hub-nav-panel__header {
+	order: 2;
+	border-inline-end: none;
+	border-inline-start: var(--hub-nav-panel-border-width, 1px) solid var(--hub-nav-panel-header-border-color);
+}
+
+.hub-nav-panel__title {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hub-nav-panel__back,
+.hub-nav-panel__close {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--hub-nav-panel-back-size);
+	height: var(--hub-nav-panel-back-size);
+	padding: 0;
+	border: none;
+	border-radius: var(--hub-nav-item-border-radius, 0.25rem);
+	background: none;
+	color: var(--hub-nav-panel-back-color);
+	font-size: var(--hub-ref-font-size-lg, 1.25rem);
+	cursor: pointer;
+	transition: var(--hub-nav-item-transition, all 0.15s ease-in-out);
+	flex-shrink: 0;
+
+	&:hover {
+		background: var(--hub-nav-panel-back-hover-bg);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--hub-sys-focus-ring-color, rgba(13, 110, 253, 0.25));
+		outline-offset: -2px;
+	}
+}
+
+.hub-nav-panel__close {
+	margin-inline-start: auto;
+}
+
+.hub-nav-panel__body {
+	flex: 1;
+	overflow-y: auto;
+	overflow-x: hidden;
+	padding-block: var(--hub-nav-vertical-panel-padding-block, 0);
+	padding-inline: var(--hub-nav-vertical-panel-padding-inline, 0.5rem);
+	-ms-overflow-style: none;
+	scrollbar-width: var(--hub-nav-scrollbar-width, none);
+	scrollbar-color: var(--hub-nav-scrollbar-color, transparent transparent);
+
+	&::-webkit-scrollbar {
+		width: var(--hub-nav-scrollbar-webkit-size, 0);
+		height: var(--hub-nav-scrollbar-webkit-size, 0);
+	}
+
+	&::-webkit-scrollbar-thumb {
+		background-color: var(--hub-nav-scrollbar-thumb-color, transparent);
+		border-radius: var(--hub-nav-scrollbar-thumb-radius, 50rem);
+	}
+
+	&::-webkit-scrollbar-track {
+		background-color: var(--hub-nav-scrollbar-track-color, transparent);
+	}
+}
+
+:host-context(.hub-nav--horizontal) .hub-nav-panel__body {
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	min-width: 0;
+	overflow-x: auto;
+	overflow-y: hidden;
+	padding: var(--hub-nav-horizontal-panel-padding-y, 0.5rem) var(--hub-nav-horizontal-panel-padding-x, 0);
+}
+
+:host-context(.hub-nav--horizontal) .hub-nav-panel__body > hub-nav-item-list {
+	flex: 0 0 auto;
+	width: max-content;
+	min-width: max-content;
+	/*
+	 * Center when it fits; snap to start when it overflows to keep the first
+	 * item and back header fully visible at scroll position 0.
+	 */
+	margin-inline: auto;
+}
+
+/*
+ * Out-of-view pill, hover mode: hidden until the pointer or focus is inside the panel, the
+ * same rule the root list's pill follows in the nav.
+ */
+hub-nav-active-hint {
+	--hub-nav-active-hint-fade-color: var(--hub-nav-panel-bg);
+}
+
+hub-nav-active-hint.hub-nav-active-hint--hover {
+	opacity: 0;
+	visibility: hidden;
+}
+
+:host(:is(:hover, :focus-within)) > hub-nav-active-hint {
+	opacity: 1;
+	visibility: visible;
+}
+
+/* Slide-in animation */
+:host {
+	animation: hubNavPanelEnter 300ms ease forwards;
+}
+
+@keyframes hubNavPanelEnter {
+	from {
+		opacity: 0;
+		transform: translateX(-1rem);
+	}
+	to {
+		opacity: 1;
+		transform: translateX(0);
+	}
+}
+
+/* Right sidebar: panels enter from the right */
+:host-context(.hub-nav-panel-container--right) {
+	border-inline-start: none;
+	border-inline-end: var(--hub-nav-panel-border-width) solid var(--hub-nav-panel-border-color);
+
+	animation-name: hubNavPanelEnterRight;
+}
+
+/*
+ * The outermost panel closes the vertical stack with the same structural
+ * border used between panels. A shadow cannot provide that boundary reliably:
+ * it may be disabled by a theme or rendered beneath adjacent page chrome.
+ *
+ * PHYSICAL properties here, deliberately, where the rest of the panel is logical.
+ * The side a sidebar sits on is `sidebarSide`, a physical placement: a nav configured
+ * to the right stays on the right when the document turns RTL, because it is a layout
+ * decision and not a reading-order one. A logical property does turn — so under RTL the
+ * closing border landed on the sidebar's INNER edge, measured at 0px outside and 1px
+ * inside. Physical sides make the result independent of direction, which is what a
+ * physical placement deserves.
+ */
+:host(.hub-nav-panel--last) {
+	border-right: var(--hub-nav-panel-border-width) solid var(--hub-nav-panel-border-color);
+
+	// Dropped through a token rather than written off, because "the border replaces the
+	// shadow" is only true for a theme that draws borders. One that separates its panels by
+	// shade, or by a cast shadow, has nothing left once both are gone — and the shared
+	// `--hub-nav-panel-shadow` cannot bring it back here, since this rule is the more
+	// specific of the two. Defaults to `none`, so the terminal edge is drawn once and not
+	// twice; set it to `var(--hub-nav-panel-shadow)` to keep the panel's own.
+	box-shadow: var(--hub-nav-panel-last-shadow, none);
+
+	/**
+	 * The outermost panel closes the nav's own shape, so it takes the nav's corners.
+	 *
+	 * `--hub-nav-border-radius` rounds the `<nav>`, and the `<nav>` is what paints the
+	 * rail's fill across the whole composite — but a panel paints a fill of its own on top
+	 * of it. With a radius set and a panel open, the rail came out rounded on the side the
+	 * items are on and square on the side the panel is, which is the side the eye reads as
+	 * the edge of the thing.
+	 *
+	 * Rounding here rather than clipping in the `<nav>`: clipping would also cut the
+	 * flyouts and drill-downs that are meant to escape it. Defaults to `0`, so a nav with
+	 * no radius is unchanged.
+	 */
+	border-start-end-radius: var(--hub-nav-border-radius, 0);
+	border-end-end-radius: var(--hub-nav-border-radius, 0);
+}
+
+/* A right-hand sidebar closes on its left, whichever way the text runs. */
+:host-context(.hub-nav-panel-container--right).hub-nav-panel--last {
+	border-left: var(--hub-nav-panel-border-width) solid var(--hub-nav-panel-border-color);
+	border-right: none;
+	// A sidebar on the right closes on its left, and so do its corners.
+	border-start-end-radius: 0;
+	border-end-end-radius: 0;
+	border-start-start-radius: var(--hub-nav-border-radius, 0);
+	border-end-start-radius: var(--hub-nav-border-radius, 0);
+}
+
+/* Horizontal panels form a row, not a vertical stack. */
+:host-context(.hub-nav--horizontal).hub-nav-panel--last {
+	border-left: none;
+	border-right: none;
+	// A horizontal nav's panels drop below the bar; the bar keeps its own corners.
+	border-radius: 0;
+}
+
+@keyframes hubNavPanelEnterRight {
+	from {
+		opacity: 0;
+		transform: translateX(1rem);
+	}
+	to {
+		opacity: 1;
+		transform: translateX(0);
+	}
+}
+
+/* Drill-down content transition */
+:host(.hub-nav-panel--drill-down) .hub-nav-panel__body {
+	animation: hubNavPanelDrillDown 200ms ease forwards;
+}
+
+@keyframes hubNavPanelDrillDown {
+	from {
+		opacity: 0;
+		transform: translateX(0.5rem);
+	}
+	to {
+		opacity: 1;
+		transform: translateX(0);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:host {
+		animation: none;
+	}
+
+	:host(.hub-nav-panel--drill-down) .hub-nav-panel__body {
+		animation: none;
+	}
+}

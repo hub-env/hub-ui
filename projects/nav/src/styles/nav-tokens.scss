@@ -1,0 +1,297 @@
+// ──────────────────────────────────────────────────────
+// hub-nav — Design Tokens
+// References hub-sys / hub-ref tokens from the design system.
+// ──────────────────────────────────────────────────────
+
+// Zero specificity, so `hub-nav { --hub-…: … }` in the host application wins over these defaults.
+:root,
+:where(:host) {
+	// ── Layout ──
+	--hub-nav-height: 3.5rem;
+	--hub-nav-padding-x: var(--hub-ref-space-3, 1rem);
+	--hub-nav-padding-y: var(--hub-ref-space-2, 0.5rem);
+	--hub-nav-gap: var(--hub-ref-space-1, 0.25rem);
+	--hub-nav-horizontal-padding-y: 0;
+	--hub-nav-horizontal-padding-x: 0;
+	--hub-nav-horizontal-row-gap: 0;
+	--hub-nav-horizontal-items-justify: center;
+	--hub-nav-horizontal-items-overflow-x: auto;
+	--hub-nav-horizontal-items-overflow-y: hidden;
+	--hub-nav-vertical-items-overflow-y: auto;
+	--hub-nav-vertical-items-overflow-x: hidden;
+	--hub-nav-vertical-panel-padding-inline: var(--hub-ref-space-2, 0.5rem);
+	--hub-nav-vertical-panel-padding-block: 0;
+	--hub-nav-horizontal-panel-padding-y: var(--hub-ref-space-2, 0.5rem);
+	--hub-nav-horizontal-panel-padding-x: 0;
+	--hub-nav-scrollbar-width: none;
+	--hub-nav-scrollbar-color: transparent transparent;
+	--hub-nav-scrollbar-webkit-size: 0;
+	--hub-nav-scrollbar-thumb-color: transparent;
+	--hub-nav-scrollbar-track-color: transparent;
+	--hub-nav-scrollbar-thumb-radius: var(--hub-ref-radius-pill, 50rem);
+
+	// ── Colours ──
+	// Single semantic accent driving the hover/active affordances. Defaults to
+	// `primary` and is re-based per `variant` (see the loop below) or inline by
+	// the component, so the whole nav recolours from one hook.
+	--hub-nav-accent: var(--hub-sys-color-primary, #0d6efd);
+	// Subtle tint of the accent for the soft hover/active surfaces (derived with
+	// the canonical design-system formula, so it follows the accent — and the
+	// variant — automatically, matching the ds `-subtle` tints exactly).
+	--hub-nav-accent-subtle: color-mix(in oklch, var(--hub-nav-accent) 12%, var(--hub-sys-surface-page, #ffffff));
+	// Strong/emphasis shade of the accent: the accent steered into the theme's emphasis
+	// window, which is the design-system `-emphasis` role. It used to be a percentage mix
+	// over the theme ink, and a percentage cannot darken a pale accent — the active item's
+	// label came out at 3.88:1 on the tint it sits on, where AA asks 4.5:1. Hue and chroma
+	// are untouched, so a themed nav keeps its colour.
+	--hub-nav-accent-emphasis: oklch(
+		from var(--hub-nav-accent)
+			clamp(var(--hub-sys-emphasis-lightness-min, 0), l, var(--hub-sys-emphasis-lightness-max, 0.45)) c h
+	);
+	// Contrast / on-color: text that sits ON the accent. Grayscale flip driven by
+	// the accent's own lightness (dark accents → white text, light accents → near
+	// black), recomputed at runtime with the accent — no second token needed.
+	--hub-nav-accent-on: oklch(from var(--hub-nav-accent) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+	// The nav surface carries a faint wash of the accent, so each `variant`
+	// reads as a distinctly-themed surface (not just the active item).
+	--hub-nav-bg: color-mix(in oklch, var(--hub-nav-accent) 5%, var(--hub-sys-surface-page, #fff));
+	--hub-nav-color: var(--hub-sys-text-body, var(--hub-sys-text-primary, #212529));
+	--hub-nav-border-color: var(--hub-sys-border-color-default, #dee2e6);
+	--hub-nav-border-width: 1px;
+	--hub-nav-border-style: solid;
+	// Container radius + elevation. Default to a square, flat bar; set these to
+	// turn the whole nav into a floating card (e.g. a sidebar rail).
+	--hub-nav-border-radius: 0;
+	--hub-nav-box-shadow: none;
+
+	// ── Brand ──
+	--hub-nav-brand-font-size: var(--hub-ref-font-size-lg, 1.25rem);
+	--hub-nav-brand-font-weight: var(--hub-ref-font-weight-semibold, 600);
+	--hub-nav-brand-color: var(--hub-sys-text-body, var(--hub-sys-text-primary, #212529));
+	--hub-nav-brand-padding-x: var(--hub-ref-space-2, 0.5rem);
+
+	// ── Items ──
+	--hub-nav-item-padding-x: var(--hub-ref-space-3, 1rem);
+	--hub-nav-item-padding-y: var(--hub-ref-space-2, 0.5rem);
+	--hub-nav-item-color: var(--hub-sys-text-body, var(--hub-sys-text-primary, #212529));
+	--hub-nav-item-font-size: var(--hub-ref-font-size-base, 1rem);
+	--hub-nav-item-font-weight: var(--hub-ref-font-weight-base, 400);
+	--hub-nav-item-border-radius: var(--hub-ref-radius-sm, 0.25rem);
+	--hub-nav-item-transition: var(--hub-sys-transition-fast, all 0.15s ease-in-out);
+
+	// ── Item Hover ── (soft accent tint)
+	--hub-nav-item-hover-bg: color-mix(in oklch, var(--hub-nav-accent) 8%, var(--hub-sys-surface-page, #fff));
+	// The accent as ink, not as a colour: hover and active paint their label on a tint of the
+	// accent, and the raw accent on its own tint is what failed to read.
+	--hub-nav-item-hover-color: var(--hub-nav-accent-emphasis);
+
+	// ── Item Active ── (soft tint + accent text + accent indicator bar)
+	--hub-nav-item-active-bg: var(--hub-nav-accent-subtle);
+	--hub-nav-item-active-color: var(--hub-nav-accent-emphasis);
+	--hub-nav-item-active-font-weight: var(--hub-ref-font-weight-semibold, 600);
+	--hub-nav-item-active-indicator-color: var(--hub-nav-accent);
+	--hub-nav-item-active-indicator-size: 3px;
+	// How the mark travels when `config.activeIndicator` is on. Names every animated
+	// property explicitly rather than using `all`: the mark also changes background and
+	// box-shadow when it crosses between orientations, and transitioning those turns a
+	// slide into a smear.
+	--hub-nav-item-active-indicator-transition: transform 0.25s ease, width 0.25s ease, height 0.25s ease;
+
+	// ── Item Disabled ──
+	--hub-nav-item-disabled-color: var(--hub-sys-text-muted, #6a737b);
+	--hub-nav-item-disabled-opacity: var(--hub-sys-opacity-disabled, 0.65);
+
+	// ── Dropdown ──
+	--hub-nav-dropdown-bg: var(--hub-sys-surface-elevated, #f8f9fa);
+	--hub-nav-dropdown-color: var(--hub-sys-text-body, var(--hub-sys-text-primary, #212529));
+	--hub-nav-dropdown-border-color: var(--hub-sys-border-color-default, #dee2e6);
+	--hub-nav-dropdown-border-radius: var(--hub-nav-item-border-radius, var(--hub-ref-radius-sm, 0.25rem));
+	--hub-nav-dropdown-shadow: var(--hub-sys-shadow, 0 0.5rem 1rem rgba(0, 0, 0, 0.15));
+	--hub-nav-dropdown-padding-y: var(--hub-ref-space-2, 0.5rem);
+	--hub-nav-dropdown-min-width: 12rem;
+	--hub-nav-dropdown-zindex: var(--hub-sys-zindex-dropdown, 1000);
+
+	// ── Caret ──
+	--hub-nav-caret-size: 0.3rem;
+	--hub-nav-caret-color: currentColor;
+
+	// ── Header (item type) ──
+	--hub-nav-header-font-size: var(--hub-ref-font-size-sm, 0.875rem);
+	--hub-nav-header-font-weight: var(--hub-ref-font-weight-semibold, 600);
+	--hub-nav-header-color: var(--hub-sys-text-muted, #6a737b);
+	--hub-nav-header-padding-x: var(--hub-ref-space-3, 1rem);
+	--hub-nav-header-padding-y: var(--hub-ref-space-1, 0.25rem);
+	--hub-nav-header-margin-top: var(--hub-ref-space-3, 1rem);
+	--hub-nav-header-margin-inline-start: var(--hub-ref-space-3, 1rem);
+	--hub-nav-header-horizontal-padding-inline-start: 2rem;
+
+	// ── Separator ──
+	--hub-nav-separator-color: var(--hub-sys-border-color-default, #dee2e6);
+	--hub-nav-separator-margin-y: var(--hub-ref-space-2, 0.5rem);
+
+	// ── Badge ──
+	--hub-nav-badge-font-size: var(--hub-ref-font-size-xs, 0.75rem);
+	--hub-nav-badge-padding-x: 0.5em;
+	--hub-nav-badge-padding-y: 0.25em;
+	--hub-nav-badge-bg: var(--hub-sys-color-danger, #dc3545);
+	// Black or white, whichever reads on the badge fill (the ds `-on` formula), so a
+	// lighter danger on a dark theme does not end up with white text at 2.4:1.
+	--hub-nav-badge-color: oklch(from var(--hub-nav-badge-bg) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+	--hub-nav-badge-border-radius: var(--hub-ref-radius-pill, 50rem);
+
+	// ── Toggler (hamburger) ──
+	--hub-nav-toggler-padding-x: var(--hub-ref-space-2, 0.5rem);
+	--hub-nav-toggler-padding-y: var(--hub-ref-space-1, 0.25rem);
+	--hub-nav-toggler-font-size: var(--hub-ref-font-size-lg, 1.25rem);
+	--hub-nav-toggler-color: var(--hub-sys-text-body, var(--hub-sys-text-primary, #212529));
+	--hub-nav-toggler-border-color: var(--hub-sys-border-color-default, #dee2e6);
+	--hub-nav-toggler-border-radius: var(--hub-ref-radius-sm, 0.25rem);
+
+	// ── Mobile Panel ──
+	--hub-nav-mobile-bg: var(--hub-sys-surface-page, #fff);
+	--hub-nav-mobile-color: var(--hub-sys-text-body, var(--hub-sys-text-primary, #212529));
+	--hub-nav-mobile-width: 18rem;
+	--hub-nav-mobile-zindex: var(--hub-sys-zindex-fixed, 1030);
+	--hub-nav-mobile-backdrop-bg: rgba(0, 0, 0, 0.5);
+	--hub-nav-mobile-transition: var(--hub-sys-transition-base, all 0.2s ease-in-out);
+
+	// ── Accordion mode (vertical expand) ──
+	--hub-nav-accordion-indent: var(--hub-ref-space-3, 1rem);
+	// Duration + easing of the expand ANIMATION. It intentionally does NOT
+	// reference `--hub-sys-transition-collapse`: the ds value is a transition
+	// shorthand carrying a property name (`height 0.35s ease`), which is invalid
+	// inside `animation` and would silently disable it. Timing matches ds.
+	--hub-nav-accordion-transition: 0.35s ease;
+
+	// ── Icon ──
+	--hub-nav-icon-size: var(--hub-ref-icon-size, 1em);
+	--hub-nav-icon-gap: var(--hub-ref-space-2, 0.5rem);
+
+	// ── Rail (desktop icon-only sidebar) ──
+	--hub-nav-rail-width: 4rem;
+	// Complete `transition` value (property + duration + easing), matching the
+	// shape of the other `-transition` tokens in this namespace.
+	--hub-nav-rail-transition: width 0.2s ease-in-out;
+
+	// ── Rail toggle (built-in collapse/expand button) ──
+	--hub-nav-rail-toggle-size: 1.75rem;
+	--hub-nav-rail-toggle-padding: 0.25rem;
+	--hub-nav-rail-toggle-color: var(--hub-nav-item-color, #212529);
+	--hub-nav-rail-toggle-bg: var(--hub-sys-surface-elevated, #fff);
+	--hub-nav-rail-toggle-hover-color: var(--hub-nav-item-hover-color, #0d6efd);
+	--hub-nav-rail-toggle-hover-bg: var(--hub-nav-item-hover-bg, rgba(0, 0, 0, 0.04));
+	--hub-nav-rail-toggle-border-width: 1px;
+	--hub-nav-rail-toggle-border-color: var(--hub-nav-border-color, #dee2e6);
+	--hub-nav-rail-toggle-border-radius: var(--hub-ref-radius-pill, 50rem);
+	--hub-nav-rail-toggle-shadow: var(--hub-sys-shadow-sm, 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075));
+	// Arrow glyph: an SVG mask, replaceable with any url(...) image.
+	--hub-nav-rail-toggle-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0z'/%3E%3C/svg%3E");
+	--hub-nav-rail-toggle-icon-size: 0.875em;
+	// Block position of the toggle's CENTER within the column (any length or
+	// percentage; 50% = vertical middle). Inline offset from the outer edge
+	// (negative values overhang the border, the default hangs half out).
+	--hub-nav-rail-toggle-inset-block: 50%;
+	--hub-nav-rail-toggle-inset-inline: calc(var(--hub-nav-rail-toggle-size, 1.75rem) / -2);
+	// Above the drill-down panels, which sit at --hub-nav-panel-zindex.
+	--hub-nav-rail-toggle-zindex: calc(var(--hub-nav-panel-zindex, 1000) + 1);
+	--hub-nav-rail-toggle-transition: var(--hub-sys-transition-fast, all 0.15s ease-in-out);
+
+	// ── Out-of-view pill (config.outOfViewHint) ──
+	// Same shape as the rail toggle, tinted with the accent so it reads apart from the list behind it.
+	--hub-nav-active-hint-color: var(--hub-nav-rail-toggle-color, #212529);
+	--hub-nav-active-hint-hover-color: var(--hub-nav-item-hover-color, #0d6efd);
+	// Tinted with the accent so the pill stands apart from the list on every theme, even where the
+	// rail toggle's surface is the same colour as the list behind it.
+	--hub-nav-active-hint-bg: color-mix(in oklch, var(--hub-nav-accent, #0d6efd) 12%, var(--hub-nav-rail-toggle-bg, #fff));
+	--hub-nav-active-hint-border-color: color-mix(
+		in oklch,
+		var(--hub-nav-accent, #0d6efd) 45%,
+		var(--hub-nav-rail-toggle-border-color, #dee2e6)
+	);
+	--hub-nav-active-hint-shadow: var(--hub-sys-shadow, 0 0.5rem 1rem rgba(0, 0, 0, 0.15));
+	--hub-nav-active-hint-font-size: 0.8125rem;
+	--hub-nav-active-hint-padding: 0.25rem 0.625rem;
+	// Space between the arrow, the glyph and the name.
+	--hub-nav-active-hint-gap: 0.375rem;
+	--hub-nav-active-hint-border-width: var(--hub-nav-rail-toggle-border-width, 1px);
+	--hub-nav-active-hint-border-radius: var(--hub-nav-rail-toggle-border-radius, 50rem);
+	// Arrow glyph: an SVG mask pointing to the inline start, replaceable with any url(...) image.
+	--hub-nav-active-hint-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0z'/%3E%3C/svg%3E");
+	--hub-nav-active-hint-icon-size: 0.75em;
+	// Longer names end in an ellipsis rather than covering the list.
+	--hub-nav-active-hint-max-width: min(100%, 14rem);
+	// Gap between the pill and the edge of the list it is docked to.
+	--hub-nav-active-hint-inset: 0.5rem;
+	--hub-nav-active-hint-zindex: 2;
+	// The list fades into this colour under the pill, so the pill never sits on top of a row's text.
+	// It matches the surface behind the list; a side panel sets its own.
+	--hub-nav-active-hint-fade-color: var(--hub-nav-bg, #fff);
+	// How far the fade reaches into the list, measured from the edge the pill is docked to.
+	--hub-nav-active-hint-fade-size: 3.5rem;
+	--hub-nav-active-hint-transition: var(--hub-sys-transition-fast, all 0.15s ease-in-out);
+
+	// ── Panel mode (stacked side panels) ──
+	--hub-nav-panel-width: 16rem;
+	--hub-nav-panel-bg: var(--hub-sys-surface-elevated, #f8f9fa);
+	--hub-nav-panel-color: var(--hub-sys-text-body, var(--hub-sys-text-primary, #212529));
+	--hub-nav-panel-border-color: var(--hub-sys-border-color-default, #dee2e6);
+	--hub-nav-panel-border-width: 1px;
+	--hub-nav-panel-shadow: var(--hub-sys-shadow-sm, 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075));
+	--hub-nav-panel-zindex: var(--hub-sys-zindex-dropdown, 1000);
+	// Complete `transition` value (the ds base token is already `all …`; a
+	// `transform` prefix would make the resolved declaration invalid).
+	--hub-nav-panel-transition: var(--hub-sys-transition-base, all 0.2s ease-in-out);
+
+	// ── Panel header ──
+	--hub-nav-panel-header-height: 3rem;
+	--hub-nav-panel-header-bg: var(--hub-sys-surface-page, #fff);
+	--hub-nav-panel-header-border-color: var(--hub-sys-border-color-default, #dee2e6);
+	--hub-nav-panel-header-font-size: var(--hub-ref-font-size-sm, 0.875rem);
+	--hub-nav-panel-header-font-weight: var(--hub-ref-font-weight-semibold, 600);
+	--hub-nav-panel-header-padding-x: var(--hub-ref-space-3, 1rem);
+
+	// ── Panel back button ──
+	--hub-nav-panel-back-color: var(--hub-sys-text-body, var(--hub-sys-text-primary, #212529));
+	--hub-nav-panel-back-hover-bg: var(--hub-sys-state-hover-bg, rgba(0, 0, 0, 0.075));
+	--hub-nav-panel-back-size: 2rem;
+}
+
+// ──────────────────────────────────────────────────────
+// Semantic variant — `<hub-nav [variant]="…">`
+// Re-bases the single `--hub-nav-accent` per variant; the hover/active
+// affordances follow. Built-in variants pick up the exact `--hub-sys-color-*`
+// tints; any custom variant works via the inline accent the component sets.
+// ──────────────────────────────────────────────────────
+
+// Open-set default — ANY variant the host application defines. The derived
+// roles (-subtle / -emphasis / -on, plus the nav surface wash and hover tint)
+// are re-mixed from the single `--hub-nav-accent` the component sets inline, so
+// a custom accent (e.g. `variant="brand"` backed by `--hub-sys-color-brand`)
+// interconnects with ONE CSS rule the user writes:
+//   :root { --hub-sys-color-brand: #ff6b00; }
+// No per-colour CSS is needed here for custom variants — only the open default.
+:host([data-variant]),
+.hub-nav[data-variant] {
+	--hub-nav-accent-subtle: color-mix(in oklch, var(--hub-nav-accent) 12%, var(--hub-sys-surface-page, #ffffff));
+	// Same window as the default block above: a variant is a different accent, not a different
+	// rule, and a percentage mix here would have left every custom accent with the defect.
+	--hub-nav-accent-emphasis: oklch(
+		from var(--hub-nav-accent)
+			clamp(var(--hub-sys-emphasis-lightness-min, 0), l, var(--hub-sys-emphasis-lightness-max, 0.45)) c h
+	);
+	--hub-nav-accent-on: oklch(from var(--hub-nav-accent) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+	--hub-nav-bg: color-mix(in oklch, var(--hub-nav-accent) 5%, var(--hub-sys-surface-page, #fff));
+	--hub-nav-item-hover-bg: color-mix(in oklch, var(--hub-nav-accent) 8%, var(--hub-sys-surface-page, #fff));
+}
+
+// Built-in semantic variants — re-base the single accent to the exact
+// design-system `--hub-sys-color-<variant>` tint. The full open accent set:
+// primary, secondary, success, danger, warning, info, neutral, light, dark.
+$hub-nav-variants: primary, secondary, success, danger, warning, info, neutral, light, dark;
+
+@each $variant in $hub-nav-variants {
+	:host([data-variant='#{$variant}']),
+	.hub-nav[data-variant='#{$variant}'] {
+		--hub-nav-accent: var(--hub-sys-color-#{$variant});
+	}
+}

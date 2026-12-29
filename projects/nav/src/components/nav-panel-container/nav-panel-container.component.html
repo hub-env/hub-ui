@@ -1,0 +1,21 @@
+@for (panel of panels(); track panel.id; let index = $index) {
+	<hub-nav-panel
+		[panel]="panel"
+		[panelWidth]="panelWidth()"
+		[headerTemplate]="headerTemplate()"
+		[headerContext]="headerContexts()[index]"
+		[itemTemplate]="itemTemplate()"
+		[dropdownRenderMode]="dropdownRenderMode()"
+		[overlayOwnerClass]="overlayOwnerClass()"
+		[overlayOrientationClass]="overlayOrientationClass()"
+		[showHeader]="shouldShowHeader(index, panel)"
+		[isLast]="index === panels().length - 1"
+		[outOfViewHint]="outOfViewHint()"
+		[url]="url()"
+		(closePanel)="panelClose.emit($event)"
+		(backClick)="panelBack.emit($event)"
+		(itemClick)="itemClick.emit($event)"
+		(dropdownToggle)="dropdownToggle.emit($event)"
+		(panelOpen)="panelOpen.emit($event)"
+	/>
+}
