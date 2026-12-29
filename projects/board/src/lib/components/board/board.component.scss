@@ -1,0 +1,569 @@
+// Zero specificity, so `hub-board { --hub-board-…: … }` in the host application wins over these defaults.
+:where(:host) {
+	--hub-board-container-color: var(--hub-sys-text-body, #212529);
+	--hub-board-container-bg: var(--hub-sys-surface-page, #fff);
+	--hub-board-border-width: var(--hub-ref-border-width, 1px);
+	--hub-board-border-color: var(--hub-sys-border-color-default, #dee2e6);
+	--hub-board-border-radius: var(--hub-ref-radius-md, 0.375rem);
+	--hub-board-columns-gap: var(--hub-ref-space-3, 1rem);
+	--hub-board-column-width: 256px;
+	--hub-board-column-min-height: 200px;
+	--hub-board-column-body-min-height: 128px;
+	--hub-board-column-body-gap: var(--hub-ref-space-3, 1rem);
+	--hub-board-column-spacer-y: 0.75rem;
+	--hub-board-column-spacer-x: var(--hub-ref-space-3, 1rem);
+	--hub-board-column-border-width: var(--hub-board-border-width);
+	--hub-board-column-border-color: var(--hub-board-border-color);
+	--hub-board-column-border-radius: var(--hub-board-border-radius);
+	--hub-board-column-box-shadow: none;
+	--hub-board-column-inner-border-radius: var(--hub-board-border-radius);
+	--hub-board-column-cap-padding-y: var(--hub-ref-space-2, 0.5rem);
+	--hub-board-column-cap-padding-x: var(--hub-ref-space-3, 1rem);
+	--hub-board-column-cap-bg: var(--hub-sys-surface-elevated, #f8f9fa);
+	--hub-board-column-cap-color: inherit;
+	--hub-board-column-header-padding-y: var(--hub-board-column-cap-padding-y);
+	--hub-board-column-header-padding-x: var(--hub-board-column-cap-padding-x);
+	--hub-board-column-header-bg: var(--hub-board-column-cap-bg);
+	--hub-board-column-header-color: var(--hub-board-column-cap-color);
+	--hub-board-column-footer-padding-y: var(--hub-board-column-cap-padding-y);
+	--hub-board-column-footer-padding-x: var(--hub-board-column-cap-padding-x);
+	--hub-board-column-footer-bg: var(--hub-board-column-cap-bg);
+	--hub-board-column-footer-color: var(--hub-board-column-cap-color);
+	--hub-board-column-body-padding-y: var(--hub-board-column-spacer-y);
+	--hub-board-column-body-padding-x: var(--hub-board-column-spacer-x);
+	--hub-board-column-header-title-color: inherit;
+	--hub-board-column-header-title-spacer-y: var(--hub-ref-space-2, 0.5rem);
+	--hub-board-column-header-subtitle-color: var(--hub-sys-text-muted, #6a737b);
+	--hub-board-column-height: 100%;
+	--hub-board-column-color: var(--hub-board-container-color);
+	--hub-board-column-bg: var(--hub-board-container-bg);
+	--hub-board-card-spacer-y: 0.75rem;
+	--hub-board-card-spacer-x: var(--hub-ref-space-3, 1rem);
+	--hub-board-card-title-spacer-y: var(--hub-ref-space-2, 0.5rem);
+	--hub-board-card-title-color: inherit;
+	--hub-board-card-subtitle-color: var(--hub-sys-text-muted, #6a737b);
+	--hub-board-card-border-width: var(--hub-board-border-width);
+	--hub-board-card-border-color: var(--hub-board-border-color);
+	--hub-board-card-border-radius: var(--hub-board-border-radius);
+	--hub-board-card-box-shadow: none;
+	--hub-board-card-inner-border-radius: calc(var(--hub-board-card-border-radius) - var(--hub-board-card-border-width));
+	--hub-board-card-cap-padding-y: var(--hub-ref-space-2, 0.5rem);
+	--hub-board-card-cap-padding-x: var(--hub-ref-space-3, 1rem);
+	--hub-board-card-cap-bg: var(--hub-sys-surface-elevated, #f8f9fa);
+	--hub-board-card-cap-color: inherit;
+	--hub-board-card-padding-y: var(--hub-board-card-spacer-y);
+	--hub-board-card-padding-x: var(--hub-board-card-spacer-x);
+	--hub-board-card-header-padding-y: var(--hub-board-card-cap-padding-y);
+	--hub-board-card-header-padding-x: var(--hub-board-card-cap-padding-x);
+	--hub-board-card-header-bg: var(--hub-board-card-cap-bg);
+	--hub-board-card-header-color: var(--hub-board-card-cap-color);
+	--hub-board-card-footer-padding-y: var(--hub-board-card-cap-padding-y);
+	--hub-board-card-footer-padding-x: var(--hub-board-card-cap-padding-x);
+	--hub-board-card-footer-bg: var(--hub-board-card-cap-bg);
+	--hub-board-card-footer-color: var(--hub-board-card-cap-color);
+	--hub-board-card-height: auto;
+	--hub-board-card-color: var(--hub-board-container-color);
+	--hub-board-card-bg: var(--hub-board-container-bg);
+	--hub-board-drag-transition: transform 250ms cubic-bezier(0, 0, 0.2, 1);
+	// Semantic accent — re-based per `variant` through a single slot; drives the
+	// drag/drop placeholder. The role family is derived LOCALLY from the slot
+	// (mirroring the ds engine), so any accent — a known variant or a custom
+	// `brand` — yields a coherent family with no recompilation. `-on` is a
+	// grayscale contrast flip driven by the accent's own lightness.
+	--hub-board-accent: var(--hub-sys-color-primary, #0d6efd);
+	--hub-board-accent-emphasis: color-mix(in oklch, var(--hub-board-accent) 80%, var(--hub-sys-color-ink, #212529));
+	--hub-board-accent-subtle: color-mix(in oklch, var(--hub-board-accent) 12%, var(--hub-sys-surface-page, #fff));
+	--hub-board-accent-on: oklch(from var(--hub-board-accent) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+	--hub-board-placeholder-border-color: var(--hub-board-accent);
+	--hub-board-placeholder-border-width: 2px;
+	--hub-board-placeholder-border-style: dashed;
+	--hub-board-placeholder-bg: var(--hub-board-accent-subtle);
+	--hub-board-placeholder-min-height: 60px;
+}
+
+:host {
+	display: block;
+	overflow: auto;
+	width: 100%;
+	height: 100%;
+}
+
+.hub-board {
+	&__drop-list {
+		height: 100%;
+	}
+
+	&__columns {
+		display: flex;
+		flex-wrap: nowrap;
+		width: 100%;
+		height: 100%;
+		gap: var(--hub-board-columns-gap, var(--hub-ref-space-3, 1rem));
+
+		.hub-board__column-container {
+			height: 100%;
+		}
+	}
+
+	&__column-container {
+		cursor: grab;
+
+		&--dragging-ghost {
+			opacity: 0.4;
+			pointer-events: none;
+		}
+
+		&--dragging-hide {
+			visibility: hidden;
+			opacity: 0;
+			pointer-events: none;
+		}
+
+		&--dragging-collapse {
+			display: none;
+		}
+
+		&--disabled {
+			cursor: default;
+		}
+
+		&[draggable='true'] {
+			cursor: grab;
+
+			&:active {
+				cursor: grabbing;
+			}
+		}
+
+		&[draggable='false'] {
+			cursor: default;
+		}
+	}
+
+	&__column-placeholder {
+		width: var(--hub-board-column-width, 256px);
+		min-width: var(--hub-board-column-width, 256px);
+		height: 100%;
+		min-height: var(--hub-board-column-min-height, 200px);
+		border: var(--hub-board-placeholder-border-width, 2px) var(--hub-board-placeholder-border-style, dashed)
+			var(--hub-board-placeholder-border-color, var(--hub-sys-color-primary, #0d6efd));
+		border-radius: var(--hub-board-column-border-radius, var(--hub-ref-radius-md, 0.375rem));
+		background-color: var(--hub-board-placeholder-bg, var(--hub-sys-color-primary-subtle, rgba(13, 110, 253, 0.05)));
+		flex-shrink: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		animation: hub-board-placeholder-fade-in 150ms ease-out;
+	}
+
+	&__column {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		height: var(--hub-board-column-height, 100%);
+		max-height: 100%;
+		width: var(--hub-board-column-width, 256px);
+		color: var(--hub-board-container-color, var(--hub-sys-text-body, #212529));
+		word-wrap: break-word;
+		background-color: color-mix(
+			in srgb,
+			var(--hub-board-column-bg, var(--hub-sys-surface-page, #fff)) var(--hub-sys-glass-opacity, 100%),
+			transparent
+		);
+		background-image: var(--hub-sys-glass-sheen, none);
+		background-clip: border-box;
+		border: var(--hub-board-column-border-width, var(--hub-ref-border-width, 1px)) solid
+			var(--hub-board-column-border-color, var(--hub-sys-border-color-default, #dee2e6));
+		border-radius: var(--hub-board-column-border-radius, var(--hub-ref-radius-md, 0.375rem));
+		box-shadow: var(--hub-sys-glass-rim, 0 0 #0000), var(--hub-board-column-box-shadow, none);
+
+		&-body {
+			flex: 1 1 auto;
+			padding: var(--hub-board-column-body-padding-y) var(--hub-board-column-body-padding-x);
+			color: var(--hub-board-column-color, var(--hub-board-container-color));
+			overflow: auto;
+			display: flex;
+			flex-direction: column;
+			gap: var(--hub-board-column-body-gap, var(--hub-ref-space-3, 1rem));
+			min-height: var(--hub-board-column-body-min-height, 128px);
+
+			&--drag-over {
+				background-color: var(
+					--hub-board-placeholder-bg,
+					var(--hub-sys-color-primary-subtle, rgba(13, 110, 253, 0.05))
+				);
+			}
+		}
+
+		&-empty {
+			flex: 1 1 auto;
+			display: flex;
+			flex-direction: column;
+			min-width: 0;
+		}
+
+		// Layer over the whole column during a drag. It ignores the pointer so dragover and
+		// drop keep reaching the column body underneath, and the drop index stays right.
+		&-drop {
+			position: absolute;
+			inset: 0;
+			z-index: 2;
+			display: flex;
+			flex-direction: column;
+			pointer-events: none;
+			border-radius: inherit;
+		}
+
+		&-header {
+			padding: var(--hub-board-column-header-padding-y) var(--hub-board-column-header-padding-x);
+			margin: 0;
+			color: var(--hub-board-column-header-color);
+			background-color: color-mix(
+				in srgb,
+				var(--hub-board-column-header-bg) var(--hub-sys-glass-inner-opacity, 100%),
+				transparent
+			);
+			border-bottom: var(--hub-board-column-border-width, var(--hub-ref-border-width, 1px)) solid
+				var(--hub-board-column-border-color, var(--hub-sys-border-color-default, #dee2e6));
+
+			&-title {
+				margin-bottom: var(--hub-board-column-header-title-spacer-y, var(--hub-ref-space-2, 0.5rem));
+				color: var(--hub-board-column-header-title-color, inherit);
+			}
+
+			&-subtitle {
+				margin-top: calc(-0.5 * var(--hub-board-column-header-title-spacer-y, var(--hub-ref-space-2, 0.5rem)));
+				margin-bottom: 0;
+				color: var(--hub-board-column-header-subtitle-color, var(--hub-sys-text-muted, #6a737b));
+			}
+
+			&:first-child {
+				border-top-left-radius: var(
+					--hub-board-column-inner-border-radius,
+					var(--hub-board-border-radius, var(--hub-ref-radius-md, 0.375rem))
+				);
+				border-top-right-radius: var(
+					--hub-board-column-inner-border-radius,
+					var(--hub-board-border-radius, var(--hub-ref-radius-md, 0.375rem))
+				);
+				border-bottom-right-radius: 0;
+				border-bottom-left-radius: 0;
+			}
+		}
+
+		&-footer {
+			padding: var(--hub-board-column-footer-padding-y) var(--hub-board-column-footer-padding-x);
+			color: var(--hub-board-column-footer-color);
+			background-color: color-mix(
+				in srgb,
+				var(--hub-board-column-footer-bg) var(--hub-sys-glass-inner-opacity, 100%),
+				transparent
+			);
+			border-top: var(--hub-board-column-border-width, var(--hub-ref-border-width, 1px)) solid
+				var(--hub-board-column-border-color, var(--hub-sys-border-color-default, #dee2e6));
+
+			&:last-child {
+				border-top-left-radius: 0;
+				border-top-right-radius: 0;
+				border-bottom-right-radius: var(
+					--hub-board-column-inner-border-radius,
+					var(--hub-board-border-radius, var(--hub-ref-radius-md, 0.375rem))
+				);
+				border-bottom-left-radius: var(
+					--hub-board-column-inner-border-radius,
+					var(--hub-board-border-radius, var(--hub-ref-radius-md, 0.375rem))
+				);
+			}
+		}
+	}
+
+	&__card {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		height: var(--hub-board-card-height, auto);
+		color: var(--hub-board-container-color, var(--hub-sys-text-body, #212529));
+		word-wrap: break-word;
+		background-color: color-mix(
+			in srgb,
+			var(--hub-board-card-bg, var(--hub-sys-surface-page, #fff)) var(--hub-sys-glass-opacity, 100%),
+			transparent
+		);
+		background-image: var(--hub-sys-glass-sheen, none);
+		background-clip: border-box;
+		border: var(--hub-board-card-border-width, var(--hub-ref-border-width, 1px)) solid
+			var(--hub-board-card-border-color, var(--hub-sys-border-color-default, #dee2e6));
+		border-radius: var(--hub-board-card-border-radius, var(--hub-board-border-radius, var(--hub-ref-radius-md, 0.375rem)));
+		box-shadow: var(--hub-sys-glass-rim, 0 0 #0000), var(--hub-board-card-box-shadow, none);
+		cursor: grab;
+		user-select: none;
+		transition: var(--hub-board-drag-transition, transform 250ms cubic-bezier(0, 0, 0.2, 1));
+
+		&--dragging-ghost {
+			opacity: 0.4;
+			pointer-events: none;
+		}
+
+		&--dragging-hide {
+			visibility: hidden;
+			opacity: 0;
+			pointer-events: none;
+		}
+
+		&--dragging-collapse {
+			display: none;
+		}
+
+		&--disabled {
+			cursor: default;
+			opacity: 0.6;
+		}
+
+		// Keyboard-move state — the card is "grabbed" and follows the arrow
+		// keys. Reuses the drag/drop placeholder tokens so the keyboard visual
+		// matches the pointer placeholder identity (and recolours per variant).
+		&--grabbed {
+			outline: var(--hub-board-placeholder-border-width, 2px) var(--hub-board-placeholder-border-style, dashed)
+				var(--hub-board-placeholder-border-color, var(--hub-sys-color-primary, #0d6efd));
+			outline-offset: 2px;
+			background-color: var(--hub-board-placeholder-bg, var(--hub-sys-color-primary-subtle, rgba(13, 110, 253, 0.05)));
+		}
+
+		// Visible focus ring for keyboard navigation, driven by the accent slot.
+		&:focus-visible {
+			outline: 2px solid var(--hub-board-accent, var(--hub-sys-color-primary, #0d6efd));
+			outline-offset: 2px;
+		}
+
+		&[draggable='true'] {
+			cursor: grab;
+
+			&:active {
+				cursor: grabbing;
+			}
+		}
+
+		&[draggable='false'] {
+			cursor: default;
+		}
+
+		> hr {
+			margin-right: 0;
+			margin-left: 0;
+		}
+
+		> .list-group {
+			border-top: inherit;
+			border-bottom: inherit;
+
+			&:first-child {
+				border-top-width: 0;
+				border-top-left-radius: var(
+					--hub-board-card-inner-border-radius,
+					calc(
+						var(--hub-board-card-border-radius, var(--hub-ref-radius-md, 0.375rem)) - var(
+								--hub-board-card-border-width,
+								var(--hub-ref-border-width, 1px)
+							)
+					)
+				);
+				border-top-right-radius: var(
+					--hub-board-card-inner-border-radius,
+					calc(
+						var(--hub-board-card-border-radius, var(--hub-ref-radius-md, 0.375rem)) - var(
+								--hub-board-card-border-width,
+								var(--hub-ref-border-width, 1px)
+							)
+					)
+				);
+			}
+
+			&:last-child {
+				border-bottom-width: 0;
+				border-bottom-left-radius: var(
+					--hub-board-card-inner-border-radius,
+					calc(
+						var(--hub-board-card-border-radius, var(--hub-ref-radius-md, 0.375rem)) - var(
+								--hub-board-card-border-width,
+								var(--hub-ref-border-width, 1px)
+							)
+					)
+				);
+				border-bottom-right-radius: var(
+					--hub-board-card-inner-border-radius,
+					calc(
+						var(--hub-board-card-border-radius, var(--hub-ref-radius-md, 0.375rem)) - var(
+								--hub-board-card-border-width,
+								var(--hub-ref-border-width, 1px)
+							)
+					)
+				);
+			}
+		}
+
+		> .hub-board__card-header + .list-group,
+		> .list-group + .hub-board__card-footer {
+			border-top: 0;
+		}
+
+		&-body {
+			flex: 1 1 auto;
+			padding: var(--hub-board-card-padding-y) var(--hub-board-card-padding-x);
+			color: var(--hub-board-card-color, var(--hub-board-container-color));
+		}
+
+		&-title {
+			margin-bottom: var(--hub-board-card-title-spacer-y, var(--hub-ref-space-2, 0.5rem));
+			color: var(--hub-board-card-title-color, inherit);
+		}
+
+		&-subtitle {
+			margin-top: calc(-0.5 * var(--hub-board-card-title-spacer-y, var(--hub-ref-space-2, 0.5rem)));
+			margin-bottom: 0;
+			color: var(--hub-board-card-subtitle-color, var(--hub-sys-text-muted, #6a737b));
+		}
+
+		&-header {
+			padding: var(--hub-board-card-header-padding-y) var(--hub-board-card-header-padding-x);
+			color: var(--hub-board-card-header-color);
+			background-color: color-mix(
+				in srgb,
+				var(--hub-board-card-header-bg) var(--hub-sys-glass-inner-opacity, 100%),
+				transparent
+			);
+			border-bottom: var(--hub-board-card-border-width, var(--hub-ref-border-width, 1px)) solid
+				var(--hub-board-card-border-color, var(--hub-sys-border-color-default, #dee2e6));
+
+			&:first-child {
+				border-top-left-radius: var(
+					--hub-board-card-inner-border-radius,
+					calc(
+						var(--hub-board-card-border-radius, var(--hub-ref-radius-md, 0.375rem)) - var(
+								--hub-board-card-border-width,
+								var(--hub-ref-border-width, 1px)
+							)
+					)
+				);
+				border-top-right-radius: var(
+					--hub-board-card-inner-border-radius,
+					calc(
+						var(--hub-board-card-border-radius, var(--hub-ref-radius-md, 0.375rem)) - var(
+								--hub-board-card-border-width,
+								var(--hub-ref-border-width, 1px)
+							)
+					)
+				);
+			}
+		}
+
+		&-footer {
+			padding: var(--hub-board-card-footer-padding-y) var(--hub-board-card-footer-padding-x);
+			color: var(--hub-board-card-footer-color);
+			background-color: color-mix(
+				in srgb,
+				var(--hub-board-card-footer-bg) var(--hub-sys-glass-inner-opacity, 100%),
+				transparent
+			);
+			border-top: var(--hub-board-card-border-width, var(--hub-ref-border-width, 1px)) solid
+				var(--hub-board-card-border-color, var(--hub-sys-border-color-default, #dee2e6));
+
+			&:last-child {
+				border-bottom-left-radius: var(
+					--hub-board-card-inner-border-radius,
+					calc(
+						var(--hub-board-card-border-radius, var(--hub-ref-radius-md, 0.375rem)) - var(
+								--hub-board-card-border-width,
+								var(--hub-ref-border-width, 1px)
+							)
+					)
+				);
+				border-bottom-right-radius: var(
+					--hub-board-card-inner-border-radius,
+					calc(
+						var(--hub-board-card-border-radius, var(--hub-ref-radius-md, 0.375rem)) - var(
+								--hub-board-card-border-width,
+								var(--hub-ref-border-width, 1px)
+							)
+					)
+				);
+			}
+		}
+	}
+
+	&__card-placeholder {
+		min-height: var(--hub-board-placeholder-min-height, 60px);
+		border: var(--hub-board-placeholder-border-width, 2px) var(--hub-board-placeholder-border-style, dashed)
+			var(--hub-board-placeholder-border-color, var(--hub-sys-color-primary, #0d6efd));
+		border-radius: var(--hub-board-card-border-radius, var(--hub-board-border-radius, var(--hub-ref-radius-md, 0.375rem)));
+		background-color: var(--hub-board-placeholder-bg, var(--hub-sys-color-primary-subtle, rgba(13, 110, 253, 0.05)));
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		animation: hub-board-placeholder-fade-in 150ms ease-out;
+	}
+
+	&__drag-preview-container {
+		position: fixed;
+		top: -9999px;
+		left: -9999px;
+		pointer-events: none;
+		z-index: -1;
+	}
+
+	// Screen-reader-only content: the keyboard usage hint and the polite
+	// live region that announces keyboard grab/move/drop/cancel actions.
+	&__visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		border: 0;
+		clip: rect(0, 0, 0, 0);
+		clip-path: inset(50%);
+		overflow: hidden;
+		white-space: nowrap;
+	}
+}
+
+@keyframes hub-board-placeholder-fade-in {
+	from {
+		opacity: 0;
+		transform: scaleY(0.8);
+	}
+
+	to {
+		opacity: 1;
+		transform: scaleY(1);
+	}
+}
+
+// Semantic variants (open set) — `<hub-board [variant]="…">` re-bases the single
+// `--hub-board-accent` slot, and the `-emphasis` / `-subtle` / `-on` roles
+// declared in `:root, :host` recompute from it at runtime, so the drag/drop
+// placeholder recolours. The nine canonical variants are emitted here.
+$hub-board-variants: primary, secondary, success, danger, warning, info, neutral, light, dark;
+
+@each $variant in $hub-board-variants {
+	:host([data-variant='#{$variant}']),
+	.hub-board[data-variant='#{$variant}'] {
+		--hub-board-accent: var(--hub-sys-color-#{$variant});
+	}
+}
+
+// Open-set escape hatch — any custom accent (e.g. a `brand` the host app adds to
+// the ds `$hub-accents` map) works with ONE CSS rule:
+//
+//   hub-board[data-variant='brand'] { --hub-board-accent: var(--hub-sys-color-brand); }
+//
+// This bare `[data-variant]` block re-derives the role family from the slot so a
+// host that sets only `--hub-board-accent` still gets a coherent family, with no
+// per-variant boilerplate and no recompilation.
+:host([data-variant]),
+.hub-board[data-variant] {
+	--hub-board-accent-emphasis: color-mix(in oklch, var(--hub-board-accent) 80%, var(--hub-sys-color-ink, #212529));
+	--hub-board-accent-subtle: color-mix(in oklch, var(--hub-board-accent) 12%, var(--hub-sys-surface-page, #fff));
+	--hub-board-accent-on: oklch(from var(--hub-board-accent) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+}

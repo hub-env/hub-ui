@@ -1,0 +1,189 @@
+@if (columns().length) {
+	<div class="hub-board__drop-list" (dragover)="onBoardDragOver($event)" (drop)="onBoardDrop($event)">
+		<div class="hub-board__columns" role="list">
+			@for (column of columns(); let index = $index; track trackColumnById($index, column)) {
+				<!-- Column placeholder (before column) -->
+				@if (shouldShowColumnDropIndicator(index)) {
+					<div class="hub-board__column-placeholder">
+						@if (columnPlaceholderTpt()) {
+							<ng-container
+								[ngTemplateOutlet]="columnPlaceholderTpt()!"
+								[ngTemplateOutletContext]="{ column: draggedColumn }"
+							></ng-container>
+						}
+					</div>
+				}
+				<div
+					class="hub-board__column-container"
+					role="listitem"
+					[class.hub-board__column-container--disabled]="column.disabled"
+					[class.hub-board__column-container--dragging-ghost]="isDraggingColumn(column) && dragBehavior() === 'ghost'"
+					[class.hub-board__column-container--dragging-hide]="isDraggingColumn(column) && dragBehavior() === 'hide'"
+					[class.hub-board__column-container--dragging-collapse]="
+						isDraggingColumn(column) && dragBehavior() === 'collapse'
+					"
+					[attr.draggable]="!columnSortingDisabled() && !column.disabled"
+					[attr.data-column-index]="index"
+					(dragstart)="onColumnDragStart($event, column, index)"
+					(dragend)="onColumnDragEnd($event)"
+				>
+					<div
+						class="hub-board__column hub-glass-surface"
+						role="group"
+						[ngClass]="column.classlist"
+						[style]="column.style"
+						[attr.id]="columnGroupId(index, column)"
+						[attr.aria-label]="column.title"
+					>
+						<div class="hub-board__column-header">
+							<ng-container
+								[ngTemplateOutlet]="columnHeaderTpt() || defaultColumnHeaderTpt"
+								[ngTemplateOutletContext]="{ column: column }"
+							>
+							</ng-container>
+						</div>
+						<!-- The empty template holds arbitrary content, which a list may not contain. -->
+						<div
+							class="hub-board__column-body"
+							[attr.role]="!column.cards.length && columnEmptyTpt() ? null : 'list'"
+							[class.hub-board__column-body--drag-over]="hoveredColumnIndex() === index"
+							(scroll)="onScroll(index, $event)"
+							(dragover)="onCardDragOver($event, column, index)"
+							(dragleave)="onCardDragLeave($event, index)"
+							(drop)="onCardDrop($event, column, index)"
+						>
+							@if (!column.cards.length && columnEmptyTpt()) {
+								<div class="hub-board__column-empty">
+									<ng-container
+										[ngTemplateOutlet]="columnEmptyTpt() ?? null"
+										[ngTemplateOutletContext]="{ column: column }"
+									></ng-container>
+								</div>
+							}
+							@for (card of column.cards; let cardIndex = $index; track card) {
+								<!-- Card placeholder (before card) -->
+								@if (shouldShowCardDropIndicator(index, cardIndex)) {
+									<div class="hub-board__card-placeholder">
+										@if (cardPlaceholderTpt()) {
+											<ng-container
+												[ngTemplateOutlet]="cardPlaceholderTpt()!"
+												[ngTemplateOutletContext]="{ card: draggedCard, column: column }"
+											></ng-container>
+										}
+									</div>
+								}
+								<div
+									class="hub-board__card hub-glass-surface"
+									role="listitem"
+									[class.hub-board__card--disabled]="card.disabled"
+									[class.hub-board__card--grabbed]="isCardGrabbed(card)"
+									[class.hub-board__card--dragging-ghost]="isDraggingCard(card) && dragBehavior() === 'ghost'"
+									[class.hub-board__card--dragging-hide]="isDraggingCard(card) && dragBehavior() === 'hide'"
+									[class.hub-board__card--dragging-collapse]="
+										isDraggingCard(card) && dragBehavior() === 'collapse'
+									"
+									[attr.draggable]="!card.disabled && !column.cardSortingDisabled"
+									[attr.tabindex]="card.disabled ? null : 0"
+									[attr.aria-describedby]="card.disabled ? null : keyboardHintId"
+									[attr.data-card-index]="cardIndex"
+									(dragstart)="onCardDragStart($event, card, index, cardIndex)"
+									(dragend)="onCardDragEnd($event)"
+									(click)="cardClick(card)"
+									(keydown)="onCardKeydown($event, card, index, cardIndex)"
+									(mousedown)="card.disabled ? $event.stopPropagation() : null"
+									[ngClass]="card.classlist"
+									[style]="card.style"
+								>
+									<div class="hub-board__card-body">
+										<ng-container
+											[ngTemplateOutlet]="cardTpt() || defaultCardTpt"
+											[ngTemplateOutletContext]="{
+												item: card,
+												column
+											}"
+										>
+										</ng-container>
+									</div>
+								</div>
+							}
+							<!-- Card placeholder at the end -->
+							@if (shouldShowCardDropIndicator(index, column.cards.length)) {
+								<div class="hub-board__card-placeholder">
+									@if (cardPlaceholderTpt()) {
+										<ng-container
+											[ngTemplateOutlet]="cardPlaceholderTpt()!"
+											[ngTemplateOutletContext]="{ card: draggedCard, column: column }"
+										></ng-container>
+									}
+								</div>
+							}
+						</div>
+
+						@if (columnDropTpt() && shouldShowColumnDropOverlay(index)) {
+							<div class="hub-board__column-drop" aria-hidden="true">
+								<ng-container
+									[ngTemplateOutlet]="columnDropTpt() ?? null"
+									[ngTemplateOutletContext]="{ column: column, card: draggedCard }"
+								></ng-container>
+							</div>
+						}
+
+						@if (columnFooterTpt()) {
+							<div class="hub-board__column-footer">
+								<ng-container
+									[ngTemplateOutlet]="columnFooterTpt() ?? null"
+									[ngTemplateOutletContext]="{
+										column: column
+									}"
+								>
+								</ng-container>
+							</div>
+						}
+					</div>
+				</div>
+			}
+			<!-- Column placeholder at the end -->
+			@if (shouldShowColumnDropIndicator(columns().length)) {
+				<div class="hub-board__column-placeholder">
+					@if (columnPlaceholderTpt()) {
+						<ng-container
+							[ngTemplateOutlet]="columnPlaceholderTpt()!"
+							[ngTemplateOutletContext]="{ column: draggedColumn }"
+						></ng-container>
+					}
+				</div>
+			}
+		</div>
+	</div>
+}
+
+<ng-template #defaultCardTpt let-item="item">
+	<!-- Not a heading: cards are list items already, and one heading per card would bury the columns.
+	     The tag stays so the host page keeps styling it. -->
+	<h6 class="hub-board__card-title" role="presentation">{{ item.title }}</h6>
+	<p class="hub-board__card-subtitle">{{ item.description }}</p>
+</ng-template>
+
+<ng-template #defaultColumnHeaderTpt let-column="column">
+	<div class="d-flex flex-column">
+		<h5 class="hub-board__column-header-title" [attr.aria-level]="headingLevel()">
+			{{ column.title }}
+		</h5>
+		<!-- A description, often empty: it must not be announced as a heading. -->
+		<h6 class="hub-board__column-header-subtitle" role="presentation">
+			{{ column.description }}
+		</h6>
+	</div>
+</ng-template>
+
+<!-- Visually hidden keyboard usage hint referenced by every focusable card -->
+<span class="hub-board__visually-hidden" [attr.id]="keyboardHintId"
+	>Press Space or Enter to grab the card, use the arrow keys to move it, Space or Enter to drop it, Escape to cancel the
+	move.</span
+>
+
+<!-- Polite live region announcing keyboard grab, move, drop and cancel actions -->
+<div class="hub-board__visually-hidden" aria-live="polite" aria-atomic="true">{{ announcement() }}</div>
+
+<!-- Hidden container for rendering drag preview elements -->
+<div #dragPreviewContainer class="hub-board__drag-preview-container" aria-hidden="true"></div>
