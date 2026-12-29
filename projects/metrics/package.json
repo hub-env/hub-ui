@@ -1,0 +1,44 @@
+{
+	"name": "ng-hub-ui-metrics",
+	"version": "22.6.0",
+	"license": "MIT",
+	"description": "Read-only value visualizations (progress, meter, gauge/ring) for Angular 21+, part of the ng-hub-ui family.",
+	"author": "Carlos Morcillo Fern\u00e1ndez <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/ng-hub-ui-metrics.git"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues",
+		"email": "carlos.morcillo@me.com"
+	},
+	"homepage": "https://hubui.dev/en/metrics/overview/",
+	"keywords": [
+		"angular",
+		"progress",
+		"meter",
+		"gauge",
+		"ring",
+		"sparkline",
+		"metrics",
+		"ui-component",
+		"ng-hub-ui",
+		"signals",
+		"standalone"
+	],
+	"peerDependencies": {
+		"@angular/common": ">=17.3.0",
+		"@angular/core": ">=17.3.0",
+		"ng-hub-ui-ds": ">=22.14.1",
+		"ng-hub-ui-utils": ">=22.7.0"
+	},
+	"peerDependenciesMeta": {
+		"ng-hub-ui-ds": {
+			"optional": true
+		}
+	},
+	"dependencies": {
+		"tslib": "^2.3.0"
+	},
+	"sideEffects": false
+}
