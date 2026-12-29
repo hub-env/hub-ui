@@ -1,0 +1,9 @@
+{
+	"$schema": "../../node_modules/ng-packagr/ng-package.schema.json",
+	"dest": "../../dist/sortable",
+	"lib": {
+		"entryFile": "src/public-api.ts"
+	},
+	"assets": ["CHANGELOG.md", "MIGRATION.md", "BREAKING_CHANGES.md"],
+	"allowedNonPeerDependencies": ["sortablejs", "@types/sortablejs"]
+}
