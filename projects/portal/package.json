@@ -1,0 +1,51 @@
+{
+	"name": "ng-hub-ui-portal",
+	"version": "22.2.4",
+	"description": "A flexible Angular portal library for dynamic content rendering with advanced positioning and interaction control",
+	"keywords": [
+		"angular",
+		"portal",
+		"modal",
+		"dialog",
+		"popup",
+		"overlay",
+		"dynamic-content",
+		"component-rendering",
+		"ui-component",
+		"angular-portal",
+		"typescript",
+		"hub-ui",
+		"accessibility",
+		"a11y",
+		"ng-hub-ui"
+	],
+	"author": "Carlos Morcillo Fern\u00e1ndez <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/ng-hub-ui-portal.git"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues"
+	},
+	"homepage": "https://hubui.dev/en/portal/overview/",
+	"license": "MIT",
+	"peerDependencies": {
+		"@angular/common": ">=17.3.0",
+		"@angular/core": ">=17.3.0",
+		"ng-hub-ui-utils": ">=22.0.0"
+	},
+	"dependencies": {
+		"tslib": "^2.3.0"
+	},
+	"sideEffects": false,
+	"engines": {
+		"node": ">=16.0.0"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"funding": {
+		"type": "buymeacoffee",
+		"url": "https://buymeacoffee.com/carlosmorcillo"
+	}
+}
