@@ -1,0 +1,43 @@
+{
+	"name": "ng-hub-ui-skeleton",
+	"version": "22.3.4",
+	"license": "MIT",
+	"description": "Dynamic Angular skeleton placeholders with presets, inline DSL templates, responsive variants, and programmatic preset registration.",
+	"author": "Carlos Morcillo Fern\u00e1ndez <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/ng-hub-ui-skeleton.git"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues"
+	},
+	"homepage": "https://hubui.dev/en/skeleton/overview/",
+	"keywords": [
+		"angular",
+		"skeleton",
+		"placeholder",
+		"loading",
+		"shimmer",
+		"ui-component",
+		"angular-library",
+		"ng-hub-ui",
+		"typescript",
+		"angular21"
+	],
+	"peerDependencies": {
+		"@angular/common": ">=17.1.0",
+		"@angular/core": ">=17.1.0"
+	},
+	"dependencies": {
+		"tslib": "^2.3.0"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"sideEffects": false,
+	"exports": {
+		"./styles": "./styles/index.scss",
+		"./styles/index.scss": "./styles/index.scss",
+		"./styles/mixins/skeleton-theme": "./styles/mixins/_skeleton-theme.scss"
+	}
+}
