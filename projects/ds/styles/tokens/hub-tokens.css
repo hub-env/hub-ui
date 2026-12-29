@@ -1,0 +1,1334 @@
+@charset "UTF-8";
+/**
+ * hub-tokens.scss
+ *
+ * Central design token file for ng-hub-ui.
+ * Defines all `ref` (primitive) and `sys` (semantic) CSS custom properties.
+ *
+ * Layer structure:
+ *   Layer 1 — ref       : Raw values — colors, spacing, radii, typography, etc.
+ *   Base   — container  : Inheritable base scope bridging sys to containers/slots.
+ *   Layer 2 — sys       : Semantic assignments — surfaces, text, borders, states.
+ *
+ * Semantic colors (CSS-variable-first):
+ *   A theme sets only ONE accent per variant (--hub-sys-color-{variant}).
+ *   The role family — `-subtle`, `-border-subtle`, `-emphasis`, `-on` — is
+ *   derived ONCE in :root with color-mix() / relative color, against the
+ *   contextual --hub-sys-surface-page and --hub-sys-color-ink. The variant set
+ *   is open: see `$hub-accents`. Because the derivations reference live CSS variables,
+ *   overriding a single accent — even on a subtree — recomputes the whole
+ *   family at runtime, with no recompilation and no per-theme boilerplate.
+ *
+ * Theming:
+ *   Light values are defined on :root and [data-theme='light'].
+ *   Dark overrides are defined on [data-theme='dark'].
+ *   All components consume sys tokens only. Changing a sys token value here
+ *   cascades immediately to every component that references it.
+ *
+ * Usage:
+ *   Import this file once, at the root of the application (e.g. styles.scss):
+ *     @import 'styles/tokens/hub-tokens';
+ *
+ *   Then override any token for a custom theme:
+ *     :root { --hub-sys-color-primary: #7c3aed; }
+ */
+/* ============================================================
+   LAYER 1 — ref
+   Primitive, context-free values. Never reference sys here.
+   ============================================================ */
+:root {
+  /* ----------------------------------------------------------
+      Colors — white and black
+   ---------------------------------------------------------- */
+  --hub-ref-color-white: #ffffff;
+  --hub-ref-color-black: #000000;
+  /* ----------------------------------------------------------
+      Colors — gray scale
+   ---------------------------------------------------------- */
+  --hub-ref-color-gray-100: #f8f9fa;
+  --hub-ref-color-gray-200: #e9ecef;
+  --hub-ref-color-gray-300: #dee2e6;
+  --hub-ref-color-gray-400: #ced4da;
+  --hub-ref-color-gray-500: #adb5bd;
+  --hub-ref-color-gray-600: #6c757d;
+  --hub-ref-color-gray-700: #495057;
+  --hub-ref-color-gray-800: #343a40;
+  --hub-ref-color-gray-900: #212529;
+  /* ----------------------------------------------------------
+      Colors — blue palette (primary)
+   ---------------------------------------------------------- */
+  --hub-ref-color-blue-100: #cfe2ff;
+  --hub-ref-color-blue-200: #9ec5fe;
+  --hub-ref-color-blue-300: #6ea8fe;
+  --hub-ref-color-blue-400: #3d8bfd;
+  --hub-ref-color-blue-500: #0d6efd;
+  --hub-ref-color-blue-600: #0a58ca;
+  --hub-ref-color-blue-700: #084298;
+  --hub-ref-color-blue-800: #052c65;
+  --hub-ref-color-blue-900: #031633;
+  /* ----------------------------------------------------------
+      Colors — green palette (success)
+   ---------------------------------------------------------- */
+  --hub-ref-color-green-100: #d1e7dd;
+  --hub-ref-color-green-200: #a3cfbb;
+  --hub-ref-color-green-300: #75b798;
+  --hub-ref-color-green-400: #479f76;
+  --hub-ref-color-green-500: #198754;
+  --hub-ref-color-green-600: #146c43;
+  --hub-ref-color-green-700: #0f5132;
+  --hub-ref-color-green-800: #0a3622;
+  --hub-ref-color-green-900: #051b11;
+  /* ----------------------------------------------------------
+      Colors — red palette (danger)
+   ---------------------------------------------------------- */
+  --hub-ref-color-red-100: #f8d7da;
+  --hub-ref-color-red-200: #f1aeb5;
+  --hub-ref-color-red-300: #ea868f;
+  --hub-ref-color-red-400: #e35d6a;
+  --hub-ref-color-red-500: #dc3545;
+  --hub-ref-color-red-600: #b02a37;
+  --hub-ref-color-red-700: #842029;
+  --hub-ref-color-red-800: #58151c;
+  --hub-ref-color-red-900: #2c0b0e;
+  /* ----------------------------------------------------------
+      Colors — yellow palette (warning)
+   ---------------------------------------------------------- */
+  --hub-ref-color-yellow-100: #fff3cd;
+  --hub-ref-color-yellow-200: #ffe69c;
+  --hub-ref-color-yellow-300: #ffda6a;
+  --hub-ref-color-yellow-400: #ffcd39;
+  --hub-ref-color-yellow-500: #ffc107;
+  --hub-ref-color-yellow-600: #cc9a06;
+  --hub-ref-color-yellow-700: #997404;
+  --hub-ref-color-yellow-800: #664d03;
+  --hub-ref-color-yellow-900: #332701;
+  /* ----------------------------------------------------------
+      Colors — cyan palette (info)
+   ---------------------------------------------------------- */
+  --hub-ref-color-cyan-100: #cff4fc;
+  --hub-ref-color-cyan-200: #9eeaf9;
+  --hub-ref-color-cyan-300: #6edff6;
+  --hub-ref-color-cyan-400: #3dd5f3;
+  --hub-ref-color-cyan-500: #0dcaf0;
+  --hub-ref-color-cyan-600: #0aa2c0;
+  --hub-ref-color-cyan-700: #087990;
+  --hub-ref-color-cyan-800: #055160;
+  --hub-ref-color-cyan-900: #032830;
+  /* ----------------------------------------------------------
+      Surfaces (ref-level aliases for common backgrounds)
+   ---------------------------------------------------------- */
+  --hub-ref-surface-1: #ffffff;
+  --hub-ref-surface-2: #f8f9fa;
+  /* ----------------------------------------------------------
+      Spacing scale (generated from $hub-space-scale)
+   ---------------------------------------------------------- */
+  --hub-ref-space-0: 0;
+  --hub-ref-space-1: 0.25rem;
+  --hub-ref-space-2: 0.5rem;
+  --hub-ref-space-3: 1rem;
+  --hub-ref-space-4: 1.5rem;
+  --hub-ref-space-5: 3rem;
+  --hub-ref-space-6: 4.5rem;
+  --hub-ref-space-7: 6rem;
+  /* ----------------------------------------------------------
+      Border radius (generated from $hub-radius-scale)
+   ---------------------------------------------------------- */
+  --hub-ref-radius-none: 0;
+  --hub-ref-radius-sm: 0.25rem;
+  --hub-ref-radius-md: 0.375rem;
+  --hub-ref-radius-lg: 0.5rem;
+  --hub-ref-radius-xl: 1rem;
+  --hub-ref-radius-xxl: 2rem;
+  --hub-ref-radius-pill: 50rem;
+  /* ----------------------------------------------------------
+      Border width
+   ---------------------------------------------------------- */
+  --hub-ref-border-width: 1px;
+  /* ----------------------------------------------------------
+      Typography
+   ---------------------------------------------------------- */
+  --hub-ref-font-family-base: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --hub-ref-font-family-display: 'Sora', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --hub-ref-font-family-mono: SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  --hub-ref-font-size-base: 1rem;
+  --hub-ref-font-size-xs: 0.75rem;
+  --hub-ref-font-size-sm: 0.875rem;
+  --hub-ref-font-size-lg: 1.25rem;
+  --hub-ref-font-weight-light: 300;
+  --hub-ref-font-weight-base: 400;
+  --hub-ref-font-weight-medium: 500;
+  --hub-ref-font-weight-semibold: 600;
+  --hub-ref-font-weight-bold: 700;
+  --hub-ref-line-height-base: 1.5;
+  --hub-ref-line-height-sm: 1.25;
+  --hub-ref-line-height-lg: 2;
+  /* ----------------------------------------------------------
+      Icons
+   ---------------------------------------------------------- */
+  --hub-ref-icon-size: 1em;
+}
+
+/* ============================================================
+   BASE — container
+   Cross-cutting inheritable base scope: a re-base hook layer that
+   bridges sys tokens to concrete containers/slots. Components read
+   these as the default for their outer container chrome (surface,
+   border, padding, typography). Because they are live CSS variables
+   with real defaults, overriding ONE container token on a subtree
+   re-bases every descendant container that reads it — no recompile.
+   ============================================================ */
+:root {
+  /* Typography */
+  --hub-container-font-family: var(--hub-ref-font-family-base);
+  --hub-container-font-size: var(--hub-ref-font-size-base);
+  --hub-container-font-weight: var(--hub-ref-font-weight-base);
+  --hub-container-font-style: normal;
+  --hub-container-text-color: var(--hub-sys-text-body);
+  --hub-container-text-align: start;
+  --hub-container-text-decoration: none;
+  --hub-container-text-transform: none;
+  /* Visual */
+  --hub-container-bg: var(--hub-sys-surface-page);
+  --hub-container-border-color: var(--hub-sys-border-color-default);
+  --hub-container-border-style: solid;
+  --hub-container-border-width: var(--hub-ref-border-width);
+  --hub-container-border-radius: var(--hub-ref-radius-md);
+  /* Layout — real spacing defaults (re-basable per subtree) */
+  --hub-container-width: 100%;
+  --hub-container-margin-x: 0;
+  --hub-container-margin-y: 0;
+  --hub-container-padding-x: var(--hub-ref-space-3);
+  --hub-container-padding-y: var(--hub-ref-space-3);
+  --hub-container-flex-direction: row;
+  --hub-container-flex-wrap: nowrap;
+  --hub-container-justify-content: flex-start;
+  --hub-container-align-items: stretch;
+  --hub-container-row-gap: var(--hub-ref-space-2);
+  --hub-container-column-gap: var(--hub-ref-space-2);
+}
+
+/* ============================================================
+   BASE — body / main (application shell layout)
+   `body` is the outer app/page wrapper — it inherits the container
+   layout defaults so the same spacing system drives the whole page.
+   `main` is the content region (and its centered wrapper). Both are
+   live, re-basable CSS variables, standardised here so an app shell
+   (vertical or horizontal aside) reads one consistent token set.
+   ============================================================ */
+:root {
+  /* body — outer app/page wrapper (inherits the container layout) */
+  --hub-body-width: var(--hub-container-width, 100%);
+  --hub-body-margin-x: var(--hub-container-margin-x, 0);
+  --hub-body-margin-y: var(--hub-container-margin-y, 0);
+  --hub-body-padding-x: var(--hub-container-padding-x, 0);
+  --hub-body-padding-y: var(--hub-container-padding-y, 0);
+  --hub-body-row-gap: var(--hub-container-row-gap, 0);
+  --hub-body-column-gap: var(--hub-container-column-gap, 0);
+  --hub-body-bg: var(--hub-container-bg, var(--hub-sys-surface-page));
+  --hub-body-border-color: var(--hub-container-border-color, var(--hub-sys-border-color-default));
+  --hub-body-border-style: var(--hub-container-border-style, solid);
+  --hub-body-border-width: var(--hub-container-border-width, var(--hub-ref-border-width, 1px));
+  --hub-body-border-radius: var(--hub-container-border-radius, var(--hub-ref-radius-md, 0.375rem));
+  /* main — content region */
+  --hub-main-bg: var(--hub-sys-surface-page);
+  --hub-main-border-radius: var(--hub-ref-radius-lg, 0.5rem);
+  --hub-main-padding-x: var(--hub-ref-space-4, 1.5rem);
+  --hub-main-padding-y: var(--hub-ref-space-4, 1.5rem);
+  /* main — centered wrapper around the content region */
+  --hub-main-wrapper-bg: var(--hub-sys-surface-page);
+  --hub-main-wrapper-border-radius: var(--hub-ref-radius-lg, 0.5rem);
+  --hub-main-wrapper-gap: var(--hub-ref-space-4, 1.5rem);
+  --hub-main-wrapper-max-width: 1200px;
+  --hub-main-wrapper-padding-x: var(--hub-ref-space-4, 1.5rem);
+  --hub-main-wrapper-padding-y: var(--hub-ref-space-4, 1.5rem);
+}
+
+/* ============================================================
+   Semantic color generation (CSS-variable-first)
+   A theme sets only ONE accent per variant (--hub-sys-color-{v}).
+   The role family (-subtle, -border-subtle, -emphasis, -on) is
+   derived ONCE in :root with color-mix() / relative color, against the
+   contextual --hub-sys-surface-page and --hub-sys-color-ink. Because the
+   derivations reference the live CSS variables, overriding a single
+   accent — even on a subtree — recomputes the whole family at
+   runtime, with zero recompilation and no per-theme boilerplate.
+
+     -subtle        = 12% accent over surface   (tinted background)
+     -border-subtle = 35% accent over surface   (hairline border)
+     -emphasis      = accent with L capped at .45 (text / strong)
+     -on            = grayscale contrast flip    (text on the accent)
+   ============================================================ */
+/* ============================================================
+   LAYER 2 — sys (light theme / default)
+   Semantic assignments — reference ref tokens as fallbacks.
+   ============================================================ */
+:root,
+[data-theme=light] {
+  /* ----------------------------------------------------------
+      Brand / action colors
+   ---------------------------------------------------------- */
+  /* The lightness window the `-emphasis` role is steered into. A light theme caps
+     how light emphasis text may get; a dark theme sets the floor instead (see the
+     dark and terminal blocks). At 0.45 the nine default accents all clear 4.5:1 on
+     both light surfaces — green is the tightest, 7.04:1 on #fff, 6.68:1 on #f8f9fa. */
+  --hub-sys-emphasis-lightness-min: 0;
+  --hub-sys-emphasis-lightness-max: 0.45;
+  --hub-sys-color-primary: var(--hub-ref-color-blue-500, #0d6efd);
+  --hub-sys-color-secondary: var(--hub-ref-color-gray-600, #6c757d);
+  --hub-sys-color-success: var(--hub-ref-color-green-500, #198754);
+  --hub-sys-color-danger: var(--hub-ref-color-red-500, #dc3545);
+  --hub-sys-color-warning: var(--hub-ref-color-yellow-500, #ffc107);
+  --hub-sys-color-info: var(--hub-ref-color-cyan-500, #0dcaf0);
+  --hub-sys-color-neutral: var(--hub-ref-color-gray-600, #6c757d);
+  --hub-sys-color-light: var(--hub-ref-color-gray-100, #f8f9fa);
+  --hub-sys-color-dark: var(--hub-ref-color-gray-900, #212529);
+  --hub-sys-color-ink: var(--hub-ref-color-gray-900, #212529);
+  /* secondary / neutral / light / dark are emitted by the open accent map above,
+     each with its own derived role family (-subtle, -border-subtle, -emphasis, -on). */
+  /* Brand alias — the default accent consumed by component theme mixins
+     (e.g. ng-hub-ui-buttons / -badges). Follows the active theme's primary. */
+  --hub-sys-color-brand-default: var(--hub-sys-color-primary, #0d6efd);
+  --hub-sys-color-brand-on-default: var(--hub-ref-color-white, #fff);
+  /* ----------------------------------------------------------
+      Expressive gradient — theme-aware accent used by the home
+      page (gradient headlines, glows, mesh background blobs).
+      Every theme overrides the three stops; the composed
+      gradient resolves at usage time, so it re-colors itself
+      automatically when data-theme changes.
+   ---------------------------------------------------------- */
+  --hub-sys-gradient-1: #7c3aed;
+  --hub-sys-gradient-2: #db2777;
+  --hub-sys-gradient-3: #d97706;
+  --hub-sys-gradient-accent: linear-gradient(
+  	135deg,
+  	var(--hub-sys-gradient-1) 0%,
+  	var(--hub-sys-gradient-2) 50%,
+  	var(--hub-sys-gradient-3) 100%
+  );
+  /* ----------------------------------------------------------
+      Surfaces
+   ---------------------------------------------------------- */
+  --hub-sys-surface-page: var(--hub-ref-surface-1, #ffffff);
+  --hub-sys-surface-elevated: var(--hub-ref-surface-2, #f8f9fa);
+  --hub-sys-color-surface-default: var(--hub-sys-surface-page, #ffffff);
+  --hub-sys-color-surface-subtle: var(--hub-sys-surface-elevated, #f8f9fa);
+  /* ----------------------------------------------------------
+      Text
+   ---------------------------------------------------------- */
+  --hub-sys-text-body: var(--hub-ref-color-gray-900, #212529);
+  /* The de-emphasis ramp: the theme's own ink at a lower alpha. Both steps are
+     text and answer to 4.5:1, which an alpha cannot promise on its own: the room
+     depends on how far the ink sits from the surface. So each theme sets its own
+     pair, the lowest alpha that still reads 4.5:1 on every surface it ships (page
+     and elevated). A surface the theme does not ship is the product's to check.
+     `secondary` here is the TEXT role, not the `secondary` ACCENT (a blue in most
+     themes). */
+  --hub-sys-text-body-secondary: color-mix(in srgb, var(--hub-sys-text-body) 75%, transparent);
+  --hub-sys-text-body-tertiary: color-mix(in srgb, var(--hub-sys-text-body) 64%, transparent);
+  /* Muted is body text, so it answers to 4.5:1 — and the ref ramp's `gray-600`
+     (#6c757d) does not get there: 4.69:1 on the page but 4.44:1 on the elevated
+     surface, which is the one a card, a table head or an input sits on. #6a737b is
+     the same hue (208.2°) taken down 0.8% of lightness, and reads 4.83:1 / 4.58:1.
+     It is a literal rather than a new ref step because the grey ramp is a 100–900
+     scale and `gray-600` still serves the `secondary` and `neutral` accents, which
+     are not text and must not move with it. */
+  --hub-sys-text-muted: #6a737b;
+  --hub-sys-color-text-subtle: var(--hub-sys-text-muted, #6a737b);
+  /* A link is body text, so it answers to 4.5:1, and the raw accent does not get
+     there: #0d6efd measures 4.50:1 on #fff but 4.27:1 on the elevated surface, and
+     `secondary`/`warning`-keyed themes are worse. The emphasis role is the one
+     already steered to be readable on the theme's own surface, so links read it.
+     Hover then walks that colour toward the theme's ink — away from the surface in
+     both directions — which is what the old hard-coded #0a58ca could only do for a
+     blue theme. */
+  --hub-sys-link-color: var(--hub-sys-color-primary-emphasis, #0a58ca);
+  --hub-sys-link-hover-color: color-mix(in oklch, var(--hub-sys-link-color) 80%, var(--hub-sys-color-ink, #212529));
+  /* ----------------------------------------------------------
+      Borders
+   ---------------------------------------------------------- */
+  --hub-sys-border-color-default: var(--hub-ref-color-gray-300, #dee2e6);
+  --hub-sys-color-border-subtle: var(--hub-sys-border-color-default, #dee2e6);
+  /* The hairline above is decorative — it separates a card from the page and WCAG
+     asks nothing of it. The boundary of an INTERACTIVE control is a different
+     thing: 1.4.11 wants 3:1, and #dee2e6 on white gives 1.30:1, so an input drawn
+     with the decorative line has no visible edge. This is the one to reach for
+     there. Mixed from the theme's own ink so it re-derives per theme instead of
+     needing a literal in each block; 65% clears 3:1 on both surfaces of all seven
+     built-ins, with sunset the tightest at 3.42:1. */
+  --hub-sys-border-color-strong: color-mix(
+  	in oklch,
+  	var(--hub-sys-text-body, #212529) 65%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  /* ----------------------------------------------------------
+      Shadows
+   ---------------------------------------------------------- */
+  --hub-sys-shadow-sm: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+  --hub-sys-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+  --hub-sys-shadow-lg: 0 1rem 3rem rgba(0, 0, 0, 0.175);
+  --hub-sys-shadow-inset: inset 0 1px 2px rgba(0, 0, 0, 0.075);
+  --hub-sys-shadow-none: none;
+  --hub-sys-shadow-md: var(--hub-sys-shadow, 0 0.5rem 1rem rgba(0, 0, 0, 0.15));
+  /* ----------------------------------------------------------
+      Radius
+   ---------------------------------------------------------- */
+  --hub-sys-radius-none: var(--hub-ref-radius-none, 0);
+  --hub-sys-radius-sm: var(--hub-ref-radius-sm, 0.25rem);
+  --hub-sys-radius-md: var(--hub-ref-radius-md, 0.375rem);
+  --hub-sys-radius-lg: var(--hub-ref-radius-lg, 0.5rem);
+  --hub-sys-radius-xl: var(--hub-ref-radius-xl, 1rem);
+  --hub-sys-radius-xxl: var(--hub-ref-radius-xxl, 2rem);
+  --hub-sys-radius-pill: var(--hub-ref-radius-pill, 50rem);
+  /* ----------------------------------------------------------
+      Structure — sizing
+      Canonical width/height keywords, fractional widths and the
+      responsive page-wrapper max-widths. Bootstrap-compatible.
+   ---------------------------------------------------------- */
+  --hub-sys-size-full: 100%;
+  --hub-sys-size-auto: auto;
+  --hub-sys-size-min: min-content;
+  --hub-sys-size-max: max-content;
+  --hub-sys-size-fit: fit-content;
+  --hub-sys-size-1-2: 50%;
+  --hub-sys-size-1-3: 33.333333%;
+  --hub-sys-size-2-3: 66.666667%;
+  --hub-sys-size-1-4: 25%;
+  --hub-sys-size-3-4: 75%;
+  --hub-sys-container-max-width-sm: 540px;
+  --hub-sys-container-max-width-md: 720px;
+  --hub-sys-container-max-width-lg: 960px;
+  --hub-sys-container-max-width-xl: 1140px;
+  --hub-sys-container-max-width-xxl: 1320px;
+  /* ----------------------------------------------------------
+      Structure — grid
+   ---------------------------------------------------------- */
+  --hub-sys-grid-columns: 12;
+  --hub-sys-grid-gutter-x: var(--hub-ref-space-4, 1.5rem);
+  --hub-sys-grid-gutter-y: var(--hub-ref-space-0, 0);
+  /* ----------------------------------------------------------
+      Structure — gap scale (semantic aliases of the spacing scale)
+   ---------------------------------------------------------- */
+  --hub-sys-gap-0: var(--hub-ref-space-0, 0);
+  --hub-sys-gap-1: var(--hub-ref-space-1, 0.25rem);
+  --hub-sys-gap-2: var(--hub-ref-space-2, 0.5rem);
+  --hub-sys-gap-3: var(--hub-ref-space-3, 1rem);
+  --hub-sys-gap-4: var(--hub-ref-space-4, 1.5rem);
+  --hub-sys-gap-5: var(--hub-ref-space-5, 3rem);
+  /* ----------------------------------------------------------
+      Focus ring
+   ---------------------------------------------------------- */
+  /* A 25%-alpha ring is a wash, not an indicator: composited over the page it
+     measured 1.41:1, and 1.28:1 on sunset, where 1.4.11 asks for 3:1. Opaque fixes
+     that, but 0.25rem of solid accent reads as a slab, so the ring narrows to the
+     2px that WCAG 2.2 takes as the minimum thickness and is where most of the
+     field has settled. The colour is the emphasis role again — contrast against
+     the theme's own surface is precisely the property it guarantees — so no theme
+     has to carry a ring colour of its own any more. */
+  --hub-sys-focus-ring-width: 0.125rem;
+  --hub-sys-focus-ring-color: var(--hub-sys-color-primary-emphasis, #0a58ca);
+  --hub-sys-focus-ring-offset: 2px;
+  /* ----------------------------------------------------------
+      Accessibility
+   ---------------------------------------------------------- */
+  --hub-sys-hit-area-min-size: 44px;
+  --hub-sys-text-contrast-min: 4.5;
+  /* ----------------------------------------------------------
+      Z-index layers
+   ---------------------------------------------------------- */
+  --hub-sys-zindex-dropdown: 1000;
+  --hub-sys-zindex-sticky: 1020;
+  --hub-sys-zindex-fixed: 1030;
+  --hub-sys-zindex-modal-backdrop: 1050;
+  --hub-sys-zindex-modal: 1055;
+  --hub-sys-zindex-popover: 1070;
+  --hub-sys-zindex-tooltip: 1080;
+  --hub-sys-zindex-toast: 1090;
+  /* ----------------------------------------------------------
+      Breakpoints
+      Note: CSS custom properties cannot be used inside @media rules.
+      These are provided as reference values only (e.g. for JS).
+   ---------------------------------------------------------- */
+  --hub-sys-breakpoint-xs: 0;
+  --hub-sys-breakpoint-sm: 576px;
+  --hub-sys-breakpoint-md: 768px;
+  --hub-sys-breakpoint-lg: 992px;
+  --hub-sys-breakpoint-xl: 1200px;
+  --hub-sys-breakpoint-xxl: 1400px;
+  /* ----------------------------------------------------------
+      Opacity
+   ---------------------------------------------------------- */
+  --hub-sys-opacity-0: 0;
+  --hub-sys-opacity-25: 0.25;
+  --hub-sys-opacity-50: 0.5;
+  --hub-sys-opacity-75: 0.75;
+  --hub-sys-opacity-100: 1;
+  --hub-sys-opacity-disabled: 0.65;
+  /* ----------------------------------------------------------
+      Interactive state overlays
+   ---------------------------------------------------------- */
+  --hub-sys-state-hover-bg: rgba(0, 0, 0, 0.075);
+  --hub-sys-state-active-bg: rgba(0, 0, 0, 0.1);
+  --hub-sys-state-striped-bg: rgba(0, 0, 0, 0.05);
+  /* ----------------------------------------------------------
+      Transitions
+   ---------------------------------------------------------- */
+  --hub-sys-transition-fast: all 0.15s ease-in-out;
+  --hub-sys-transition-base: all 0.2s ease-in-out;
+  --hub-sys-transition-slow: all 0.3s ease-in-out;
+  --hub-sys-transition-fade: opacity 0.15s linear;
+  --hub-sys-transition-collapse: height 0.35s ease;
+  --hub-sys-transition-duration-base: 260ms;
+  --hub-sys-transition-timing-function-base: ease;
+  /* ----------------------------------------------------------
+      Glass — the knobs of the glass layer (see the block after this one).
+      They do nothing until an ancestor carries [data-hub-glass] or the
+      glass theme, so every theme stays opaque by default.
+   ---------------------------------------------------------- */
+  --hub-sys-glass-strength: 0.5;
+  --hub-sys-glass-saturate: 1.4;
+  --hub-sys-glass-rim-strength: 0.5;
+  --hub-sys-glass-rim-color: #ffffff;
+  --hub-sys-glass-light-strength: 0;
+  --hub-sys-glass-light-color: #ffffff;
+  --hub-sys-glass-light-size: 16rem;
+  --hub-sys-page-backdrop: none;
+}
+
+/* ============================================================
+   Glass layer — translucent, blurred floating surfaces over any theme.
+
+   Turned on by [data-hub-glass] on any ancestor (usually <html>) or by the
+   glass theme. A component opts a surface in with the `hub-glass-surface`
+   class and reads four values, each with an opaque fallback, so a surface
+   outside the layer renders exactly as before:
+
+     background-color: color-mix(in srgb, <its bg> var(--hub-sys-glass-opacity, 100%), transparent);
+     background-image: var(--hub-sys-glass-sheen, none);
+     backdrop-filter: var(--hub-sys-glass-filter, none);
+     box-shadow: var(--hub-sys-glass-rim, 0 0 #0000), <its shadow>;
+
+   The values are derived on the surface itself, not on the root, for two
+   reasons: the strength can then be overridden on one surface, and the
+   sheen can follow the pointer through `--hub-glass-light-x/-y`, which
+   provideHubGlassLight() (ng-hub-ui-utils) writes on every surface under it.
+   With no pointer over a surface its sheen sits one light-size above the top
+   edge, out of sight: a resting glow on every surface read as a second light
+   next to the one under the pointer. Gloss and rim stay; they are the glass
+   at rest.
+   ============================================================ */
+[data-hub-glass] .hub-glass-surface,
+.hub-glass-surface[data-hub-glass],
+[data-theme=glass] .hub-glass-surface {
+  /* Custom properties inherit, so without this every surface inside a lit one (the cards of a
+     board column, the next column over) picked up its pointer position and glowed as if the
+     pointer were over it. provideHubGlassLight() writes the position inline, which wins over
+     this reset on the surfaces actually under the pointer. */
+  --hub-glass-light-x: initial;
+  --hub-glass-light-y: initial;
+  --hub-sys-glass-opacity: calc(100% - 70% * var(--hub-sys-glass-strength));
+  /* A band inside a glass surface (a dialog's footer) lets the surface's own tint show through
+     instead of laying a second one over it. */
+  --hub-sys-glass-inner-opacity: 0%;
+  /* A frosted veil for controls that are transparent at rest (an outline button), so they read as
+     glass rather than as a line drawn on whatever is behind. */
+  --hub-sys-glass-veil: color-mix(in srgb, var(--hub-sys-surface-page) 55%, transparent);
+  /* Light caught on the upper half of a small control (a button), which is what reads as glass
+     on a surface too small for its blur to show. */
+  --hub-sys-glass-gloss: linear-gradient(
+  	180deg,
+  	color-mix(in srgb, var(--hub-sys-glass-rim-color) calc(var(--hub-sys-glass-rim-strength) * 50%), transparent) 0%,
+  	transparent 60%
+  );
+  --hub-sys-glass-blur: calc(24px * var(--hub-sys-glass-strength));
+  --hub-sys-glass-filter: blur(var(--hub-sys-glass-blur)) saturate(var(--hub-sys-glass-saturate));
+  --hub-sys-glass-rim: inset 0 1px 0 0
+  	color-mix(in srgb, var(--hub-sys-glass-rim-color) calc(var(--hub-sys-glass-rim-strength) * 100%), transparent);
+  --hub-sys-glass-sheen: radial-gradient(
+  	var(--hub-sys-glass-light-size) circle at var(--hub-glass-light-x, 50%)
+  		var(--hub-glass-light-y, calc(-1 * var(--hub-sys-glass-light-size))),
+  	color-mix(in srgb, var(--hub-sys-glass-light-color) calc(var(--hub-sys-glass-light-strength) * 100%), transparent),
+  	transparent
+  );
+}
+
+/* Whoever asked the system for less transparency or more contrast gets the
+   opaque surface back, and so does a browser that cannot blur what is behind:
+   a translucent panel over unblurred text is harder to read than either. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  [data-hub-glass] .hub-glass-surface,
+  .hub-glass-surface[data-hub-glass],
+  [data-theme=glass] .hub-glass-surface {
+    --hub-sys-glass-opacity: 100%;
+    --hub-sys-glass-inner-opacity: 100%;
+    --hub-sys-glass-veil: transparent;
+    --hub-sys-glass-gloss: none;
+    --hub-sys-glass-filter: none;
+    --hub-sys-glass-sheen: none;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-hub-glass] .hub-glass-surface,
+  .hub-glass-surface[data-hub-glass],
+  [data-theme=glass] .hub-glass-surface {
+    --hub-sys-glass-opacity: 100%;
+    --hub-sys-glass-inner-opacity: 100%;
+    --hub-sys-glass-filter: none;
+  }
+}
+/* Re-derived on every theme root, so a theme applied to a subtree gets its own family. */
+:root,
+[data-theme] {
+  --hub-sys-color-primary-subtle: color-mix(
+  	in oklch,
+  	var(--hub-sys-color-primary) 12%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  --hub-sys-color-primary-border-subtle: color-mix(
+  	in oklch,
+  	var(--hub-sys-color-primary) 35%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  /**
+   * The emphasis role is what text is painted with, so its luminosity is steered
+   * rather than mixed.
+   *
+   * This used to be `color-mix(accent 80%, ink)`, and a percentage cannot darken a
+   * pale hue: the default amber `#ffc107` came out at 2.5:1 on white and the default
+   * cyan at 2.9:1. Both are shipped colours, so every product using `.text-warning`
+   * or a warning outline button inherited unreadable text — and no theme could fix
+   * it, because the formula lives here.
+   *
+   * Its replacement, `min(l, 0.45)`, was written for ink on paper and does the exact
+   * opposite of what a dark surface needs: it pushed every accent DOWN, so a ghost
+   * `neutral` button on the dark theme's elevated surface measured 2.25:1 and its
+   * `dark` sibling 1.08:1 — invisible. The five accents the dark theme re-tints hid
+   * the hole, because their base colour is already light; the four it does not
+   * re-tint (secondary, neutral, light, dark) showed it.
+   *
+   * So the cap became a window the theme owns. A light theme keeps the ceiling and
+   * no floor; a dark theme keeps the floor and no ceiling, and the same formula
+   * serves both — including any accent a consumer adds to the open map, which is
+   * what a hard-coded per-theme colour could never do. Hue and chroma are untouched
+   * either way.
+   */
+  --hub-sys-color-primary-emphasis: oklch(
+  	from var(--hub-sys-color-primary)
+  		clamp(var(--hub-sys-emphasis-lightness-min, 0), l, var(--hub-sys-emphasis-lightness-max, 1))
+  		c
+  		h
+  );
+  --hub-sys-color-primary-on: oklch(from var(--hub-sys-color-primary) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+  --hub-sys-text-primary: var(--hub-sys-color-primary-emphasis);
+  --hub-sys-color-secondary-subtle: color-mix(
+  	in oklch,
+  	var(--hub-sys-color-secondary) 12%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  --hub-sys-color-secondary-border-subtle: color-mix(
+  	in oklch,
+  	var(--hub-sys-color-secondary) 35%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  /**
+   * The emphasis role is what text is painted with, so its luminosity is steered
+   * rather than mixed.
+   *
+   * This used to be `color-mix(accent 80%, ink)`, and a percentage cannot darken a
+   * pale hue: the default amber `#ffc107` came out at 2.5:1 on white and the default
+   * cyan at 2.9:1. Both are shipped colours, so every product using `.text-warning`
+   * or a warning outline button inherited unreadable text — and no theme could fix
+   * it, because the formula lives here.
+   *
+   * Its replacement, `min(l, 0.45)`, was written for ink on paper and does the exact
+   * opposite of what a dark surface needs: it pushed every accent DOWN, so a ghost
+   * `neutral` button on the dark theme's elevated surface measured 2.25:1 and its
+   * `dark` sibling 1.08:1 — invisible. The five accents the dark theme re-tints hid
+   * the hole, because their base colour is already light; the four it does not
+   * re-tint (secondary, neutral, light, dark) showed it.
+   *
+   * So the cap became a window the theme owns. A light theme keeps the ceiling and
+   * no floor; a dark theme keeps the floor and no ceiling, and the same formula
+   * serves both — including any accent a consumer adds to the open map, which is
+   * what a hard-coded per-theme colour could never do. Hue and chroma are untouched
+   * either way.
+   */
+  --hub-sys-color-secondary-emphasis: oklch(
+  	from var(--hub-sys-color-secondary)
+  		clamp(var(--hub-sys-emphasis-lightness-min, 0), l, var(--hub-sys-emphasis-lightness-max, 1))
+  		c
+  		h
+  );
+  --hub-sys-color-secondary-on: oklch(from var(--hub-sys-color-secondary) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+  --hub-sys-text-secondary: var(--hub-sys-color-secondary-emphasis);
+  --hub-sys-color-success-subtle: color-mix(
+  	in oklch,
+  	var(--hub-sys-color-success) 12%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  --hub-sys-color-success-border-subtle: color-mix(
+  	in oklch,
+  	var(--hub-sys-color-success) 35%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  /**
+   * The emphasis role is what text is painted with, so its luminosity is steered
+   * rather than mixed.
+   *
+   * This used to be `color-mix(accent 80%, ink)`, and a percentage cannot darken a
+   * pale hue: the default amber `#ffc107` came out at 2.5:1 on white and the default
+   * cyan at 2.9:1. Both are shipped colours, so every product using `.text-warning`
+   * or a warning outline button inherited unreadable text — and no theme could fix
+   * it, because the formula lives here.
+   *
+   * Its replacement, `min(l, 0.45)`, was written for ink on paper and does the exact
+   * opposite of what a dark surface needs: it pushed every accent DOWN, so a ghost
+   * `neutral` button on the dark theme's elevated surface measured 2.25:1 and its
+   * `dark` sibling 1.08:1 — invisible. The five accents the dark theme re-tints hid
+   * the hole, because their base colour is already light; the four it does not
+   * re-tint (secondary, neutral, light, dark) showed it.
+   *
+   * So the cap became a window the theme owns. A light theme keeps the ceiling and
+   * no floor; a dark theme keeps the floor and no ceiling, and the same formula
+   * serves both — including any accent a consumer adds to the open map, which is
+   * what a hard-coded per-theme colour could never do. Hue and chroma are untouched
+   * either way.
+   */
+  --hub-sys-color-success-emphasis: oklch(
+  	from var(--hub-sys-color-success)
+  		clamp(var(--hub-sys-emphasis-lightness-min, 0), l, var(--hub-sys-emphasis-lightness-max, 1))
+  		c
+  		h
+  );
+  --hub-sys-color-success-on: oklch(from var(--hub-sys-color-success) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+  --hub-sys-text-success: var(--hub-sys-color-success-emphasis);
+  --hub-sys-color-danger-subtle: color-mix(
+  	in oklch,
+  	var(--hub-sys-color-danger) 12%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  --hub-sys-color-danger-border-subtle: color-mix(
+  	in oklch,
+  	var(--hub-sys-color-danger) 35%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  /**
+   * The emphasis role is what text is painted with, so its luminosity is steered
+   * rather than mixed.
+   *
+   * This used to be `color-mix(accent 80%, ink)`, and a percentage cannot darken a
+   * pale hue: the default amber `#ffc107` came out at 2.5:1 on white and the default
+   * cyan at 2.9:1. Both are shipped colours, so every product using `.text-warning`
+   * or a warning outline button inherited unreadable text — and no theme could fix
+   * it, because the formula lives here.
+   *
+   * Its replacement, `min(l, 0.45)`, was written for ink on paper and does the exact
+   * opposite of what a dark surface needs: it pushed every accent DOWN, so a ghost
+   * `neutral` button on the dark theme's elevated surface measured 2.25:1 and its
+   * `dark` sibling 1.08:1 — invisible. The five accents the dark theme re-tints hid
+   * the hole, because their base colour is already light; the four it does not
+   * re-tint (secondary, neutral, light, dark) showed it.
+   *
+   * So the cap became a window the theme owns. A light theme keeps the ceiling and
+   * no floor; a dark theme keeps the floor and no ceiling, and the same formula
+   * serves both — including any accent a consumer adds to the open map, which is
+   * what a hard-coded per-theme colour could never do. Hue and chroma are untouched
+   * either way.
+   */
+  --hub-sys-color-danger-emphasis: oklch(
+  	from var(--hub-sys-color-danger)
+  		clamp(var(--hub-sys-emphasis-lightness-min, 0), l, var(--hub-sys-emphasis-lightness-max, 1))
+  		c
+  		h
+  );
+  --hub-sys-color-danger-on: oklch(from var(--hub-sys-color-danger) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+  --hub-sys-text-danger: var(--hub-sys-color-danger-emphasis);
+  --hub-sys-color-warning-subtle: color-mix(
+  	in oklch,
+  	var(--hub-sys-color-warning) 12%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  --hub-sys-color-warning-border-subtle: color-mix(
+  	in oklch,
+  	var(--hub-sys-color-warning) 35%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  /**
+   * The emphasis role is what text is painted with, so its luminosity is steered
+   * rather than mixed.
+   *
+   * This used to be `color-mix(accent 80%, ink)`, and a percentage cannot darken a
+   * pale hue: the default amber `#ffc107` came out at 2.5:1 on white and the default
+   * cyan at 2.9:1. Both are shipped colours, so every product using `.text-warning`
+   * or a warning outline button inherited unreadable text — and no theme could fix
+   * it, because the formula lives here.
+   *
+   * Its replacement, `min(l, 0.45)`, was written for ink on paper and does the exact
+   * opposite of what a dark surface needs: it pushed every accent DOWN, so a ghost
+   * `neutral` button on the dark theme's elevated surface measured 2.25:1 and its
+   * `dark` sibling 1.08:1 — invisible. The five accents the dark theme re-tints hid
+   * the hole, because their base colour is already light; the four it does not
+   * re-tint (secondary, neutral, light, dark) showed it.
+   *
+   * So the cap became a window the theme owns. A light theme keeps the ceiling and
+   * no floor; a dark theme keeps the floor and no ceiling, and the same formula
+   * serves both — including any accent a consumer adds to the open map, which is
+   * what a hard-coded per-theme colour could never do. Hue and chroma are untouched
+   * either way.
+   */
+  --hub-sys-color-warning-emphasis: oklch(
+  	from var(--hub-sys-color-warning)
+  		clamp(var(--hub-sys-emphasis-lightness-min, 0), l, var(--hub-sys-emphasis-lightness-max, 1))
+  		c
+  		h
+  );
+  --hub-sys-color-warning-on: oklch(from var(--hub-sys-color-warning) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+  --hub-sys-text-warning: var(--hub-sys-color-warning-emphasis);
+  --hub-sys-color-info-subtle: color-mix(
+  	in oklch,
+  	var(--hub-sys-color-info) 12%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  --hub-sys-color-info-border-subtle: color-mix(
+  	in oklch,
+  	var(--hub-sys-color-info) 35%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  /**
+   * The emphasis role is what text is painted with, so its luminosity is steered
+   * rather than mixed.
+   *
+   * This used to be `color-mix(accent 80%, ink)`, and a percentage cannot darken a
+   * pale hue: the default amber `#ffc107` came out at 2.5:1 on white and the default
+   * cyan at 2.9:1. Both are shipped colours, so every product using `.text-warning`
+   * or a warning outline button inherited unreadable text — and no theme could fix
+   * it, because the formula lives here.
+   *
+   * Its replacement, `min(l, 0.45)`, was written for ink on paper and does the exact
+   * opposite of what a dark surface needs: it pushed every accent DOWN, so a ghost
+   * `neutral` button on the dark theme's elevated surface measured 2.25:1 and its
+   * `dark` sibling 1.08:1 — invisible. The five accents the dark theme re-tints hid
+   * the hole, because their base colour is already light; the four it does not
+   * re-tint (secondary, neutral, light, dark) showed it.
+   *
+   * So the cap became a window the theme owns. A light theme keeps the ceiling and
+   * no floor; a dark theme keeps the floor and no ceiling, and the same formula
+   * serves both — including any accent a consumer adds to the open map, which is
+   * what a hard-coded per-theme colour could never do. Hue and chroma are untouched
+   * either way.
+   */
+  --hub-sys-color-info-emphasis: oklch(
+  	from var(--hub-sys-color-info)
+  		clamp(var(--hub-sys-emphasis-lightness-min, 0), l, var(--hub-sys-emphasis-lightness-max, 1))
+  		c
+  		h
+  );
+  --hub-sys-color-info-on: oklch(from var(--hub-sys-color-info) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+  --hub-sys-text-info: var(--hub-sys-color-info-emphasis);
+  --hub-sys-color-neutral-subtle: color-mix(
+  	in oklch,
+  	var(--hub-sys-color-neutral) 12%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  --hub-sys-color-neutral-border-subtle: color-mix(
+  	in oklch,
+  	var(--hub-sys-color-neutral) 35%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  /**
+   * The emphasis role is what text is painted with, so its luminosity is steered
+   * rather than mixed.
+   *
+   * This used to be `color-mix(accent 80%, ink)`, and a percentage cannot darken a
+   * pale hue: the default amber `#ffc107` came out at 2.5:1 on white and the default
+   * cyan at 2.9:1. Both are shipped colours, so every product using `.text-warning`
+   * or a warning outline button inherited unreadable text — and no theme could fix
+   * it, because the formula lives here.
+   *
+   * Its replacement, `min(l, 0.45)`, was written for ink on paper and does the exact
+   * opposite of what a dark surface needs: it pushed every accent DOWN, so a ghost
+   * `neutral` button on the dark theme's elevated surface measured 2.25:1 and its
+   * `dark` sibling 1.08:1 — invisible. The five accents the dark theme re-tints hid
+   * the hole, because their base colour is already light; the four it does not
+   * re-tint (secondary, neutral, light, dark) showed it.
+   *
+   * So the cap became a window the theme owns. A light theme keeps the ceiling and
+   * no floor; a dark theme keeps the floor and no ceiling, and the same formula
+   * serves both — including any accent a consumer adds to the open map, which is
+   * what a hard-coded per-theme colour could never do. Hue and chroma are untouched
+   * either way.
+   */
+  --hub-sys-color-neutral-emphasis: oklch(
+  	from var(--hub-sys-color-neutral)
+  		clamp(var(--hub-sys-emphasis-lightness-min, 0), l, var(--hub-sys-emphasis-lightness-max, 1))
+  		c
+  		h
+  );
+  --hub-sys-color-neutral-on: oklch(from var(--hub-sys-color-neutral) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+  --hub-sys-text-neutral: var(--hub-sys-color-neutral-emphasis);
+  --hub-sys-color-light-subtle: color-mix(
+  	in oklch,
+  	var(--hub-sys-color-light) 12%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  --hub-sys-color-light-border-subtle: color-mix(
+  	in oklch,
+  	var(--hub-sys-color-light) 35%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  /**
+   * The emphasis role is what text is painted with, so its luminosity is steered
+   * rather than mixed.
+   *
+   * This used to be `color-mix(accent 80%, ink)`, and a percentage cannot darken a
+   * pale hue: the default amber `#ffc107` came out at 2.5:1 on white and the default
+   * cyan at 2.9:1. Both are shipped colours, so every product using `.text-warning`
+   * or a warning outline button inherited unreadable text — and no theme could fix
+   * it, because the formula lives here.
+   *
+   * Its replacement, `min(l, 0.45)`, was written for ink on paper and does the exact
+   * opposite of what a dark surface needs: it pushed every accent DOWN, so a ghost
+   * `neutral` button on the dark theme's elevated surface measured 2.25:1 and its
+   * `dark` sibling 1.08:1 — invisible. The five accents the dark theme re-tints hid
+   * the hole, because their base colour is already light; the four it does not
+   * re-tint (secondary, neutral, light, dark) showed it.
+   *
+   * So the cap became a window the theme owns. A light theme keeps the ceiling and
+   * no floor; a dark theme keeps the floor and no ceiling, and the same formula
+   * serves both — including any accent a consumer adds to the open map, which is
+   * what a hard-coded per-theme colour could never do. Hue and chroma are untouched
+   * either way.
+   */
+  --hub-sys-color-light-emphasis: oklch(
+  	from var(--hub-sys-color-light)
+  		clamp(var(--hub-sys-emphasis-lightness-min, 0), l, var(--hub-sys-emphasis-lightness-max, 1))
+  		c
+  		h
+  );
+  --hub-sys-color-light-on: oklch(from var(--hub-sys-color-light) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+  --hub-sys-text-light: var(--hub-sys-color-light-emphasis);
+  --hub-sys-color-dark-subtle: color-mix(
+  	in oklch,
+  	var(--hub-sys-color-dark) 12%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  --hub-sys-color-dark-border-subtle: color-mix(
+  	in oklch,
+  	var(--hub-sys-color-dark) 35%,
+  	var(--hub-sys-surface-page, #fff)
+  );
+  /**
+   * The emphasis role is what text is painted with, so its luminosity is steered
+   * rather than mixed.
+   *
+   * This used to be `color-mix(accent 80%, ink)`, and a percentage cannot darken a
+   * pale hue: the default amber `#ffc107` came out at 2.5:1 on white and the default
+   * cyan at 2.9:1. Both are shipped colours, so every product using `.text-warning`
+   * or a warning outline button inherited unreadable text — and no theme could fix
+   * it, because the formula lives here.
+   *
+   * Its replacement, `min(l, 0.45)`, was written for ink on paper and does the exact
+   * opposite of what a dark surface needs: it pushed every accent DOWN, so a ghost
+   * `neutral` button on the dark theme's elevated surface measured 2.25:1 and its
+   * `dark` sibling 1.08:1 — invisible. The five accents the dark theme re-tints hid
+   * the hole, because their base colour is already light; the four it does not
+   * re-tint (secondary, neutral, light, dark) showed it.
+   *
+   * So the cap became a window the theme owns. A light theme keeps the ceiling and
+   * no floor; a dark theme keeps the floor and no ceiling, and the same formula
+   * serves both — including any accent a consumer adds to the open map, which is
+   * what a hard-coded per-theme colour could never do. Hue and chroma are untouched
+   * either way.
+   */
+  --hub-sys-color-dark-emphasis: oklch(
+  	from var(--hub-sys-color-dark)
+  		clamp(var(--hub-sys-emphasis-lightness-min, 0), l, var(--hub-sys-emphasis-lightness-max, 1))
+  		c
+  		h
+  );
+  --hub-sys-color-dark-on: oklch(from var(--hub-sys-color-dark) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+  --hub-sys-text-dark: var(--hub-sys-color-dark-emphasis);
+}
+
+/* ============================================================
+   LAYER 2 — sys (base alias)
+   Base is equivalent to light theme and works as explicit default.
+   Values come from the ref layer wherever a ref step says the right thing, and
+   from a literal where none does; either way the package carries no dependency
+   on any other framework's variables.
+   ============================================================ */
+:root,
+[data-theme=base],
+[data-theme=light] {
+  /* Tells the browser which palette native controls, scrollbars and the
+     default canvas should use; without it a dark theme still gets white
+     selects, sliders and form buttons. Light themes reset it so a light
+     subtree inside a dark page goes back to light controls. */
+  color-scheme: light;
+  --hub-sys-color-primary: var(--hub-ref-color-blue-500, #0d6efd);
+  --hub-sys-color-secondary: var(--hub-ref-color-gray-600, #6c757d);
+  --hub-sys-color-success: var(--hub-ref-color-green-500, #198754);
+  --hub-sys-color-danger: var(--hub-ref-color-red-500, #dc3545);
+  --hub-sys-color-warning: var(--hub-ref-color-yellow-500, #ffc107);
+  --hub-sys-color-info: var(--hub-ref-color-cyan-500, #0dcaf0);
+  --hub-sys-color-neutral: var(--hub-ref-color-gray-600, #6c757d);
+  --hub-sys-color-light: var(--hub-ref-color-gray-100, #f8f9fa);
+  --hub-sys-color-dark: var(--hub-ref-color-gray-900, #212529);
+  --hub-sys-surface-page: var(--hub-ref-surface-1, #ffffff);
+  --hub-sys-surface-elevated: var(--hub-ref-surface-2, #f8f9fa);
+  --hub-sys-text-body: var(--hub-ref-color-gray-900, #212529);
+  /* The de-emphasis ramp: the theme's own ink at a lower alpha. Both steps are
+     text and answer to 4.5:1, which an alpha cannot promise on its own: the room
+     depends on how far the ink sits from the surface. So each theme sets its own
+     pair, the lowest alpha that still reads 4.5:1 on every surface it ships (page
+     and elevated). A surface the theme does not ship is the product's to check.
+     `secondary` here is the TEXT role, not the `secondary` ACCENT (a blue in most
+     themes). */
+  --hub-sys-text-body-secondary: color-mix(in srgb, var(--hub-sys-text-body) 75%, transparent);
+  --hub-sys-text-body-tertiary: color-mix(in srgb, var(--hub-sys-text-body) 64%, transparent);
+  /* Literal, not `gray-600`: that grey reads 4.44:1 on the elevated surface. */
+  --hub-sys-text-muted: #6a737b;
+  --hub-sys-border-color-default: var(--hub-ref-color-gray-300, #dee2e6);
+  --hub-sys-state-hover-bg: rgba(0, 0, 0, 0.075);
+  --hub-sys-state-active-bg: rgba(0, 0, 0, 0.1);
+  --hub-sys-state-striped-bg: rgba(0, 0, 0, 0.05);
+}
+
+/* ============================================================
+   LAYER 2 — sys (bootstrap-aligned)
+   Reproduces the classic Bootstrap palette and spacing feel from literal
+   values. It is a look, not a dependency: nothing here reads a --bs-*
+   variable, so the theme renders identically with Bootstrap absent.
+   ============================================================ */
+[data-theme=bootstrap] {
+  color-scheme: light;
+  --hub-sys-color-primary: #0d6efd;
+  --hub-sys-color-success: #198754;
+  --hub-sys-color-danger: #dc3545;
+  --hub-sys-color-warning: #ffc107;
+  --hub-sys-color-info: #0dcaf0;
+  --hub-sys-color-secondary: #6c757d;
+  --hub-sys-color-dark: #212529;
+  --hub-sys-surface-page: #ffffff;
+  --hub-sys-surface-elevated: #f8f9fa;
+  --hub-sys-text-body: #212529;
+  /* The de-emphasis ramp: the theme's own ink at a lower alpha. Both steps are
+     text and answer to 4.5:1, which an alpha cannot promise on its own: the room
+     depends on how far the ink sits from the surface. So each theme sets its own
+     pair, the lowest alpha that still reads 4.5:1 on every surface it ships (page
+     and elevated). A surface the theme does not ship is the product's to check.
+     `secondary` here is the TEXT role, not the `secondary` ACCENT (a blue in most
+     themes). */
+  --hub-sys-text-body-secondary: color-mix(in srgb, var(--hub-sys-text-body) 75%, transparent);
+  --hub-sys-text-body-tertiary: color-mix(in srgb, var(--hub-sys-text-body) 64%, transparent);
+  /* Bootstrap's own `$gray-600` is #6c757d, and it fails the same way here as it
+     does there: 4.44:1 on the elevated surface. The look survives one step of
+     darkening, the reading does not survive leaving it. */
+  --hub-sys-text-muted: #6a737b;
+  /* Links and the focus ring are derived from this theme's own primary now. The
+     literals that used to sit here were the failing pair: #0d6efd reads 4.27:1 on
+     the elevated surface and the ring washed out at 1.41:1. What derives in their
+     place is #0049c1, which is the darker blue Bootstrap itself uses for a visited
+     or hovered link, so the look survives the fix. */
+  --hub-sys-border-color-default: #dee2e6;
+  --hub-sys-shadow-sm: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+  --hub-sys-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+  --hub-sys-shadow-lg: 0 1rem 3rem rgba(0, 0, 0, 0.175);
+  --hub-sys-state-hover-bg: rgba(0, 0, 0, 0.075);
+  --hub-sys-state-active-bg: rgba(0, 0, 0, 0.1);
+  --hub-sys-state-striped-bg: rgba(0, 0, 0, 0.05);
+  /* Expressive gradient — classic Bootstrap indigo→blue→cyan */
+  --hub-sys-gradient-1: #6610f2;
+  --hub-sys-gradient-2: #0d6efd;
+  --hub-sys-gradient-3: #087990;
+}
+
+/* ============================================================
+   LAYER 2 — sys (dark theme overrides)
+   Only redefine tokens that change between light and dark.
+   ============================================================ */
+[data-theme=dark] {
+  color-scheme: dark;
+  /* ----------------------------------------------------------
+      Brand / action colors — dark variants
+   ---------------------------------------------------------- */
+  /* The map below re-tints five accents; secondary, neutral, light and dark keep
+     the light theme's greys, which is legitimate — a grey is a grey. What was not
+     legitimate was reading them through a cap built for white paper. Turning the
+     cap into a floor lifts exactly those four and leaves the five re-tinted ones
+     byte-identical, since all five already sit above L .72. */
+  --hub-sys-emphasis-lightness-min: 0.72;
+  --hub-sys-emphasis-lightness-max: 1;
+  --hub-sys-color-primary: var(--hub-ref-color-blue-300, #6ea8fe);
+  --hub-sys-color-success: var(--hub-ref-color-green-300, #75b798);
+  --hub-sys-color-danger: var(--hub-ref-color-red-300, #ea868f);
+  --hub-sys-color-warning: var(--hub-ref-color-yellow-300, #ffda6a);
+  --hub-sys-color-info: var(--hub-ref-color-cyan-300, #6edff6);
+  --hub-sys-color-ink: var(--hub-ref-color-gray-100, #f8f9fa);
+  /* ----------------------------------------------------------
+      Expressive gradient — brighter stops for dark surfaces
+   ---------------------------------------------------------- */
+  --hub-sys-gradient-1: #a78bfa;
+  --hub-sys-gradient-2: #f472b6;
+  --hub-sys-gradient-3: #fbbf24;
+  /* ----------------------------------------------------------
+      Surfaces
+   ---------------------------------------------------------- */
+  --hub-sys-surface-page: #121212;
+  --hub-sys-surface-elevated: #1e1e1e;
+  /* ----------------------------------------------------------
+      Text
+   ---------------------------------------------------------- */
+  --hub-sys-text-body: var(--hub-ref-color-gray-100, #f8f9fa);
+  /* The de-emphasis ramp: the theme's own ink at a lower alpha. Both steps are
+     text and answer to 4.5:1, which an alpha cannot promise on its own: the room
+     depends on how far the ink sits from the surface. So each theme sets its own
+     pair, the lowest alpha that still reads 4.5:1 on every surface it ships (page
+     and elevated). A surface the theme does not ship is the product's to check.
+     `secondary` here is the TEXT role, not the `secondary` ACCENT (a blue in most
+     themes). */
+  --hub-sys-text-body-secondary: color-mix(in srgb, var(--hub-sys-text-body) 75%, transparent);
+  --hub-sys-text-body-tertiary: color-mix(in srgb, var(--hub-sys-text-body) 50%, transparent);
+  --hub-sys-text-muted: var(--hub-ref-color-gray-500, #adb5bd);
+  /* No link pair here any more: the derived one resolves to #6ea8fe, the same
+     blue-300 this block used to spell out. */
+  /* ----------------------------------------------------------
+      Borders
+   ---------------------------------------------------------- */
+  --hub-sys-border-color-default: var(--hub-ref-color-gray-800, #343a40);
+  /* ----------------------------------------------------------
+      Shadows — stronger on dark backgrounds
+   ---------------------------------------------------------- */
+  --hub-sys-shadow-sm: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.3);
+  --hub-sys-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.3);
+  --hub-sys-shadow-lg: 0 1rem 3rem rgba(0, 0, 0, 0.3);
+  --hub-sys-shadow-inset: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+  /* ----------------------------------------------------------
+      Interactive state overlays — lighter on dark
+   ---------------------------------------------------------- */
+  --hub-sys-state-hover-bg: rgba(255, 255, 255, 0.075);
+  --hub-sys-state-active-bg: rgba(255, 255, 255, 0.1);
+  --hub-sys-state-striped-bg: rgba(255, 255, 255, 0.05);
+}
+
+/* ============================================================
+   LAYER 2 — sys (sunset theme)
+   Warm, high-contrast palette for a branded editorial look.
+   ============================================================ */
+[data-theme=sunset] {
+  color-scheme: light;
+  --hub-sys-color-primary: #ea580c;
+  --hub-sys-color-success: #16a34a;
+  --hub-sys-color-danger: #dc2626;
+  --hub-sys-color-warning: #f59e0b;
+  --hub-sys-color-info: #0284c7;
+  --hub-sys-color-secondary: #9a3412;
+  --hub-sys-color-dark: #431407;
+  --hub-sys-surface-page: #fff7ed;
+  --hub-sys-surface-elevated: #ffedd5;
+  --hub-sys-text-body: #7c2d12;
+  /* The de-emphasis ramp: the theme's own ink at a lower alpha. Both steps are
+     text and answer to 4.5:1, which an alpha cannot promise on its own: the room
+     depends on how far the ink sits from the surface. So each theme sets its own
+     pair, the lowest alpha that still reads 4.5:1 on every surface it ships (page
+     and elevated). A surface the theme does not ship is the product's to check.
+     `secondary` here is the TEXT role, not the `secondary` ACCENT (a blue in most
+     themes). */
+  --hub-sys-text-body-secondary: color-mix(in srgb, var(--hub-sys-text-body) 86%, transparent);
+  --hub-sys-text-body-tertiary: color-mix(in srgb, var(--hub-sys-text-body) 76%, transparent);
+  --hub-sys-text-muted: #9a3412;
+  /* The hand-picked #c2410c cleared 4.5:1 by two hundredths on the elevated
+     surface — true today, and false the moment a browser rounds differently. The
+     derived #942e00 sits at 6.93:1. */
+  --hub-sys-border-color-default: #fdba74;
+  --hub-sys-shadow-sm: 0 0.125rem 0.25rem rgba(124, 45, 18, 0.16);
+  --hub-sys-shadow: 0 0.5rem 1rem rgba(124, 45, 18, 0.18);
+  --hub-sys-shadow-lg: 0 1rem 3rem rgba(124, 45, 18, 0.24);
+  --hub-sys-state-hover-bg: rgba(251, 146, 60, 0.18);
+  --hub-sys-state-active-bg: rgba(251, 146, 60, 0.25);
+  --hub-sys-state-striped-bg: rgba(251, 146, 60, 0.12);
+  /* Expressive gradient — warm sunset orange→rose→amber */
+  --hub-sys-gradient-1: #ea580c;
+  --hub-sys-gradient-2: #e11d48;
+  --hub-sys-gradient-3: #b45309;
+}
+
+/* ============================================================
+   LAYER 2 — sys (forest theme)
+   Green palette oriented to dashboard/data contexts.
+   ============================================================ */
+[data-theme=forest] {
+  color-scheme: light;
+  --hub-sys-color-primary: #15803d;
+  --hub-sys-color-success: #22c55e;
+  --hub-sys-color-danger: #b91c1c;
+  --hub-sys-color-warning: #ca8a04;
+  --hub-sys-color-info: #0f766e;
+  --hub-sys-color-secondary: #3f6212;
+  --hub-sys-color-dark: #052e16;
+  --hub-sys-surface-page: #f0fdf4;
+  --hub-sys-surface-elevated: #dcfce7;
+  --hub-sys-text-body: #14532d;
+  /* The de-emphasis ramp: the theme's own ink at a lower alpha. Both steps are
+     text and answer to 4.5:1, which an alpha cannot promise on its own: the room
+     depends on how far the ink sits from the surface. So each theme sets its own
+     pair, the lowest alpha that still reads 4.5:1 on every surface it ships (page
+     and elevated). A surface the theme does not ship is the product's to check.
+     `secondary` here is the TEXT role, not the `secondary` ACCENT (a blue in most
+     themes). */
+  --hub-sys-text-body-secondary: color-mix(in srgb, var(--hub-sys-text-body) 87%, transparent);
+  --hub-sys-text-body-tertiary: color-mix(in srgb, var(--hub-sys-text-body) 77%, transparent);
+  --hub-sys-text-muted: #3f6212;
+  --hub-sys-border-color-default: #86efac;
+  --hub-sys-shadow-sm: 0 0.125rem 0.25rem rgba(20, 83, 45, 0.16);
+  --hub-sys-shadow: 0 0.5rem 1rem rgba(20, 83, 45, 0.18);
+  --hub-sys-shadow-lg: 0 1rem 3rem rgba(20, 83, 45, 0.24);
+  --hub-sys-state-hover-bg: rgba(22, 163, 74, 0.15);
+  --hub-sys-state-active-bg: rgba(22, 163, 74, 0.22);
+  --hub-sys-state-striped-bg: rgba(22, 163, 74, 0.1);
+  /* Expressive gradient — forest green→lime→teal */
+  --hub-sys-gradient-1: #15803d;
+  --hub-sys-gradient-2: #4d7c0f;
+  --hub-sys-gradient-3: #0f766e;
+}
+
+/* ============================================================
+   LAYER 2 — sys (mono theme)
+   Minimal monochrome palette for neutral demos and screenshots.
+   ============================================================ */
+[data-theme=mono] {
+  color-scheme: light;
+  --hub-sys-color-primary: #1f2937;
+  --hub-sys-color-success: #374151;
+  --hub-sys-color-danger: #4b5563;
+  --hub-sys-color-warning: #6b7280;
+  --hub-sys-color-info: #4b5563;
+  --hub-sys-color-secondary: #4b5563;
+  --hub-sys-color-dark: #111827;
+  --hub-sys-surface-page: #f9fafb;
+  --hub-sys-surface-elevated: #f3f4f6;
+  --hub-sys-text-body: #111827;
+  /* The de-emphasis ramp: the theme's own ink at a lower alpha. Both steps are
+     text and answer to 4.5:1, which an alpha cannot promise on its own: the room
+     depends on how far the ink sits from the surface. So each theme sets its own
+     pair, the lowest alpha that still reads 4.5:1 on every surface it ships (page
+     and elevated). A surface the theme does not ship is the product's to check.
+     `secondary` here is the TEXT role, not the `secondary` ACCENT (a blue in most
+     themes). */
+  --hub-sys-text-body-secondary: color-mix(in srgb, var(--hub-sys-text-body) 75%, transparent);
+  --hub-sys-text-body-tertiary: color-mix(in srgb, var(--hub-sys-text-body) 61%, transparent);
+  --hub-sys-text-muted: #4b5563;
+  --hub-sys-border-color-default: #d1d5db;
+  --hub-sys-shadow-sm: 0 0.125rem 0.25rem rgba(17, 24, 39, 0.1);
+  --hub-sys-shadow: 0 0.5rem 1rem rgba(17, 24, 39, 0.12);
+  --hub-sys-shadow-lg: 0 1rem 3rem rgba(17, 24, 39, 0.16);
+  --hub-sys-state-hover-bg: rgba(17, 24, 39, 0.08);
+  --hub-sys-state-active-bg: rgba(17, 24, 39, 0.14);
+  --hub-sys-state-striped-bg: rgba(17, 24, 39, 0.05);
+  /* Expressive gradient — monochrome ink ramp */
+  --hub-sys-gradient-1: #111827;
+  --hub-sys-gradient-2: #374151;
+  --hub-sys-gradient-3: #6b7280;
+}
+
+/* ============================================================
+   LAYER 2 — sys (glass theme)
+   The base palette with the glass layer switched on and a soft
+   backdrop behind the page, so the floating surfaces have something
+   to blur. Glass over another theme is [data-hub-glass] on top of it.
+   ============================================================ */
+[data-theme=glass] {
+  color-scheme: light;
+  --hub-sys-glass-strength: 0.6;
+  --hub-sys-glass-light-strength: 0.18;
+  --hub-sys-page-backdrop:
+  	radial-gradient(60rem 40rem at 10% 0%, color-mix(in srgb, var(--hub-sys-color-primary) 22%, transparent), transparent),
+  	radial-gradient(50rem 40rem at 95% 15%, color-mix(in srgb, var(--hub-sys-gradient-2) 18%, transparent), transparent),
+  	radial-gradient(50rem 40rem at 50% 100%, color-mix(in srgb, var(--hub-sys-gradient-3) 16%, transparent), transparent);
+}
+
+/* ============================================================
+   LAYER 2 — sys (terminal theme)
+   Green-phosphor CRT terminal aesthetic: monospace typography,
+   square corners, near-black surfaces and a glowing green palette.
+   These are tokens only. The immersive layer that usually goes with the
+   look (scanlines, glow, styled code blocks) is not part of this package:
+   build it in your own stylesheet on top of these values.
+   Note: terminal is intentionally excluded from the bootstrap-aligned
+   theme block above, so its own tokens take full control.
+   ============================================================ */
+[data-theme=terminal] {
+  color-scheme: dark;
+  /* ----------------------------------------------------------
+      Square everything — terminals have no rounded corners
+   ---------------------------------------------------------- */
+  --hub-ref-radius-none: 0;
+  --hub-ref-radius-sm: 0;
+  --hub-ref-radius-md: 0;
+  --hub-ref-radius-lg: 0;
+  --hub-ref-radius-pill: 0;
+  /* ----------------------------------------------------------
+      Monospace typography everywhere
+   ---------------------------------------------------------- */
+  --hub-ref-font-family-base: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --hub-ref-font-family-display: 'VT323', 'JetBrains Mono', ui-monospace, monospace;
+  /* ----------------------------------------------------------
+      Brand / action colors — phosphor green + amber/cyan/red
+   ---------------------------------------------------------- */
+  /* Near-black surfaces, so the emphasis window flips the same way dark's does. */
+  --hub-sys-emphasis-lightness-min: 0.72;
+  --hub-sys-emphasis-lightness-max: 1;
+  --hub-sys-color-primary: #4af07a;
+  --hub-sys-color-success: #4af07a;
+  --hub-sys-color-danger: #ff6b63;
+  --hub-sys-color-warning: #ffb454;
+  --hub-sys-color-info: #56e1e6;
+  --hub-sys-color-ink: #d8ffe4;
+  /* Every `-on` rule (ds and the components that derive their own) switches to white
+     below OKLCH L 0.62. The old #2f9d56 sat just under it (L 0.617), so its labels came out
+     white at 3.46:1. At L 0.65 the label turns screen black, 6.6:1, like the primary green. */
+  --hub-sys-color-secondary: #36a85e;
+  --hub-sys-color-light: #0e150e;
+  --hub-sys-color-dark: #050805;
+  /* ----------------------------------------------------------
+      Surfaces — near-black green-tinted
+   ---------------------------------------------------------- */
+  --hub-sys-surface-page: #0a0e0a;
+  --hub-sys-surface-elevated: #0e150e;
+  /* ----------------------------------------------------------
+      Text — green phosphor, cyan links
+   ---------------------------------------------------------- */
+  --hub-sys-text-body: #66f08f;
+  /* The de-emphasis ramp: the theme's own ink at a lower alpha. Both steps are
+     text and answer to 4.5:1, which an alpha cannot promise on its own: the room
+     depends on how far the ink sits from the surface. So each theme sets its own
+     pair, the lowest alpha that still reads 4.5:1 on every surface it ships (page
+     and elevated). A surface the theme does not ship is the product's to check.
+     `secondary` here is the TEXT role, not the `secondary` ACCENT (a blue in most
+     themes). */
+  --hub-sys-text-body-secondary: color-mix(in srgb, var(--hub-sys-text-body) 75%, transparent);
+  --hub-sys-text-body-tertiary: color-mix(in srgb, var(--hub-sys-text-body) 55%, transparent);
+  --hub-sys-text-muted: #3f9e63;
+  --hub-sys-link-color: #56e1e6;
+  --hub-sys-link-hover-color: #8dffb0;
+  /* ----------------------------------------------------------
+      Borders
+   ---------------------------------------------------------- */
+  --hub-sys-border-color-default: #205c39;
+  /* ----------------------------------------------------------
+      Shadows — green glow instead of drop shadow
+   ---------------------------------------------------------- */
+  --hub-sys-shadow-sm: 0 0 0.5rem rgba(74, 240, 122, 0.12);
+  --hub-sys-shadow: 0 0 1rem rgba(74, 240, 122, 0.16);
+  --hub-sys-shadow-lg: 0 0 2rem rgba(74, 240, 122, 0.22);
+  --hub-sys-shadow-inset: inset 0 0 0.5rem rgba(0, 0, 0, 0.6);
+  /* ----------------------------------------------------------
+      Interactive state overlays
+   ---------------------------------------------------------- */
+  --hub-sys-state-hover-bg: rgba(74, 240, 122, 0.1);
+  --hub-sys-state-active-bg: rgba(74, 240, 122, 0.16);
+  --hub-sys-state-striped-bg: rgba(74, 240, 122, 0.05);
+  /* Expressive gradient — phosphor green→cyan→amber */
+  --hub-sys-gradient-1: #4af07a;
+  --hub-sys-gradient-2: #56e1e6;
+  --hub-sys-gradient-3: #ffb454;
+}

@@ -1,0 +1,630 @@
+@charset "UTF-8";
+/**
+ * surfaces.scss — opt-in background / border / radius / shadow utilities.
+ *
+ * Helper class names mirror Bootstrap's EXACTLY (`.bg-primary`,
+ * `.bg-danger-subtle`, `.text-bg-success`, `.border`, `.border-primary`,
+ * `.rounded-pill`, `.shadow-sm`, `.opacity-50` …) and every value resolves to
+ * the canonical tokens through the surface mixins — override a token and the
+ * utilities re-theme. Do not load this sheet AND Bootstrap globally in the
+ * same document (the names overlap by design). Import explicitly:
+ *   @use 'ng-hub-ui-ds/styles/utilities/surfaces';
+ *
+ * The same mixins are the public Sass API — consumers can mint their own
+ * variants: `.card--brand { @include hub.text-bg(brand); }`.
+ */
+/**
+ * _surfaces.scss — canonical surface mixins for ng-hub-ui.
+ *
+ * Token-driven helpers for backgrounds, borders, radii and shadows, built on
+ * the `--hub-sys-color-*`, `--hub-sys-border-color-*`, `--hub-sys-radius-*`
+ * and `--hub-sys-shadow-*` tokens. They hard-code no colour or size: override
+ * the token and every consumer re-themes. The surface utility sheet
+ * (`utilities/surfaces.scss`) is built from these same mixins — consumers can
+ * mint their own variants with them.
+ *
+ * Usage:
+ *   @use 'ng-hub-ui-ds' as hub;
+ *   .card        { @include hub.bg(body); @include hub.radius(lg); @include hub.shadow(sm); }
+ *   .card--brand { @include hub.text-bg(brand); }
+ */
+/* ── Backgrounds ── */
+.bg-primary {
+  background-color: color-mix(in srgb, var(--hub-sys-color-primary) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-primary-subtle {
+  background-color: color-mix(in srgb, var(--hub-sys-color-primary-subtle) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-secondary {
+  background-color: color-mix(in srgb, var(--hub-sys-color-secondary) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-secondary-subtle {
+  background-color: color-mix(in srgb, var(--hub-sys-color-secondary-subtle) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-success {
+  background-color: color-mix(in srgb, var(--hub-sys-color-success) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-success-subtle {
+  background-color: color-mix(in srgb, var(--hub-sys-color-success-subtle) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-danger {
+  background-color: color-mix(in srgb, var(--hub-sys-color-danger) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-danger-subtle {
+  background-color: color-mix(in srgb, var(--hub-sys-color-danger-subtle) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-warning {
+  background-color: color-mix(in srgb, var(--hub-sys-color-warning) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-warning-subtle {
+  background-color: color-mix(in srgb, var(--hub-sys-color-warning-subtle) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-info {
+  background-color: color-mix(in srgb, var(--hub-sys-color-info) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-info-subtle {
+  background-color: color-mix(in srgb, var(--hub-sys-color-info-subtle) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-neutral {
+  background-color: color-mix(in srgb, var(--hub-sys-color-neutral) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-neutral-subtle {
+  background-color: color-mix(in srgb, var(--hub-sys-color-neutral-subtle) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-light {
+  background-color: color-mix(in srgb, var(--hub-sys-color-light) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-light-subtle {
+  background-color: color-mix(in srgb, var(--hub-sys-color-light-subtle) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-dark {
+  background-color: color-mix(in srgb, var(--hub-sys-color-dark) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-dark-subtle {
+  background-color: color-mix(in srgb, var(--hub-sys-color-dark-subtle) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-body {
+  background-color: color-mix(in srgb, var(--hub-sys-surface-page) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+/* The surface de-emphasis ramp: page → tertiary → secondary, each a step further
+   from the page toward the theme's ink. Not accents — `.bg-secondary` is a blue. */
+.bg-body-secondary {
+  background-color: color-mix(in srgb, color-mix(in oklch, var(--hub-sys-surface-elevated) 92%, var(--hub-sys-color-ink)) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-body-tertiary {
+  background-color: color-mix(in srgb, var(--hub-sys-surface-elevated) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+}
+
+.bg-transparent {
+  background-color: transparent;
+}
+
+.bg-white {
+  background-color: #fff;
+}
+
+.bg-black {
+  background-color: #000;
+}
+
+.bg-gradient {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0));
+}
+
+/* ── Background opacity (feeds the --hub-bg-opacity hook of .bg-* / .text-bg-*) ── */
+.bg-opacity-10 {
+  --hub-bg-opacity: 0.1;
+}
+
+.bg-opacity-25 {
+  --hub-bg-opacity: 0.25;
+}
+
+.bg-opacity-50 {
+  --hub-bg-opacity: 0.5;
+}
+
+.bg-opacity-75 {
+  --hub-bg-opacity: 0.75;
+}
+
+.bg-opacity-100 {
+  --hub-bg-opacity: 1;
+}
+
+/* ── Background + guaranteed-contrast text ── */
+.text-bg-primary {
+  background-color: color-mix(in srgb, var(--hub-sys-color-primary) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+  color: var(--hub-sys-color-primary-on);
+}
+
+.text-bg-secondary {
+  background-color: color-mix(in srgb, var(--hub-sys-color-secondary) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+  color: var(--hub-sys-color-secondary-on);
+}
+
+.text-bg-success {
+  background-color: color-mix(in srgb, var(--hub-sys-color-success) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+  color: var(--hub-sys-color-success-on);
+}
+
+.text-bg-danger {
+  background-color: color-mix(in srgb, var(--hub-sys-color-danger) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+  color: var(--hub-sys-color-danger-on);
+}
+
+.text-bg-warning {
+  background-color: color-mix(in srgb, var(--hub-sys-color-warning) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+  color: var(--hub-sys-color-warning-on);
+}
+
+.text-bg-info {
+  background-color: color-mix(in srgb, var(--hub-sys-color-info) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+  color: var(--hub-sys-color-info-on);
+}
+
+.text-bg-neutral {
+  background-color: color-mix(in srgb, var(--hub-sys-color-neutral) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+  color: var(--hub-sys-color-neutral-on);
+}
+
+.text-bg-light {
+  background-color: color-mix(in srgb, var(--hub-sys-color-light) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+  color: var(--hub-sys-color-light-on);
+}
+
+.text-bg-dark {
+  background-color: color-mix(in srgb, var(--hub-sys-color-dark) calc(var(--hub-bg-opacity, 1) * 100%), transparent);
+  color: var(--hub-sys-color-dark-on);
+}
+
+/* ── Borders — additive sides ──
+ *
+ * Width travels on two separate chains on purpose. `.border` draws the box around a
+ * surface, and a flat theme wants that gone; the single-side utilities draw the rule
+ * that separates one row from the next, and that is structure the theme has no
+ * business erasing. One variable for both would force a theme to choose between
+ * keeping its boxes and losing its separators.
+ *
+ *   --hub-border-width       the box   → set to 0 for a theme with no cards
+ *   --hub-border-side-width  the rule  → left alone by a flat theme
+ */
+.border {
+  border: var(--hub-border-width, var(--hub-ref-border-width, 1px)) solid color-mix(in srgb, var(--hub-sys-border-color-default) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-0 {
+  border: 0;
+}
+
+.border-top {
+  border-block-start: var(--hub-border-side-width, var(--hub-ref-border-width, 1px)) solid var(--hub-sys-border-color-default);
+}
+
+.border-top-0 {
+  border-block-start: 0;
+}
+
+.border-bottom {
+  border-block-end: var(--hub-border-side-width, var(--hub-ref-border-width, 1px)) solid var(--hub-sys-border-color-default);
+}
+
+.border-bottom-0 {
+  border-block-end: 0;
+}
+
+.border-start {
+  border-inline-start: var(--hub-border-side-width, var(--hub-ref-border-width, 1px)) solid var(--hub-sys-border-color-default);
+}
+
+.border-start-0 {
+  border-inline-start: 0;
+}
+
+.border-end {
+  border-inline-end: var(--hub-border-side-width, var(--hub-ref-border-width, 1px)) solid var(--hub-sys-border-color-default);
+}
+
+.border-end-0 {
+  border-inline-end: 0;
+}
+
+/* ── Border colours ── */
+.border-primary {
+  border-color: color-mix(in srgb, var(--hub-sys-color-primary) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-primary-subtle {
+  border-color: color-mix(in srgb, var(--hub-sys-color-primary-border-subtle) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-secondary {
+  border-color: color-mix(in srgb, var(--hub-sys-color-secondary) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-secondary-subtle {
+  border-color: color-mix(in srgb, var(--hub-sys-color-secondary-border-subtle) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-success {
+  border-color: color-mix(in srgb, var(--hub-sys-color-success) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-success-subtle {
+  border-color: color-mix(in srgb, var(--hub-sys-color-success-border-subtle) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-danger {
+  border-color: color-mix(in srgb, var(--hub-sys-color-danger) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-danger-subtle {
+  border-color: color-mix(in srgb, var(--hub-sys-color-danger-border-subtle) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-warning {
+  border-color: color-mix(in srgb, var(--hub-sys-color-warning) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-warning-subtle {
+  border-color: color-mix(in srgb, var(--hub-sys-color-warning-border-subtle) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-info {
+  border-color: color-mix(in srgb, var(--hub-sys-color-info) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-info-subtle {
+  border-color: color-mix(in srgb, var(--hub-sys-color-info-border-subtle) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-neutral {
+  border-color: color-mix(in srgb, var(--hub-sys-color-neutral) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-neutral-subtle {
+  border-color: color-mix(in srgb, var(--hub-sys-color-neutral-border-subtle) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-light {
+  border-color: color-mix(in srgb, var(--hub-sys-color-light) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-light-subtle {
+  border-color: color-mix(in srgb, var(--hub-sys-color-light-border-subtle) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-dark {
+  border-color: color-mix(in srgb, var(--hub-sys-color-dark) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-dark-subtle {
+  border-color: color-mix(in srgb, var(--hub-sys-color-dark-border-subtle) calc(var(--hub-border-opacity, 1) * 100%), transparent);
+}
+
+.border-white {
+  border-color: #fff;
+}
+
+.border-black {
+  border-color: #000;
+}
+
+/* ── Border opacity (feeds the --hub-border-opacity hook of .border / .border-*) ── */
+.border-opacity-10 {
+  --hub-border-opacity: 0.1;
+}
+
+.border-opacity-25 {
+  --hub-border-opacity: 0.25;
+}
+
+.border-opacity-50 {
+  --hub-border-opacity: 0.5;
+}
+
+.border-opacity-75 {
+  --hub-border-opacity: 0.75;
+}
+
+.border-opacity-100 {
+  --hub-border-opacity: 1;
+}
+
+/* ── Border widths ── */
+.border-1 {
+  border-width: 1px;
+}
+
+.border-2 {
+  border-width: 2px;
+}
+
+.border-3 {
+  border-width: 3px;
+}
+
+.border-4 {
+  border-width: 4px;
+}
+
+.border-5 {
+  border-width: 5px;
+}
+
+/* ── Radius ── */
+.rounded {
+  border-radius: var(--hub-sys-radius-md);
+}
+
+.rounded-0 {
+  border-radius: var(--hub-sys-radius-none);
+}
+
+.rounded-1 {
+  border-radius: var(--hub-sys-radius-sm);
+}
+
+.rounded-2 {
+  border-radius: var(--hub-sys-radius-md);
+}
+
+.rounded-3 {
+  border-radius: var(--hub-sys-radius-lg);
+}
+
+.rounded-4 {
+  border-radius: var(--hub-sys-radius-xl);
+}
+
+.rounded-5 {
+  border-radius: var(--hub-sys-radius-xxl);
+}
+
+.rounded-circle {
+  border-radius: 50%;
+}
+
+.rounded-pill {
+  border-radius: var(--hub-sys-radius-pill);
+}
+
+/* Side-scoped radii. The logical corner pairs are RTL-safe: `start`/`end` follow
+   the writing direction, so a flipped locale rounds the correct edge. */
+.rounded-top {
+  border-start-start-radius: var(--hub-sys-radius-md);
+  border-start-end-radius: var(--hub-sys-radius-md);
+}
+
+.rounded-top-0 {
+  border-start-start-radius: var(--hub-sys-radius-none);
+  border-start-end-radius: var(--hub-sys-radius-none);
+}
+
+.rounded-top-1 {
+  border-start-start-radius: var(--hub-sys-radius-sm);
+  border-start-end-radius: var(--hub-sys-radius-sm);
+}
+
+.rounded-top-2 {
+  border-start-start-radius: var(--hub-sys-radius-md);
+  border-start-end-radius: var(--hub-sys-radius-md);
+}
+
+.rounded-top-3 {
+  border-start-start-radius: var(--hub-sys-radius-lg);
+  border-start-end-radius: var(--hub-sys-radius-lg);
+}
+
+.rounded-top-4 {
+  border-start-start-radius: var(--hub-sys-radius-xl);
+  border-start-end-radius: var(--hub-sys-radius-xl);
+}
+
+.rounded-top-5 {
+  border-start-start-radius: var(--hub-sys-radius-xxl);
+  border-start-end-radius: var(--hub-sys-radius-xxl);
+}
+
+.rounded-top-circle {
+  border-start-start-radius: 50%;
+  border-start-end-radius: 50%;
+}
+
+.rounded-top-pill {
+  border-start-start-radius: var(--hub-sys-radius-pill);
+  border-start-end-radius: var(--hub-sys-radius-pill);
+}
+
+.rounded-bottom {
+  border-end-start-radius: var(--hub-sys-radius-md);
+  border-end-end-radius: var(--hub-sys-radius-md);
+}
+
+.rounded-bottom-0 {
+  border-end-start-radius: var(--hub-sys-radius-none);
+  border-end-end-radius: var(--hub-sys-radius-none);
+}
+
+.rounded-bottom-1 {
+  border-end-start-radius: var(--hub-sys-radius-sm);
+  border-end-end-radius: var(--hub-sys-radius-sm);
+}
+
+.rounded-bottom-2 {
+  border-end-start-radius: var(--hub-sys-radius-md);
+  border-end-end-radius: var(--hub-sys-radius-md);
+}
+
+.rounded-bottom-3 {
+  border-end-start-radius: var(--hub-sys-radius-lg);
+  border-end-end-radius: var(--hub-sys-radius-lg);
+}
+
+.rounded-bottom-4 {
+  border-end-start-radius: var(--hub-sys-radius-xl);
+  border-end-end-radius: var(--hub-sys-radius-xl);
+}
+
+.rounded-bottom-5 {
+  border-end-start-radius: var(--hub-sys-radius-xxl);
+  border-end-end-radius: var(--hub-sys-radius-xxl);
+}
+
+.rounded-bottom-circle {
+  border-end-start-radius: 50%;
+  border-end-end-radius: 50%;
+}
+
+.rounded-bottom-pill {
+  border-end-start-radius: var(--hub-sys-radius-pill);
+  border-end-end-radius: var(--hub-sys-radius-pill);
+}
+
+.rounded-start {
+  border-start-start-radius: var(--hub-sys-radius-md);
+  border-end-start-radius: var(--hub-sys-radius-md);
+}
+
+.rounded-start-0 {
+  border-start-start-radius: var(--hub-sys-radius-none);
+  border-end-start-radius: var(--hub-sys-radius-none);
+}
+
+.rounded-start-1 {
+  border-start-start-radius: var(--hub-sys-radius-sm);
+  border-end-start-radius: var(--hub-sys-radius-sm);
+}
+
+.rounded-start-2 {
+  border-start-start-radius: var(--hub-sys-radius-md);
+  border-end-start-radius: var(--hub-sys-radius-md);
+}
+
+.rounded-start-3 {
+  border-start-start-radius: var(--hub-sys-radius-lg);
+  border-end-start-radius: var(--hub-sys-radius-lg);
+}
+
+.rounded-start-4 {
+  border-start-start-radius: var(--hub-sys-radius-xl);
+  border-end-start-radius: var(--hub-sys-radius-xl);
+}
+
+.rounded-start-5 {
+  border-start-start-radius: var(--hub-sys-radius-xxl);
+  border-end-start-radius: var(--hub-sys-radius-xxl);
+}
+
+.rounded-start-circle {
+  border-start-start-radius: 50%;
+  border-end-start-radius: 50%;
+}
+
+.rounded-start-pill {
+  border-start-start-radius: var(--hub-sys-radius-pill);
+  border-end-start-radius: var(--hub-sys-radius-pill);
+}
+
+.rounded-end {
+  border-start-end-radius: var(--hub-sys-radius-md);
+  border-end-end-radius: var(--hub-sys-radius-md);
+}
+
+.rounded-end-0 {
+  border-start-end-radius: var(--hub-sys-radius-none);
+  border-end-end-radius: var(--hub-sys-radius-none);
+}
+
+.rounded-end-1 {
+  border-start-end-radius: var(--hub-sys-radius-sm);
+  border-end-end-radius: var(--hub-sys-radius-sm);
+}
+
+.rounded-end-2 {
+  border-start-end-radius: var(--hub-sys-radius-md);
+  border-end-end-radius: var(--hub-sys-radius-md);
+}
+
+.rounded-end-3 {
+  border-start-end-radius: var(--hub-sys-radius-lg);
+  border-end-end-radius: var(--hub-sys-radius-lg);
+}
+
+.rounded-end-4 {
+  border-start-end-radius: var(--hub-sys-radius-xl);
+  border-end-end-radius: var(--hub-sys-radius-xl);
+}
+
+.rounded-end-5 {
+  border-start-end-radius: var(--hub-sys-radius-xxl);
+  border-end-end-radius: var(--hub-sys-radius-xxl);
+}
+
+.rounded-end-circle {
+  border-start-end-radius: 50%;
+  border-end-end-radius: 50%;
+}
+
+.rounded-end-pill {
+  border-start-end-radius: var(--hub-sys-radius-pill);
+  border-end-end-radius: var(--hub-sys-radius-pill);
+}
+
+/* ── Shadows ── */
+.shadow {
+  box-shadow: var(--hub-sys-shadow-md);
+}
+
+.shadow-sm {
+  box-shadow: var(--hub-sys-shadow-sm);
+}
+
+.shadow-lg {
+  box-shadow: var(--hub-sys-shadow-lg);
+}
+
+.shadow-none {
+  box-shadow: var(--hub-sys-shadow-none);
+}
+
+/* ── Opacity ── */
+.opacity-0 {
+  opacity: 0;
+}
+
+.opacity-25 {
+  opacity: 0.25;
+}
+
+.opacity-50 {
+  opacity: 0.5;
+}
+
+.opacity-75 {
+  opacity: 0.75;
+}
+
+.opacity-100 {
+  opacity: 1;
+}
