@@ -16,24 +16,22 @@
   <a href="https://hubui.dev/es/paginable/examples/"><strong>Ejemplos en vivo</strong></a> ·
   <a href="#paquetes"><strong>Paquetes</strong></a> ·
   <a href="ROADMAP.md"><strong>Roadmap</strong></a> ·
-  <a href="https://github.com/hub-env/ng-hub-ui-paginable"><strong>Dale una estrella</strong></a>
+  <a href="https://github.com/hub-env/hub-ui"><strong>Dale una estrella</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/hub-env/ng-hub-ui-paginable"><img src="https://img.shields.io/github/stars/hub-env/ng-hub-ui-paginable?style=flat&logo=github&label=stars" alt="Estrellas en GitHub"></a>
+  <a href="https://github.com/hub-env/hub-ui"><img src="https://img.shields.io/github/stars/hub-env/hub-ui?style=flat&logo=github&label=stars" alt="Estrellas en GitHub"></a>
   <a href="https://angular.dev"><img src="https://img.shields.io/badge/Angular-22-dd0031?logo=angular" alt="Angular 22"></a>
-  <a href="#paquetes"><img src="https://img.shields.io/badge/npm%20packages-28-cb3837?logo=npm" alt="26 paquetes npm"></a>
+  <a href="#paquetes"><img src="https://img.shields.io/badge/npm%20packages-28-cb3837?logo=npm" alt="28 paquetes npm"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="Licencia MIT"></a>
 </p>
 
 **Español** | [English](README.md)
 
-> **Dónde está el código.** Este repositorio no contiene código propio: es la puerta de
-> entrada y el gestor de incidencias común de la familia. Cada paquete vive en su propio
-> repositorio, con licencia MIT, dentro de la [organización hub-env](https://github.com/hub-env)
-> — por ejemplo [`ng-hub-ui-paginable`](https://github.com/hub-env/ng-hub-ui-paginable) o
-> [`ng-hub-ui-modal`](https://github.com/hub-env/ng-hub-ui-modal). La [tabla de
-> paquetes](#paquetes) enlaza cada uno con su código, su página de npm y su documentación.
+> **Dónde está el código.** Todo está aquí. Cada paquete tiene su carpeta dentro de
+> [`projects/`](projects), con su README y su changelog, y se sigue publicando en npm por separado.
+> La [tabla de paquetes](#paquetes) enlaza cada uno con su código, su página de npm y su
+> documentación.
 
 ---
 
@@ -146,54 +144,54 @@ Todos los paquetes se publican en npm con el prefijo `ng-hub-ui-*`. Su versión 
 
 | Paquete | Qué hace | Enlaces |
 | --- | --- | --- |
-| `ng-hub-ui-paginable` | Tabla de datos y lista jerárquica: paginación, búsqueda, filtros por columna, ordenación, selección y reordenación arrastrando, además de un paginador independiente | [docs](https://hubui.dev/es/paginable/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-paginable) · [código](https://github.com/hub-env/ng-hub-ui-paginable) |
-| `ng-hub-ui-spreadsheet` | Hoja de celdas editable con los atajos de teclado de Excel, selección por rangos, copiar y pegar compatible con Excel, paneles fijos, celdas combinadas, fórmulas y exportación a `.xlsx` o CSV | [docs](https://hubui.dev/es/spreadsheet/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-spreadsheet) · [código](https://github.com/hub-env/ng-hub-ui-spreadsheet) |
-| `ng-hub-ui-board` | Tablero kanban con arrastrar y soltar nativo, sin Angular CDK | [docs](https://hubui.dev/es/board/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-board) · [código](https://github.com/hub-env/ng-hub-ui-board) |
-| `ng-hub-ui-calendar` | Vistas de mes, semana, día y año; los eventos se cambian de fecha arrastrándolos | [docs](https://hubui.dev/es/calendar/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-calendar) · [código](https://github.com/hub-env/ng-hub-ui-calendar) |
-| `ng-hub-ui-sortable` | Reordenación arrastrando para arrays, signals y `FormArray`, también con teclado | [docs](https://hubui.dev/es/sortable/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-sortable) · [código](https://github.com/hub-env/ng-hub-ui-sortable) |
-| `ng-hub-ui-panels` | Pestañas, píldoras, acordeón o tarjetas con una sola API, y un panel lateral no modal | [docs](https://hubui.dev/es/panels/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-panels) · [código](https://github.com/hub-env/ng-hub-ui-panels) |
-| `ng-hub-ui-nav` | Menús horizontales, barras laterales, offcanvas, menús flotantes y navegación por niveles | [docs](https://hubui.dev/es/nav/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-nav) · [código](https://github.com/hub-env/ng-hub-ui-nav) |
-| `ng-hub-ui-breadcrumbs` | Migas de pan generadas a partir de la configuración del router | [docs](https://hubui.dev/es/breadcrumbs/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-breadcrumbs) · [código](https://github.com/hub-env/ng-hub-ui-breadcrumbs) |
-| `ng-hub-ui-stepper` | Asistente de formularios por pasos, en vertical, con barra lateral y en RTL | [docs](https://hubui.dev/es/stepper/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-stepper) · [código](https://github.com/hub-env/ng-hub-ui-stepper) |
+| `ng-hub-ui-paginable` | Tabla de datos y lista jerárquica: paginación, búsqueda, filtros por columna, ordenación, selección y reordenación arrastrando, además de un paginador independiente | [docs](https://hubui.dev/es/paginable/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-paginable) · [código](projects/paginable) |
+| `ng-hub-ui-spreadsheet` | Hoja de celdas editable con los atajos de teclado de Excel, selección por rangos, copiar y pegar compatible con Excel, paneles fijos, celdas combinadas, fórmulas y exportación a `.xlsx` o CSV | [docs](https://hubui.dev/es/spreadsheet/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-spreadsheet) · [código](projects/spreadsheet) |
+| `ng-hub-ui-board` | Tablero kanban con arrastrar y soltar nativo, sin Angular CDK | [docs](https://hubui.dev/es/board/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-board) · [código](projects/board) |
+| `ng-hub-ui-calendar` | Vistas de mes, semana, día y año; los eventos se cambian de fecha arrastrándolos | [docs](https://hubui.dev/es/calendar/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-calendar) · [código](projects/calendar) |
+| `ng-hub-ui-sortable` | Reordenación arrastrando para arrays, signals y `FormArray`, también con teclado | [docs](https://hubui.dev/es/sortable/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-sortable) · [código](projects/sortable) |
+| `ng-hub-ui-panels` | Pestañas, píldoras, acordeón o tarjetas con una sola API, y un panel lateral no modal | [docs](https://hubui.dev/es/panels/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-panels) · [código](projects/panels) |
+| `ng-hub-ui-nav` | Menús horizontales, barras laterales, offcanvas, menús flotantes y navegación por niveles | [docs](https://hubui.dev/es/nav/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-nav) · [código](projects/nav) |
+| `ng-hub-ui-breadcrumbs` | Migas de pan generadas a partir de la configuración del router | [docs](https://hubui.dev/es/breadcrumbs/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-breadcrumbs) · [código](projects/breadcrumbs) |
+| `ng-hub-ui-stepper` | Asistente de formularios por pasos, en vertical, con barra lateral y en RTL | [docs](https://hubui.dev/es/stepper/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-stepper) · [código](projects/stepper) |
 
 ### Formularios
 
 | Paquete | Qué hace | Enlaces |
 | --- | --- | --- |
-| `ng-hub-ui-forms` | Input, OTP, textarea, slider, segmented, select, datepicker, timepicker y subida de ficheros, con mensajes de validación automáticos | [docs](https://hubui.dev/es/forms/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-forms) · [código](https://github.com/hub-env/ng-hub-ui-forms) |
-| `ng-hub-ui-signature` | Campo de firma en SVG que se firma con puntero o con teclado, con deshacer/rehacer y exportación a PNG | [docs](https://hubui.dev/es/signature/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-signature) · [código](https://github.com/hub-env/ng-hub-ui-signature) |
-| `ng-hub-ui-history` | Store de deshacer/rehacer basado en signals, con diffs, transacciones y seguimiento de formularios | [docs](https://hubui.dev/es/history/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-history) · [código](https://github.com/hub-env/ng-hub-ui-history) |
+| `ng-hub-ui-forms` | Input, OTP, textarea, slider, segmented, select, datepicker, timepicker y subida de ficheros, con mensajes de validación automáticos | [docs](https://hubui.dev/es/forms/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-forms) · [código](projects/forms) |
+| `ng-hub-ui-signature` | Campo de firma en SVG que se firma con puntero o con teclado, con deshacer/rehacer y exportación a PNG | [docs](https://hubui.dev/es/signature/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-signature) · [código](projects/signature) |
+| `ng-hub-ui-history` | Store de deshacer/rehacer basado en signals, con diffs, transacciones y seguimiento de formularios | [docs](https://hubui.dev/es/history/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-history) · [código](projects/history) |
 
 ### Superposiciones y avisos
 
 | Paquete | Qué hace | Enlaces |
 | --- | --- | --- |
-| `ng-hub-ui-modal` | Modales a partir de un `TemplateRef`, un componente o un texto; anclados a un borde, como panel offcanvas, apilados y con el foco atrapado | [docs](https://hubui.dev/es/modal/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-modal) · [código](https://github.com/hub-env/ng-hub-ui-modal) |
-| `ng-hub-ui-toast` | Notificaciones toast con observables de ciclo de vida, barra de progreso y seis posiciones | [docs](https://hubui.dev/es/toast/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-toast) · [código](https://github.com/hub-env/ng-hub-ui-toast) |
-| `ng-hub-ui-action-sheet` | Action sheets pensados para móvil, con acciones agrupadas y cierre deslizando | [docs](https://hubui.dev/es/action-sheet/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-action-sheet) · [código](https://github.com/hub-env/ng-hub-ui-action-sheet) |
-| `ng-hub-ui-loading` | Indicadores de carga en línea, superpuestos o a pantalla completa, y una barra de progreso conectada al router y a `HttpClient` | [docs](https://hubui.dev/es/loading/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-loading) · [código](https://github.com/hub-env/ng-hub-ui-loading) |
-| `ng-hub-ui-skeleton` | Esqueletos de carga descritos con una sintaxis parecida a Emmet | [docs](https://hubui.dev/es/skeleton/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-skeleton) · [código](https://github.com/hub-env/ng-hub-ui-skeleton) |
-| `ng-hub-ui-portal` | Servicio que pinta componentes y plantillas en cualquier punto del DOM | [docs](https://hubui.dev/es/portal/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-portal) · [código](https://github.com/hub-env/ng-hub-ui-portal) |
+| `ng-hub-ui-modal` | Modales a partir de un `TemplateRef`, un componente o un texto; anclados a un borde, como panel offcanvas, apilados y con el foco atrapado | [docs](https://hubui.dev/es/modal/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-modal) · [código](projects/modal) |
+| `ng-hub-ui-toast` | Notificaciones toast con observables de ciclo de vida, barra de progreso y seis posiciones | [docs](https://hubui.dev/es/toast/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-toast) · [código](projects/toast) |
+| `ng-hub-ui-action-sheet` | Action sheets pensados para móvil, con acciones agrupadas y cierre deslizando | [docs](https://hubui.dev/es/action-sheet/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-action-sheet) · [código](projects/action-sheet) |
+| `ng-hub-ui-loading` | Indicadores de carga en línea, superpuestos o a pantalla completa, y una barra de progreso conectada al router y a `HttpClient` | [docs](https://hubui.dev/es/loading/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-loading) · [código](projects/loading) |
+| `ng-hub-ui-skeleton` | Esqueletos de carga descritos con una sintaxis parecida a Emmet | [docs](https://hubui.dev/es/skeleton/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-skeleton) · [código](projects/skeleton) |
+| `ng-hub-ui-portal` | Servicio que pinta componentes y plantillas en cualquier punto del DOM | [docs](https://hubui.dev/es/portal/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-portal) · [código](projects/portal) |
 
 ### Visualización
 
 | Paquete | Qué hace | Enlaces |
 | --- | --- | --- |
-| `ng-hub-ui-buttons` | Botones (cinco variantes y nueve acentos), botón flotante, speed dial y una directiva de desplegable | [docs](https://hubui.dev/es/buttons/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-buttons) · [código](https://github.com/hub-env/ng-hub-ui-buttons) |
-| `ng-hub-ui-avatar` | Avatares desde Gravatar, GitHub, iniciales, imágenes o iconos proyectados | [docs](https://hubui.dev/es/avatar/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-avatar) · [código](https://github.com/hub-env/ng-hub-ui-avatar) |
-| `ng-hub-ui-badges` | Badges, píldoras de estado y etiquetas de filtro que se pueden quitar | [docs](https://hubui.dev/es/badges/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-badges) · [código](https://github.com/hub-env/ng-hub-ui-badges) |
-| `ng-hub-ui-icons` | Una sola API de iconos para Font Awesome, Bootstrap Icons, Material Symbols, Solar o tus propios SVG | [docs](https://hubui.dev/es/icons/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-icons) · [código](https://github.com/hub-env/ng-hub-ui-icons) |
-| `ng-hub-ui-metrics` | Barras de progreso, medidores e indicadores circulares controlados con signals | [docs](https://hubui.dev/es/metrics/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-metrics) · [código](https://github.com/hub-env/ng-hub-ui-metrics) |
-| `ng-hub-ui-milestones` | Líneas de tiempo verticales u horizontales con contenido proyectado | [docs](https://hubui.dev/es/milestones/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-milestones) · [código](https://github.com/hub-env/ng-hub-ui-milestones) |
+| `ng-hub-ui-buttons` | Botones (cinco variantes y nueve acentos), botón flotante, speed dial y una directiva de desplegable | [docs](https://hubui.dev/es/buttons/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-buttons) · [código](projects/buttons) |
+| `ng-hub-ui-avatar` | Avatares desde Gravatar, GitHub, iniciales, imágenes o iconos proyectados | [docs](https://hubui.dev/es/avatar/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-avatar) · [código](projects/avatar) |
+| `ng-hub-ui-badges` | Badges, píldoras de estado y etiquetas de filtro que se pueden quitar | [docs](https://hubui.dev/es/badges/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-badges) · [código](projects/badges) |
+| `ng-hub-ui-icons` | Una sola API de iconos para Font Awesome, Bootstrap Icons, Material Symbols, Solar o tus propios SVG | [docs](https://hubui.dev/es/icons/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-icons) · [código](projects/icons) |
+| `ng-hub-ui-metrics` | Barras de progreso, medidores e indicadores circulares controlados con signals | [docs](https://hubui.dev/es/metrics/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-metrics) · [código](projects/metrics) |
+| `ng-hub-ui-milestones` | Líneas de tiempo verticales u horizontales con contenido proyectado | [docs](https://hubui.dev/es/milestones/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-milestones) · [código](projects/milestones) |
 
 ### Base
 
 | Paquete | Qué hace | Enlaces |
 | --- | --- | --- |
-| `ng-hub-ui-ds` | Tokens de diseño (`--hub-ref-*`, `--hub-sys-*`), ocho temas, clases de utilidad y mixins de Sass | [docs](https://hubui.dev/es/design-system/) · [npm](https://www.npmjs.com/package/ng-hub-ui-ds) · [código](https://github.com/hub-env/ng-hub-ui-ds) |
-| `ng-hub-ui-utils` | Utilidades compartidas: gestión del foco, overlays, focus trap, i18n, pipes y contraste de color | [docs](https://hubui.dev/es/utils/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-utils) · [código](https://github.com/hub-env/ng-hub-ui-utils) |
-| `ng-hub-ui` | Instalador para `ng add` que elige las librerías y las configura (pre-release, no trae componentes) | [docs](https://hubui.dev/es/installer/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui) · [código](https://github.com/hub-env/ng-hub-ui-installer) |
-| `ng-hub-ui-mcp` | Servidor MCP que da a los asistentes de código la API real, los ejemplos y las variables CSS de cada paquete: `npx -y ng-hub-ui-mcp` | [docs](https://hubui.dev/es/ai-agents/) · [npm](https://www.npmjs.com/package/ng-hub-ui-mcp) · [código](https://github.com/hub-env/ng-hub-ui-mcp) |
+| `ng-hub-ui-ds` | Tokens de diseño (`--hub-ref-*`, `--hub-sys-*`), ocho temas, clases de utilidad y mixins de Sass | [docs](https://hubui.dev/es/design-system/) · [npm](https://www.npmjs.com/package/ng-hub-ui-ds) · [código](projects/ds) |
+| `ng-hub-ui-utils` | Utilidades compartidas: gestión del foco, overlays, focus trap, i18n, pipes y contraste de color | [docs](https://hubui.dev/es/utils/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui-utils) · [código](projects/utils) |
+| `ng-hub-ui` | Instalador para `ng add` que elige las librerías y las configura (pre-release, no trae componentes) | [docs](https://hubui.dev/es/installer/overview/) · [npm](https://www.npmjs.com/package/ng-hub-ui) · [código](projects/installer) |
+| `ng-hub-ui-mcp` | Servidor MCP que da a los asistentes de código la API real, los ejemplos y las variables CSS de cada paquete: `npx -y ng-hub-ui-mcp` | [docs](https://hubui.dev/es/ai-agents/) · [npm](https://www.npmjs.com/package/ng-hub-ui-mcp) · [código](projects/mcp) |
 
 ## Cómo está hecho
 
@@ -201,7 +199,7 @@ Todos los paquetes se publican en npm con el prefijo `ng-hub-ui-*`. Su versión 
 - **Sin framework de UI por debajo.** El arrastrar y soltar, los overlays y la gestión del foco están en `ng-hub-ui-utils`, así que no hace falta Angular CDK ni el JavaScript de Bootstrap. Las únicas dependencias de terceros en tiempo de ejecución son SortableJS (en `ng-hub-ui-sortable`) y ts-md5 (en `ng-hub-ui-avatar`).
 - **Temas con variables CSS.** Los componentes leen propiedades `--hub-*` con valores por defecto. Sin `ng-hub-ui-ds` se ven con esos valores; al añadirlo toman la paleta común, el modo oscuro y el resto de temas.
 - **Las versiones siguen a Angular.** Cuando salga Angular 23, todos los paquetes pasarán juntos a `23.0.0`. Un cambio incompatible dentro de una versión mayor se anuncia en el `BREAKING_CHANGES.md` del paquete.
-- **Cada paquete tiene su propio repositorio y su changelog.** Este repositorio es la puerta de entrada: presentación, roadmap y gestor de incidencias de todos los paquetes. No contiene código; cada paquete enlaza a su propio repositorio.
+- **Un repositorio, una versión por paquete.** Los paquetes comparten este repositorio, su roadmap y su gestor de incidencias. Cada uno tiene su versión, su changelog y su página en npm.
 
 ## Paquetes que funcionan mejor juntos
 
@@ -222,7 +220,7 @@ Los errores, las dudas y las ideas sobre cualquier paquete van a las [incidencia
 
 ## Contribuir
 
-Cualquier contribución es bienvenida, desde corregir una errata hasta añadir un ejemplo. [CONTRIBUTING.md](CONTRIBUTING.md) explica cómo están organizados los repositorios y cómo enviar un cambio, y quien participa sigue el [código de conducta](CODE_OF_CONDUCT.md).
+Cualquier contribución es bienvenida, desde corregir una errata hasta añadir un ejemplo. [CONTRIBUTING.md](CONTRIBUTING.md) explica cómo compilar y probar un paquete y cómo enviar un cambio, y quien participa sigue el [código de conducta](CODE_OF_CONDUCT.md).
 
 ## Roadmap
 
@@ -230,7 +228,7 @@ En [ROADMAP.md](ROADMAP.md) está lo que ya funciona y lo que viene después.
 
 ## Apoyar el proyecto
 
-Si Hub UI te ahorra tiempo, lo que más ayuda es [darle una estrella a `ng-hub-ui-paginable`](https://github.com/hub-env/ng-hub-ui-paginable), el repositorio donde se reúnen las estrellas de todo el proyecto. Así es como otros desarrolladores de Angular encuentran el proyecto. También puedes [invitarme a un café](https://buymeacoffee.com/carlosmorcillo).
+Si Hub UI te ahorra tiempo, lo que más ayuda es [darle una estrella a este repositorio](https://github.com/hub-env/hub-ui). Así es como otros desarrolladores de Angular encuentran el proyecto. También puedes [invitarme a un café](https://buymeacoffee.com/carlosmorcillo).
 
 ## Licencia
 

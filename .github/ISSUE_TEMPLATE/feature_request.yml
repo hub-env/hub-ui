@@ -23,6 +23,7 @@ body:
         - ng-hub-ui-history
         - ng-hub-ui-icons
         - ng-hub-ui-loading
+        - ng-hub-ui-mcp
         - ng-hub-ui-metrics
         - ng-hub-ui-milestones
         - ng-hub-ui-modal
@@ -33,6 +34,7 @@ body:
         - ng-hub-ui-signature
         - ng-hub-ui-skeleton
         - ng-hub-ui-sortable
+        - ng-hub-ui-spreadsheet
         - ng-hub-ui-stepper
         - ng-hub-ui-toast
         - ng-hub-ui-utils

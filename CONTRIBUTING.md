@@ -4,12 +4,27 @@ Thanks for taking the time to help. A typo fix or a clear bug report counts as m
 
 ## Where things live
 
-| Repository | What it holds |
+| Folder | What it holds |
 | --- | --- |
-| [`hub-ui`](https://github.com/hub-env/hub-ui) | This repository: overview, roadmap and the issue tracker for every package. It holds no code |
-| `ng-hub-ui-*` | One repository per npm package, with its source, tests, `CHANGELOG.md` and `BREAKING_CHANGES.md`. The [package list](README.md#packages) links to each one |
+| [`projects/`](projects) | One folder per npm package, with its source, tests, `CHANGELOG.md` and `BREAKING_CHANGES.md`. It is named after the package without the prefix: `ng-hub-ui-board` is in `projects/board`. The `ng-hub-ui` installer is in `projects/installer` |
+| [`scripts/`](scripts) | The commands that build, test and publish the packages |
 
-The documentation site at [hubui.dev](https://hubui.dev/en/) is built from a private workspace that mounts every package repository. That is where each change is tested against the live examples before it is released.
+The documentation site at [hubui.dev](https://hubui.dev/en/) is a private application that builds on this repository. That is where each change is tested against the live examples before it is released.
+
+## Building and testing a package
+
+You need Node 22 (22.22.3 or later), 24 (24.15 or later) or 26.
+
+```bash
+git clone https://github.com/hub-env/hub-ui.git
+cd hub-ui
+npm install
+
+npm run build modal   # the package and the ones it uses
+npm test modal        # its tests
+```
+
+Without a name, both commands go through every package. `npm run format:check` checks the format of the code, and `npx prettier --write <file>` fixes it.
 
 ## Reporting a bug or asking for a feature
 
@@ -25,13 +40,14 @@ Security problems go by email, never in a public issue. See [SECURITY.md](.githu
 ## Sending a change to a package
 
 1. Open an issue first for anything bigger than a small fix, so the approach is settled before you write it.
-2. Fork the package repository (for example `hub-env/ng-hub-ui-board`) and create a branch.
+2. Fork this repository and create a branch.
 3. Make the change, and add or update the `*.spec.ts` file next to the code you touched.
-4. Add an entry to the package's `CHANGELOG.md` under `[Unreleased]`, in English, with the date as `YYYY-MM-DD`.
+4. Add an entry to the package's `CHANGELOG.md` under `[Unreleased]`, in English.
 5. Update `README.md` and `README.es.md` if the public API changed.
-6. Open the pull request against the package repository, link the issue, and say how you tested the change in an app of yours.
+6. Run the tests of the package.
+7. Open the pull request, link the issue, and say how you tested the change.
 
-I run the package's test suite and the documentation examples on every pull request before merging, so you don't need the private workspace to contribute.
+Before merging I also try each pull request against the examples of the documentation site, so you don't need access to it to contribute.
 
 ## Code guidelines
 
@@ -40,7 +56,7 @@ The packages follow the current [Angular style guide](https://angular.dev/style-
 - Standalone components with `ChangeDetectionStrategy.OnPush`, and signals for state.
 - Built-in control flow (`@if`, `@for`, `@switch`) in templates, and no `CommonModule`.
 - Host bindings and listeners in the `host` metadata object, not `@HostBinding` or `@HostListener`.
-- Styles stay encapsulated and are themed through `--hub-*` custom properties.
+- Styles stay encapsulated and are themed through `--hub-*` custom properties. [CODING_RULES.md](CODING_RULES.md) lists the only reasons to leave encapsulation.
 - JSDoc in English on public classes and methods, explaining why the code does what it does.
 - Keyboard support and screen-reader behaviour are part of the feature. A change that breaks them is a bug.
 - Formatting: tabs, single quotes, 128 columns, no trailing commas.

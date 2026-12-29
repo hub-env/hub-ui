@@ -1,8 +1,10 @@
 <!--
-This repository holds no code. Changes to a component go to its own ng-hub-ui-* repository;
-see CONTRIBUTING.md. Pull requests here are for the overview, roadmap and issue templates.
+For anything bigger than a small fix, open an issue first. CONTRIBUTING.md explains how to build and
+test a package.
 -->
 
 ## What changes
 
 ## Why
+
+## How you tested it

@@ -12,8 +12,8 @@ This page lists what already works and what I plan to do next. Items only appear
 - [x] Documentation site with live examples and API tables for every package, in eight languages.
 - [x] `ng add ng-hub-ui` installer (pre-release).
 - [x] [`llms.txt`](https://hubui.dev/llms.txt) and [`llms-full.txt`](https://hubui.dev/llms-full.txt) on hubui.dev, so coding assistants can read the documentation.
-- [x] One repository as the entry point for the project, with a single issue tracker for all packages.
-- [x] An MCP server, [`ng-hub-ui-mcp`](https://github.com/hub-env/ng-hub-ui-mcp), so coding assistants can search components and read their real API, examples and CSS variables. It is listed in the official MCP registry.
+- [x] One repository for the code of every package, with a single issue tracker.
+- [x] An MCP server, [`ng-hub-ui-mcp`](projects/mcp), so coding assistants can search components and read their real API, examples and CSS variables. It is listed in the official MCP registry.
 - [x] Migration guides from `angular2-signaturepad` and `ngx-sortablejs`, published as pages on hubui.dev.
 
 ## Planned
