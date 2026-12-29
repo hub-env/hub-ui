@@ -1,0 +1,50 @@
+{
+	"name": "ng-hub-ui-action-sheet",
+	"version": "22.4.0",
+	"description": "Accessible, mobile-first action sheets for Angular standalone applications. Part of the Hub UI ecosystem.",
+	"keywords": [
+		"angular",
+		"action-sheet",
+		"bottom-sheet",
+		"ng-hub-ui",
+		"hub-ui",
+		"standalone",
+		"mobile",
+		"bootstrap",
+		"ui-components",
+		"sheet",
+		"dialog",
+		"menu",
+		"overlay",
+		"accessibility",
+		"a11y",
+		"focus-trap",
+		"swipe-to-close",
+		"signals",
+		"typescript"
+	],
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/ng-hub-ui-action-sheet.git"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues"
+	},
+	"peerDependencies": {
+		"@angular/common": ">=17.1.0",
+		"@angular/core": ">=17.1.0",
+		"ng-hub-ui-ds": ">=22.14.1"
+	},
+	"peerDependenciesMeta": {
+		"ng-hub-ui-ds": {
+			"optional": true
+		}
+	},
+	"dependencies": {
+		"tslib": "^2.3.0"
+	},
+	"sideEffects": false,
+	"homepage": "https://hubui.dev/en/action-sheet/overview/",
+	"author": "Carlos Morcillo Fern\u00e1ndez <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)"
+}
