@@ -1,0 +1,1862 @@
+@use '../../styles/mixins/icon' as icon;
+
+// ─────────────────────────────────────────────────────────────────────────
+// This stylesheet declares no token defaults, and neither does any other in the
+// package. Every default lives as the fallback of the `var()` that reads it.
+//
+// A default declared on `:host` lands on the `<hub-table>` element itself, and a
+// custom property declared on an element beats the one it would otherwise inherit
+// from an ancestor — specificity never enters into it, so there is no selector a
+// consumer can write at `:root` that gets a look in. Every `:root { --hub-table-…: … }`
+// the theming mixin invites was parsed, matched and then thrown away. Measured in
+// Chrome: `--hub-table-bottom-bar-gap: 99px` at `:root` moved nothing, and the same
+// declaration on the element moved everything.
+//
+// As a fallback the default is consulted last instead of first, so a consumer's
+// declaration is the only declaration there is and wins wherever it is written — the
+// element, a container, a route, or `:root` for the whole application.
+//
+// A default built out of other tokens carries the whole chain inline for a second
+// reason: a custom property resolves the `var()`s in its value where it is DECLARED,
+// not where it is used, so arithmetic parked in a `:root` token would read `:root`'s
+// copy of every token it names and ignore a local override of any of them. Written
+// into the rule, it resolves against whatever reaches that rule.
+//
+// Variant blocks still declare on the host, and should: `:host(.hub-table--flush)` is
+// the component deciding about itself, and it is meant to out-rank the default it
+// replaces.
+//
+// The catalogue of tokens with their defaults is `docs/css-variables-reference.md`.
+// ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * Flush: the table drawn as rows rather than as a grid.
+ *
+ * The default is a bordered data grid, which is right for a browsable collection standing on
+ * a page. Inside a dialog or a panel it is a frame within a frame — the surface already drew
+ * one — and the cell rules turn a short list of choices into a spreadsheet.
+ *
+ * Declared on `:host(.hub-table--flush)` for the same reason the token block above is on
+ * `:host` rather than `:root, :host`: the host is the element a consumer would put a class on,
+ * so an assignment from outside ties on specificity and loses on source order. The `flush`
+ * input binds the class here, where it out-weighs the defaults it overrides.
+ *
+ * The row divider survives on purpose. A table with no line between rows stops being readable
+ * across its columns, which is the one thing a table is for.
+ */
+:host(.hub-table--flush) {
+	--hub-table-border-width: 0;
+	--hub-table-border-radius: 0;
+	--hub-table-head-border-width: 0;
+}
+
+/**
+ * Flush fields: the controls in the cells drawn as a spreadsheet, not as a form.
+ *
+ * Governed entirely through `ng-hub-ui-forms`' own tokens, which it declares at `:root` and
+ * never redeclares on a component host — so setting them here, on an ancestor of every cell,
+ * reaches every field inside by inheritance, including whatever a consumer projects into a
+ * cell template.
+ *
+ * The select's twins are set alongside the shared ones on purpose: `hub-select` declares its
+ * own `--hub-select-border-width` and `--hub-select-bg`, so the fallback to the input's never
+ * fires for it and setting only the shared pair would leave selects boxed among flat inputs.
+ */
+:host(.hub-table--flush-fields) {
+	// The field itself: no box, no surface.
+	--hub-input-border-width: 0;
+	--hub-input-bg: transparent;
+	--hub-select-border-width: 0;
+	--hub-select-bg: transparent;
+
+	// Static addons read as their content, not as a chip.
+	--hub-input-group-addon-bg: transparent;
+	--hub-select-group-addon-bg: transparent;
+
+	// A projected action stops being part of a strip: its own corners back, and room between
+	// one and the next. The radius reaches the CONTROL's shared corners too — nothing here is
+	// joined to anything, so nothing should carry the flat side that says it is.
+	--hub-input-group-attached-radius: var(--hub-ref-radius-md, 0.375rem);
+	--hub-select-group-attached-radius: var(--hub-ref-radius-md, 0.375rem);
+	--hub-input-group-attached-gap: var(--hub-ref-space-1, 0.25rem);
+	--hub-select-group-attached-gap: var(--hub-ref-space-1, 0.25rem);
+
+	// …and it keeps the border the field just gave up. Attached chrome is restated rather
+	// than inherited from the field on purpose: an action still has to read as something you
+	// press, and an outline button carries its whole shape in that one line — drop it and the
+	// button collapses into a glyph floating in the cell.
+	--hub-input-group-attached-border-width: var(--hub-ref-border-width, 1px);
+	--hub-select-group-attached-border-width: var(--hub-ref-border-width, 1px);
+
+	// The colour comes from the action itself rather than from the field it no longer shares
+	// an edge with: `currentColor` is an outline button's own colour, so a destructive action
+	// stays red and an accented one stays accented instead of being repainted the field's grey.
+	--hub-input-group-attached-border-color: currentColor;
+	--hub-select-group-attached-border-color: currentColor;
+}
+
+:host {
+	// Layout
+	display: flex;
+	flex-direction: column;
+	gap: var(--hub-table-container-gap, var(--hub-ref-space-3, 1rem));
+	min-width: 0;
+	color: var(--hub-table-container-color, var(--hub-sys-text-body, #212529));
+
+	// Top bar (actions and filters)
+	.hub-table__top-bar {
+		display: flex;
+		justify-content: var(--hub-table-top-bar-justify-content, end);
+		align-items: var(--hub-table-top-bar-align-items, center);
+		flex-wrap: var(--hub-table-top-bar-wrap, wrap);
+		gap: var(--hub-table-top-bar-gap, var(--hub-ref-space-3, 1rem));
+	}
+
+	// Batch actions — left-aligned, pushing search to the right
+	.hub-table__batch-actions {
+		display: flex;
+		align-items: center;
+		gap: var(--hub-table-batch-actions-gap, var(--hub-ref-space-2, 0.5rem));
+		margin-inline-end: var(--hub-table-batch-actions-margin-inline-end, auto);
+
+		&-btn-icon {
+			margin-right: var(--hub-table-batch-actions-btn-icon-gap, var(--hub-ref-space-1, 0.25rem));
+		}
+	}
+
+	// The sort trigger is a button this component draws, and only the glyph inside it was
+	// ever styled — so in an application that does not ship Bootstrap (this family does not)
+	// the `<button>` fell back to the browser's native grey chrome in every sortable header.
+	//
+	// The glyph is the whole affordance, so the button around it has to be nothing at all:
+	// no box, no background, no padding, and the header cell's own colour rather than the
+	// browser's button colour.
+	// Declared rather than left to the `d-flex` classes in the template: those come from the
+	// consumer's sheet, and an application without Bootstrap got a header cell that stacked —
+	// the title on one line, the sort arrows under it, the filter under those.
+	.hub-table__header-cell-content {
+		display: flex;
+		flex-wrap: nowrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--hub-table-header-cell-gap, var(--hub-ref-space-2, 0.5rem));
+	}
+
+	.hub-table__header-cell-actions {
+		display: flex;
+		flex-wrap: nowrap;
+		align-items: center;
+		gap: var(--hub-table-header-cell-actions-gap, var(--hub-ref-space-2, 0.5rem));
+		margin-inline-start: auto;
+	}
+
+	// The same seam one row down: the action buttons of a cell.
+	.hub-table__cell-buttons {
+		display: flex;
+		flex-wrap: nowrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--hub-table-cell-buttons-gap, var(--hub-ref-space-2, 0.5rem));
+	}
+
+	.hub-table__sort-btn {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: inherit;
+		line-height: 1;
+		cursor: pointer;
+
+		&:hover {
+			color: var(--hub-table-sort-btn-hover-color, var(--hub-sys-color-primary));
+		}
+	}
+
+	/*
+	 * Appearance for the action buttons this table draws itself.
+	 *
+	 * `hub-buttons` cannot reach them: it styles appearance through `:host(...)`, which
+	 * matches nothing on a plain `<button>` this component created. So a consumer who
+	 * wanted a row action to read like the buttons beside it had to rebuild the tint in
+	 * its own stylesheet — two copies of one formula, free to drift apart.
+	 *
+	 * The formula is the primitive's own, restated here rather than imported because the
+	 * two packages do not depend on each other: `subtle` is the accent at 12% over the
+	 * page surface, `emphasis` the accent at 80% over the ink, and hover shifts the subtle
+	 * 20% further toward the accent. Side by side with a real `hubButton variant="soft"`
+	 * they read the same.
+	 */
+	.hub-table__cell-btn,
+	.hub-table__batch-actions-btn {
+		&--soft,
+		&--solid,
+		&--outline,
+		&--ghost {
+			--hub-table-action-subtle: color-mix(
+				in oklch,
+				var(--hub-table-action-accent) 12%,
+				var(--hub-sys-surface-page, #ffffff)
+			);
+			--hub-table-action-emphasis: color-mix(
+				in oklch,
+				var(--hub-table-action-accent) 80%,
+				var(--hub-sys-color-ink, #212529)
+			);
+
+			border: var(--hub-table-border-width, var(--hub-ref-border-width, 1px)) solid transparent;
+			border-radius: var(--hub-table-border-radius, var(--hub-ref-radius-md, 0.375rem));
+		}
+
+		&--soft {
+			color: var(--hub-table-action-emphasis);
+			background-color: var(--hub-table-action-subtle);
+
+			&:hover {
+				background-color: color-mix(in oklch, var(--hub-table-action-subtle) 80%, var(--hub-table-action-accent));
+			}
+		}
+
+		&--solid {
+			color: var(--hub-sys-surface-page, #ffffff);
+			background-color: var(--hub-table-action-accent);
+
+			&:hover {
+				background-color: var(--hub-table-action-emphasis);
+			}
+		}
+
+		&--outline {
+			color: var(--hub-table-action-emphasis);
+			background-color: transparent;
+			border-color: var(--hub-table-action-accent);
+
+			&:hover {
+				background-color: var(--hub-table-action-subtle);
+			}
+		}
+
+		&--ghost {
+			color: var(--hub-table-action-emphasis);
+			background-color: transparent;
+
+			&:hover {
+				background-color: var(--hub-table-action-subtle);
+			}
+		}
+	}
+
+	/* A refused action still has to look refused.
+	 *
+	 * This table draws its own buttons, so the browser's default disabled rendering does
+	 * not reach them: a `disabled` action kept its full tint and its pointer, and read as
+	 * pressable while silently swallowing every click. The hover response is cancelled
+	 * too — a control that lights up under the cursor is promising something.
+	 */
+	.hub-table__cell-btn:disabled,
+	.hub-table__batch-actions-btn:disabled {
+		opacity: var(--hub-table-action-disabled-opacity, 0.5);
+		cursor: not-allowed;
+
+		&:hover {
+			background-color: inherit;
+		}
+	}
+
+	.hub-table__batch-actions-btn--default,
+	.hub-table__cell-btn--default {
+		border: var(--hub-table-border-width, var(--hub-ref-border-width, 1px)) solid
+			var(--hub-table-border-color, var(--hub-sys-border-color-default, #dee2e6));
+		border-radius: var(--hub-table-border-radius, var(--hub-ref-radius-md, 0.375rem));
+	}
+
+	// A row-action button is sized by the LINE BOX of the glyph inside it, and an icon font's
+	// glyph is an inline-block sitting on the baseline — so a 16px glyph in a 24px line box
+	// hangs from the baseline and leaves the descender gap beneath it. Measured on a 28px
+	// button: 4px of air above, 8px below.
+	//
+	// The height is pinned here rather than fixed at the glyph, because the two changes that
+	// look like the fix each destroy the thing that sets the height:
+	//   · `display: flex` on the button or on the icon host removes the line box, and the
+	//     button collapses from 28px to 20px;
+	//   · `vertical-align: middle` does not centre — it overshoots to 7.78 / 4.22.
+	// Giving the content row an explicit height keeps the button at 28px while freeing the
+	// glyph to be centred in it instead of resting on a baseline. Measured after: 6 / 6.
+	.hub-table__cell-btn-content {
+		// Declared rather than left to the `d-flex` in the template: the geometry below depends
+		// on this box being a flex row, and the utility classes come from the consumer's sheet.
+		display: flex;
+		flex-wrap: nowrap;
+		align-items: center;
+		gap: var(--hub-table-cell-btn-content-gap, var(--hub-ref-space-1, 0.25rem));
+		min-height: 1.5rem;
+
+		hub-paginable-icon,
+		ng-hub-ui-icon {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+	}
+
+	// Search
+	.hub-table__search {
+		display: flex;
+		flex-wrap: nowrap;
+		align-items: stretch;
+		justify-content: end;
+
+		/*
+		 * The geometry of the group, handed to whatever control fills it.
+		 *
+		 * When a consumer wires `provideHubPaginableFormControls`, the field here is a
+		 * component this table creates at runtime — and a dynamically created component
+		 * carries no `_ngcontent` attribute, so no rule in this emulated stylesheet can
+		 * reach it. The first attempt was a `::ng-deep` rule, which is a rule reaching into
+		 * someone else's component: it shipped nested in the wrong block, applied nowhere,
+		 * and would have been the wrong shape even where it applied.
+		 *
+		 * Custom properties inherit, and this element is this component's own. Setting them
+		 * here reaches the control without naming it — the field reads its radius from the
+		 * token either way, and the native fallback ignores what it does not use.
+		 *
+		 * The stacking gap is NOT zeroed here: a control the adapter creates is embedded
+		 * wherever it is created, so `ng-hub-ui-forms` states that once, in the adapter.
+		 */
+		--hub-input-border-radius: var(
+				--hub-table-search-border-radius,
+				var(--hub-table-border-radius, var(--hub-ref-radius-md, 0.375rem))
+			)
+			0 0 var(--hub-table-search-border-radius, var(--hub-table-border-radius, var(--hub-ref-radius-md, 0.375rem)));
+
+		&-input {
+			position: relative;
+			flex: 1 1 auto;
+			width: 1%;
+			min-width: 0;
+			display: block;
+			width: 100%;
+			padding: var(--hub-table-search-input-padding-y, 0.375rem) var(--hub-table-search-input-padding-x, 0.75rem);
+			font-size: var(--hub-table-search-input-font-size, 1rem);
+			font-weight: var(--hub-ref-font-weight-base, 400);
+			line-height: var(--hub-ref-line-height-base, 1.5);
+			color: var(--hub-table-search-input-color, var(--hub-table-container-color, var(--hub-sys-text-body, #212529)));
+			appearance: none;
+			background-color: var(
+				--hub-table-search-input-bg,
+				var(--hub-table-container-bg, var(--hub-sys-surface-page, #fff))
+			);
+			background-clip: padding-box;
+			border: var(--hub-table-search-border-width, var(--hub-table-border-width, var(--hub-ref-border-width, 1px))) solid
+				var(
+					--hub-table-search-input-border-color,
+					var(--hub-table-border-color, var(--hub-sys-border-color-default, #dee2e6))
+				);
+			border-radius: var(
+					--hub-table-search-border-radius,
+					var(--hub-table-border-radius, var(--hub-ref-radius-md, 0.375rem))
+				)
+				0 0 var(--hub-table-search-border-radius, var(--hub-table-border-radius, var(--hub-ref-radius-md, 0.375rem)));
+			transition:
+				border-color 0.15s ease-in-out,
+				box-shadow 0.15s ease-in-out;
+		}
+
+		/*
+		 * The clear affordance, shown only while the box holds a term.
+		 *
+		 * It is a segment of the group rather than a glyph floating over the field: when a
+		 * consumer wires `provideHubPaginableFormControls` the field is a component created at
+		 * runtime, which no rule here can reach — so the padding an overlaid glyph needs to
+		 * avoid sitting on top of the text cannot be guaranteed. Sharing the group's border,
+		 * height and surface, and dropping the border it would otherwise double up on, it reads
+		 * as being inside the box while never covering what is typed there.
+		 */
+		&-clear {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			padding-inline: var(--hub-table-search-clear-padding-x, var(--hub-ref-space-2, 0.5rem));
+			color: var(--hub-table-search-clear-color, var(--hub-sys-text-muted, #6a737b));
+			background-color: var(
+				--hub-table-search-input-bg,
+				var(--hub-table-container-bg, var(--hub-sys-surface-page, #fff))
+			);
+			border: var(--hub-table-search-border-width, var(--hub-table-border-width, var(--hub-ref-border-width, 1px))) solid
+				var(
+					--hub-table-search-input-border-color,
+					var(--hub-table-border-color, var(--hub-sys-border-color-default, #dee2e6))
+				);
+			border-inline-start: 0;
+			border-radius: 0;
+			cursor: pointer;
+			transition: color 0.15s ease-in-out;
+
+			&:hover,
+			&:focus-visible {
+				color: var(
+					--hub-table-search-clear-hover-color,
+					var(--hub-table-container-color, var(--hub-sys-text-body, #212529))
+				);
+			}
+		}
+
+		&-clear-icon {
+			--hub-table-icon-size: var(--hub-table-search-clear-icon-size, 0.75em);
+		}
+
+		&-button {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			min-width: var(--hub-table-search-button-min-width, 2.75rem);
+			color: var(--hub-table-search-button-color, var(--hub-table-container-color, var(--hub-sys-text-body, #212529)));
+			background-color: var(
+				--hub-table-search-button-bg,
+				var(--hub-table-container-bg, var(--hub-sys-surface-page, #fff))
+			);
+			// Width and style as well as colour. Only the colour was declared, which
+			// assumed the host application brought Bootstrap's `.btn` to supply the rest
+			// — this family does not ship it, so without it the browser's own button
+			// chrome showed through beside the search field.
+			border: var(--hub-table-search-border-width, var(--hub-table-border-width, var(--hub-ref-border-width, 1px))) solid
+				var(
+					--hub-table-search-button-border-color,
+					var(--hub-table-border-color, var(--hub-sys-border-color-default, #dee2e6))
+				);
+			// One hairline between field and button, not two touching.
+			border-inline-start: 0;
+			border-radius: 0
+				var(--hub-table-search-border-radius, var(--hub-table-border-radius, var(--hub-ref-radius-md, 0.375rem)))
+				var(--hub-table-search-border-radius, var(--hub-table-border-radius, var(--hub-ref-radius-md, 0.375rem))) 0;
+		}
+	}
+
+	// Bottom bar (pagination and info)
+	.hub-table__bottom-bar {
+		display: flex;
+		justify-content: var(--hub-table-bottom-bar-justify-content, space-around);
+		align-items: var(--hub-table-bottom-bar-align-items, center);
+		flex-wrap: var(--hub-table-bottom-bar-wrap, wrap);
+		gap: var(--hub-table-bottom-bar-gap, var(--hub-ref-space-3, 1rem));
+		padding-block: var(--hub-table-bottom-bar-padding-block, 0);
+		padding-inline: var(--hub-table-bottom-bar-padding-inline, 0);
+	}
+
+	// The separation goes on the side facing the grid, so a bar drawn above and a bar
+	// drawn below are each pushed away from it rather than both downwards.
+	.hub-table__bottom-bar--bottom {
+		margin-block-start: var(--hub-table-bottom-bar-spacing, 0);
+	}
+
+	.hub-table__bottom-bar--top {
+		margin-block-end: var(--hub-table-bottom-bar-spacing, 0);
+	}
+
+	.hub-table__bottom-bar-paginator {
+		order: var(--hub-table-bottom-bar-paginator-order, 1);
+		flex: var(--hub-table-bottom-bar-paginator-flex, 0 0 auto);
+	}
+
+	.hub-table__bottom-bar-settings {
+		order: var(--hub-table-bottom-bar-settings-order, 2);
+		flex: var(--hub-table-bottom-bar-settings-flex, 0 0 auto);
+		margin: 0;
+	}
+
+	.hub-table__bottom-bar-info {
+		order: var(--hub-table-bottom-bar-info-order, 3);
+		flex: var(--hub-table-bottom-bar-info-flex, 0 0 auto);
+		margin: 0;
+	}
+
+	// Paginator
+	.hub-table__paginator {
+		overflow: auto;
+		margin: 0;
+	}
+
+	// Filter button (inside dropdown toggle)
+	.hub-table__filter-button {
+		display: flex;
+		flex-wrap: nowrap;
+		align-items: center;
+		gap: var(--hub-table-filter-button-gap, var(--hub-ref-space-2, 0.5rem));
+		padding: var(--hub-table-filter-button-padding-y, 0.375rem) var(--hub-table-filter-button-padding-x, 0.75rem);
+		cursor: pointer;
+		border: var(--hub-table-filter-button-border-width, 1px) solid var(--hub-table-filter-button-border-color, transparent);
+		border-radius: var(--hub-table-filter-button-border-radius, var(--hub-ref-radius-sm, 0.25rem));
+		transition: var(--hub-table-filter-button-transition, all 0.2s ease);
+
+		// Hover state
+		&:hover {
+			background-color: var(--hub-table-filter-button-hover-bg, rgba(0, 0, 0, 0.05));
+		}
+
+		// Active state (when filters are applied)
+		&--active {
+			background-color: var(
+				--hub-table-filter-button-active-bg,
+				color-mix(in oklch, var(--hub-sys-color-success, #198754) 10%, transparent)
+			);
+			border-color: var(--hub-table-filter-button-active-border-color, var(--hub-sys-color-success, #198754));
+
+			.hub-table__filter-button-icon {
+				color: var(--hub-table-filter-button-icon-active-color, var(--hub-sys-color-success, #198754));
+			}
+		}
+
+		// Icon inside filter button
+		&-icon {
+			transition: color 0.2s ease;
+			color: var(--hub-table-filter-button-icon-color, var(--hub-sys-text-muted, #6a737b));
+		}
+	}
+
+	// Filter count badge (active filters)
+	.hub-table__filter-count {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: var(--hub-table-filter-count-size, 1.25rem);
+		height: var(--hub-table-filter-count-size, 1.25rem);
+		padding: 0 var(--hub-table-filter-count-padding-x, 0.4em);
+		font-size: var(--hub-table-filter-count-font-size, 0.7rem);
+		font-weight: var(--hub-table-filter-count-font-weight, var(--hub-ref-font-weight-bold, 700));
+		line-height: 1;
+		color: var(--hub-table-filter-count-color, var(--hub-ref-color-white, #fff));
+		text-align: center;
+		white-space: nowrap;
+		background-color: var(--hub-table-filter-count-bg, var(--hub-sys-color-success, #198754));
+		border-radius: var(--hub-table-filter-count-border-radius, var(--hub-ref-radius-pill, 50rem));
+		animation: badge-appear 0.2s ease;
+	}
+
+	/*
+	 * The column-filter row.
+	 *
+	 * Its controls were dressed in `.form-control` / `.form-select` — Bootstrap's names,
+	 * which resolve to nothing in a product that does not ship Bootstrap. Measured in one:
+	 * the row rendered as bare text on the header surface, so a column offering a filter
+	 * was indistinguishable from one offering none, and a numeric range showed the words
+	 * "from" and "to" floating under the header with no field around them.
+	 *
+	 * The row is this table's own chrome, so it is drawn here, from tokens, exactly as the
+	 * search field beside it already is.
+	 */
+	.hub-table__filter-row > .hub-table__filter-cell {
+		padding: var(
+				--hub-table-filter-cell-padding-y,
+				var(--hub-table-head-padding-y, var(--hub-table-cell-padding-y, var(--hub-ref-space-2, 0.5rem)))
+			)
+			var(
+				--hub-table-filter-cell-padding-x,
+				var(--hub-table-head-padding-x, var(--hub-table-cell-padding-x, var(--hub-ref-space-3, 1rem)))
+			);
+		background-color: var(
+			--hub-table-filter-row-bg,
+			var(--hub-table-head-bg, var(--hub-table-bg, var(--hub-sys-surface-page, #fff)))
+		);
+		vertical-align: middle;
+	}
+
+	.hub-table__filter-control {
+		display: block;
+		inline-size: 100%;
+		min-inline-size: 0;
+		padding: var(--hub-table-filter-control-padding-y, var(--hub-ref-space-1, 0.25rem))
+			var(--hub-table-filter-control-padding-x, var(--hub-ref-space-2, 0.5rem));
+		font-family: inherit;
+		font-size: var(--hub-table-filter-control-font-size, var(--hub-ref-font-size-sm, 0.875rem));
+		font-weight: var(--hub-ref-font-weight-base, 400);
+		line-height: var(--hub-ref-line-height-base, 1.5);
+		color: var(--hub-table-filter-control-color, var(--hub-table-container-color, var(--hub-sys-text-body, #212529)));
+		background-color: var(--hub-table-filter-control-bg, var(--hub-table-container-bg, var(--hub-sys-surface-page, #fff)));
+		background-clip: padding-box;
+		border: var(--hub-table-filter-control-border-width, var(--hub-table-border-width, var(--hub-ref-border-width, 1px)))
+			solid
+			var(
+				--hub-table-filter-control-border-color,
+				var(--hub-table-border-color, var(--hub-sys-border-color-default, #dee2e6))
+			);
+		border-radius: var(--hub-table-filter-control-border-radius, var(--hub-ref-radius-sm, 0.25rem));
+		transition:
+			border-color 0.15s ease-in-out,
+			box-shadow 0.15s ease-in-out;
+
+		&::placeholder {
+			color: var(--hub-table-filter-control-placeholder-color, var(--hub-sys-text-muted, #6a737b));
+		}
+
+		&:focus {
+			outline: 0;
+			border-color: var(
+				--hub-table-filter-control-focus-border-color,
+				var(--hub-table-accent, var(--hub-sys-color-primary, #0d6efd))
+			);
+			box-shadow: var(
+				--hub-table-filter-control-focus-shadow,
+				0 0 0 0.2rem
+					color-mix(in oklch, var(--hub-table-accent, var(--hub-sys-color-primary, #0d6efd)) 25%, transparent)
+			);
+		}
+
+		// The select keeps the platform's own disclosure arrow: drawing one here would
+		// mean shipping a second chevron that a consumer cannot replace, and the native
+		// one already answers "this opens a list".
+		&--select {
+			appearance: auto;
+		}
+	}
+
+	// A filter holding a value says so, so the row answers both questions at a glance:
+	// which columns can be filtered, and which of them currently are.
+	.hub-table__filter-cell--active {
+		--hub-table-filter-control-bg: var(
+			--hub-table-filter-control-active-bg,
+			var(
+				--hub-table-filter-button-active-bg,
+				color-mix(in oklch, var(--hub-sys-color-success, #198754) 10%, transparent)
+			)
+		);
+		--hub-table-filter-control-border-color: var(
+			--hub-table-filter-control-active-border-color,
+			var(--hub-table-filter-button-active-border-color, var(--hub-sys-color-success, #198754))
+		);
+	}
+
+	/*
+	 * Clear-filters button.
+	 *
+	 * Same story as the search button beside it: only the eraser glyph was ever styled,
+	 * and the `.btn.btn-outline-danger` around it named a stylesheet this family does not
+	 * ship — so the control fell back to the browser's native chrome, a different height
+	 * and a different shape from the field it stands next to.
+	 */
+	.hub-table__delete-filters-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--hub-table-delete-filters-gap, var(--hub-ref-space-2, 0.5rem));
+		padding: var(--hub-table-delete-filters-padding-y, 0.375rem) var(--hub-table-delete-filters-padding-x, 0.75rem);
+		font-family: inherit;
+		font-size: var(--hub-table-delete-filters-font-size, var(--hub-table-search-input-font-size, 1rem));
+		line-height: var(--hub-ref-line-height-base, 1.5);
+		color: var(--hub-table-delete-filters-color, var(--hub-table-container-color, var(--hub-sys-text-body, #212529)));
+		background-color: var(--hub-table-delete-filters-bg, var(--hub-table-container-bg, var(--hub-sys-surface-page, #fff)));
+		border: var(--hub-table-delete-filters-border-width, var(--hub-table-border-width, var(--hub-ref-border-width, 1px)))
+			solid
+			var(
+				--hub-table-delete-filters-border-color,
+				var(--hub-table-border-color, var(--hub-sys-border-color-default, #dee2e6))
+			);
+		border-radius: var(
+			--hub-table-delete-filters-border-radius,
+			var(--hub-table-border-radius, var(--hub-ref-radius-md, 0.375rem))
+		);
+		cursor: pointer;
+		transition:
+			color 0.15s ease-in-out,
+			background-color 0.15s ease-in-out,
+			border-color 0.15s ease-in-out;
+
+		&:hover:not(:disabled),
+		&:focus-visible:not(:disabled) {
+			color: var(--hub-table-delete-filters-hover-color, var(--hub-sys-color-danger, #dc3545));
+			background-color: var(
+				--hub-table-delete-filters-hover-bg,
+				color-mix(in oklch, var(--hub-sys-color-danger, #dc3545) 10%, transparent)
+			);
+			border-color: var(--hub-table-delete-filters-hover-border-color, var(--hub-sys-color-danger, #dc3545));
+		}
+
+		&:disabled {
+			opacity: var(--hub-table-delete-filters-disabled-opacity, 0.5);
+			cursor: not-allowed;
+		}
+	}
+
+	.hub-table__no-data {
+		display: flex;
+		align-items: center;
+		gap: var(--hub-table-no-data-gap, var(--hub-ref-space-4, 1.5rem));
+		margin: var(--hub-table-no-data-margin, var(--hub-ref-space-4, 1.5rem));
+		padding: var(--hub-table-no-data-padding, var(--hub-ref-space-3, 1rem));
+		border: var(--hub-table-no-data-border-width, var(--hub-ref-border-width, 1px)) solid
+			var(--hub-table-no-data-border-color, var(--hub-sys-color-info-border-subtle, #b6effb));
+		border-radius: var(--hub-table-no-data-border-radius, var(--hub-ref-radius-md, 0.375rem));
+		background-color: var(--hub-table-no-data-bg, var(--hub-sys-color-info-subtle, #cff4fc));
+		color: var(--hub-table-no-data-color, var(--hub-sys-text-body, #212529));
+	}
+
+	// Header icon spacing
+	.hub-table__header-icon {
+		margin-right: var(--hub-ref-space-2, 0.5rem);
+	}
+
+	// Base icon class
+	.hub-table__icon {
+		@include icon.hub-icon-box(var(--hub-table-icon-color, currentColor), var(--hub-table-icon-size, 1em));
+
+		// Size modifiers
+		&--xs {
+			--hub-table-icon-size: 0.75em;
+		}
+
+		&--sm {
+			--hub-table-icon-size: 0.875em;
+		}
+
+		&--lg {
+			--hub-table-icon-size: 1.33em;
+		}
+
+		&--2x {
+			--hub-table-icon-size: 2em;
+		}
+
+		&--3x {
+			--hub-table-icon-size: 3em;
+		}
+
+		&--4x {
+			--hub-table-icon-size: 4em;
+		}
+
+		&--5x {
+			--hub-table-icon-size: 5em;
+		}
+
+		// Search icon
+		&--search {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-search,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352a144 144 0 1 0 0-288 144 144 0 1 0 0 288z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		// Filter icon
+		&--filter {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-filter,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M3.9 54.9C10.5 40.9 24.5 32 40 32H472c15.5 0 29.5 8.9 36.1 22.9s4.6 30.5-5.2 42.5L320 320.9V448c0 12.1-6.8 23.2-17.7 28.6s-23.8 4.3-33.5-3l-64-48c-8.1-6-12.8-15.5-12.8-25.6V320.9L9 97.3C-.7 85.4-2.8 68.8 3.9 54.9z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		// Eraser/Clear icon
+		&--eraser {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-eraser,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 576 512'%3E%3Cpath d='M290.7 57.4L57.4 290.7c-25 25-25 65.5 0 90.5l80 80c12 12 28.3 18.7 45.3 18.7H288h9.4H512c17.7 0 32-14.3 32-32s-14.3-32-32-32H387.9L518.6 285.3c25-25 25-65.5 0-90.5L381.3 57.4c-25-25-65.5-25-90.5 0zM297.4 416H288l-105.4 0-80-80L227.3 211.3 364.7 348.7 297.4 416z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		// Close/Dismiss icon
+		&--close {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-close,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 384 512'%3E%3Cpath d='M342.6 150.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L192 210.7 86.6 105.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L146.7 256 41.4 361.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L192 301.3 297.4 406.6c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L237.3 256 342.6 150.6z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		// Info icon
+		&--info {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-info,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM216 336h24V272H216c-13.3 0-24-10.7-24-24s10.7-24 24-24h48c13.3 0 24 10.7 24 24v88h8c13.3 0 24 10.7 24 24s-10.7 24-24 24H216c-13.3 0-24-10.7-24-24s10.7-24 24-24zm40-208a32 32 0 1 1 0 64 32 32 0 1 1 0-64z'/%3E%3C/svg%3E")
+				)
+			);
+			margin-right: var(--hub-ref-space-4, 1.5rem);
+		}
+
+		// Sort icons
+		&--sort {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-sort,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 512'%3E%3Cpath d='M137.4 41.4c12.5-12.5 32.8-12.5 45.3 0l128 128c9.2 9.2 11.9 22.9 6.9 34.9s-16.6 19.8-29.6 19.8H32c-12.9 0-24.6-7.8-29.6-19.8s-2.2-25.7 6.9-34.9l128-128zm0 429.3l-128-128c-9.2-9.2-11.9-22.9-6.9-34.9s16.6-19.8 29.6-19.8H288c12.9 0 24.6 7.8 29.6 19.8s2.2 25.7-6.9 34.9l-128 128c-12.5 12.5-32.8 12.5-45.3 0z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		&--sort-up {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-sort-up,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 512'%3E%3Cpath d='M182.6 41.4c-12.5-12.5-32.8-12.5-45.3 0l-128 128c-9.2 9.2-11.9 22.9-6.9 34.9s16.6 19.8 29.6 19.8H288c12.9 0 24.6-7.8 29.6-19.8s2.2-25.7-6.9-34.9l-128-128z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		&--sort-down {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-sort-down,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 512'%3E%3Cpath d='M137.4 374.6c12.5 12.5 32.8 12.5 45.3 0l128-128c9.2-9.2 11.9-22.9 6.9-34.9s-16.6-19.8-29.6-19.8H32c-12.9 0-24.6 7.8-29.6 19.8s-2.2 25.7 6.9 34.9l128 128z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		// Caret icons (row-expander disclosure) — consume the overridable vars.
+		&--caret-up {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-caret-up,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 512'%3E%3Cpath d='M182.6 137.4c-12.5-12.5-32.8-12.5-45.3 0l-128 128c-9.2 9.2-11.9 22.9-6.9 34.9s16.6 19.8 29.6 19.8H288c12.9 0 24.6-7.8 29.6-19.8s2.2-25.7-6.9-34.9l-128-128z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		&--caret-down {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-caret-down,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 512'%3E%3Cpath d='M137.4 374.6c12.5 12.5 32.8 12.5 45.3 0l128-128c9.2-9.2 11.9-22.9 6.9-34.9s-16.6-19.8-29.6-19.8H32c-12.9 0-24.6 7.8-29.6 19.8s-2.2 25.7 6.9 34.9l128 128z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		// Chevron icons (for expand/collapse)
+		&--chevron-up {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-chevron-up,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M233.4 105.4c12.5-12.5 32.8-12.5 45.3 0l192 192c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L256 173.3 86.6 342.6c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3l192-192z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		&--chevron-down {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-chevron-down,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M233.4 406.6c12.5 12.5 32.8 12.5 45.3 0l192-192c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 338.7 86.6 169.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l192 192z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		&--chevron-left {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-chevron-left,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		&--chevron-right {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-chevron-right,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M310.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L242.7 256 105.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		// Angle icons (for pagination)
+		&--angle-left {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-angle-left,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 512'%3E%3Cpath d='M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		&--angle-right {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-angle-right,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 512'%3E%3Cpath d='M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		&--angle-double-left {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-angle-double-left,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160zm352-160l-160 160c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L301.3 256 438.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		&--angle-double-right {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-angle-double-right,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M470.6 278.6c12.5-12.5 12.5-32.8 0-45.3l-160-160c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L402.7 256 265.4 393.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0l160-160zm-352 160l160-160c12.5-12.5 12.5-32.8 0-45.3l-160-160c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L210.7 256 73.4 393.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		// Ellipsis icon (for menu)
+		&--ellipsis-v {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-ellipsis-v,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 512'%3E%3Cpath d='M64 360a56 56 0 1 0 0 112 56 56 0 1 0 0-112zm0-160a56 56 0 1 0 0 112 56 56 0 1 0 0-112zM120 96A56 56 0 1 0 8 96a56 56 0 1 0 112 0z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		// Trash icon (for delete/remove)
+		&--trash {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-trash,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 448 512'%3E%3Cpath d='M135.2 17.7L128 32H32C14.3 32 0 46.3 0 64S14.3 96 32 96H416c17.7 0 32-14.3 32-32s-14.3-32-32-32H320l-7.2-14.3C307.4 6.8 296.3 0 284.2 0H163.8c-12.1 0-23.2 6.8-28.6 17.7zM416 128H32L53.2 467c1.6 25.3 22.6 45 47.9 45H346.9c25.3 0 46.3-19.7 47.9-45L416 128z'/%3E%3C/svg%3E")
+				)
+			);
+			margin-right: var(--hub-ref-space-2, 0.5rem);
+		}
+
+		// Plus icon (for add)
+		&--plus {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-table-icon-plus,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 448 512'%3E%3Cpath d='M256 80c0-17.7-14.3-32-32-32s-32 14.3-32 32V224H48c-17.7 0-32 14.3-32 32s14.3 32 32 32H192V432c0 17.7 14.3 32 32 32s32-14.3 32-32V288H400c17.7 0 32-14.3 32-32s-14.3-32-32-32H256V80z'/%3E%3C/svg%3E")
+				)
+			);
+			margin-right: var(--hub-ref-space-2, 0.5rem);
+		}
+	}
+
+	// Table container
+	.hub-table__container {
+		overflow: var(--hub-table-container-overflow, auto);
+		max-block-size: var(--hub-table-container-max-block-size, none);
+		background-color: var(--hub-table-container-bg, var(--hub-sys-surface-page, #fff));
+		border: var(--hub-table-border-width, var(--hub-ref-border-width, 1px)) solid
+			var(--hub-table-border-color, var(--hub-sys-border-color-default, #dee2e6));
+		border-radius: var(--hub-table-border-radius, var(--hub-ref-radius-md, 0.375rem));
+		color: var(--hub-table-container-color, var(--hub-sys-text-body, #212529));
+	}
+
+	// Table element
+	.hub-table__element {
+		position: relative;
+		width: 100%;
+		border-collapse: collapse;
+		border-spacing: 0;
+		vertical-align: var(--hub-table-cell-vertical-align, middle);
+		border-color: var(--hub-table-border-color, var(--hub-sys-border-color-default, #dee2e6));
+		background-color: var(--hub-table-bg, var(--hub-sys-surface-page, #fff));
+		color: var(--hub-table-color, var(--hub-sys-text-body, #212529));
+
+		// Sticky columns
+		.sticky-start {
+			background-color: var(--hub-table-bg, var(--hub-sys-surface-page, #fff));
+			left: 0;
+			position: sticky;
+			z-index: 9;
+		}
+
+		.sticky-end {
+			background-color: var(--hub-table-bg, var(--hub-sys-surface-page, #fff));
+			right: 0;
+			position: sticky;
+			z-index: 9;
+		}
+
+		// Fixed layout: declared widths (and dragged ones) bind. The table still grows past 100% when
+		// the columns add up to more, and the container scrolls it.
+		&.hub-table__element--fixed-layout {
+			table-layout: fixed;
+
+			> :not(caption) > * > * {
+				overflow-wrap: anywhere;
+			}
+		}
+
+		// Selection and expander columns are not part of the data, so they get a fixed slot instead of
+		// an equal share of what the sized columns leave over.
+		.hub-table__col--utility {
+			width: var(--hub-table-utility-col-width, 3rem);
+		}
+
+		// Anchors the handle; sticky columns are already positioned and keep their own `position`.
+		.hub-table__header-cell:not(.sticky-start):not(.sticky-end) {
+			position: relative;
+		}
+
+		// The hit area straddles nothing: it sits inside the cell's inline-end edge, with the visible
+		// line drawn by `::after` so a wide target does not read as a wide divider.
+		.hub-table__resize-handle {
+			position: absolute;
+			inset-block: 0;
+			inset-inline-end: 0;
+			inline-size: var(--hub-table-resize-handle-width, 0.5rem);
+			cursor: col-resize;
+			touch-action: none;
+			user-select: none;
+			z-index: 1;
+
+			&::after {
+				content: '';
+				position: absolute;
+				inset-block: 25%;
+				inset-inline-end: 0;
+				inline-size: var(--hub-ref-border-width, 1px);
+				background-color: var(
+					--hub-table-resize-handle-color,
+					var(--hub-table-border-color, var(--hub-sys-border-color-default, #dee2e6))
+				);
+			}
+
+			&:hover::after,
+			&--active::after {
+				inline-size: calc(var(--hub-ref-border-width, 1px) * 2);
+				background-color: var(--hub-table-resize-handle-active-color, var(--hub-sys-color-primary, #0d6efd));
+			}
+
+			&:focus-visible {
+				outline: var(--hub-sys-focus-ring-width, 0.125rem) solid var(--hub-sys-focus-ring-color, #0a58ca);
+				outline-offset: calc(var(--hub-sys-focus-ring-width, 0.125rem) * -1);
+			}
+		}
+
+		// No text selection anywhere while a handle is being dragged.
+		.hub-table__resize-handle--active {
+			user-select: none;
+		}
+
+		// Row click affordance
+		.clickable-item {
+			cursor: pointer;
+		}
+
+		// Target th & td
+		// Use the child combinator to prevent styles leaking to nested tables that do not use `.hub-table__element`.
+		// The universal selectors reduce selector count and specificity for easier overrides.
+		// stylelint-disable-next-line selector-max-universal
+		> :not(caption) > * > * {
+			padding: var(--hub-table-cell-padding-y, var(--hub-ref-space-2, 0.5rem))
+				var(--hub-table-cell-padding-x, var(--hub-ref-space-3, 1rem));
+			vertical-align: var(--hub-table-cell-vertical-align, middle);
+			// Following the cascade pattern: https://codepen.io/miriamsuzanne/full/vYNgodb
+			//
+			// The last fallback has to be the table's own colour. It used to be `initial`, which
+			// for `color` is black — so a cell in no state and of no type dropped whatever the
+			// table had inherited and painted itself black. Under a light theme that is close
+			// enough to the default to go unnoticed; under a dark one every cell came out black
+			// on a dark surface, unreadable, with `--hub-table-color` set and doing nothing.
+			color: var(--hub-table-color-state, var(--hub-table-color-type, var(--hub-table-color, inherit)));
+			background-color: var(--hub-table-bg, var(--hub-sys-surface-page, #fff));
+			border-bottom-style: solid;
+			border-bottom-color: var(
+				--hub-table-row-divider-color,
+				var(--hub-table-border-color, var(--hub-sys-border-color-default, #dee2e6))
+			);
+			border-bottom-width: var(--hub-table-border-width, var(--hub-ref-border-width, 1px));
+			// Leading accent bar (per-cell `--hub-table-cell-bar-*`, default 0/transparent =
+			// invisible) composited ON TOP of the state/tint layer. Painting it from THIS
+			// base rule lets a selected row reveal the bar by setting the two custom
+			// properties, with no specificity battle over the `box-shadow` property.
+			box-shadow:
+				inset var(--hub-table-cell-bar-width, 0) 0 0 0 var(--hub-table-cell-bar-color, transparent),
+				inset 0 0 0 9999px var(--hub-table-bg-state, var(--hub-table-bg-type, var(--hub-table-accent-bg, transparent)));
+		}
+
+		> tbody {
+			vertical-align: inherit;
+		}
+
+		> thead {
+			vertical-align: bottom;
+
+			// Header surface — kept opaque so a sticky header covers the scrolling
+			// body. Defaults match the table surface (no visual change until set).
+			> tr > * {
+				background-color: var(--hub-table-head-bg, var(--hub-table-bg, var(--hub-sys-surface-page, #fff)));
+				color: var(--hub-table-head-color, var(--hub-table-color, var(--hub-sys-text-body, #212529)));
+				border-bottom-width: var(
+					--hub-table-head-border-width,
+					var(--hub-table-border-width, var(--hub-ref-border-width, 1px))
+				);
+			}
+
+			// Header cell chrome — padding and typography, each defaulting to an
+			// existing value (cell padding / browser `th` weight) for zero change.
+			.hub-table__header-cell {
+				padding: var(--hub-table-head-padding-y, var(--hub-table-cell-padding-y, var(--hub-ref-space-2, 0.5rem)))
+					var(--hub-table-head-padding-x, var(--hub-table-cell-padding-x, var(--hub-ref-space-3, 1rem)));
+			}
+
+			.hub-table__header-title-text {
+				font-size: var(--hub-table-head-font-size, inherit);
+				font-weight: var(--hub-table-head-font-weight, bold);
+				text-transform: var(--hub-table-head-text-transform, none);
+				letter-spacing: var(--hub-table-head-letter-spacing, normal);
+			}
+		}
+	}
+
+	// Scrollable table (sticky header) — engages once the container has a height
+	// cap via `--hub-table-container-max-block-size`.
+	.hub-table__scrollable {
+		thead {
+			position: sticky;
+			top: var(--hub-table-head-sticky-top, 0);
+			z-index: 10;
+		}
+	}
+
+	// Sticky header ([stickyHeader]) — pins the header while the body scrolls,
+	// decoupled from the built-in scroll frame so it works inside ANY consumer
+	// scroll container (`max-height` + `overflow:auto`). The header surface is
+	// already opaque via `--hub-table-head-bg`, so it covers the scrolling body.
+	&.hub-table--sticky-header {
+		// Release the built-in container's scroll context so the sticky header can
+		// pin to the consumer's OWN scroll ancestor. Without this, `.hub-table__container`
+		// (`overflow:auto`) would be the nearest scroll container and, having no height
+		// cap, would let the whole frame — header included — scroll out of the external
+		// box: the header would disappear instead of sticking. See `--hub-table-container-overflow`.
+		--hub-table-container-overflow: visible;
+
+		.hub-table__element > thead {
+			position: var(--hub-table-head-position, sticky);
+			top: var(--hub-table-head-sticky-top, 0);
+			z-index: 10;
+		}
+	}
+
+	// Group divider
+	.hub-table__group-divider {
+		border-top: calc(var(--hub-table-border-width, var(--hub-ref-border-width, 1px)) * 2) solid
+			var(--hub-table-group-separator-color, var(--hub-sys-border-color-default, #dee2e6));
+	}
+
+	// Small table
+	.hub-table__sm {
+		// stylelint-disable-next-line selector-max-universal
+		> :not(caption) > * > * {
+			padding: var(--hub-table-cell-padding-y-sm, var(--hub-ref-space-1, 0.25rem))
+				var(--hub-table-cell-padding-x-sm, var(--hub-ref-space-2, 0.5rem));
+		}
+	}
+
+	// Bordered table
+	.hub-table__bordered {
+		> :not(caption) > * {
+			border-style: solid;
+			border-width: var(--hub-table-border-width, var(--hub-ref-border-width, 1px)) 0;
+			// stylelint-disable-next-line selector-max-universal
+			> * {
+				border-style: solid;
+				border-width: 0 var(--hub-table-border-width, var(--hub-ref-border-width, 1px));
+			}
+		}
+	}
+
+	// Borderless table
+	.hub-table__borderless {
+		// stylelint-disable-next-line selector-max-universal
+		> :not(caption) > * > * {
+			border-bottom-width: 0;
+		}
+
+		> :not(:first-child) {
+			border-top-width: 0;
+		}
+	}
+
+	// Striped rows (odd)
+	.hub-table__striped-odd {
+		> tbody > tr:nth-of-type(odd) > * {
+			color: var(--hub-table-striped-color, var(--hub-sys-text-body, #212529));
+			background-color: var(--hub-table-striped-bg, var(--hub-sys-state-striped-bg, rgba(0, 0, 0, 0.05)));
+		}
+	}
+
+	// Striped rows (even)
+	.hub-table__striped-even {
+		> tbody > tr:nth-of-type(even) > * {
+			color: var(--hub-table-striped-color, var(--hub-sys-text-body, #212529));
+			background-color: var(--hub-table-striped-bg, var(--hub-sys-state-striped-bg, rgba(0, 0, 0, 0.05)));
+		}
+	}
+
+	// Striped columns (odd)
+	.hub-table__striped-columns-odd {
+		> :not(caption) > tr > :nth-child(odd) {
+			color: var(--hub-table-striped-color, var(--hub-sys-text-body, #212529));
+			background-color: var(--hub-table-striped-bg, var(--hub-sys-state-striped-bg, rgba(0, 0, 0, 0.05)));
+		}
+	}
+
+	// Striped columns (even)
+	.hub-table__striped-columns-even {
+		> :not(caption) > tr > :nth-child(even) {
+			color: var(--hub-table-striped-color, var(--hub-sys-text-body, #212529));
+			background-color: var(--hub-table-striped-bg, var(--hub-sys-state-striped-bg, rgba(0, 0, 0, 0.05)));
+		}
+	}
+
+	// Active table
+	.hub-table__active {
+		--hub-table-color-state: var(--hub-table-active-color, var(--hub-table-color, var(--hub-sys-text-body, #212529)));
+		--hub-table-bg-state: var(--hub-table-active-bg, var(--hub-sys-state-active-bg, rgba(0, 0, 0, 0.1)));
+	}
+
+	// Hover effect
+	.hub-table__hover {
+		> tbody > tr:hover > * {
+			--hub-table-color-state: var(--hub-table-hover-color, var(--hub-table-color, var(--hub-sys-text-body, #212529)));
+			--hub-table-bg-state: var(--hub-table-hover-bg, var(--hub-sys-state-hover-bg, rgba(0, 0, 0, 0.075)));
+		}
+	}
+
+	// Selected row — soft accent tint (persists over hover). Applies both to the
+	// built-in selection (`--body-row--selected`) and to a consumer-set
+	// `hub-table__row--selected` class (e.g. via `[rowClass]`), so a product can
+	// drive the selected look from its own state without repainting the row.
+	.hub-table__body-row--selected > *,
+	.hub-table__row--selected > *,
+	.hub-table__hover > tbody > tr.hub-table__body-row--selected:hover > *,
+	.hub-table__hover > tbody > tr.hub-table__row--selected:hover > * {
+		--hub-table-color-state: var(--hub-table-selected-color, var(--hub-table-color, var(--hub-sys-text-body, #212529)));
+		--hub-table-bg-state: var(
+			--hub-table-selected-bg,
+			var(
+				--hub-table-accent-subtle,
+				color-mix(
+					in oklch,
+					var(--hub-table-accent, var(--hub-sys-color-primary, #0d6efd)) 12%,
+					var(--hub-sys-surface-page, #ffffff)
+				)
+			)
+		);
+	}
+
+	// Leading accent bar on the selected row's first cell — the master-detail
+	// "active row" affordance. Opt-in via `--hub-table-selected-bar-width` (default
+	// `0` = invisible). Only the per-cell bar tokens are set here; the base cell rule
+	// paints the bar via its box-shadow, so it coexists with the tint without fighting
+	// that (more specific) rule for the `box-shadow` property.
+	.hub-table__body-row--selected > *:first-child,
+	.hub-table__row--selected > *:first-child {
+		--hub-table-cell-bar-width: var(--hub-table-selected-bar-width, 0);
+		--hub-table-cell-bar-color: var(
+			--hub-table-selected-bar-color,
+			var(--hub-table-accent, var(--hub-sys-color-primary, #0d6efd))
+		);
+	}
+
+	// Selectable rows advertise interactivity with a pointer cursor
+	.hub-table__selectable > tbody > tr.hub-table__body-row {
+		cursor: pointer;
+	}
+
+	// A row that runs a consumer's clickFn advertises it, as a clickable list item does.
+	.hub-table__body-row--clickable {
+		cursor: var(--hub-table-row-clickable-cursor, pointer);
+	}
+
+	// Responsive table
+	.hub-table__responsive {
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+	}
+}
+
+// Semantic variant — `options.variant` adds `.hub-table__<variant>` to the
+// table; it re-bases the single `--hub-table-accent`, and the selected-row tint
+// (and any future accent affordance) follows. The `-emphasis`, `-subtle` and
+// `-on` family re-derives from that one slot. Built-in variants pick up the
+// exact `--hub-sys-color-*` accent.
+//
+// Open accent set — the loop enumerates the nine default ng-hub-ui-ds variants.
+// The set is intentionally OPEN: because `--hub-table-accent` is a live slot and
+// every selected/accent affordance derives from it, any custom accent works at
+// pure runtime WITHOUT recompiling this library — the consumer simply re-bases
+// `--hub-table-accent` (e.g. with the `hub-table-theme($accent: …)` mixin, a
+// `:host` rule, or `--hub-table-accent: var(--hub-sys-color-brand)`), and the
+// whole `-emphasis` / `-subtle` / `-on` family recomputes. The class loop below
+// is only the convenience binding for variants registered in the ds map.
+$hub-table-variants: primary, secondary, success, danger, warning, info, neutral, light, dark;
+
+@each $variant in $hub-table-variants {
+	.hub-table__#{$variant} {
+		--hub-table-accent: var(--hub-sys-color-#{$variant});
+	}
+}
+
+/* Right-to-left layout support for table content and controls. */
+:host.hub-table--rtl {
+	direction: rtl;
+
+	.hub-table__top-bar {
+		direction: ltr;
+	}
+
+	.hub-table__batch-actions {
+		order: 2;
+		flex-direction: row-reverse;
+		margin-inline-end: 0;
+		margin-inline-start: auto;
+
+		&-btn-icon {
+			margin-right: 0;
+			margin-left: var(--hub-table-batch-actions-btn-icon-gap, var(--hub-ref-space-1, 0.25rem));
+		}
+	}
+
+	.hub-table__search {
+		order: 1;
+		margin-inline-end: auto;
+		margin-inline-start: 0;
+		direction: ltr;
+
+		&-input {
+			direction: ltr;
+			text-align: right;
+			border-radius: 0
+				var(--hub-table-search-border-radius, var(--hub-table-border-radius, var(--hub-ref-radius-md, 0.375rem)))
+				var(--hub-table-search-border-radius, var(--hub-table-border-radius, var(--hub-ref-radius-md, 0.375rem))) 0;
+		}
+
+		// Mirrored group: the button is now the LEADING segment, so the edge it drops is the
+		// one it shares with the field — the right — and the outer left edge it was left
+		// without gets its hairline back. Same for the clear segment between them.
+		&-button {
+			border-inline-start: var(
+					--hub-table-search-border-width,
+					var(--hub-table-border-width, var(--hub-ref-border-width, 1px))
+				)
+				solid
+				var(
+					--hub-table-search-button-border-color,
+					var(--hub-table-border-color, var(--hub-sys-border-color-default, #dee2e6))
+				);
+			border-inline-end: 0;
+			border-radius: var(
+					--hub-table-search-border-radius,
+					var(--hub-table-border-radius, var(--hub-ref-radius-md, 0.375rem))
+				)
+				0 0 var(--hub-table-search-border-radius, var(--hub-table-border-radius, var(--hub-ref-radius-md, 0.375rem)));
+		}
+
+		&-clear {
+			border-inline-start: var(
+					--hub-table-search-border-width,
+					var(--hub-table-border-width, var(--hub-ref-border-width, 1px))
+				)
+				solid
+				var(
+					--hub-table-search-input-border-color,
+					var(--hub-table-border-color, var(--hub-sys-border-color-default, #dee2e6))
+				);
+			border-inline-end: 0;
+		}
+	}
+
+	.hub-table__header-icon {
+		margin-right: 0;
+		margin-left: var(--hub-ref-space-2, 0.5rem);
+	}
+
+	// Mirror the selected-row accent bar to the right (leading edge in RTL): a
+	// negative bar width makes the base cell's inset shadow draw from the right edge.
+	.hub-table__body-row--selected > *:first-child,
+	.hub-table__row--selected > *:first-child {
+		--hub-table-cell-bar-width: calc(-1 * var(--hub-table-selected-bar-width, 0));
+		--hub-table-cell-bar-color: var(
+			--hub-table-selected-bar-color,
+			var(--hub-table-accent, var(--hub-sys-color-primary, #0d6efd))
+		);
+	}
+}
+
+// Caption utility class
+.caption-top {
+	caption-side: top;
+}
+
+// Responsive table variants
+@media (max-width: 576px) {
+	.hub-table__responsive-sm {
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+	}
+}
+
+@media (max-width: 768px) {
+	.hub-table__responsive-md {
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+	}
+}
+
+@media (max-width: 992px) {
+	.hub-table__responsive-lg {
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+	}
+}
+
+@media (max-width: 1200px) {
+	.hub-table__responsive-xl {
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+	}
+}
+
+@media (max-width: 1400px) {
+	.hub-table__responsive-xxl {
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+	}
+}
+
+// Animation for badge appearance
+@keyframes badge-appear {
+	from {
+		opacity: 0;
+		transform: scale(0.5);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+
+/*
+ * Row-expander trigger.
+ *
+ * Same story as the sort trigger and the search button before it: the caret was the only
+ * thing ever styled, and the `.btn.btn-link` around it named Bootstrap's stylesheet, which
+ * this family does not ship. Without it the disclosure control fell back to the browser's
+ * native grey button in every expandable row; with it, the host application decided how the
+ * table's own caret looked. The glyph is the whole affordance, so the button is nothing.
+ *
+ * Declared at the end of the sheet rather than beside `.hub-table__sort-btn`: the token
+ * catalogue above is indexed by line number in the design-system reference, and inserting
+ * rules in the middle would leave that index pointing at the wrong lines.
+ */
+.hub-table__expander-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0 var(--hub-ref-space-2, 0.5rem);
+	color: inherit;
+	background: transparent;
+	border: 0;
+	line-height: 1;
+	cursor: pointer;
+}
+
+/*
+ * The selection cell is the checkbox's hit area, all of it. A native checkbox is about
+ * 13px wide inside a cell several times that, and everything around it used to fall
+ * through to the row: on a clickable table that meant a near-miss ran the consumer's
+ * click handler, which commonly navigates away and takes the selection with it.
+ *
+ * The header's select-all box wears the same label, so it gets the same hit area and both
+ * cells centre their box the same way. Giving it only to the body left the column looking
+ * like two columns.
+ */
+.hub-table__select-hit {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: 100%;
+	block-size: 100%;
+	min-block-size: var(--hub-table-select-hit-min-size, 1.75rem);
+	margin: 0;
+	cursor: pointer;
+}
+
+/*
+ * Card layouts: `[list]` or `[grid]` is active and the table's own box is narrower than its trigger.
+ *
+ * Every record becomes a card of stacked "title: value" lines (or the consumer's `hubTableCard`
+ * template), drawn after `hub-list`'s items so the two read as one family: same surface, border,
+ * radius and padding tokens, with the table's own selection tint. The markup is still the table's:
+ * the explicit roles bound in the template keep table semantics once the elements stop being
+ * `display: table-*`, which browsers otherwise drop. Search, the host's toolbar and the sort share
+ * one row above; select-all and the batch actions share the next. The header row stays only as a
+ * bar of the menu filters and the filter row wraps; plain titles are already inside every record. The list stacks the cards in one column; the grid lays
+ * them out in as many columns of at least `--hub-table-grid-min-width` as the box holds.
+ *
+ * Kept at the end of the sheet for the same reason as the rules above it: the token catalogue is
+ * indexed by line number.
+ *
+ * Every rule is scoped by `:host(.hub-table--cards)`, so nothing here applies unless the table
+ * switched, and each token falls back to its `hub-list` twin so a theme written for the list
+ * dresses the table's cards without a second declaration.
+ */
+:host(.hub-table--cards) {
+	.hub-table__container {
+		overflow: visible;
+		border: 0;
+		border-radius: 0;
+		background-color: transparent;
+	}
+
+	.hub-table__element {
+		display: block;
+		background-color: transparent;
+
+		colgroup {
+			display: none;
+		}
+
+		> thead,
+		> tbody {
+			display: block;
+		}
+
+		// The sticky offsets are pixel values measured on the grid; in a stack there is nothing to pin to.
+		.sticky-start,
+		.sticky-end {
+			position: static;
+			background-color: transparent;
+		}
+	}
+
+	// One row for search, the host's toolbar and the sort: the search gives way, the buttons keep their size.
+	.hub-table__top-bar {
+		gap: var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)));
+	}
+
+	.hub-table__selection-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)));
+
+		.hub-table__batch-actions {
+			margin-inline: auto 0;
+		}
+
+		.hub-table__select-hit {
+			display: inline-flex;
+			justify-content: flex-start;
+			gap: var(--hub-table-list-label-gap, var(--hub-ref-space-2, 0.5rem));
+			inline-size: auto;
+		}
+	}
+
+	.hub-table__search {
+		--hub-input-border-radius: var(
+			--hub-table-search-border-radius,
+			var(--hub-table-border-radius, var(--hub-ref-radius-md, 0.375rem))
+		);
+
+		// A grid, because the field may be a control the host supplies, out of reach of this sheet: its cell stretches it.
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		grid-auto-columns: auto;
+		grid-auto-flow: column;
+		flex: 1 1 0;
+		min-inline-size: 0;
+	}
+
+	// The list filters while one types, so the button only repeats what the field already does. Without
+	// it the field closes the group and rounds every corner, unless the clear button is there.
+	.hub-table__search-button {
+		display: none;
+	}
+
+	.hub-table__search-input {
+		border-radius: var(
+			--hub-table-search-border-radius,
+			var(--hub-table-border-radius, var(--hub-ref-radius-md, 0.375rem))
+		);
+	}
+
+	.hub-table__sort-select {
+		flex: 0 1 auto;
+		min-inline-size: 0;
+	}
+
+	// The arrow of the select is the browser's own; both boxes are drawn on the tokens of the search field beside them.
+	.hub-table__sort-select-control {
+		max-inline-size: var(--hub-table-sort-select-max-width, 6.5rem);
+		text-overflow: ellipsis;
+	}
+
+	.hub-table__filters-toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--hub-ref-space-2, 0.5rem);
+		cursor: pointer;
+	}
+
+	// Cleaning is an occasional action, so it takes a line of its own and leaves the search its width.
+	.hub-table__delete-filters {
+		flex: 1 0 100%;
+		order: 1;
+	}
+
+	.hub-table__filters-toggle,
+	.hub-table__sort-select-control {
+		min-block-size: var(--hub-table-sort-select-min-height, 2.375rem);
+		padding-inline: var(--hub-ref-space-2, 0.5rem);
+		overflow: hidden;
+		font: inherit;
+		color: var(--hub-table-search-input-color, var(--hub-sys-text-body, #212529));
+		background-color: var(--hub-table-search-input-bg, var(--hub-sys-surface-page, #fff));
+		border: var(--hub-table-search-border-width, var(--hub-ref-border-width, 1px)) solid
+			var(--hub-table-search-input-border-color, var(--hub-sys-border-color-default, #dee2e6));
+		border-radius: var(--hub-table-search-border-radius, var(--hub-ref-radius-md, 0.375rem));
+	}
+
+	// Controls bar: menu filters, wrapping, with the filter fields under them.
+	.hub-table__element > thead {
+		margin-block-end: var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)));
+
+		> tr {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)));
+
+			> th {
+				display: block;
+				padding: 0;
+				border: 0;
+				background-color: transparent;
+				box-shadow: none;
+			}
+
+			> th:empty,
+			> .hub-table__header-cell--actions,
+			> .hub-table__header-cell--plain {
+				display: none;
+			}
+
+			> .hub-table__filter-cell {
+				flex: 1 1 var(--hub-table-list-filter-min-width, 10rem);
+			}
+
+			.hub-table__filter-label {
+				display: block;
+				margin-block-end: var(--hub-ref-space-1, 0.25rem);
+				font-weight: var(--hub-table-list-label-font-weight, 600);
+				color: var(--hub-table-list-label-color, var(--hub-sys-text-muted, #6a737b));
+			}
+		}
+	}
+
+	// With every cell hidden, a row or a group left in place is announced as an empty one.
+	.hub-table__element > .hub-table__head--idle,
+	.hub-table__element > thead > .hub-table__head-row--idle {
+		display: none;
+	}
+
+	.hub-table__resize-handle {
+		display: none;
+	}
+
+	.hub-table__element > tbody {
+		display: flex;
+		flex-direction: column;
+		gap: var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)));
+
+		// Selection box at the start, the content filling the middle, the actions at the end of the first line.
+		> tr.hub-table__body-row--record {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr) auto;
+			align-items: start;
+			padding: var(--hub-table-list-item-padding-y, var(--hub-list-item-padding-y, var(--hub-ref-space-2, 0.5rem)))
+				var(--hub-table-list-item-padding-x, var(--hub-list-item-padding-x, var(--hub-ref-space-3, 1rem)));
+			background-color: var(--hub-table-list-item-bg, var(--hub-list-item-bg, var(--hub-sys-surface-page, #ffffff)));
+			color: var(--hub-table-list-item-color, var(--hub-list-item-color, var(--hub-sys-text-body, #212529)));
+			border: var(--hub-table-list-item-border-width, var(--hub-list-item-border-width, 1px)) solid
+				var(
+					--hub-table-list-item-border-color,
+					var(--hub-list-item-border-color, var(--hub-sys-border-color-default, #dee2e6))
+				);
+			border-radius: var(
+				--hub-table-list-item-border-radius,
+				var(--hub-list-item-border-radius, var(--hub-ref-radius-sm, 0.25rem))
+			);
+
+			&.hub-table__body-row--clickable:hover {
+				background-color: var(
+					--hub-table-list-item-hover-bg,
+					var(--hub-list-item-hover-bg, var(--hub-sys-surface-elevated, #f8f9fa))
+				);
+			}
+
+			&.hub-table__body-row--selected,
+			&.hub-table__row--selected {
+				background-color: var(
+					--hub-table-selected-bg,
+					var(
+						--hub-table-accent-subtle,
+						color-mix(
+							in oklch,
+							var(--hub-table-accent, var(--hub-sys-color-primary, #0d6efd)) 12%,
+							var(--hub-sys-surface-page, #ffffff)
+						)
+					)
+				);
+				border-color: var(--hub-table-accent, var(--hub-sys-color-primary, #0d6efd));
+			}
+
+			// The card owns the surface, so the cell tint and accent bar the grid paints per cell are switched off.
+			> td {
+				grid-column: 2;
+				min-inline-size: 0;
+				padding: var(--hub-table-list-cell-padding-y, var(--hub-ref-space-1, 0.25rem)) 0;
+				border: 0;
+				background-color: transparent;
+				box-shadow: none;
+				text-align: start;
+				// A value with no spaces, such as an email address, breaks instead of leaving the card.
+				overflow-wrap: anywhere;
+			}
+
+			> .hub-table__cell--select,
+			> .hub-table__cell--actions {
+				grid-row: 1;
+				padding-block-start: 0;
+			}
+
+			> .hub-table__cell--select {
+				grid-column: 1;
+				margin-inline-end: var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)));
+			}
+
+			> .hub-table__cell--actions {
+				grid-column: 3;
+				margin-inline-start: var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)));
+			}
+
+			// Only the first line shares its row with the actions, so the rest use the width below them.
+			> .hub-table__cell:not(.hub-table__cell--select, .hub-table__cell--actions)
+				~ .hub-table__cell:not(.hub-table__cell--select, .hub-table__cell--actions, .hub-table__cell--expander) {
+				grid-column: 2 / -1;
+			}
+
+			// An expanding row's toggle is not part of the card's first line.
+			> .hub-table__cell--expander {
+				grid-column: 1 / -1;
+			}
+		}
+	}
+
+	/*
+	 * Rows that are not a record: loading, error, no results and the detail an expanding template
+	 * draws. Once the table stops being a table, a cell spanning every column shrinks to its text, so
+	 * a lone cell is given the full width. `::ng-deep` because the consumer wrote the detail's `<tr>`
+	 * and it carries their view's marker, not this component's. A `hubPaginableTableRow` with several
+	 * cells is left alone.
+	 */
+	.hub-table__element > tbody ::ng-deep > tr:not(.hub-table__body-row--record) > td:only-child {
+		display: block;
+		inline-size: 100%;
+	}
+
+	// Closes the gap above a detail, so it reads as part of the card it belongs to.
+	.hub-table__element > tbody ::ng-deep > .hub-table__body-row--record ~ tr:not(.hub-table__body-row--record) {
+		margin-block-start: calc(-1 * var(--hub-table-list-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem))));
+	}
+
+	// A title with nothing after it looks like a failure; the dash says the field is empty.
+	.hub-table__cell--blank::after {
+		content: '—';
+	}
+
+	.hub-table__cell-label {
+		margin-inline-end: var(--hub-table-list-label-gap, var(--hub-ref-space-2, 0.5rem));
+		font-weight: var(--hub-table-list-label-font-weight, 600);
+		color: var(--hub-table-list-label-color, var(--hub-sys-text-muted, #6a737b));
+	}
+}
+
+:host(.hub-table--grid) {
+	.hub-table__element > tbody {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--hub-table-grid-min-width, 16rem)), 1fr));
+		gap: var(--hub-table-grid-gap, var(--hub-ref-space-3, 1rem));
+
+		// Loading, error, empty and detail rows are not cards: they take the whole width instead of one
+		// column. `::ng-deep` because the consumer wrote the detail's `<tr>`.
+		::ng-deep > tr:not(.hub-table__body-row--record) {
+			grid-column: 1 / -1;
+		}
+
+		// The grid has its own gap, so closing the one above a detail takes that value and not the list's.
+		::ng-deep > .hub-table__body-row--record ~ tr:not(.hub-table__body-row--record) {
+			margin-block-start: calc(-1 * var(--hub-table-grid-gap, var(--hub-ref-space-3, 1rem)));
+		}
+	}
+}
+
+// The header of a stack of cards has no background and may take several rows, so pinned it would sit
+// on top of the cards. It scrolls away instead. The doubled classes outweigh the two sticky rules above.
+:host(.hub-table--cards) .hub-table__container .hub-table__element.hub-table__element > thead {
+	position: static;
+}
+
+/*
+ * Keyboard focus on a row that runs a clickFn. An outline on a `tr` is painted under the background
+ * of the sticky cells, so on the grid each cell draws its part of the ring in its own shadow, on top
+ * of the bar and tint it already carries. A card is a single box and takes the outline itself.
+ */
+:host {
+	.hub-table__body-row--clickable:focus {
+		outline: none;
+	}
+
+	// Forced colors drop the shadows that draw the ring but give a transparent outline a visible color.
+	.hub-table__body-row--clickable:focus-visible {
+		outline: var(--hub-sys-focus-ring-width, 0.125rem) solid transparent;
+		outline-offset: calc(var(--hub-sys-focus-ring-width, 0.125rem) * -1);
+	}
+}
+
+:host(:not(.hub-table--cards)) .hub-table__element > tbody > .hub-table__body-row--clickable:focus-visible > td {
+	$ring: var(--hub-sys-focus-ring-width, 0.125rem);
+	$color: var(--hub-sys-focus-ring-color, #0a58ca);
+	$block:
+		inset 0 $ring 0 $color,
+		inset 0 calc(-1 * #{$ring}) 0 $color;
+	$start: inset var(--_row-ring-side) 0 0 $color;
+	$end: inset calc(-1 * var(--_row-ring-side)) 0 0 $color;
+	$cell:
+		inset var(--hub-table-cell-bar-width, 0) 0 0 0 var(--hub-table-cell-bar-color, transparent),
+		inset 0 0 0 9999px var(--hub-table-bg-state, var(--hub-table-bg-type, var(--hub-table-accent-bg, transparent)));
+
+	// Shadow offsets have no logical form, so the sides change sign with the reading direction.
+	--_row-ring-side: #{$ring};
+	box-shadow: $block, $cell;
+
+	&:dir(rtl) {
+		--_row-ring-side: calc(-1 * #{$ring});
+	}
+
+	&:first-child {
+		box-shadow: $block, $start, $cell;
+	}
+
+	&:last-child {
+		box-shadow: $block, $end, $cell;
+	}
+
+	&:only-child {
+		box-shadow: $block, $start, $end, $cell;
+	}
+}
+
+// The `rtl` option turns the table with CSS alone, which `:dir()` does not see.
+:host(.hub-table--rtl:not(.hub-table--cards)) .hub-table__element > tbody > .hub-table__body-row--clickable:focus-visible > td {
+	--_row-ring-side: calc(-1 * var(--hub-sys-focus-ring-width, 0.125rem));
+}
+
+:host(.hub-table--cards) .hub-table__element > tbody > .hub-table__body-row--clickable:focus-visible {
+	outline: var(--hub-sys-focus-ring-width, 0.125rem) solid var(--hub-sys-focus-ring-color, #0a58ca);
+	outline-offset: calc(var(--hub-sys-focus-ring-width, 0.125rem) * -1);
+}

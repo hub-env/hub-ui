@@ -1,0 +1,963 @@
+@if (
+	(batchActions().length && !cards()) ||
+	searchable() ||
+	headerFilters().length ||
+	cardSortHeaders().length ||
+	(cards() && toolbar())
+) {
+	<div class="hub-table__top-bar">
+		@if (!cards()) {
+			<ng-container [ngTemplateOutlet]="batchBar"></ng-container>
+		}
+		@if (searchable()) {
+			<div class="hub-table__search">
+				@if (isRtl()) {
+					<button class="hub-table__search-button" type="button" [attr.aria-label]="'SEARCH' | translate | ucfirst">
+						<i class="hub-table__search-icon hub-table__icon hub-table__icon--search" aria-hidden="true"></i>
+					</button>
+					@if (searchProxy$ | async) {
+						<button
+							class="hub-table__search-clear"
+							type="button"
+							(click)="clearSearch()"
+							[attr.aria-label]="'CLEAR_SEARCH' | translate | ucfirst"
+						>
+							<i
+								class="hub-table__search-clear-icon hub-table__icon hub-table__icon--close"
+								aria-hidden="true"
+							></i>
+						</button>
+					}
+					@if (formControlsAdapter) {
+						<ng-container
+							hubPaginableControl="input"
+							controlType="text"
+							[value]="searchTerm()"
+							[placeholder]="'SEARCH' | translate | ucfirst"
+							[label]="'SEARCH' | translate | ucfirst"
+							labelType="visually-hidden"
+							[ariaLabel]="'SEARCH' | translate | ucfirst"
+							cssClass="hub-table__search-input"
+							(valueChange)="searchProxy$.next($any($event))"
+						></ng-container>
+					} @else {
+						<input
+							type="text"
+							class="hub-table__search-input"
+							(input)="searchProxy$.next($any($event.target).value)"
+							[value]="searchTerm()"
+							[attr.placeholder]="'SEARCH' | translate | ucfirst"
+							[attr.aria-label]="'SEARCH' | translate | ucfirst"
+						/>
+					}
+				} @else {
+					@if (formControlsAdapter) {
+						<ng-container
+							hubPaginableControl="input"
+							controlType="text"
+							[value]="searchTerm()"
+							[placeholder]="'SEARCH' | translate | ucfirst"
+							[label]="'SEARCH' | translate | ucfirst"
+							labelType="visually-hidden"
+							[ariaLabel]="'SEARCH' | translate | ucfirst"
+							cssClass="hub-table__search-input"
+							(valueChange)="searchProxy$.next($any($event))"
+						></ng-container>
+					} @else {
+						<input
+							type="text"
+							class="hub-table__search-input"
+							(input)="searchProxy$.next($any($event.target).value)"
+							[value]="searchTerm()"
+							[attr.placeholder]="'SEARCH' | translate | ucfirst"
+							[attr.aria-label]="'SEARCH' | translate | ucfirst"
+						/>
+					}
+					@if (searchProxy$ | async) {
+						<button
+							class="hub-table__search-clear"
+							type="button"
+							(click)="clearSearch()"
+							[attr.aria-label]="'CLEAR_SEARCH' | translate | ucfirst"
+						>
+							<i
+								class="hub-table__search-clear-icon hub-table__icon hub-table__icon--close"
+								aria-hidden="true"
+							></i>
+						</button>
+					}
+					<button class="hub-table__search-button" type="button" [attr.aria-label]="'SEARCH' | translate | ucfirst">
+						<i class="hub-table__search-icon hub-table__icon hub-table__icon--search" aria-hidden="true"></i>
+					</button>
+				}
+			</div>
+		}
+		@if (cards() && toolbar(); as toolbarTpt) {
+			<ng-container [ngTemplateOutlet]="toolbarTpt"></ng-container>
+		}
+		@if (cards() && headerFilters().length) {
+			<!-- One field per column would push the first record off the screen, so in cards they wait behind this button. -->
+			<button
+				type="button"
+				class="hub-table__filters-toggle"
+				[attr.aria-expanded]="cardFiltersOpen()"
+				(click)="cardFiltersOpen.set(!cardFiltersOpen())"
+			>
+				<i class="hub-table__icon hub-table__icon--filter" aria-hidden="true"></i>
+				{{ 'FILTERS' | translate | ucfirst }}
+				@if (activeFilterCount(); as count) {
+					<span class="hub-table__filter-count">{{ count }}</span>
+				}
+			</button>
+		}
+		@if (cardSortHeaders().length) {
+			<!-- In cards there is no header row to click, so one select says which column sorts and which way. -->
+			<div class="hub-table__sort-select">
+				<select
+					class="hub-table__sort-select-control"
+					[attr.aria-label]="'SORT' | translate | ucfirst"
+					(change)="sortFromSelect($any($event.target).value)"
+				>
+					<option value="" disabled [selected]="!cardSortValue()">{{ 'SORT' | translate | ucfirst }}</option>
+					@for (header of cardSortHeaders(); track header.property) {
+						@if (!(isColumnHidden(header) | async)) {
+							@let sortTitle = columnName(header, header.title | unwrapAsync);
+							@for (direction of sortDirections; track direction.value) {
+								@let sortValue = header.property + ':' + direction.value;
+								<option [value]="sortValue" [selected]="sortValue === cardSortValue()">
+									{{ direction.arrow }} {{ sortTitle }} ({{ direction.label | translate }})
+								</option>
+							}
+						}
+					}
+				</select>
+			</div>
+		}
+		@if (headerFilters().length && (!cards() || (cardFiltersOpen() && activeFilterCount()))) {
+			<div class="hub-table__delete-filters">
+				<button type="button" class="hub-table__delete-filters-btn" (click)="clearFilters()" [disabled]="filterLoading">
+					<i class="hub-table__delete-filters-icon hub-table__icon hub-table__icon--eraser"></i>
+					{{ 'CLEAN_FILTERS' | translate | ucfirst }}
+				</button>
+			</div>
+		}
+	</div>
+}
+
+<!-- In cards, choosing every record and acting on the chosen ones share a line under the toolbar. -->
+@if (cards() && (batchActions().length || (selectable() && multipleSelectable()))) {
+	<div class="hub-table__selection-bar">
+		@if (selectable() && multipleSelectable()) {
+			<label class="hub-table__select-hit">
+				<input
+					type="checkbox"
+					[(ngModel)]="allRowsSelected"
+					[ngModelOptions]="{ standalone: true }"
+					[attr.aria-label]="'SELECT_ALL_ROWS' | translate | ucfirst"
+					(click)="toggleAll()"
+					[disabled]="disabled"
+				/>
+				<span class="hub-table__select-all-label">{{ 'SELECT_ALL_ROWS' | translate | ucfirst }}</span>
+			</label>
+		}
+		<ng-container [ngTemplateOutlet]="batchBar"></ng-container>
+	</div>
+}
+
+<ng-template #batchBar>
+	@if (batchActions().length && hasActionsAdapter && actionsCollapsed()) {
+		<!-- Narrow: the batch actions fold behind one trigger, like each row's. -->
+		<div class="hub-table__batch-actions">
+			<ng-container
+				[hubPaginableActions]="batchActions()"
+				[collapsed]="true"
+				[moreLabel]="'BATCH_ACTIONS' | translate | ucfirst"
+				placement="bottom-start"
+				[invoke]="runBatchAction"
+				[disabled]="!value.length"
+			></ng-container>
+		</div>
+	} @else if (batchActions().length) {
+		<div class="hub-table__batch-actions">
+			@for (button of batchActions(); track $index) {
+				@if ($any(button).buttons?.length) {
+					<hub-table-dropdown
+						class="hub-table__batch-actions-dropdown"
+						[options]="$any(button)"
+						[disabled]="!value.length"
+					>
+					</hub-table-dropdown>
+				} @else {
+					<button
+						class="hub-table__batch-actions-btn"
+						[ngClass]="getBatchActionClassList(button)"
+						[style.--hub-table-action-accent]="actionAccent(button)"
+						role="button"
+						(click)="handleBatchAction(button)"
+						[disabled]="!value.length"
+					>
+						@if (button.icon) {
+							<i class="hub-table__batch-actions-btn-icon {{ button.icon }}"></i>
+						}
+						@if (batchActionLabel(button); as actionLabel) {
+							<span class="hub-table__batch-actions-btn-title">{{ actionLabel | unwrapAsync }}</span>
+						}
+					</button>
+				}
+			}
+		</div>
+	}
+</ng-template>
+
+@if (paginated() && (paginationPosition() === 'top' || paginationPosition() === 'both')) {
+	<ng-container [ngTemplateOutlet]="paginationBar" [ngTemplateOutletContext]="{ $implicit: 'top' }"></ng-container>
+}
+
+<div class="hub-table__container {{ responsiveCSSClass() }}" [class.hub-table__responsive]="responsiveCSSClass()">
+	@let striped = options().striped;
+	<table
+		class="hub-table__element"
+		hubStickyColumns
+		[attr.role]="cards() ? 'table' : null"
+		[attr.aria-busy]="loading()"
+		[class.hub-table__hover]="(options().hoverableRows || selectable()) && !loading()"
+		[class.hub-table__striped-odd]="striped === 'rows-odd'"
+		[class.hub-table__striped-even]="striped === 'rows-even'"
+		[class.hub-table__striped-columns-odd]="striped === 'columns-odd'"
+		[class.hub-table__striped-columns-even]="striped === 'columns-even'"
+		[class.hub-table__selectable]="selectable()"
+		[class.hub-table__scrollable]="options().scrollable"
+		[class.hub-table__element--fixed-layout]="fixedLayout()"
+		[ngClass]="options().variant ? 'hub-table__' + options().variant : null"
+	>
+		@if (fixedLayout()) {
+			<colgroup>
+				@if (selectable()) {
+					<col class="hub-table__col--utility" />
+				}
+				@for (header of fixedHeaders(); track header.property) {
+					@if (!(isColumnHidden(header) | async)) {
+						<col [style.width]="columnWidth(header)" />
+					}
+				}
+				@if (templateExpandingRows().length) {
+					<col class="hub-table__col--utility" />
+				}
+			</colgroup>
+		}
+		<thead
+			class="hub-table__head"
+			[class.hub-table__head--idle]="cards() && !(cardFiltersOpen() && headerFilters().length)"
+			[attr.role]="cards() ? 'rowgroup' : null"
+			[formGroup]="filtersFG"
+		>
+			<tr
+				class="hub-table__head-row"
+				[class.hub-table__head-row--idle]="cards() && !hasMenuFilters()"
+				[attr.role]="cards() ? 'row' : null"
+			>
+				@if (selectable()) {
+					<th
+						class="hub-table__header-cell hub-table__header-cell--actions sticky-start"
+						[attr.role]="cards() ? 'columnheader' : null"
+						scope="col"
+						data-col="__hub_select"
+						[attr.aria-label]="'SELECT_ROW' | translate | ucfirst"
+					>
+						@if (multipleSelectable() && !cards()) {
+							<label class="hub-table__select-hit">
+								<input
+									type="checkbox"
+									[(ngModel)]="allRowsSelected"
+									[ngModelOptions]="{ standalone: true }"
+									[attr.aria-label]="'SELECT_ALL_ROWS' | translate | ucfirst"
+									(click)="toggleAll()"
+									[disabled]="disabled"
+								/>
+							</label>
+						}
+					</th>
+				}
+				@for (header of fixedHeaders(); track header.property) {
+					@if (!(isColumnHidden(header) | async)) {
+						<th
+							class="hub-table__header-cell"
+							[attr.role]="cards() ? 'columnheader' : null"
+							[class.hub-table__header-cell--plain]="
+								cards()
+									? !cardFiltersOpen() || header.filter?.mode !== 'menu'
+									: !header.sortable && header.filter?.mode !== 'menu'
+							"
+							scope="col"
+							[attr.aria-sort]="ariaSortFor(header)"
+							[attr.data-col]="header.property"
+							[class.sticky-start]="header.sticky === 'start'"
+							[class.sticky-end]="header.sticky === 'end'"
+							[class.text-start]="header.align === 'start'"
+							[class.text-end]="header.align === 'end'"
+							[class.text-center]="header.align === 'center'"
+						>
+							<div
+								class="hub-table__header-cell-content d-flex flex-nowrap align-items-center justify-content-between gap-2"
+							>
+								<ng-container
+									[ngTemplateOutlet]="getHeaderTemplate(header) || defaultHeaderTpt"
+									[ngTemplateOutletContext]="{
+										header,
+										property: header | get: header.property
+									}"
+								>
+								</ng-container>
+								@if (header.sortable || header.filter?.mode === 'menu') {
+									<div class="hub-table__header-cell-actions d-flex gap-2 ms-auto align-items-center">
+										@if (header.sortable && !cards()) {
+											<button
+												class="hub-table__sort-btn"
+												type="button"
+												[attr.aria-label]="
+													'SORT_BY'
+														| translate: { column: columnName(header, header.title | unwrapAsync) }
+														| ucfirst
+												"
+												(click)="sort(header)"
+											>
+												<i
+													class="hub-table__sort-icon hub-table__icon"
+													[ngClass]="getOrdenationClass(header)"
+													aria-hidden="true"
+												></i>
+											</button>
+										}
+										@if (header.filter?.mode === 'menu') {
+											@let menuControl = filterControls()[header.filter.key || header.property];
+											@let menuLabel =
+												'FILTER_BY'
+													| translate: { column: columnName(header, header.title | unwrapAsync) }
+													| ucfirst;
+											@let ruleCount = menuControl?.value?.rules?.length;
+											<hub-dropdown
+												#dropdown
+												(open)="onDropdownFilterOpened($event)"
+												class="hub-table__filter-dropdown"
+												[toggleLabel]="ruleCount ? menuLabel + ' (' + ruleCount + ')' : menuLabel"
+											>
+												<div
+													class="hub-table__filter-button button"
+													[class.hub-table__filter-button--active]="menuControl?.value?.rules?.length"
+												>
+													<i
+														class="hub-table__filter-button-icon hub-table__icon hub-table__icon--filter"
+														aria-hidden="true"
+													></i>
+													@if (menuControl?.value?.rules; as rules) {
+														@if (rules.length) {
+															<span class="hub-table__filter-count">
+																{{ rules.length }}
+															</span>
+														}
+													}
+												</div>
+												@if (dropdown.isOpened()) {
+													<hub-menu-filter
+														class="hub-table__filter-dropdown-content content"
+														[header]="header"
+														[formControlName]="header.filter.key || header.property"
+													>
+													</hub-menu-filter>
+												}
+											</hub-dropdown>
+										}
+									</div>
+								}
+							</div>
+							@if (isResizable(header)) {
+								<span
+									class="hub-table__resize-handle"
+									role="separator"
+									aria-orientation="vertical"
+									tabindex="0"
+									[attr.aria-label]="
+										'RESIZE_COLUMN'
+											| translate: { column: columnName(header, header.title | unwrapAsync) }
+											| ucfirst
+									"
+									[attr.aria-valuenow]="handleValue(header)"
+									[attr.aria-valuemin]="minWidthOf(header)"
+									[attr.aria-valuemax]="maxWidthOf(header)"
+									[attr.aria-valuetext]="handleText(header)"
+									[class.hub-table__resize-handle--active]="isDragging(header)"
+									(pointerdown)="onResizeStart(header, $event)"
+									(pointermove)="onResizeMove($event)"
+									(pointerup)="onResizeEnd($event)"
+									(pointercancel)="onResizeEnd($event)"
+									(lostpointercapture)="onResizeEnd($event)"
+									(click)="$event.stopPropagation()"
+									(focus)="onHandleFocus(header, $event)"
+									(keydown)="onResizeKeydown(header, $event)"
+								></span>
+							}
+						</th>
+					}
+				}
+				@if (templateExpandingRows().length) {
+					<th
+						class="hub-table__header-cell hub-table__header-cell--expander sticky-end"
+						[attr.role]="cards() ? 'columnheader' : null"
+						scope="col"
+						data-col="__hub_expander"
+						[attr.aria-label]="'EXPAND_ROW' | translate | ucfirst"
+					></th>
+				}
+			</tr>
+
+			<!-- Filtering -->
+			@if (hasColumnFilters() && (!cards() || cardFiltersOpen())) {
+				<tr class="hub-table__filter-row" [attr.role]="cards() ? 'row' : null">
+					@if (selectable()) {
+						<th
+							class="hub-table__filter-cell sticky-start"
+							[attr.role]="cards() ? 'cell' : null"
+							data-col="__hub_select"
+						></th>
+					}
+					@for (header of fixedHeaders(); track $index; let last = $last) {
+						@if (!(isColumnHidden(header) | async)) {
+							@let formControlName = header.filter?.key || header.property;
+							@let filterControl = filterControls()[formControlName];
+							<th
+								class="hub-table__filter-cell"
+								[attr.role]="cards() ? 'cell' : null"
+								[attr.data-col]="header.property"
+								[class.sticky-start]="header.sticky === 'start'"
+								[class.sticky-end]="header.sticky === 'end'"
+								[class.hub-table__filter-cell--active]="activeFilters()[formControlName]"
+							>
+								@if (header.filter && header.filter.mode !== 'menu' && filterControl) {
+									@if (cards() && header.title) {
+										<!--
+											In cards the column title is no longer above its filter, so the field shows it.
+											Hidden from assistive technology because every control already carries it in its name.
+										-->
+										<span class="hub-table__filter-label" aria-hidden="true">{{
+											header.title | unwrapAsync
+										}}</span>
+									}
+									<ng-container
+										[ngTemplateOutlet]="getFilterTemplate(header) || defaultFilterTpt"
+										[ngTemplateOutletContext]="{
+											header: header,
+											formControl: filterControl
+										}"
+									>
+									</ng-container>
+								}
+							</th>
+						}
+					}
+				</tr>
+			}
+		</thead>
+		<tbody class="hub-table__body" [attr.role]="cards() ? 'rowgroup' : null">
+			@if (loading()) {
+				<tr class="hub-table__body-row" [attr.role]="cards() ? 'row' : null">
+					<td class="hub-table__cell" [attr.role]="cards() ? 'cell' : null" [attr.colspan]="fullColspan">
+						<hub-state-outlet
+							[template]="loadingTpt()"
+							[instanceDefault]="loadingComponent()"
+							[globalDefault]="defaults.loading()"
+							[fallback]="defaultLoadingTpt"
+							[context]="{ colspan: fullColspan }"
+						/>
+					</td>
+				</tr>
+			} @else if (error()) {
+				<tr class="hub-table__body-row" [attr.role]="cards() ? 'row' : null">
+					<td class="hub-table__cell" [attr.role]="cards() ? 'cell' : null" [attr.colspan]="fullColspan">
+						<hub-state-outlet
+							[template]="errorTpt()"
+							[instanceDefault]="errorComponent()"
+							[globalDefault]="defaults.error()"
+							[fallback]="defaultErrorTpt"
+							[context]="{ error: error(), colspan: fullColspan }"
+						/>
+					</td>
+				</tr>
+			} @else if (displayedRows().length) {
+				@for (item of displayedRows(); track $index) {
+					<ng-container
+						[ngTemplateOutlet]="templateRow() || defaultRowTemplate"
+						[ngTemplateOutletContext]="{ $implicit: item, index: $index }"
+					>
+					</ng-container>
+				}
+			} @else {
+				<tr [attr.role]="cards() ? 'row' : null">
+					<td [attr.role]="cards() ? 'cell' : null" [attr.colspan]="fullColspan">
+						<hub-state-outlet
+							[template]="noResultsTpt()"
+							[instanceDefault]="noResultsComponent()"
+							[globalDefault]="defaults.noResults()"
+							[fallback]="defaultNoResultsTpt"
+							[context]="{ colspan: fullColspan, filters: filters() ?? undefined }"
+						/>
+					</td>
+				</tr>
+			}
+		</tbody>
+	</table>
+</div>
+
+<!-- Pagination -->
+@if (paginated() && (paginationPosition() === 'bottom' || paginationPosition() === 'both')) {
+	<ng-container [ngTemplateOutlet]="paginationBar" [ngTemplateOutletContext]="{ $implicit: 'bottom' }"></ng-container>
+}
+
+<!--
+	The bar carries the page-size selector and the row count as well as the paginator, so a
+	`paginationPosition` that moved only the paginator would leave half of it behind. One
+	template, instantiated wherever the input asks for it — twice under `both`.
+-->
+<ng-template #paginationBar let-placement>
+	<div class="hub-table__bottom-bar hub-table__bottom-bar--{{ placement }}">
+		<!--
+			Under `both` there are two navigation landmarks for the same collection, so each one has
+			to say which end of the table it sits at or a screen reader lists two identical regions.
+			A lone bar needs no such qualifier and keeps the plain name.
+		-->
+		<hub-paginator
+			class="hub-table__paginator hub-table__bottom-bar-paginator"
+			[(page)]="$any(page)"
+			[numberOfPages]="numberOfPages()"
+			[rtl]="isRtl()"
+			[placement]="paginationPosition() === 'both' ? placement : null"
+		>
+		</hub-paginator>
+		<div class="hub-table__bottom-bar-settings hub-paginator__settings">
+			@let perPageId = id() + '-per-page-' + placement;
+			<!--
+				`for` only reaches the native control: the one an adapter builds has an id of its
+				own that this template never sees, so the attribute would point at nothing and the
+				control would still be unnamed. There it carries its own name instead.
+			-->
+			<label class="hub-paginator__label" [attr.for]="formControlsAdapter ? null : perPageId">
+				{{ 'ROWS_PER_PAGE' | translate | ucfirst }}:
+			</label>
+			@if (formControlsAdapter) {
+				<ng-container
+					hubPaginableControl="select"
+					[value]="perPage()"
+					[options]="perPageControlOptions()"
+					[ariaLabel]="'ROWS_PER_PAGE' | translate | ucfirst"
+					cssClass="hub-paginator__select"
+					(valueChange)="perPage.set($any($event))"
+				></ng-container>
+			} @else {
+				<select
+					class="hub-paginator__select"
+					[attr.id]="perPageId"
+					[ngModel]="perPage()"
+					(ngModelChange)="perPage.set($event)"
+					[ngModelOptions]="{ standalone: true }"
+				>
+					@for (option of resolvedPerPageOptions(); track option) {
+						<option [ngValue]="option" class="hub-paginator__select-option">
+							{{ option }}
+						</option>
+					}
+				</select>
+			}
+		</div>
+		@if (paginationInfo() && (clientMode() || (totalItems() !== null && totalItems() !== undefined))) {
+			<p class="hub-table__bottom-bar-info hub-paginator__info" role="status">
+				{{
+					'SHOWING_X_OF_Y_ROWS'
+						| translate
+							: {
+									amount: displayedRows().length,
+									total: clientMode() ? clientFilteredRows().length : totalItems()
+							  }
+						| ucfirst
+				}}
+			</p>
+		}
+	</div>
+</ng-template>
+
+<ng-template #defaultRowTemplate let-item let-index="index">
+	<!--
+		A clickable row is a control, so it has to be reachable without a pointer. It keeps its
+		implicit `row` role rather than taking `role="button"`: the row already contains a
+		checkbox and action buttons, and a button role would nest interactive controls and cost
+		the table its grid semantics. The row takes focus and answers to Enter and Space instead.
+
+		Only a clickFn earns the stop. `selectWhileSelecting` also makes a row click do something,
+		but what it does — mark the row — is what the row's own checkbox already does from the
+		keyboard, so a second stop per row would buy nothing and cost every reader two hundred
+		extra stops in a two-hundred-row table.
+	-->
+	<tr
+		class="hub-table__body-row hub-table__body-row--record"
+		[attr.role]="cards() ? 'row' : null"
+		(click)="onItemClick($event, item)"
+		(keydown.enter)="onItemKeydown($event, item)"
+		(keydown.space)="onItemKeydown($event, item)"
+		[attr.tabindex]="clickFn() ? 0 : null"
+		[class.hub-table__body-row--selected]="selectable() && item.selected"
+		[class.hub-table__body-row--clickable]="clickFn()"
+		[ngClass]="_getRowClass(item)"
+	>
+		@if (selectable()) {
+			<!--
+				The whole cell stops the click, not just the box. A pointer landing anywhere in here
+				means "select this row", and a near-miss used to bubble up to the row and run the
+				consumer's clickFn instead — which commonly navigates, so the selection built up so
+				far was lost. The label makes the cell the control's own hit area, so there is no
+				near-miss left to catch.
+			-->
+			<td
+				class="hub-table__cell hub-table__cell--select sticky-start"
+				[attr.role]="cards() ? 'cell' : null"
+				data-col="__hub_select"
+				(click)="$event.stopPropagation()"
+			>
+				<label class="hub-table__select-hit">
+					@if (multipleSelectable()) {
+						<input
+							type="checkbox"
+							[(ngModel)]="item.selected"
+							[ngModelOptions]="{ standalone: true }"
+							[attr.aria-label]="'SELECT_ROW' | translate | ucfirst"
+							(click)="toggle(item)"
+						/>
+					} @else {
+						<input
+							type="radio"
+							[name]="radioGroupName"
+							[checked]="item.selected"
+							[attr.aria-label]="'SELECT_ROW' | translate | ucfirst"
+							(click)="toggle(item)"
+						/>
+					}
+				</label>
+			</td>
+		}
+		@if (cardTemplate(); as card) {
+			<!--
+				The consumer composes the record, so the per-column cells give way to one cell holding
+				the template. The selection box, the actions and the row click stay the table's own.
+			-->
+			<td class="hub-table__cell hub-table__card-body" role="cell" data-col="__hub_card">
+				<ng-container
+					[ngTemplateOutlet]="card.templateRef"
+					[ngTemplateOutletContext]="{ $implicit: item.data, index: index }"
+				></ng-container>
+			</td>
+		}
+		@for (header of fixedHeaders(); track $index) {
+			@if (!(isColumnHidden(header) | async) && (!cardTemplate() || header.buttons || header.onlyButtons)) {
+				<td
+					class="hub-table__cell"
+					[attr.role]="cards() ? 'cell' : null"
+					[attr.data-col]="header.property"
+					[class.sticky-start]="header.sticky === 'start'"
+					[class.sticky-end]="header.sticky === 'end'"
+					[class.text-start]="header.align === 'start'"
+					[class.text-end]="header.align === 'end'"
+					[class.text-center]="header.align === 'center'"
+					[class.hub-table__cell--actions]="!!(header.buttons || header.onlyButtons)"
+					[hubTableBlankCell]="cards() && !!header.title && !header.buttons && !header.onlyButtons"
+					[style.width]="cards() ? null : header.buttons?.length ? '0' : 'auto'"
+				>
+					<!--
+						In list mode the column header is not on screen next to the value, so the cell
+						names itself. Written into the cell rather than drawn from the stylesheet so every
+						screen reader announces it, and only then so the table keeps its markup otherwise.
+						The `<wbr>` lets a value with no spaces drop to the next line before it is broken.
+					-->
+					@if (cards() && header.title && !header.buttons && !header.onlyButtons) {
+						<span class="hub-table__cell-label">{{ header.title | unwrapAsync }}:<wbr /></span>
+					}
+					<ng-container
+						[ngTemplateOutlet]="getCellTemplate(header) || defaultCellTpt"
+						[ngTemplateOutletContext]="{
+							header: header,
+							item: item.data,
+							row: item,
+							property: item.data | get: header.property
+						}"
+					>
+					</ng-container>
+				</td>
+			}
+		}
+		@if (templateExpandingRows().length) {
+			<td
+				class="hub-table__cell hub-table__cell--expander sticky-end"
+				[attr.role]="cards() ? 'cell' : null"
+				data-col="__hub_expander"
+				[class.sticky-end]="stickyActions()"
+			>
+				@if (templateExpandingRows().length) {
+					<button
+						(click)="toggleExpandedRow(item)"
+						type="button"
+						class="hub-table__expander-btn"
+						[attr.aria-expanded]="!item.collapsed"
+						[attr.aria-label]="(item.collapsed ? 'EXPAND_ROW' : 'COLLAPSE_ROW') | translate | ucfirst"
+					>
+						<i
+							class="hub-table__expander-icon hub-table__icon"
+							[class.hub-table__icon--caret-up]="!item.collapsed"
+							[class.hub-table__icon--caret-down]="item.collapsed"
+							aria-hidden="true"
+						></i>
+					</button>
+				}
+			</td>
+		}
+		<!-- <td *ngIf="!lastColumnOnlyHasButtons && filterHeaders?.length"></td> -->
+	</tr>
+	@if (!item.collapsed) {
+		@for (template of templateExpandingRows(); track template) {
+			<ng-container
+				[ngTemplateOutlet]="template.templateRef"
+				[ngTemplateOutletContext]="{ item: item, colspan: fullColspan }"
+			>
+			</ng-container>
+		}
+	}
+</ng-template>
+
+<ng-template #defaultNoResultsTpt>
+	<div class="hub-table__no-data" role="alert">
+		<i class="hub-table__no-data-icon hub-table__icon hub-table__icon--info hub-table__icon--2x" aria-hidden="true"></i>
+		{{ 'NO_RESULTS_FOUND' | translate | ucfirst }}
+	</div>
+</ng-template>
+
+<ng-template #defaultLoadingTpt>
+	<div class="hub-table__loading">
+		<svg
+			xmlns="http://www.w3.org/2000/svg"
+			style="margin: auto; background: #fff; display: block"
+			width="200px"
+			height="200px"
+			viewBox="0 0 100 100"
+			preserveAspectRatio="xMidYMid"
+		>
+			<circle cx="50" cy="50" r="0" fill="none" stroke="#cccccc" stroke-width="1">
+				<animate
+					attributeName="r"
+					repeatCount="indefinite"
+					dur="1.6666666666666667s"
+					values="0;40"
+					keyTimes="0;1"
+					keySplines="0 0.2 0.8 1"
+					calcMode="spline"
+					begin="0s"
+				></animate>
+				<animate
+					attributeName="opacity"
+					repeatCount="indefinite"
+					dur="1.6666666666666667s"
+					values="1;0"
+					keyTimes="0;1"
+					keySplines="0.2 0 0.8 1"
+					calcMode="spline"
+					begin="0s"
+				></animate>
+			</circle>
+			<circle cx="50" cy="50" r="0" fill="none" stroke="#333333" stroke-width="1">
+				<animate
+					attributeName="r"
+					repeatCount="indefinite"
+					dur="1.6666666666666667s"
+					values="0;40"
+					keyTimes="0;1"
+					keySplines="0 0.2 0.8 1"
+					calcMode="spline"
+					begin="-0.8333333333333334s"
+				></animate>
+				<animate
+					attributeName="opacity"
+					repeatCount="indefinite"
+					dur="1.6666666666666667s"
+					values="1;0"
+					keyTimes="0;1"
+					keySplines="0.2 0 0.8 1"
+					calcMode="spline"
+					begin="-0.8333333333333334s"
+				></animate>
+			</circle>
+		</svg>
+	</div>
+</ng-template>
+
+<ng-template #defaultErrorTpt>
+	<div class="hub-table__error m-4 p-4 text-center text-danger">
+		<svg
+			aria-hidden="true"
+			focusable="false"
+			data-prefix="fal"
+			data-icon="sad-tear"
+			role="img"
+			xmlns="http://www.w3.org/2000/svg"
+			viewBox="0 0 496 512"
+			style="height: 64px"
+		>
+			<path
+				fill="#dc3545"
+				d="M168 240c17.7 0 32-14.3 32-32s-14.3-32-32-32-32 14.3-32 32 14.3 32 32 32zm160 0c17.7 0 32-14.3 32-32s-14.3-32-32-32-32 14.3-32 32 14.3 32 32 32zM248 8C111 8 0 119 0 256s111 248 248 248 248-111 248-248S385 8 248 8zm0 464c-119.1 0-216-96.9-216-216S128.9 40 248 40s216 96.9 216 216-96.9 216-216 216zm0-152c-11.2 0-22 1.7-32.7 4.1-7.2-12.6-16.1-26.5-28.1-42.4-9-12.1-29.4-12-38.4 0-29.7 39.6-44.8 69-44.8 87.3 0 34.7 28.7 63 64 63s64-28.3 64-63c0-4.4-1-9.5-2.7-15.1 6.1-1.2 12.3-1.9 18.7-1.9 34.9 0 67.8 15.4 90.2 42.2 5.3 6.4 15.4 8 22.5 2 6.8-5.7 7.7-15.8 2-22.5C334.2 339.6 292.4 320 248 320zm-80 80c-17.7 0-32-13.9-32-31 0-7.7 10-28.8 32-59.5 22 30.7 32 51.8 32 59.5 0 17.1-14.3 31-32 31z"
+				class=""
+			></path>
+		</svg>
+		<p>{{ 'ERROR_OCURRED' | translate }}</p>
+	</div>
+</ng-template>
+
+<ng-template #defaultHeaderTpt let-header="header" let-property="property">
+	@if (header.icon) {
+		<i class="hub-table__header-icon {{ header.icon }}" aria-hidden="true"></i>
+	}
+	<div
+		class="hub-table__header-title"
+		[class.me-auto]="header.align === 'start'"
+		[class.ms-auto]="header.align === 'end'"
+		[class.mx-auto]="header.align === 'center'"
+	>
+		@if (header.title) {
+			<span class="hub-table__header-title-text text-wrap">{{ header.title ?? header.property | unwrapAsync }}</span>
+		}
+	</div>
+</ng-template>
+
+<ng-template #defaultFilterTpt let-header="header" let-formControl="formControl">
+	@switch (header.filter.type) {
+		@case ('dropdown') {
+			<select
+				[formControl]="formControl"
+				class="hub-table__filter-control hub-table__filter-control--select"
+				[attr.aria-label]="
+					'FILTER_BY' | translate: { column: columnName(header, header.title | unwrapAsync) } | ucfirst
+				"
+			>
+				@if (header.filter.placeholder) {
+					<option [ngValue]="null">
+						{{ header.filter.placeholder }}
+					</option>
+				}
+				@if (header.filter.options | isObservable) {
+					@let options = header.filter.options | async;
+					@for (option of $any(options); track option) {
+						<option [value]="option[header.filter.bindValue || 'id']">
+							{{ option[header.filter.bindLabel || 'name'] }}
+						</option>
+					}
+				} @else {
+					@for (option of header.filter.options; track option) {
+						<option [value]="option[header.filter.bindValue || 'id']">
+							{{ option[header.filter.bindLabel || 'name'] }}
+						</option>
+					}
+				}
+			</select>
+		}
+		@case ('number-range') {
+			<hub-table-range-input
+				type="number"
+				[label]="columnName(header, header.title | unwrapAsync)"
+				[formControl]="formControl"
+			>
+			</hub-table-range-input>
+		}
+		@case ('date-range') {
+			<hub-table-range-input
+				type="date"
+				[label]="columnName(header, header.title | unwrapAsync)"
+				[formControl]="formControl"
+			>
+			</hub-table-range-input>
+		}
+		@case ('boolean') {
+			<select
+				[formControl]="formControl"
+				class="hub-table__filter-control hub-table__filter-control--select"
+				[attr.aria-label]="
+					'FILTER_BY' | translate: { column: columnName(header, header.title | unwrapAsync) } | ucfirst
+				"
+			>
+				<option [ngValue]="null">
+					{{ header.filter.placeholder ?? ('SELECT_ONE' | translate | ucfirst) }}
+				</option>
+				<option [ngValue]="true">
+					{{ header.filter.trueLabel ?? ('TRUE' | translate | ucfirst) }}
+				</option>
+				<option [ngValue]="false">
+					{{ header.filter.falseLabel ?? ('FALSE' | translate | ucfirst) }}
+				</option>
+			</select>
+		}
+		@default {
+			<input
+				[type]="header.filter.type"
+				[formControl]="formControl"
+				class="hub-table__filter-control"
+				[placeholder]="header.filter.placeholder || ''"
+				[attr.aria-label]="
+					'FILTER_BY' | translate: { column: columnName(header, header.title | unwrapAsync) } | ucfirst
+				"
+			/>
+		}
+	}
+</ng-template>
+
+<ng-template #defaultCellTpt let-property="property" let-item="item" let-row="row" let-header="header">
+	@if (header.buttons) {
+		<div class="hub-table__cell-buttons d-flex flex-nowrap gap-2 justify-content-end align-items-center">
+			@if (hasActionsAdapter) {
+				<!--
+					Drawn by the wired component library. Everything below is the markup this
+					table drew before an adapter was possible: it dresses itself in Bootstrap
+					class names, which resolve to nothing in a product that does not ship
+					Bootstrap, and it is kept only so that upgrading breaks nobody.
+				-->
+				<ng-container
+					[hubPaginableActions]="header.buttons"
+					[row]="row"
+					[collapsed]="actionsCollapsed()"
+					[moreLabel]="'ROW_ACTIONS_MENU' | translate | ucfirst"
+				></ng-container>
+			} @else {
+				@for (button of header.buttons; track button) {
+					@if (button.buttons) {
+						<hub-table-dropdown [options]="button" [row]="row" class="hub-table__cell-dropdown d-inline-block">
+						</hub-table-dropdown>
+					} @else {
+						@if (!(isHidden(button, row) | async)) {
+							<button
+								type="button"
+								class="hub-table__cell-btn"
+								[disabled]="(isDisabled(button, row) | async) ?? false"
+								[hubTableTooltip]="button.tooltip | unwrapAsync"
+								(click)="handleAction($event, button, row)"
+								[ngClass]="getRowActionClassList(button)"
+								[style.--hub-table-action-accent]="actionAccent(button)"
+							>
+								<div class="hub-table__cell-btn-content d-flex flex-nowrap align-items-center gap-1">
+									<ng-hub-ui-icon [config]="button.icon"></ng-hub-ui-icon>
+									@if (button.label) {
+										<span class="hub-table__cell-btn-label">{{ button.label | unwrapAsync }}</span>
+									} @else if (button.title) {
+										<span class="hub-table__cell-btn-label">{{ button.title | unwrapAsync }}</span>
+									}
+								</div>
+							</button>
+						}
+					}
+				}
+			}
+		</div>
+	} @else {
+		<span class="hub-table__cell-value">{{ property }}</span>
+	}
+</ng-template>

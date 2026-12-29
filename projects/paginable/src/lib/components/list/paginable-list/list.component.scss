@@ -1,0 +1,675 @@
+@use '../../../styles/mixins/list-theme' as theme;
+@use '../../../styles/mixins/icon' as icon;
+
+// No token defaults are declared here: each one lives as the fallback of the `var()`
+// that reads it, so a consumer's `:root` declaration is the only declaration there is.
+// The reasoning, measured, is at the top of `table.component.scss`.
+
+// The host element carries the `.hub-list` block class, but Angular's emulated
+// encapsulation scopes a bare `.hub-list` selector to content nodes, not the host.
+// Block-level layout/surface must therefore live on `:host`.
+:host {
+	display: flex;
+	flex-direction: column;
+	gap: var(--hub-list-gap, var(--hub-ref-space-4, 1.5rem));
+	padding: var(--hub-list-padding-y, var(--hub-ref-space-0, 0)) var(--hub-list-padding-x, var(--hub-ref-space-0, 0));
+	background-color: var(--hub-list-bg, transparent);
+	border-radius: var(--hub-list-border-radius, var(--hub-ref-radius-md, 0.375rem));
+
+	.hub-list__bottom-bar {
+		display: flex;
+		justify-content: var(--hub-list-bottom-bar-justify-content, space-around);
+		align-items: var(--hub-list-bottom-bar-align-items, center);
+		flex-wrap: var(--hub-list-bottom-bar-wrap, wrap);
+		gap: var(--hub-list-bottom-bar-gap, var(--hub-ref-space-3, 1rem));
+	}
+
+	.hub-list__bottom-bar-paginator {
+		order: var(--hub-list-bottom-bar-paginator-order, 1);
+		flex: var(--hub-list-bottom-bar-paginator-flex, 0 0 auto);
+		overflow: auto;
+		margin: 0;
+	}
+
+	.hub-list__bottom-bar-settings {
+		order: var(--hub-list-bottom-bar-settings-order, 2);
+		flex: var(--hub-list-bottom-bar-settings-flex, 0 0 auto);
+		margin: 0;
+	}
+
+	.hub-list__bottom-bar-info {
+		order: var(--hub-list-bottom-bar-info-order, 3);
+		flex: var(--hub-list-bottom-bar-info-flex, 0 0 auto);
+		margin: 0;
+	}
+
+	.hub-list__top-bar {
+		display: flex;
+		align-items: var(--hub-list-top-bar-align-items, center);
+		justify-content: var(--hub-list-top-bar-justify-content, end);
+		flex-wrap: var(--hub-list-top-bar-wrap, wrap);
+		gap: var(--hub-list-top-bar-gap, var(--hub-ref-space-2, 0.5rem));
+		direction: ltr;
+	}
+
+	.hub-list__batch-actions {
+		display: flex;
+		flex-wrap: nowrap;
+		align-items: center;
+		gap: var(--hub-list-batch-actions-gap, var(--hub-ref-space-2, 0.5rem));
+	}
+
+	.hub-list__batch-action-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+	}
+
+	// Default visual treatment for list action buttons when consumer does not provide custom BEM classes.
+	.hub-list__batch-action-btn--default {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.35rem;
+		padding: var(--hub-list-action-btn-padding-y, 0.375rem) var(--hub-list-action-btn-padding-x, 0.75rem);
+		color: var(--hub-list-action-btn-color, var(--hub-list-item-color, var(--hub-sys-text-body, #212529)));
+		background-color: var(--hub-list-action-btn-bg, var(--hub-sys-surface-page, #ffffff));
+		border: var(--hub-ref-border-width, 1px) solid
+			var(
+				--hub-list-action-btn-border-color,
+				var(--hub-list-item-border-color, var(--hub-sys-border-color-default, #dee2e6))
+			);
+		border-radius: var(
+			--hub-list-action-btn-border-radius,
+			var(--hub-list-item-border-radius, var(--hub-ref-radius-sm, 0.25rem))
+		);
+		transition:
+			background-color 0.15s ease-in-out,
+			border-color 0.15s ease-in-out,
+			color 0.15s ease-in-out;
+
+		&:hover:not(:disabled) {
+			background-color: var(
+				--hub-list-action-btn-hover-bg,
+				var(--hub-list-item-hover-bg, var(--hub-sys-surface-elevated, #f8f9fa))
+			);
+		}
+	}
+
+	.hub-list__search {
+		margin-left: auto;
+	}
+}
+
+/* Right-to-left layout support for list content and controls. */
+:host.hub-list--rtl {
+	direction: rtl;
+
+	.hub-list__items {
+		// For tree-like structures, mirror nested indentation in RTL.
+		.hub-list__items {
+			padding-left: 0;
+			padding-right: var(--hub-list-item-padding-x, var(--hub-ref-space-3, 1rem));
+		}
+	}
+
+	.hub-list__search {
+		direction: ltr;
+		order: 1;
+		margin-left: 0;
+		margin-right: auto;
+
+		&-input {
+			direction: ltr;
+			text-align: right;
+			border-radius: 0
+				var(
+					--hub-list-search-border-radius,
+					var(--hub-list-search-input-border-radius, var(--hub-ref-radius-sm, 0.25rem))
+				)
+				var(
+					--hub-list-search-border-radius,
+					var(--hub-list-search-input-border-radius, var(--hub-ref-radius-sm, 0.25rem))
+				)
+				0 !important;
+		}
+
+		&-btn {
+			border-radius: var(
+					--hub-list-search-border-radius,
+					var(--hub-list-search-input-border-radius, var(--hub-ref-radius-sm, 0.25rem))
+				)
+				0 0
+				var(
+					--hub-list-search-border-radius,
+					var(--hub-list-search-input-border-radius, var(--hub-ref-radius-sm, 0.25rem))
+				) !important;
+		}
+	}
+
+	.hub-list__batch-actions {
+		order: 2;
+		flex-direction: row-reverse;
+		margin-left: auto;
+		margin-right: 0;
+	}
+}
+
+/**
+ * Flush: the list drawn as a list rather than as a stack of cards.
+ *
+ * Every row wears its own border, radius and surface by default, which is right for a
+ * collection standing on a page and wrong for a list of choices inside a dialog, where four
+ * bordered boxes read as four regions rather than one list to pick from. Flush takes the
+ * chrome off and puts a rule between rows instead.
+ *
+ * Written against the host — the `flush` input binds `.hub-list--flush` there — so the token
+ * assignments beat the defaults declared on `:root, :host` without a consumer having to
+ * double a class to out-weigh them. That was the whole reason this could not be done from
+ * outside: a class on the host ties with `:host` on specificity and loses on source order.
+ *
+ * Covers the cards display too: flush cards are a grid with no chrome, which is what a
+ * gallery of choices wants.
+ */
+:host(.hub-list--flush) {
+	@include theme.hub-list-flush;
+}
+
+// Element rules for the block. Block-level layout/surface lives on `:host` above
+// (Angular's emulated encapsulation does not match a bare `.hub-list` on the host).
+.hub-list {
+	// The items collection (<ul>) is a transparent wrapper; the surface lives on the host.
+	&__items {
+		display: flex;
+		flex-direction: column;
+		gap: var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem));
+		background-color: var(--hub-list-items-bg, transparent);
+		list-style: none;
+		margin: 0;
+		padding: 0;
+
+		// For tree-like structures, indent nested children collections and
+		// separate them from the parent item content with a top margin.
+		.hub-list__items {
+			margin-top: var(--hub-list-children-gap, var(--hub-list-item-padding-y, var(--hub-ref-space-2, 0.5rem)));
+			padding-left: var(--hub-list-item-padding-x, var(--hub-ref-space-3, 1rem));
+			padding-right: 0;
+			padding-top: 0;
+			padding-bottom: 0;
+			border-radius: 0;
+
+			// The slot an empty collection opens during a drag grows into place rather than popping.
+			transition:
+				min-height var(--hub-list-drag-duration, 200ms) var(--hub-list-drag-easing, cubic-bezier(0.2, 0, 0, 1)),
+				margin-top var(--hub-list-drag-duration, 200ms) var(--hub-list-drag-easing, cubic-bezier(0.2, 0, 0, 1));
+
+			// The empty collection a sortable parent keeps as a drop target takes no room at rest.
+			&:empty {
+				margin-top: 0;
+			}
+
+			@media (prefers-reduced-motion: reduce) {
+				transition: none;
+			}
+		}
+	}
+
+	// Opt-in vertical connector between consecutive items (timeline / pipeline look).
+	// List (column) display only — skipped in cards (grid) mode. The segment sits in
+	// the gap above each item (the first item has none), so items read as connected.
+	&__items--connected:not(.hub-list__items--cards) {
+		> .hub-list__item + .hub-list__item::before {
+			content: '';
+			position: absolute;
+			inset-block-start: calc(-1 * var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)));
+			inset-inline-start: var(--hub-list-connector-offset, var(--hub-list-item-padding-x, var(--hub-ref-space-3, 1rem)));
+			block-size: var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem));
+			border-inline-start: var(--hub-list-connector-width, 2px) var(--hub-list-connector-style, solid)
+				var(--hub-list-connector-color, var(--hub-sys-border-color-default, #dee2e6));
+		}
+	}
+
+	&__search {
+		display: flex;
+		flex-wrap: nowrap;
+		align-items: stretch;
+		justify-content: end;
+
+		&-input {
+			position: relative;
+			flex: 1 1 auto;
+			width: 1%;
+			min-width: 0;
+			display: block;
+			width: 100%;
+			padding: var(--hub-list-search-input-padding-y, 0.375rem) var(--hub-list-search-input-padding-x, 0.75rem);
+			font-size: var(--hub-list-search-input-font-size, 1rem);
+			font-weight: var(--hub-ref-font-weight-base, 400);
+			line-height: var(--hub-ref-line-height-base, 1.5);
+			background-color: var(--hub-list-search-input-bg, var(--hub-sys-surface-page, #ffffff));
+			border-color: var(
+				--hub-list-search-border-color,
+				var(--hub-list-search-input-border-color, var(--hub-sys-border-color-default, #dee2e6))
+			) !important;
+			color: var(--hub-list-search-input-color, var(--hub-sys-text-body, #212529));
+			border: var(--hub-list-search-border-width, 1px) solid
+				var(
+					--hub-list-search-border-color,
+					var(--hub-list-search-input-border-color, var(--hub-sys-border-color-default, #dee2e6))
+				);
+			border-radius: var(
+					--hub-list-search-border-radius,
+					var(--hub-list-search-input-border-radius, var(--hub-ref-radius-sm, 0.25rem))
+				)
+				0 0
+				var(
+					--hub-list-search-border-radius,
+					var(--hub-list-search-input-border-radius, var(--hub-ref-radius-sm, 0.25rem))
+				) !important;
+		}
+
+		&-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			min-width: var(--hub-list-search-button-min-width, 2.75rem);
+			padding: var(--hub-list-search-input-padding-y, 0.375rem) var(--hub-list-search-input-padding-x, 0.75rem);
+			background-color: var(--hub-list-search-btn-bg, var(--hub-sys-surface-elevated, #f8f9fa)) !important;
+			color: var(--hub-list-search-btn-color, var(--hub-sys-text-body, #212529)) !important;
+			border-color: var(
+				--hub-list-search-border-color,
+				var(--hub-list-search-input-border-color, var(--hub-sys-border-color-default, #dee2e6))
+			) !important;
+			border: var(--hub-list-search-border-width, 1px) solid
+				var(
+					--hub-list-search-border-color,
+					var(--hub-list-search-input-border-color, var(--hub-sys-border-color-default, #dee2e6))
+				);
+			border-radius: 0
+				var(
+					--hub-list-search-border-radius,
+					var(--hub-list-search-input-border-radius, var(--hub-ref-radius-sm, 0.25rem))
+				)
+				var(
+					--hub-list-search-border-radius,
+					var(--hub-list-search-input-border-radius, var(--hub-ref-radius-sm, 0.25rem))
+				)
+				0 !important;
+			cursor: pointer;
+		}
+
+		&-icon {
+			@include icon.hub-icon-box(
+				var(--hub-list-icon-color, currentColor),
+				var(--hub-list-icon-size, var(--hub-ref-icon-size, 1em))
+			);
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-list-icon-search,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352a144 144 0 1 0 0-288 144 144 0 1 0 0 288z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+	}
+
+	&__item {
+		display: flex;
+		flex-direction: column;
+		padding: var(--hub-list-item-padding-y, var(--hub-ref-space-2, 0.5rem))
+			var(--hub-list-item-padding-x, var(--hub-ref-space-3, 1rem));
+		background-color: var(--hub-list-item-bg, var(--hub-sys-surface-page, #ffffff));
+		color: var(--hub-list-item-color, var(--hub-sys-text-body, #212529));
+		border-radius: var(--hub-list-item-border-radius, var(--hub-ref-radius-sm, 0.25rem));
+		transition: background-color 0.15s ease-in-out;
+		position: relative;
+		border: var(--hub-list-item-border-width, 1px) solid
+			var(--hub-list-item-border-color, var(--hub-sys-border-color-default, #dee2e6));
+
+		&--clickable {
+			cursor: pointer;
+
+			&:hover {
+				background-color: var(--hub-list-item-hover-bg, var(--hub-sys-surface-elevated, #f8f9fa));
+			}
+		}
+
+		// Selectable items advertise interactivity with a pointer cursor
+		&--selectable {
+			cursor: pointer;
+		}
+
+		&--selected {
+			background-color: var(
+				--hub-list-item-selected-bg,
+				var(--hub-list-accent, var(--hub-sys-color-primary, #0d6efd))
+			) !important;
+			color: var(
+				--hub-list-item-selected-color,
+				var(
+					--hub-list-accent-on,
+					oklch(from var(--hub-list-accent, var(--hub-sys-color-primary, #0d6efd)) clamp(0, (0.62 - l) * 1000, 1) 0 h)
+				)
+			);
+			border-color: var(--hub-list-item-selected-bg, var(--hub-list-accent, var(--hub-sys-color-primary, #0d6efd)));
+
+			.hub-list__label {
+				color: var(
+					--hub-list-item-selected-color,
+					var(
+						--hub-list-accent-on,
+						oklch(
+							from var(--hub-list-accent, var(--hub-sys-color-primary, #0d6efd)) clamp(0, (0.62 - l) * 1000, 1) 0
+								h
+						)
+					)
+				);
+			}
+
+			.hub-list__actions button {
+				color: var(
+					--hub-list-item-selected-color,
+					var(
+						--hub-list-accent-on,
+						oklch(
+							from var(--hub-list-accent, var(--hub-sys-color-primary, #0d6efd)) clamp(0, (0.62 - l) * 1000, 1) 0
+								h
+						)
+					)
+				);
+			}
+		}
+
+		&--empty {
+			background-color: var(--hub-list-empty-bg, var(--hub-sys-surface-elevated, #f8f9fa));
+			color: var(--hub-list-empty-color, var(--hub-sys-text-muted, #6a737b));
+			padding: var(--hub-list-empty-padding-y, var(--hub-ref-space-3, 1rem))
+				var(--hub-list-empty-padding-x, var(--hub-ref-space-3, 1rem));
+			border-color: var(--hub-list-empty-border-color, var(--hub-sys-border-color-default, #dee2e6));
+			text-align: center;
+		}
+	}
+
+	&__items--cards {
+		display: grid;
+		grid-template-columns: repeat(
+			var(--hub-list-cards-columns, auto-fit),
+			minmax(min(100%, var(--hub-list-cards-min-column-width, 18rem)), 1fr)
+		);
+		gap: var(--hub-list-cards-row-gap, var(--hub-list-cards-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem))))
+			var(
+				--hub-list-cards-column-gap,
+				var(--hub-list-cards-gap, var(--hub-list-items-gap, var(--hub-ref-space-2, 0.5rem)))
+			);
+
+		> .hub-list__item {
+			height: 100%;
+			background-color: var(--hub-list-cards-bg, var(--hub-list-item-bg, var(--hub-sys-surface-page, #ffffff)));
+			color: var(--hub-list-cards-color, var(--hub-list-item-color, var(--hub-sys-text-body, #212529)));
+			padding: var(--hub-list-cards-padding-y, var(--hub-list-item-padding-y, var(--hub-ref-space-2, 0.5rem)))
+				var(--hub-list-cards-padding-x, var(--hub-list-item-padding-x, var(--hub-ref-space-3, 1rem)));
+			border: var(--hub-list-cards-border-width, var(--hub-list-item-border-width, 1px)) solid
+				var(
+					--hub-list-cards-border-color,
+					var(--hub-list-item-border-color, var(--hub-sys-border-color-default, #dee2e6))
+				);
+			border-radius: var(
+				--hub-list-cards-border-radius,
+				var(--hub-list-item-border-radius, var(--hub-ref-radius-sm, 0.25rem))
+			);
+			box-shadow: var(--hub-list-cards-shadow, none);
+			transition: var(--hub-list-cards-transition, background-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out);
+
+			&.hub-list__item--clickable:hover {
+				background-color: var(
+					--hub-list-cards-hover-bg,
+					var(--hub-list-item-hover-bg, var(--hub-sys-surface-elevated, #f8f9fa))
+				);
+				box-shadow: var(--hub-list-cards-hover-shadow, var(--hub-list-cards-shadow, none));
+			}
+		}
+
+		.hub-list__item-content {
+			align-items: flex-start;
+		}
+
+		.hub-list__label {
+			overflow: visible;
+			text-overflow: initial;
+			white-space: normal;
+			// A long unbreakable token wraps instead of blowing out the grid track.
+			overflow-wrap: anywhere;
+		}
+	}
+
+	&__label {
+		// Clipping is what draws the dots; a list whose labels wrap lifts it so focus rings inside show whole.
+		overflow: var(--hub-list-label-overflow, hidden);
+		text-overflow: ellipsis;
+		white-space: var(--hub-list-label-white-space, nowrap);
+		// Only reached when the label is allowed to wrap: a value with no spaces breaks too.
+		overflow-wrap: anywhere;
+		flex-grow: 1;
+		// Allow the flex child to shrink below its content's intrinsic width so a
+		// long projected label ellipses (list) / wraps (cards) instead of
+		// overflowing its item and, in cards mode, its grid column.
+		min-width: 0;
+	}
+
+	&__item-content {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: var(--hub-list-item-gap, var(--hub-ref-space-2, 0.5rem));
+		width: 100%;
+	}
+
+	&__checkbox {
+		width: var(--hub-list-checkbox-size, 1rem);
+		height: var(--hub-list-checkbox-size, 1rem);
+		flex-shrink: 0;
+		cursor: pointer;
+	}
+
+	// Single selection's control. It shipped with the mode and had no rule at all, so it
+	// rendered at the browser's own size beside a themed list — visibly not part of it.
+	&__radio {
+		width: var(--hub-list-radio-size, var(--hub-list-checkbox-size, 1rem));
+		height: var(--hub-list-radio-size, var(--hub-list-checkbox-size, 1rem));
+		flex-shrink: 0;
+		cursor: pointer;
+		accent-color: var(--hub-list-accent, var(--hub-sys-color-primary, #0d6efd));
+	}
+
+	&__actions {
+		display: flex;
+		align-items: center;
+		gap: var(--hub-ref-space-2, 0.5rem);
+	}
+
+	&__chevron {
+		padding: 0;
+		font-size: var(--hub-list-chevron-size, var(--hub-ref-icon-size, 1em));
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: transparent;
+		border: none;
+		cursor: pointer;
+	}
+
+	// The list's glyphs. The base class carries the machinery, the modifier picks the
+	// glyph, and both read variables named after this component.
+	&__icon {
+		@include icon.hub-icon-box(
+			var(--hub-list-icon-color, currentColor),
+			var(--hub-list-icon-size, var(--hub-ref-icon-size, 1em))
+		);
+
+		&--2x {
+			--hub-list-icon-size: 2em;
+		}
+
+		&--chevron-up {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-list-icon-chevron-up,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M233.4 105.4c12.5-12.5 32.8-12.5 45.3 0l192 192c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L256 173.3 86.6 342.6c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3l192-192z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		&--chevron-down {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-list-icon-chevron-down,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M233.4 406.6c12.5 12.5 32.8 12.5 45.3 0l192-192c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 338.7 86.6 169.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l192 192z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+
+		&--info {
+			@include icon.hub-icon-glyph(
+				var(
+					--hub-list-icon-info,
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM216 336h24V272H216c-13.3 0-24-10.7-24-24s10.7-24 24-24h48c13.3 0 24 10.7 24 24v88h8c13.3 0 24 10.7 24 24s-10.7 24-24 24H216c-13.3 0-24-10.7-24-24s10.7-24 24-24zm40-208a32 32 0 1 1 0 64 32 32 0 1 1 0-64z'/%3E%3C/svg%3E")
+				)
+			);
+		}
+	}
+
+	// The three state rows read as one message: glyph, space, sentence.
+	&__no-results,
+	&__loading {
+		display: flex;
+		align-items: center;
+		gap: var(--hub-ref-space-2, 0.5rem);
+	}
+
+	// Drag handle declared inside the projected item template.
+	&__drag-handle {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		font-size: var(--hub-list-drag-handle-size, var(--hub-ref-icon-size, 1em));
+		color: var(--hub-list-drag-handle-color, var(--hub-sys-text-muted, #6a737b));
+		cursor: var(--hub-list-drag-handle-cursor, grab);
+		// Prevents the browser from scrolling instead of dragging on touch devices.
+		touch-action: none;
+		user-select: none;
+	}
+
+	// Row currently being dragged (kept in place and dimmed while a ghost follows the pointer).
+	&__item--dragging {
+		opacity: var(--hub-list-item-dragging-opacity, 0.5);
+		cursor: var(--hub-list-item-dragging-cursor, grabbing);
+	}
+
+	// Row excluded from reordering via `sortDisabled`.
+	&__item--drag-disabled .hub-list__drag-handle {
+		cursor: not-allowed;
+		opacity: 0.4;
+	}
+
+	// Prospective drop position indicator. It must never intercept drag events: otherwise a
+	// pointer released over the placeholder (exactly the drop slot) would land on an element
+	// with no `dragover`/`drop` handler, the browser would reject the drop, and the item would
+	// snap back instead of staying put.
+	&__placeholder {
+		list-style: none;
+		pointer-events: none;
+		min-height: var(--hub-list-placeholder-min-height, 2.5rem);
+		background-color: var(--hub-list-placeholder-bg, var(--hub-sys-surface-elevated, #f8f9fa));
+		border: var(--hub-list-placeholder-border-width, 2px) var(--hub-list-placeholder-border-style, dashed)
+			var(--hub-list-placeholder-border-color, var(--hub-list-accent, var(--hub-sys-color-primary, #0d6efd)));
+		border-radius: var(
+			--hub-list-placeholder-border-radius,
+			var(--hub-list-item-border-radius, var(--hub-ref-radius-sm, 0.25rem))
+		);
+		// The rows around it slide (see `#slideRows`); the slot itself fades in where they part.
+		animation: hub-list-placeholder-in var(--hub-list-drag-duration, 200ms)
+			var(--hub-list-drag-easing, cubic-bezier(0.2, 0, 0, 1));
+
+		@media (prefers-reduced-motion: reduce) {
+			animation-name: hub-list-placeholder-fade;
+		}
+	}
+
+	// While a drag is under way, an empty nested collection opens to a slot the pointer can reach,
+	// unless `canDropInto` refuses the dragged row there.
+	:host(.hub-list--dragging) &__items &__items:empty:not(.hub-list__items--refused) {
+		min-height: var(--hub-list-placeholder-min-height, 2.5rem);
+		margin-top: var(--hub-list-children-gap, var(--hub-list-item-padding-y, var(--hub-ref-space-2, 0.5rem)));
+	}
+
+	// In the cards grid the placeholder fills its grid cell.
+	&__items--cards > .hub-list__placeholder {
+		height: 100%;
+	}
+
+	// Visually hidden live region for keyboard reordering announcements.
+	&__sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+		border: 0;
+	}
+}
+
+// Semantic variant — `options.variant` is reflected as `[data-variant]` on the
+// host; it re-bases the single `--hub-list-accent`, and the selected-item bg +
+// its derived `-on` text colour follow (in both `list` and `cards` display
+// modes). Built-in variants pick up the exact `--hub-sys-color-*` accent.
+//
+// Open accent set — the loop enumerates the nine default ng-hub-ui-ds variants.
+// The set is intentionally OPEN: because `--hub-list-accent` is a live slot from
+// which the whole `-emphasis` / `-subtle` / `-on` family derives, any custom
+// accent works at pure runtime WITHOUT recompiling this library — the consumer
+// re-bases `--hub-list-accent` (e.g. with the `hub-list-theme($accent: …)`
+// mixin, a `:host` rule, or `--hub-list-accent: var(--hub-sys-color-brand)`) and
+// the family recomputes. The class loop below is the convenience binding for the
+// variants registered in the ds map.
+$hub-list-variants: primary, secondary, success, danger, warning, info, neutral, light, dark;
+
+@each $variant in $hub-list-variants {
+	:host([data-variant='#{$variant}']),
+	.hub-list[data-variant='#{$variant}'] {
+		--hub-list-accent: var(--hub-sys-color-#{$variant});
+	}
+}
+
+/*
+ * The default error state.
+ *
+ * It was painted by `.text-danger`, Bootstrap's name: in a product that does not ship
+ * Bootstrap the message announcing a failed load rendered in the same ink as the rows
+ * around it, so the one state the reader most needs to notice was the one that looked
+ * ordinary. The role colour comes from the system token now, like everywhere else here.
+ *
+ * Declared at the end of the sheet rather than beside the other state rules: the token
+ * catalogue above is indexed by line number in the design-system reference.
+ */
+.hub-list__error {
+	display: flex;
+	align-items: center;
+	gap: var(--hub-ref-space-2, 0.5rem);
+	color: var(--hub-sys-color-danger, #dc3545);
+}
+
+@keyframes hub-list-placeholder-in {
+	from {
+		opacity: 0;
+		transform: scale(0.98);
+	}
+}
+
+// Reduced motion keeps the fade, which tells where the row will land, and drops the movement.
+@keyframes hub-list-placeholder-fade {
+	from {
+		opacity: 0;
+	}
+}

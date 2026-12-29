@@ -1,0 +1,20 @@
+<button
+	class="hub-dropdown__toggle"
+	[class.hub-dropdown__toggle--open]="isOpened()"
+	type="button"
+	[attr.aria-expanded]="isOpened()"
+	[attr.aria-label]="toggleLabel()"
+	(click)="toggle()"
+>
+	<ng-content select=".button"></ng-content>
+</button>
+
+<ng-template #dropdownContent>
+	<ul
+		class="hub-dropdown__menu hub-glass-surface"
+		[class.hub-dropdown__menu--open]="isOpened()"
+		[attr.aria-hidden]="!isOpened()"
+	>
+		<ng-content select=".content"></ng-content>
+	</ul>
+</ng-template>

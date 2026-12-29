@@ -1,0 +1,136 @@
+<ng-container [formGroup]="form">
+	@if (header()?.filter?.type !== 'boolean') {
+		<li class="hub-filter__item hub-filter__operator">
+			<select
+				class="hub-filter__control hub-filter__control--select hub-filter__operator-control"
+				formControlName="operator"
+				(click)="$event.stopPropagation()"
+			>
+				<option value="and">
+					{{ 'MATCH_ALL' | translate | ucfirst }}
+				</option>
+				<option value="or">
+					{{ 'MATCH_ANY' | translate | ucfirst }}
+				</option>
+			</select>
+		</li>
+	}
+	<ng-container formArrayName="rules">
+		@for (group of rulesFA.controls; track group; let index = $index; let last = $last) {
+			<ng-container [formGroupName]="index">
+				<li class="hub-filter__item hub-filter__rule">
+					<div class="hub-filter__rule-body">
+						<select
+							class="hub-filter__control hub-filter__control--select hub-filter__rule-mode"
+							formControlName="matchMode"
+							(change)="enableOrDisableValueControl($any(group))"
+						>
+							@for (mode of matchModes(); track mode) {
+								<option [value]="mode">
+									{{ 'MATCH_MODES.' + (mode | uppercase) | translate | ucfirst }}
+								</option>
+							}
+						</select>
+						@if (![nullMatchModes.IsNull, nullMatchModes.IsNotNull].includes(group.get('matchMode')?.value)) {
+							<div>
+								@switch (header()?.filter?.type) {
+									@case ('number') {
+										<div>
+											<input
+												type="number"
+												class="hub-filter__control hub-filter__rule-value"
+												formControlName="value"
+											/>
+										</div>
+									}
+									@case ('number-range') {
+										<div>
+											<input
+												type="number"
+												class="hub-filter__control hub-filter__rule-value"
+												formControlName="value"
+											/>
+										</div>
+									}
+									@case ('date') {
+										<div>
+											<input
+												type="date"
+												class="hub-filter__control hub-filter__rule-value"
+												formControlName="value"
+											/>
+										</div>
+									}
+									@case ('date-range') {
+										<div>
+											<input
+												type="date"
+												class="hub-filter__control hub-filter__rule-value"
+												formControlName="value"
+											/>
+										</div>
+									}
+									@case ('boolean') {
+										<select
+											class="hub-filter__control hub-filter__control--select hub-filter__rule-value"
+											formControlName="value"
+										>
+											<option [ngValue]="null">
+												{{ header()?.filter?.placeholder ?? ('SELECT_ONE' | translate | ucfirst) }}
+											</option>
+											<option [ngValue]="true">
+												{{ $any(header()?.filter).trueLabel ?? ('TRUE' | translate | ucfirst) }}
+											</option>
+											<option [ngValue]="false">
+												{{ $any(header()?.filter).falseLabel ?? ('FALSE' | translate | ucfirst) }}
+											</option>
+										</select>
+									}
+									@default {
+										<div>
+											<input
+												type="text"
+												class="hub-filter__control hub-filter__rule-value"
+												formControlName="value"
+											/>
+										</div>
+									}
+								}
+							</div>
+						}
+					</div>
+					@if (rulesFA.controls.length > 1) {
+						<div class="hub-filter__rule-actions">
+							<button class="hub-filter__remove-rule" (click)="rulesFA.removeAt(index)">
+								<i class="hub-filter__icon hub-filter__icon--trash"></i
+								>{{ 'REMOVE_RULE' | translate | ucfirst }}
+							</button>
+						</div>
+					}
+				</li>
+				@if (rulesFA.controls.length > 1) {
+					<li class="hub-filter__divider">
+						<hr class="hub-filter__divider-line" />
+					</li>
+				}
+			</ng-container>
+		}
+	</ng-container>
+	@if (header()?.filter?.type !== 'boolean') {
+		<li class="hub-filter__item hub-filter__add-rule">
+			<button class="hub-filter__add-rule-btn" (click)="add(); $event.stopPropagation()">
+				<i class="hub-filter__icon hub-filter__icon--plus"></i>{{ 'ADD_RULE' | translate | ucfirst }}
+			</button>
+		</li>
+	}
+	<li class="hub-filter__item hub-filter__actions">
+		<div class="hub-filter__actions-content">
+			<button class="hub-filter__clear" (click)="clear()">
+				{{ 'CLEAR' | translate | ucfirst }}
+			</button>
+			<button class="hub-filter__apply" (click)="apply()">
+				{{ 'APPLY' | translate | ucfirst }}
+			</button>
+		</div>
+	</li>
+</ng-container>

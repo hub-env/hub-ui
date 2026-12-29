@@ -1,0 +1,336 @@
+@if (batchActions().length || options().searchable) {
+	<div class="hub-list__top-bar">
+		@if (batchActions().length) {
+			<div class="hub-list__batch-actions">
+				@for (action of batchActions(); track $index) {
+					@if (!$any(action).buttons?.length) {
+						<button
+							class="hub-list__batch-action-btn"
+							[ngClass]="getBatchActionClassList(action)"
+							type="button"
+							(click)="handleBatchAction(action)"
+							[disabled]="!value.length"
+						>
+							@if (action.icon) {
+								<i class="{{ action.icon }}"></i>
+							}
+							@if (batchActionLabel(action); as actionLabel) {
+								{{ actionLabel | unwrapAsync }}
+							}
+						</button>
+					}
+				}
+			</div>
+		}
+		@if (options().searchable) {
+			<div class="hub-list__search">
+				@if (isRtl()) {
+					<button
+						class="hub-list__search-btn"
+						type="button"
+						[attr.aria-label]="'SEARCH' | translate | ucfirst"
+						(click)="filter()"
+					>
+						<i class="hub-list__search-icon" aria-hidden="true"></i>
+					</button>
+					<input
+						type="text"
+						class="hub-list__search-input"
+						[formControl]="searchFG"
+						[placeholder]="'SEARCH' | translate | ucfirst"
+						[attr.aria-label]="'SEARCH' | translate | ucfirst"
+						(click)="$event.stopPropagation()"
+						(keyup.enter)="filter()"
+					/>
+				} @else {
+					<input
+						type="text"
+						class="hub-list__search-input"
+						[formControl]="searchFG"
+						[placeholder]="'SEARCH' | translate | ucfirst"
+						[attr.aria-label]="'SEARCH' | translate | ucfirst"
+						(click)="$event.stopPropagation()"
+						(keyup.enter)="filter()"
+					/>
+					<button
+						class="hub-list__search-btn"
+						type="button"
+						[attr.aria-label]="'SEARCH' | translate | ucfirst"
+						(click)="filter()"
+					>
+						<i class="hub-list__search-icon" aria-hidden="true"></i>
+					</button>
+				}
+			</div>
+		}
+	</div>
+}
+
+@if (loading()) {
+	<ul class="hub-list__items hub-list__items--root">
+		<li class="hub-list__item hub-list__item--state">
+			<hub-state-outlet
+				[template]="loadingTpt()"
+				[instanceDefault]="loadingComponent()"
+				[globalDefault]="defaults.loading()"
+				[fallback]="defaultLoadingTpt"
+			/>
+		</li>
+	</ul>
+} @else if (error()) {
+	<ul class="hub-list__items hub-list__items--root">
+		<li class="hub-list__item hub-list__item--state">
+			<hub-state-outlet
+				[template]="errorTpt()"
+				[instanceDefault]="errorComponent()"
+				[globalDefault]="defaults.error()"
+				[fallback]="defaultErrorTpt"
+				[context]="{ error: error() }"
+			/>
+		</li>
+	</ul>
+} @else if (!getVisibleItems(renderedItems(), true).length) {
+	<ul class="hub-list__items hub-list__items--root">
+		<li class="hub-list__item hub-list__item--empty">
+			<hub-state-outlet
+				[template]="noResultsTpt()"
+				[instanceDefault]="noResultsComponent()"
+				[globalDefault]="defaults.noResults()"
+				[fallback]="defaultNoResultsTpt"
+			/>
+		</li>
+	</ul>
+} @else {
+	<ng-container
+		[ngTemplateOutlet]="containerTpt"
+		[ngTemplateOutletContext]="{
+			controls: getVisibleControls(form.controls, true),
+			controlsForm: form,
+			itemsFull: renderedItems(),
+			items: getVisibleItems(renderedItems(), true),
+			parentItem: null,
+			isRoot: true,
+			depth: 0
+		}"
+	></ng-container>
+}
+
+<ng-template
+	#containerTpt
+	let-controls="controls"
+	let-controlsForm="controlsForm"
+	let-itemsFull="itemsFull"
+	let-isRoot="isRoot"
+	let-items="items"
+	let-parentItem="parentItem"
+	let-depth="depth"
+>
+	@let containerRef = makeContainerRef(controlsForm, itemsFull, parentItem, depth);
+	<ul
+		class="hub-list__items"
+		[class.hub-list__items--root]="isRoot"
+		[class.hub-list__items--cards]="isRoot && isCardsDisplay()"
+		[class.hub-list__items--connected]="isRoot && connected()"
+		[class.hub-list__items--refused]="dragService.isDragging() && refusesDrop(containerRef)"
+		[attr.data-hub-container-key]="containerRef.key"
+		(dragover)="onContainerDragOver($event, containerRef)"
+		(drop)="onContainerDrop($event)"
+	>
+		@for (formGroup of controls; track getTrackKey(formGroup.get('data')?.value, $index); let index = $index) {
+			@let absIndex = absoluteIndex(index, isRoot);
+			@if (sortable() && showPlaceholderBefore(controlsForm, absIndex)) {
+				<li class="hub-list__placeholder" aria-hidden="true">
+					<ng-container
+						[ngTemplateOutlet]="placeholderTpt() || defaultPlaceholderTpt"
+						[ngTemplateOutletContext]="{ item: dragService.active()?.item }"
+					></ng-container>
+				</li>
+			}
+			<li
+				class="hub-list__item"
+				[ngClass]="_getRowClass(items[index])"
+				[class.hub-list__item--clickable]="clickFn()"
+				[class.hub-list__item--selectable]="selectable()"
+				[class.hub-list__item--selected]="formGroup.get('selected')?.value"
+				[class.hub-list__item--dragging]="isRowDragging(items[index])"
+				[class.hub-list__item--drag-disabled]="sortable() && isRowDisabled(items[index])"
+				[attr.draggable]="isDragEnabled(items[index]) ? true : null"
+				[attr.data-hub-index]="absIndex"
+				[attr.tabindex]="keyboardSortable() && isDragEnabled(items[index]) ? 0 : null"
+				[attr.aria-roledescription]="sortable() ? ('DRAG_SORTABLE_ITEM' | translate) : null"
+				[attr.aria-grabbed]="sortable() ? isRowDragging(items[index]) : null"
+				[formGroup]="formGroup"
+				(click)="onItemClick(formGroup.value, depth, index, $event)"
+				(dragstart)="onDragStart($event, containerRef, absIndex, items[index])"
+				(dragenter)="onDragOver($event, containerRef, absIndex)"
+				(dragover)="onDragOver($event, containerRef, absIndex)"
+				(drop)="onDrop($event)"
+				(dragend)="onDragEnd()"
+				(pointerdown)="onPointerDown($event, containerRef, absIndex, items[index])"
+				(keydown)="onItemKeydown($event, containerRef, absIndex, items[index])"
+			>
+				@if (formGroup.value; as item) {
+					<div class="hub-list__item-content">
+						@if (multipleSelectable()) {
+							<input
+								class="hub-list__checkbox"
+								type="checkbox"
+								[attr.aria-label]="resolveSelectionLabel(items[index]) ?? ('SELECT_ROW' | translate | ucfirst)"
+								draggable="false"
+								[disabled]="isDisabled"
+								[indeterminate]="isPartiallySelected(formGroup)"
+								formControlName="selected"
+								(change)="onGroupSelectionChange(formGroup)"
+								(click)="$event.stopPropagation()"
+							/>
+						} @else if (singleSelectable() && !items[index][bindChildren()]?.length) {
+							<input
+								class="hub-list__radio"
+								type="radio"
+								draggable="false"
+								[disabled]="isDisabled"
+								[name]="radioGroupName"
+								[checked]="formGroup.get('selected')?.value"
+								[attr.aria-label]="resolveSelectionLabel(items[index]) ?? ('SELECT_ROW' | translate | ucfirst)"
+								(change)="onSingleSelect(formGroup)"
+								(click)="$event.stopPropagation()"
+							/>
+						}
+						<div class="hub-list__label">
+							<ng-container
+								[ngTemplateOutlet]="itemTpt() || defaultItemtTpt"
+								[ngTemplateOutletContext]="{
+									data: items[index],
+									depth,
+									index,
+									collapsed: !!formGroup.get('collapsed').value,
+									selected: formGroup.get('selected').value
+								}"
+							>
+							</ng-container>
+						</div>
+						@if (items[index][bindChildren()]?.length) {
+							<div class="hub-list__actions">
+								<button
+									class="hub-list__chevron"
+									type="button"
+									[attr.aria-label]="(item.collapsed ? 'EXPAND_ROW' : 'COLLAPSE_ROW') | translate | ucfirst"
+									draggable="false"
+									(click)="
+										toggleCollapsed(formGroup.get('collapsed'));
+										$event.preventDefault();
+										$event.stopPropagation()
+									"
+								>
+									<i
+										class="hub-list__icon"
+										[ngClass]="
+											item.collapsed ? 'hub-list__icon--chevron-down' : 'hub-list__icon--chevron-up'
+										"
+									></i>
+								</button>
+							</div>
+						}
+					</div>
+					@if (drawsChildren(items[index]) && !item.collapsed) {
+						<ng-container
+							[ngTemplateOutlet]="containerTpt"
+							[ngTemplateOutletContext]="{
+								controls: formGroup.get('children')?.controls,
+								controlsForm: formGroup.get('children'),
+								itemsFull: items[index][bindChildren()],
+								items: items[index][bindChildren()],
+								parentItem: items[index],
+								isRoot: false,
+								depth: depth + 1
+							}"
+						></ng-container>
+					}
+				}
+			</li>
+		}
+		@if (sortable() && showPlaceholderAtEnd(controlsForm, isRoot, controls.length)) {
+			<li class="hub-list__placeholder" aria-hidden="true">
+				<ng-container
+					[ngTemplateOutlet]="placeholderTpt() || defaultPlaceholderTpt"
+					[ngTemplateOutletContext]="{ item: dragService.active()?.item }"
+				></ng-container>
+			</li>
+		}
+	</ul>
+</ng-template>
+
+@if (sortable() && keyboardSortable()) {
+	<div class="hub-list__sr-only" role="status" aria-live="polite">
+		@if (announcement(); as message) {
+			{{ message.key | translate: message.params }}
+		}
+	</div>
+}
+
+@if (paginate()) {
+	<div class="hub-list__bottom-bar">
+		<hub-paginator
+			class="hub-list__bottom-bar-paginator"
+			[(page)]="page"
+			[numberOfPages]="numberOfPages()"
+			[rtl]="isRtl()"
+		></hub-paginator>
+		<div class="hub-list__bottom-bar-settings hub-paginator__settings">
+			<label class="hub-paginator__label"> {{ 'ROWS_PER_PAGE' | translate | ucfirst }}: </label>
+			<select
+				class="hub-paginator__select"
+				[attr.aria-label]="'ROWS_PER_PAGE' | translate | ucfirst"
+				[ngModel]="perPage()"
+				(ngModelChange)="onPerPageChange($event)"
+				[ngModelOptions]="{ standalone: true }"
+			>
+				@for (option of resolvedPerPageOptions(); track option) {
+					<option [ngValue]="option" class="hub-paginator__select-option">
+						{{ option }}
+					</option>
+				}
+			</select>
+		</div>
+		<p class="hub-list__bottom-bar-info hub-paginator__info">
+			{{
+				'SHOWING_X_OF_Y_ROWS'
+					| translate
+						: {
+								amount: getVisibleItems(renderedItems(), true).length,
+								total: getEffectiveTotalItems()
+						  }
+					| ucfirst
+			}}
+		</p>
+	</div>
+}
+
+<ng-template #defaultNoResultsTpt>
+	<div class="hub-list__no-results" role="alert">
+		<i class="hub-list__icon hub-list__icon--info hub-list__icon--2x" aria-hidden="true"></i>
+		{{ 'NO_RESULTS_FOUND' | translate | ucfirst }}
+	</div>
+</ng-template>
+
+<ng-template #defaultLoadingTpt>
+	<div class="hub-list__loading" role="status">
+		<i class="hub-list__icon hub-list__icon--info hub-list__icon--2x" aria-hidden="true"></i>
+		{{ 'LOADING' | translate | ucfirst }}
+	</div>
+</ng-template>
+
+<ng-template #defaultErrorTpt>
+	<div class="hub-list__error" role="alert">
+		<i class="hub-list__icon hub-list__icon--info hub-list__icon--2x" aria-hidden="true"></i>
+		{{ 'ERROR_OCURRED' | translate | ucfirst }}
+	</div>
+</ng-template>
+
+<ng-template #defaultPlaceholderTpt>
+	<div class="hub-list__placeholder-inner" aria-hidden="true"></div>
+</ng-template>
+
+<ng-template #defaultItemtTpt let-data="data">
+	{{ data[bindLabel()] }}
+</ng-template>
