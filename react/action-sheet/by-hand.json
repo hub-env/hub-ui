@@ -1,0 +1,6 @@
+[
+	"action-sheet token cascade claims no token on the host, so an application `:root` reaches the sheet",
+	"action-sheet token cascade reads each token with its own default rather than a bare value",
+	"action-sheet token cascade keeps the design-system chain in the defaults it falls back to",
+	"action-sheet token cascade derives the selection from the live accent slot"
+]
