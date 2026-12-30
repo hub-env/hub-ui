@@ -1,0 +1,47 @@
+{
+	"name": "react-hub-ui-skeleton",
+	"version": "19.0.0",
+	"description": "Skeleton placeholders for React with presets, inline templates, responsive variants and presets of your own.",
+	"keywords": [
+		"react",
+		"skeleton",
+		"placeholder",
+		"loading",
+		"shimmer",
+		"hub-ui",
+		"react-hub-ui",
+		"ui-component",
+		"typescript"
+	],
+	"homepage": "https://hubui.dev/en/skeleton/overview/?framework=react",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/hub-ui.git",
+		"directory": "react/skeleton"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues"
+	},
+	"author": "Carlos Morcillo Fernández <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"license": "MIT",
+	"type": "module",
+	"sideEffects": [
+		"**/*.css",
+		"**/*.scss"
+	],
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		},
+		"./styles.css": "./styles.css",
+		"./styles": "./styles/index.scss",
+		"./styles/index.scss": "./styles/index.scss",
+		"./styles/mixins/skeleton-theme": "./styles/mixins/_skeleton-theme.scss",
+		"./package.json": "./package.json"
+	},
+	"peerDependencies": {
+		"react": ">=18.0.0",
+		"react-dom": ">=18.0.0"
+	}
+}

@@ -1,0 +1,54 @@
+{
+	"name": "react-hub-ui-breadcrumbs",
+	"version": "19.0.0",
+	"description": "Breadcrumbs for React, written by hand or built from the matches of your router.",
+	"keywords": [
+		"react",
+		"breadcrumb",
+		"breadcrumbs",
+		"navigation",
+		"routing",
+		"router",
+		"react-router",
+		"bootstrap",
+		"accessibility",
+		"hub-ui",
+		"react-hub-ui",
+		"ui-component",
+		"typescript"
+	],
+	"homepage": "https://hubui.dev/en/breadcrumbs/overview/?framework=react",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/hub-ui.git",
+		"directory": "react/breadcrumbs"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues"
+	},
+	"author": "Carlos Morcillo Fernández <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"license": "MIT",
+	"type": "module",
+	"sideEffects": [
+		"**/*.css",
+		"**/*.scss"
+	],
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		},
+		"./styles.css": "./styles.css",
+		"./package.json": "./package.json"
+	},
+	"peerDependencies": {
+		"ng-hub-ui-ds": ">=22.14.1",
+		"react": ">=18.0.0",
+		"react-dom": ">=18.0.0"
+	},
+	"peerDependenciesMeta": {
+		"ng-hub-ui-ds": {
+			"optional": true
+		}
+	}
+}

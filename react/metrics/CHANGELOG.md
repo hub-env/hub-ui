@@ -1,0 +1,11 @@
+# Changelog
+
+What changes in each version of `react-hub-ui-metrics`.
+
+The major version is the major of React the package is written for, so it says nothing about breaking changes. Those ship in a **minor** version and are explained in [BREAKING_CHANGES.md](./BREAKING_CHANGES.md).
+
+## [Unreleased]
+
+### Added
+
+- First version. Same functionality as ng-hub-ui-metrics 22.6.0.

@@ -1,0 +1,65 @@
+{
+	"name": "react-hub-ui-board",
+	"version": "19.0.0",
+	"description": "Kanban board for React with drag and drop between columns, custom cards and columns, and one event per move.",
+	"keywords": [
+		"react",
+		"kanban",
+		"board",
+		"trello",
+		"drag-drop",
+		"dnd",
+		"columns",
+		"cards",
+		"tasks",
+		"todo",
+		"project-management",
+		"workflow",
+		"agile",
+		"scrum",
+		"hub-ui",
+		"react-hub-ui",
+		"ui-component",
+		"typescript"
+	],
+	"homepage": "https://hubui.dev/en/board/overview/?framework=react",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/hub-ui.git",
+		"directory": "react/board"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues",
+		"email": "carlos.morcillo@me.com"
+	},
+	"author": "Carlos Morcillo Fernández <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"funding": {
+		"type": "buymeacoffee",
+		"url": "https://buymeacoffee.com/carlosmorcillo"
+	},
+	"license": "MIT",
+	"type": "module",
+	"sideEffects": [
+		"**/*.css",
+		"**/*.scss"
+	],
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		},
+		"./styles.css": "./styles.css",
+		"./package.json": "./package.json"
+	},
+	"peerDependencies": {
+		"ng-hub-ui-ds": ">=22.14.1",
+		"react": ">=18.0.0",
+		"react-dom": ">=18.0.0",
+		"react-hub-ui-utils": ">=19.0.0"
+	},
+	"peerDependenciesMeta": {
+		"ng-hub-ui-ds": {
+			"optional": true
+		}
+	}
+}

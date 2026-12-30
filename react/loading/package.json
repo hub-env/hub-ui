@@ -1,0 +1,54 @@
+{
+	"name": "react-hub-ui-loading",
+	"version": "19.0.0",
+	"description": "Loading indicators for React: inline, over a container or fullscreen, plus a progress bar for page changes, with CSS-only variants, a branding image and hooks to drive them. Part of the Hub UI family.",
+	"keywords": [
+		"react",
+		"loading",
+		"spinner",
+		"loader",
+		"overlay",
+		"progress-bar",
+		"nprogress",
+		"hooks",
+		"hub-ui",
+		"react-hub-ui",
+		"ui-component",
+		"typescript"
+	],
+	"homepage": "https://hubui.dev/en/loading/overview/?framework=react",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/hub-ui.git",
+		"directory": "react/loading"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues"
+	},
+	"author": "Carlos Morcillo Fernández <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"license": "MIT",
+	"type": "module",
+	"sideEffects": [
+		"**/*.css",
+		"**/*.scss"
+	],
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		},
+		"./styles.css": "./styles.css",
+		"./package.json": "./package.json"
+	},
+	"peerDependencies": {
+		"ng-hub-ui-ds": ">=22.14.1",
+		"react": ">=18.0.0",
+		"react-dom": ">=18.0.0",
+		"react-hub-ui-utils": ">=19.0.0"
+	},
+	"peerDependenciesMeta": {
+		"ng-hub-ui-ds": {
+			"optional": true
+		}
+	}
+}

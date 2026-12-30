@@ -1,0 +1,61 @@
+{
+	"name": "react-hub-ui-avatar",
+	"version": "19.0.0",
+	"description": "Avatar component for React that shows the picture, the initials or the icon it can get from what you know about a person. Supports Gravatar, custom images and theming.",
+	"keywords": [
+		"react",
+		"avatar",
+		"avatars",
+		"gravatar",
+		"initials",
+		"profile",
+		"user-profile",
+		"user-avatar",
+		"profile-picture",
+		"hub-ui",
+		"react-hub-ui",
+		"ui-component",
+		"typescript"
+	],
+	"homepage": "https://hubui.dev/en/avatar/overview/?framework=react",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/hub-ui.git",
+		"directory": "react/avatar"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues"
+	},
+	"author": "Carlos Morcillo Fernández <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"license": "MIT",
+	"type": "module",
+	"sideEffects": [
+		"**/*.css",
+		"**/*.scss"
+	],
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		},
+		"./styles.css": "./styles.css",
+		"./styles": "./styles/index.scss",
+		"./styles/index.scss": "./styles/index.scss",
+		"./styles/mixins/avatar-theme": "./styles/mixins/_avatar-theme.scss",
+		"./package.json": "./package.json"
+	},
+	"dependencies": {
+		"ts-md5": "^1.3.1"
+	},
+	"peerDependencies": {
+		"ng-hub-ui-ds": ">=22.14.1",
+		"react": ">=18.0.0",
+		"react-dom": ">=18.0.0",
+		"react-hub-ui-utils": ">=19.0.0"
+	},
+	"peerDependenciesMeta": {
+		"ng-hub-ui-ds": {
+			"optional": true
+		}
+	}
+}

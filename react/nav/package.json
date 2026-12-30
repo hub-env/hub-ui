@@ -1,0 +1,48 @@
+{
+	"name": "react-hub-ui-nav",
+	"version": "19.0.0",
+	"description": "Navigation bar, sidebar and menus for React, with links for your router. Part of the Hub UI family.",
+	"keywords": [
+		"react",
+		"navigation",
+		"navbar",
+		"sidebar",
+		"menu",
+		"dropdown",
+		"react-router",
+		"accessibility",
+		"hub-ui",
+		"react-hub-ui",
+		"ui-component",
+		"typescript"
+	],
+	"homepage": "https://hubui.dev/en/nav/overview/?framework=react",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/hub-ui.git",
+		"directory": "react/nav"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues"
+	},
+	"author": "Carlos Morcillo Fernández <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"license": "MIT",
+	"type": "module",
+	"sideEffects": [
+		"**/*.css",
+		"**/*.scss"
+	],
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		},
+		"./styles.css": "./styles.css",
+		"./package.json": "./package.json"
+	},
+	"peerDependencies": {
+		"react": ">=18.0.0",
+		"react-dom": ">=18.0.0",
+		"react-hub-ui-utils": ">=19.0.0"
+	}
+}

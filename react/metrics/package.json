@@ -1,0 +1,55 @@
+{
+	"name": "react-hub-ui-metrics",
+	"version": "19.0.0",
+	"description": "Read-only value visualizations for React: progress, meter, gauge, ring and sparkline. Part of the Hub UI family.",
+	"keywords": [
+		"react",
+		"progress",
+		"meter",
+		"gauge",
+		"ring",
+		"sparkline",
+		"metrics",
+		"data-visualization",
+		"hub-ui",
+		"react-hub-ui",
+		"ui-component",
+		"typescript"
+	],
+	"homepage": "https://hubui.dev/en/metrics/overview/?framework=react",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/hub-ui.git",
+		"directory": "react/metrics"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues",
+		"email": "carlos.morcillo@me.com"
+	},
+	"author": "Carlos Morcillo Fernández <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"license": "MIT",
+	"type": "module",
+	"sideEffects": [
+		"**/*.css",
+		"**/*.scss"
+	],
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		},
+		"./styles.css": "./styles.css",
+		"./package.json": "./package.json"
+	},
+	"peerDependencies": {
+		"ng-hub-ui-ds": ">=22.14.1",
+		"react": ">=18.0.0",
+		"react-dom": ">=18.0.0",
+		"react-hub-ui-utils": ">=19.0.0"
+	},
+	"peerDependenciesMeta": {
+		"ng-hub-ui-ds": {
+			"optional": true
+		}
+	}
+}

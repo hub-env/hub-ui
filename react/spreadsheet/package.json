@@ -1,0 +1,58 @@
+{
+	"name": "react-hub-ui-spreadsheet",
+	"version": "19.0.0",
+	"description": "Editable spreadsheet for React, in the style of Excel: editing in the cell, full keyboard navigation, range selection and a clipboard that goes to Excel and back. Part of the Hub UI family.",
+	"keywords": [
+		"react",
+		"spreadsheet",
+		"data-grid",
+		"editable-table",
+		"excel",
+		"clipboard",
+		"cell-editing",
+		"range-selection",
+		"accessibility",
+		"hub-ui",
+		"react-hub-ui",
+		"ui-component",
+		"typescript"
+	],
+	"homepage": "https://hubui.dev/en/spreadsheet/overview/?framework=react",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/hub-ui.git",
+		"directory": "react/spreadsheet"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues"
+	},
+	"author": "Carlos Morcillo Fernández <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"license": "MIT",
+	"type": "module",
+	"sideEffects": [
+		"**/*.css",
+		"**/*.scss"
+	],
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		},
+		"./styles.css": "./styles.css",
+		"./styles": "./styles/index.scss",
+		"./styles/index.scss": "./styles/index.scss",
+		"./styles/mixins/spreadsheet-theme": "./styles/mixins/_spreadsheet-theme.scss",
+		"./package.json": "./package.json"
+	},
+	"peerDependencies": {
+		"ng-hub-ui-ds": ">=22.0.0",
+		"react": ">=18.0.0",
+		"react-dom": ">=18.0.0",
+		"react-hub-ui-utils": ">=19.0.0"
+	},
+	"peerDependenciesMeta": {
+		"ng-hub-ui-ds": {
+			"optional": true
+		}
+	}
+}

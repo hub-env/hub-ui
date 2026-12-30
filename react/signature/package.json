@@ -1,0 +1,65 @@
+{
+	"name": "react-hub-ui-signature",
+	"version": "19.0.0",
+	"description": "Accessible signature field for React forms, drawn and stored as SVG. Part of the Hub UI family.",
+	"keywords": [
+		"react",
+		"signature",
+		"canvas",
+		"forms",
+		"svg",
+		"signature-pad",
+		"signaturepad",
+		"esign",
+		"e-signature",
+		"digital-signature",
+		"handwriting",
+		"draw",
+		"touch",
+		"pen",
+		"stylus",
+		"consent",
+		"contract",
+		"signature-capture",
+		"hub-ui",
+		"react-hub-ui",
+		"ui-component",
+		"typescript"
+	],
+	"homepage": "https://hubui.dev/en/signature/overview/?framework=react",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/hub-ui.git",
+		"directory": "react/signature"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues"
+	},
+	"author": "Carlos Morcillo Fernández <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"license": "MIT",
+	"type": "module",
+	"sideEffects": [
+		"**/*.css",
+		"**/*.scss"
+	],
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		},
+		"./styles.css": "./styles.css",
+		"./package.json": "./package.json"
+	},
+	"peerDependencies": {
+		"ng-hub-ui-ds": ">=22.14.1",
+		"react": ">=18.0.0",
+		"react-dom": ">=18.0.0",
+		"react-hub-ui-forms": ">=19.0.0",
+		"react-hub-ui-utils": ">=19.0.0"
+	},
+	"peerDependenciesMeta": {
+		"ng-hub-ui-ds": {
+			"optional": true
+		}
+	}
+}

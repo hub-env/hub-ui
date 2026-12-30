@@ -1,0 +1,53 @@
+{
+	"name": "react-hub-ui-sortable",
+	"version": "19.0.0",
+	"description": "React bindings for Sortable.js: drag to reorder lists and to move items between them.",
+	"keywords": [
+		"react",
+		"sortable",
+		"sortablejs",
+		"drag-and-drop",
+		"draggable",
+		"dnd",
+		"drag-drop",
+		"reorder",
+		"reorderable",
+		"sortable-list",
+		"list",
+		"hub-ui",
+		"react-hub-ui",
+		"ui-component",
+		"typescript"
+	],
+	"homepage": "https://hubui.dev/en/sortable/overview/?framework=react",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/hub-ui.git",
+		"directory": "react/sortable"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues"
+	},
+	"author": "Carlos Morcillo Fernández <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"license": "MIT",
+	"type": "module",
+	"sideEffects": [
+		"**/*.css",
+		"**/*.scss"
+	],
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		},
+		"./styles.css": "./styles.css",
+		"./package.json": "./package.json"
+	},
+	"dependencies": {
+		"sortablejs": ">=1.7.0"
+	},
+	"peerDependencies": {
+		"react": ">=18.0.0",
+		"react-dom": ">=18.0.0"
+	}
+}

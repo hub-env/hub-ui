@@ -1,0 +1,58 @@
+{
+	"name": "react-hub-ui-icons",
+	"version": "19.0.0",
+	"description": "One icon component for React that draws Font Awesome, Bootstrap Icons, Material Symbols, Solar or your own SVGs, without depending on any icon pack. Part of the Hub UI family.",
+	"keywords": [
+		"react",
+		"icon",
+		"icons",
+		"font-awesome",
+		"bootstrap-icons",
+		"material-symbols",
+		"solar",
+		"svg",
+		"hub-ui",
+		"react-hub-ui",
+		"ui-component",
+		"typescript"
+	],
+	"homepage": "https://hubui.dev/en/icons/overview/?framework=react",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hub-env/hub-ui.git",
+		"directory": "react/icons"
+	},
+	"bugs": {
+		"url": "https://github.com/hub-env/hub-ui/issues",
+		"email": "carlos.morcillo@me.com"
+	},
+	"author": "Carlos Morcillo Fernández <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
+	"license": "MIT",
+	"type": "module",
+	"sideEffects": [
+		"**/*.css",
+		"**/*.scss"
+	],
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		},
+		"./styles.css": "./styles.css",
+		"./styles": "./styles/_index.scss",
+		"./styles/icon": "./styles/icon.scss",
+		"./styles/icon-base": "./styles/_icon-base.scss",
+		"./styles/icon-theme": "./styles/_icon-theme.scss",
+		"./package.json": "./package.json"
+	},
+	"peerDependencies": {
+		"ng-hub-ui-ds": ">=22.0.0",
+		"react": ">=18.0.0",
+		"react-dom": ">=18.0.0"
+	},
+	"peerDependenciesMeta": {
+		"ng-hub-ui-ds": {
+			"optional": true
+		}
+	}
+}
