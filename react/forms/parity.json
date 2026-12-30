@@ -1,6 +1,244 @@
 {
 	"angular": "22.53.0",
-	"exceptions": {},
+	"exceptions": {
+		"HubFormControl.formControlName": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "It finds the control in the FormGroup around the field, which React does not have. The field takes `value` and `errors`."
+		},
+		"controlHasMinOrMaxValidator": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "It reads the validators of an Angular FormControl. In React the limits are the `min` and `max` props."
+		},
+		"getMinOrMaxValueFromValidator": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "It reads the validators of an Angular FormControl. In React the limits are the `min` and `max` props."
+		},
+		"runInZone": {
+			"kind": "angular-only",
+			"about": "change-detection",
+			"why": "It is an rxjs operator that brings a value back into the Angular zone. React has no zone."
+		},
+		"HubSafeUrlPipe": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It tells the sanitizer of the Angular templates to trust an address. React writes the address as it is given."
+		},
+		"HubFormControl.requiredChange": {
+			"kind": "covered-by",
+			"by": "HubInput.required"
+		},
+		"HubFormControl.defaultRequired": {
+			"kind": "covered-by",
+			"by": "HubInput.required"
+		},
+		"HubFieldControl.disabledChange": {
+			"kind": "covered-by",
+			"by": "HubInput.disabled"
+		},
+		"HubFieldControl.defaultDisabled": {
+			"kind": "covered-by",
+			"by": "HubInput.disabled"
+		},
+		"HubFieldControl.value": {
+			"kind": "covered-by",
+			"by": "HubInput.value"
+		},
+		"HubFieldControl.defaultValue": {
+			"kind": "covered-by",
+			"by": "HubInput.defaultValue"
+		},
+		"HubFieldControl.onValueChange": {
+			"kind": "covered-by",
+			"by": "HubInput.onValueChange"
+		},
+		"HubInputComponent.labelTypeChange": {
+			"kind": "covered-by",
+			"by": "HubInput.labelType"
+		},
+		"HubInputComponent.defaultLabelType": {
+			"kind": "covered-by",
+			"by": "HubInput.labelType"
+		},
+		"HubInputComponent.placeholderChange": {
+			"kind": "covered-by",
+			"by": "HubInput.placeholder"
+		},
+		"HubInputComponent.defaultPlaceholder": {
+			"kind": "covered-by",
+			"by": "HubInput.placeholder"
+		},
+		"HubInputComponent.minChange": {
+			"kind": "covered-by",
+			"by": "HubInput.min"
+		},
+		"HubInputComponent.defaultMin": {
+			"kind": "covered-by",
+			"by": "HubInput.min"
+		},
+		"HubInputComponent.maxChange": {
+			"kind": "covered-by",
+			"by": "HubInput.max"
+		},
+		"HubInputComponent.defaultMax": {
+			"kind": "covered-by",
+			"by": "HubInput.max"
+		},
+		"HubValidationErrorDirective": {
+			"kind": "covered-by",
+			"by": "HubInput.renderErrors"
+		},
+		"HubFormTextDirective": {
+			"kind": "covered-by",
+			"by": "HubInput.formText"
+		},
+		"HubLegendDirective": {
+			"kind": "covered-by",
+			"by": "HubFieldset.legend"
+		},
+		"HubPrependDirective": {
+			"kind": "covered-by",
+			"by": "HubInput.prependContent"
+		},
+		"HubAppendDirective": {
+			"kind": "covered-by",
+			"by": "HubInput.appendContent"
+		},
+		"HubInputPrefixDirective": {
+			"kind": "covered-by",
+			"by": "HubInput.prefixContent"
+		},
+		"HubInputSuffixDirective": {
+			"kind": "covered-by",
+			"by": "HubInput.suffixContent"
+		},
+		"HubSegmentedOptionDirective": {
+			"kind": "covered-by",
+			"by": "HubSegmented.renderOption"
+		},
+		"HubFileIconDirective": {
+			"kind": "covered-by",
+			"by": "HubFileInput.renderIcon"
+		},
+		"HubFilePreviewDirective": {
+			"kind": "covered-by",
+			"by": "HubFileInput.renderPreview"
+		},
+		"HubFileDropzoneNoticeDirective": {
+			"kind": "covered-by",
+			"by": "HubFileInput.dropzoneNotice"
+		},
+		"HubSelectSuffixDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.appendContent"
+		},
+		"HubSelectOptionDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderOption"
+		},
+		"NgOptionTemplateDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderOption"
+		},
+		"HubSelectOptgroupDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderOptgroup"
+		},
+		"NgOptgroupTemplateDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderOptgroup"
+		},
+		"HubSelectLabelDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderLabel"
+		},
+		"NgLabelTemplateDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderLabel"
+		},
+		"HubSelectMultiLabelDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderMultiLabel"
+		},
+		"NgMultiLabelTemplateDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderMultiLabel"
+		},
+		"HubSelectHeaderDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderHeader"
+		},
+		"NgHeaderTemplateDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderHeader"
+		},
+		"HubSelectFooterDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderFooter"
+		},
+		"NgFooterTemplateDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderFooter"
+		},
+		"HubSelectNotFoundDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderNotFound"
+		},
+		"NgNotFoundTemplateDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderNotFound"
+		},
+		"HubSelectTypeToSearchDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderTypeToSearch"
+		},
+		"NgTypeToSearchTemplateDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderTypeToSearch"
+		},
+		"HubSelectLoadingTextDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderLoadingText"
+		},
+		"NgLoadingTextTemplateDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderLoadingText"
+		},
+		"HubSelectLoadingSpinnerDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderLoadingSpinner"
+		},
+		"NgLoadingSpinnerTemplateDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderLoadingSpinner"
+		},
+		"HubSelectTagDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderTag"
+		},
+		"NgTagTemplateDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderTag"
+		},
+		"HubSelectClearButtonDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderClearButton"
+		},
+		"NgClearButtonTemplateDirective": {
+			"kind": "covered-by",
+			"by": "HubSelect.renderClearButton"
+		},
+		"NgOptionComponent": {
+			"kind": "covered-by",
+			"by": "HubOption"
+		},
+		"NgSelectConfig": {
+			"kind": "covered-by",
+			"by": "useHubSelectConfig"
+		}
+	},
 	"tests": {
 		"HubFormTextDirective creates an instance on the projected template": {
 			"kind": "angular-only",
@@ -96,6 +334,21 @@
 			"kind": "angular-only",
 			"about": "template-syntax",
 			"why": "An input bound to `undefined` is turned into a number by Angular. In React it is a prop nobody gave, and the counter shows only the length."
+		},
+		"HubSelectEngineComponent Signal Forms integrates validation, disabled, readonly, and configured status classes": {
+			"kind": "angular-only",
+			"about": "signals",
+			"why": "It checks the status classes that Signal Forms puts on the element. In React those states are the `invalid`, `touched`, `disabled` and `readonly` props."
+		},
+		"HubSelectEngineComponent provideSelectEngine should provide the default selection model factory": {
+			"kind": "angular-only",
+			"about": "dependency-injection",
+			"why": "It asks the injector for the factory of the selection model, a token that only Angular has."
+		},
+		"hub-select customization slots lets the hub slot win when both are declared": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Angular has two spellings of each template and this decides between them. In React there is one prop, `renderOption`."
 		}
 	}
 }

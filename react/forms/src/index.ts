@@ -42,6 +42,8 @@ export type {
 	HubPasswordLabels,
 	HubPasswordStrengthScore
 } from '../../../projects/forms/src/lib/interfaces/input.interface';
+export { HubSelectFormats } from '../../../projects/forms/src/lib/interfaces/select.interface';
+export type { HubSelectFormat } from '../../../projects/forms/src/lib/interfaces/select.interface';
 export { defaultHubFormsConfig } from '../../../projects/forms/src/lib/services/forms-defaults';
 export type {
 	HubFeedbackAnimation,
@@ -75,6 +77,20 @@ export * from './components/segmented';
 export * from './components/slider';
 export * from './components/textarea';
 export * from './components/timepicker';
+export * from './integrations/form-control-adapter';
+export type { HubSelectTypeahead } from './select/behaviour';
+export * from './select/config';
+export type {
+	HubSelectItem,
+	HubSelectLabelContext,
+	HubSelectMultiLabelContext,
+	HubSelectOptionContext,
+	HubSelectSearchContext,
+	HubSelectTemplates
+} from './select/engine';
+export { HubOption } from './select/option';
+export type { HubOptionProps } from './select/option';
+export * from './select/select';
 export * from './shared/config';
 export type { HubErrorContext, HubErrorRenderers } from './shared/feedback';
 export { useHubFieldControl } from './shared/field-control';

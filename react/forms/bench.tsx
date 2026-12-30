@@ -1,8 +1,15 @@
 /** How the Angular tests of this library find what they ask for in React, where the name does not say it. */
 import type { ReactNode } from 'react';
+import { dropdownAnchorOf } from '../../projects/forms/src/lib/select/inline-options';
+import { selectConfigDefaults } from '../../projects/forms/src/lib/select/engine/lib/services/select-config';
+import { PanelGeometry } from '../../projects/forms/src/lib/select/engine/lib/select-panel/panel-geometry';
+import { settle } from '../bench/act';
+import { ElementRef } from '../bench/core';
 import { groupOf } from '../bench/forms';
 import type { Glue } from '../bench/stand-in';
-import { HubFileUploaderProvider } from './src/index';
+import { HubFileUploaderProvider, HubSelectConfigProvider } from './src/index';
+import { SelectEngine } from './src/select/engine';
+import { SelectPanel } from './src/select/panel';
 
 /** A template is a function that paints. An element is what it paints. */
 const painted = (content: any): ReactNode => (typeof content === 'function' ? content({}) : content);
@@ -45,7 +52,93 @@ function pick({ element }: { element: HTMLElement }, { target }: { target: { fil
 	delete (native as Partial<HTMLInputElement>).value;
 }
 
+/** The directives that mark a template of the select, by the end of the prop that takes its place. */
+const TEMPLATES = {
+	Option: ['HubSelectOptionDirective', 'NgOptionTemplateDirective'],
+	Optgroup: ['HubSelectOptgroupDirective', 'NgOptgroupTemplateDirective'],
+	Label: ['HubSelectLabelDirective', 'NgLabelTemplateDirective'],
+	MultiLabel: ['HubSelectMultiLabelDirective', 'NgMultiLabelTemplateDirective'],
+	Header: ['HubSelectHeaderDirective', 'NgHeaderTemplateDirective'],
+	Footer: ['HubSelectFooterDirective', 'NgFooterTemplateDirective'],
+	NotFound: ['HubSelectNotFoundDirective', 'NgNotFoundTemplateDirective'],
+	TypeToSearch: ['HubSelectTypeToSearchDirective', 'NgTypeToSearchTemplateDirective'],
+	LoadingText: ['HubSelectLoadingTextDirective', 'NgLoadingTextTemplateDirective'],
+	LoadingSpinner: ['HubSelectLoadingSpinnerDirective', 'NgLoadingSpinnerTemplateDirective'],
+	Tag: ['HubSelectTagDirective', 'NgTagTemplateDirective'],
+	ClearButton: ['HubSelectClearButtonDirective', 'NgClearButtonTemplateDirective'],
+	Placeholder: ['NgPlaceholderTemplateDirective']
+};
+const HUB_FIRST = /^Hub/;
+const templates = Object.fromEntries(
+	Object.entries(TEMPLATES).flatMap(([end, names]) =>
+		names.map((name): [string, Glue] => [
+			name,
+			{
+				/* With both, the one of the house counts, whatever their order. */
+				fill: (props, content) => {
+					const prop = `render${end}`;
+					if (!props[prop] || HUB_FIRST.test(name)) props[prop] = content;
+				}
+			}
+		])
+	)
+);
+
+const CONFIG = [
+	...Object.keys(selectConfigDefaults),
+	...['placeholder', 'appendTo', 'bindValue', 'bindLabel', 'clearSearchOnAdd', 'deselectOnClick']
+];
+const selectConfig: Glue = {
+	create: () => ({ ...selectConfigDefaults }),
+	provider: ([config], children) => (
+		<HubSelectConfigProvider
+			{...Object.fromEntries(CONFIG.filter((name) => name in config).map((name) => [name, config[name]]))}
+		>
+			{children}
+		</HubSelectConfigProvider>
+	)
+};
+
 const glue: Record<string, Glue> = {
+	...templates,
+	HubSelectComponent: {
+		...field,
+		instance: ({ element }) => ({
+			_dropdownAnchor: () => dropdownAnchorOf(element, element.querySelector('.hub-select__group'))
+		})
+	},
+	HubSelectEngineComponent: {
+		react: SelectEngine,
+		props: (props) => props,
+		holds: true,
+		instance: (handle, props, assign) => ({
+			searchInput: () => new ElementRef(handle.input),
+			clearButton: () => handle.clear && new ElementRef(handle.clear),
+			isOpen: Object.assign(() => handle.isOpen(), { set: (value: boolean) => settle(() => handle.isOpen.set(value)) }),
+			typeahead: () => props['typeahead'],
+			notFoundText: () => props['notFoundText'] ?? handle.config.notFoundText,
+			fixedPlaceholder: () => ('fixedPlaceholder' in props ? props['fixedPlaceholder'] : handle.config.fixedPlaceholder),
+			/* Angular calls these by itself, and some tests do it by hand. */
+			ngOnInit: () => handle._handleKeyPresses(),
+			ngOnChanges: (changes: Record<string, { currentValue: any }>) =>
+				Object.entries(changes).forEach(([name, { currentValue }]) => assign(name, currentValue)),
+			setDisabledState: (value: boolean) => assign('readonly', value),
+			...Object.fromEntries(
+				Object.keys(TEMPLATES).map((end) => [
+					`${end[0].toLowerCase()}${end.slice(1)}Template`,
+					() => props[`render${end}`]
+				])
+			)
+		})
+	},
+	HubSelectPanelComponent: { react: SelectPanel, props: (props) => props, holds: true },
+	SelectPanelService: { create: () => new PanelGeometry() },
+	HubSelectSuffixDirective: {
+		fill: (props, content) => void (props['appendContent'] ??= painted(content))
+	},
+	provideSelectEngine: { value: () => [] },
+	HubSelectConfig: selectConfig,
+	NgSelectConfig: selectConfig,
 	HubTextareaComponent: field,
 	HubInputComponent: field,
 	HubFileInputComponent: {
