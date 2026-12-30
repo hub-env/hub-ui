@@ -10,7 +10,10 @@
  *
  * An example whose text speaks of Angular, `<hub-icon name="house" />`, says something else in React. Those
  * words are declared one by one in `src/app/i18n/react/<library>.json`, `{ "examples": { "id": [["from", "to"]] } }`,
- * and changed on the Angular side before comparing. One that the example does not say is a difference.
+ * and changed on the Angular side before comparing. One that the example does not say is a difference. A part of
+ * an example about something React does not have, `{ "without": "<selector>", "of": "runInZone" }`, is taken out,
+ * and `of` has to be an exception of the package. The texts of the site that the page says in its own way in
+ * React are changed too, whole.
  *
  * Usage: node react/examples-check.mjs <site root> [library…]
  *   PAGE=examples|playground   only one of the two pages
@@ -30,6 +33,7 @@ import { createServer } from 'node:http';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import ts from 'typescript';
 import { angularSurface } from './api-check.mjs';
 
 const site = path.resolve(process.argv[2]);
@@ -101,8 +105,27 @@ const wordsOf = (lib) => {
 	return (file && JSON.parse(fs.readFileSync(file, 'utf8')).examples) ?? {};
 };
 
+/** What the site says in Angular and what it says in React, for the texts the page of a library changes. */
+async function textsOf(lib) {
+	const file = path.join(site, 'src/app/generated/react', `${lib}.ts`);
+	if (!fs.existsSync(file)) return [];
+	const { outputText } = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+		compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 }
+	});
+	const { REACT_DOCS } = await import(`data:text/javascript,${encodeURIComponent(outputText)}`);
+	const language = view === 'rtl' ? 'ar' : 'en';
+	const [own, english] = [language, 'en'].map((name) =>
+		JSON.parse(fs.readFileSync(path.join(site, `src/app/i18n/docs/${name}.json`), 'utf8'))
+	);
+	const at = (dictionary, key) => key.split('.').reduce((branch, part) => branch?.[part], dictionary);
+	return Object.entries(REACT_DOCS.texts).flatMap(([key, said]) => {
+		const text = at(own, key) ?? at(english, key);
+		return typeof text === 'string' ? [[text.replace(/\s+/g, ' ').trim(), said[language] ?? said.en]] : [];
+	});
+}
+
 /** Runs in the page before anything else: the same "random" numbers on both sides, and the readers. */
-const prepare = ({ written, words }) => {
+const prepare = ({ written, words, texts }) => {
 	let seed = 7;
 	const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 	Math.random = next;
@@ -252,22 +275,43 @@ const prepare = ({ written, words }) => {
 	const found = new Set();
 	const reworded = new WeakMap();
 	/** Says an example with the words of React. A text is changed again when Angular writes it again. */
+	const whole = new Map(texts);
+	const pairs = (id) => (words[id] ?? []).filter(Array.isArray);
+	const inReact = (id, data) => {
+		const before = data.replace(/\s+/g, ' ');
+		let text = whole.has(before.trim()) ? before.replace(before.trim(), () => whole.get(before.trim())) : before;
+		for (const [from, to] of pairs(id))
+			if (text.includes(from)) {
+				found.add(`${id} ${from}`);
+				text = text.replace(from, () => to);
+			}
+		return text === before ? data : text;
+	};
 	const reword = (id) => {
-		if (!words[id]) return;
+		if (!words[id] && !whole.size) return;
+		for (const { without } of words[id] ?? []) {
+			const part = without && !found.has(`${id} ${without}`) && frame(id)?.querySelector(without);
+			if (!part) continue;
+			found.add(`${id} ${without}`);
+			part.remove();
+		}
 		for (const root of roots(id)) {
-			const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-			for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+			const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+			for (let node = walker.nextNode(); node; node = walker.nextNode()) {
 				if (reworded.get(node) === node.data) continue;
-				let text = node.data.replace(/\s+/g, ' ');
-				for (const [from, to] of words[id])
-					if (text.includes(from)) {
-						found.add(`${id} ${from}`);
-						text = text.replace(from, () => to);
-					}
-				if (text === node.data.replace(/\s+/g, ' ')) continue;
-				node.data = text;
+				const text = inReact(id, node.data);
+				if (text !== node.data) node.data = text;
 				reworded.set(node, text);
 			}
+			/* The frame some examples have on the site is told its texts as attributes, which stay written. */
+			for (const e of root.querySelectorAll('app-example-container'))
+				for (const name of ['title', 'description']) {
+					const data = e.getAttribute(name);
+					if (data === null || reworded.get(e)?.[name] === data) continue;
+					const text = inReact(id, data);
+					if (text !== data) e.setAttribute(name, text);
+					reworded.set(e, { ...reworded.get(e), [name]: text });
+				}
 		}
 	};
 	const CONTROLS =
@@ -328,7 +372,10 @@ const prepare = ({ written, words }) => {
 			reword(id);
 		},
 		/** Words that were going to change and the example never says. */
-		unsaid: (id) => (words[id] ?? []).map(([from]) => from).filter((from) => !found.has(`${id} ${from}`)),
+		unsaid: (id) =>
+			(words[id] ?? [])
+				.map((one) => (Array.isArray(one) ? one[0] : one.without))
+				.filter((from) => !found.has(`${id} ${from}`)),
 		spoil: (how) => {
 			const body = document.querySelector('.hub-playground__stage, example-viewer .example-viewer-body');
 			const first = body.querySelector('[class*=hub-]');
@@ -428,7 +475,8 @@ const prepare = ({ written, words }) => {
 				file: e.matches('input[type=file], input[type=color]')
 			};
 		},
-		focus: (id, i) => usable(id)[i]?.focus()
+		focus: (id, i) => usable(id)[i]?.focus(),
+		onLink: () => document.activeElement?.matches('a[href]:not([href^="#"])') ?? false
 	};
 };
 
@@ -461,7 +509,12 @@ async function open(lib, framework, where = 'examples') {
 	await page.clock.install({ time: START });
 	/* The cookie notice covers the controls of a small screen until somebody answers it. */
 	await page.addInitScript(() => localStorage.setItem('hub-ui.analytics-consent', 'denied'));
-	await page.addInitScript(prepare, { written, words: framework === 'react' || same ? {} : wordsOf(lib) });
+	const asItIs = framework === 'react' || same;
+	await page.addInitScript(prepare, {
+		written,
+		words: asItIs ? {} : wordsOf(lib),
+		texts: asItIs ? [] : await textsOf(lib)
+	});
 	await page.goto(`${base}/${view === 'rtl' ? 'ar' : 'en'}/${lib}/${where}/?framework=${framework}`, {
 		waitUntil: 'load',
 		timeout: 20000
@@ -470,6 +523,22 @@ async function open(lib, framework, where = 'examples') {
 		where === 'playground' ? '.hub-playground__stage > *' : 'example-viewer .example-viewer-body > *',
 		{ timeout: 15000 }
 	);
+	/* React comes after the page, and an example may measure itself as soon as it is painted: before the styles below. */
+	if (framework === 'react')
+		await page
+			.waitForFunction(
+				() => {
+					const outlets = [
+						...document.querySelectorAll(
+							'.example-viewer-body > react-outlet, .hub-playground__stage > react-outlet'
+						)
+					];
+					return outlets.length > 0 && outlets.every((outlet) => outlet.hasChildNodes());
+				},
+				undefined,
+				{ timeout: 10000 }
+			)
+			.catch(() => undefined);
 	/* A link that leaves the page would end the walk: the page stays, and where it wanted to go is compared. */
 	await page.route('**/*', (route) => {
 		if (!route.request().isNavigationRequest()) return route.fallback();
@@ -499,18 +568,19 @@ async function open(lib, framework, where = 'examples') {
 }
 
 /**
- * Lets a quarter of a second go by. A browser tells the page that something has moved or changed size
+ * Lets about a quarter of a second go by. A browser tells the page that something has moved or changed size
  * before the next frame runs, and a component may depend on that order, so each jump of the clock waits
- * for a real frame.
+ * for a real frame. The time is not a round number, so that no interval ends exactly with it: whether it
+ * has already run would depend on which of the two pages started it first.
  */
-const settle = async (page, jumps = [20, 230]) => {
+const settle = async (page, jumps = [20, 243]) => {
 	for (const time of jumps) {
 		await page.evaluate(() => window.__frame());
 		await page.clock.runFor(time);
 	}
 };
 /** The same, a frame at a time, for a second look. */
-const settleCarefully = (page) => settle(page, [20, 20, 20, 20, 20, 150]);
+const settleCarefully = (page) => settle(page, [20, 20, 20, 20, 20, 163]);
 /** The same value, allowing for the hundredths of a pixel the browser loses when a sentence comes in several pieces. */
 const alike = (a = '', b = '', margin = /px/.test(a) ? 0.05 : 0) => {
 	if (a === b) return true;
@@ -681,7 +751,9 @@ async function compareLibrary({ lib, ids: given, where, attempt }) {
 					? []
 					: ['ArrowDown', 'ArrowRight', 'Home', 'End', 'Enter', 'Space', 'Escape'].map((key) => [
 							key,
-							(p) => p.keyboard.press(key)
+							/* The focus may have gone to a link, and then the key would leave the page. */
+							async (p) =>
+								(key === 'Enter' && (await p.evaluate(() => window.__hub.onLink()))) || p.keyboard.press(key)
 						])),
 				['leave', (p) => p.mouse.move(2, 2)]
 			];
