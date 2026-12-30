@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+	useCallback,
+	useEffect,
+	useId,
+	useImperativeHandle,
+	useLayoutEffect,
+	useRef,
+	useState,
+	type ForwardedRef
+} from 'react';
 import { isPromise } from '../../../projects/utils/src/lib/util-core';
 import { isHubSubscribable, type HubSubscribable } from './stream';
 
@@ -24,6 +33,42 @@ export function useHubEvent<Args extends unknown[], Result>(
 		latest.current = handler;
 	});
 	return useCallback((...args: Args) => latest.current?.(...args), []);
+}
+
+/**
+ * Gives a `ref` one object that lasts as long as the component, with methods that act on its last
+ * render. An object that changed on every render would repaint forever a parent that keeps it in
+ * its state, as in `ref={setHandle}`.
+ *
+ * @param ref The ref the component receives.
+ * @param handle Methods and getters to give. Their names cannot change between renders.
+ */
+export function useHubHandle<T extends object>(ref: ForwardedRef<T>, handle: T): void {
+	const latest = useRef(handle);
+	const given = useRef<T | null>(null);
+	useHubLayoutEffect(() => {
+		latest.current = handle;
+	});
+	/* It runs again for each new `ref`, and a function written in the JSX is a new one on every render. */
+	useImperativeHandle(ref, () => {
+		if (given.current) return given.current;
+		const lasting = {} as T;
+		const members = Object.getOwnPropertyDescriptors(latest.current) as Record<string, PropertyDescriptor>;
+		const read = (name: string) => latest.current[name as keyof T] as unknown;
+		for (const [name, { value }] of Object.entries(members)) {
+			Object.defineProperty(lasting, name, {
+				configurable: true,
+				enumerable: true,
+				...(typeof value === 'function'
+					? {
+							writable: true,
+							value: (...args: unknown[]) => (read(name) as (...given: unknown[]) => unknown)(...args)
+						}
+					: { get: () => read(name) })
+			});
+		}
+		return (given.current = lasting);
+	}, []);
 }
 
 /**

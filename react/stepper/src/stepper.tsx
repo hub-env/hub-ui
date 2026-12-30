@@ -4,7 +4,6 @@ import {
 	isValidElement,
 	useCallback,
 	useEffect,
-	useImperativeHandle,
 	useMemo,
 	useRef,
 	useState,
@@ -20,6 +19,7 @@ import {
 	hubClassNames,
 	hubTranslate,
 	ucfirst,
+	useHubHandle,
 	useHubId,
 	useHubLayoutEffect,
 	useHubOverflowTooltip,
@@ -269,7 +269,7 @@ export const HubStepper = forwardRef<HubStepperHandle, HubStepperProps>(function
 	const goToNext = () => goTo(live.current.current + 1);
 	const complete = () => latest.current.onCompleted?.();
 
-	useImperativeHandle(ref, () => ({
+	useHubHandle(ref, {
 		get element() {
 			return host.current!;
 		},
@@ -287,7 +287,7 @@ export const HubStepper = forwardRef<HubStepperHandle, HubStepperProps>(function
 		isInOrder,
 		isReachable,
 		complete
-	}));
+	});
 
 	useEffect(() => () => cancelAnimationFrame(frame.current), []);
 

@@ -1,20 +1,11 @@
-import {
-	forwardRef,
-	useContext,
-	useEffect,
-	useImperativeHandle,
-	useRef,
-	useState,
-	type CSSProperties,
-	type HTMLAttributes,
-	type Ref
-} from 'react';
+import { forwardRef, useContext, useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type Ref } from 'react';
 import {
 	HubHost,
 	hubClassNames,
 	isHubSubscribable,
 	resolveHubAccent,
 	useHubEvent,
+	useHubHandle,
 	useHubLayoutEffect,
 	useHubOutlet,
 	useHubUnwrapAsync,
@@ -133,7 +124,7 @@ function TableDropdownInner<T>(
 		if (!refused) handler(row);
 	});
 
-	useImperativeHandle(ref, () => ({
+	useHubHandle(ref, {
 		get element() {
 			return element.current;
 		},
@@ -141,7 +132,7 @@ function TableDropdownInner<T>(
 		toggle,
 		close,
 		executeDropdownAction: execute
-	}));
+	});
 
 	useEffect(() => {
 		document.addEventListener('click', clickOut);

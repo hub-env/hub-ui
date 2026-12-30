@@ -1,5 +1,5 @@
-import { forwardRef, useImperativeHandle, useRef, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
-import { HubHost, hubClassNames, hubMergeRefs, resolveHubAccent, useHubControlled } from 'react-hub-ui-utils';
+import { forwardRef, useRef, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
+import { HubHost, hubClassNames, hubMergeRefs, resolveHubAccent, useHubControlled, useHubHandle } from 'react-hub-ui-utils';
 import type { HubFabPosition, HubFabSize, HubSemanticColor } from '../../../projects/buttons/src/lib/models/button.types';
 import { useHubButtonColor } from './config';
 import { useHubElementEvents, useHubEscape } from './dom';
@@ -89,14 +89,14 @@ export const HubSpeedDial = forwardRef<HubSpeedDialHandle, HubSpeedDialProps>(fu
 	const toggle = () => (current.current ? close() : open());
 
 	const host = useRef<HTMLElement>(null);
-	useImperativeHandle(ref, () => ({
+	useHubHandle(ref, {
 		get element() {
 			return host.current;
 		},
 		toggle,
 		open,
 		close
-	}));
+	});
 	const events = useHubElementEvents<HTMLElement>({
 		mouseenter: () => {
 			if (trigger === 'hover') open();

@@ -1,15 +1,4 @@
-import {
-	forwardRef,
-	Fragment,
-	useContext,
-	useImperativeHandle,
-	useMemo,
-	useReducer,
-	useRef,
-	useState,
-	type CSSProperties,
-	type Ref
-} from 'react';
+import { forwardRef, Fragment, useContext, useMemo, useReducer, useRef, useState, type CSSProperties, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import {
 	HUB_FIELD_FEEDBACK,
@@ -22,6 +11,7 @@ import {
 	ucfirst,
 	useHubControlled,
 	useHubEvent,
+	useHubHandle,
 	useHubId,
 	useHubLayoutEffect,
 	useHubTranslation
@@ -636,7 +626,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 	const runBatch = (action: PaginableActionButton) =>
 		(action.handler as ((items: ReadonlyArray<T>) => void) | undefined)?.(model.value as T[]);
 
-	useImperativeHandle(ref, () => ({
+	useHubHandle(ref, {
 		get element() {
 			return host.current;
 		},
@@ -658,7 +648,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 		initializeFilterFG: clearForm,
 		clearFilters,
 		_getRowClass: (row) => listRowClass(rowClass as never, row.data)
-	}));
+	});
 
 	const cardSortHeaders = cards ? headers.filter((header) => header.sortable) : [];
 	const paginated = paginate && page !== undefined && (page !== null || clientMode);

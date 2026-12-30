@@ -1,5 +1,5 @@
-import { forwardRef, useImperativeHandle, useRef, type HTMLAttributes, type Ref } from 'react';
-import { HubHost, ucfirst, useHubControlled, useHubTranslation, hubTranslate } from 'react-hub-ui-utils';
+import { forwardRef, useRef, type HTMLAttributes, type Ref } from 'react';
+import { HubHost, ucfirst, useHubControlled, useHubHandle, useHubTranslation, hubTranslate } from 'react-hub-ui-utils';
 import {
 	paginatorControls,
 	paginatorLabelKey,
@@ -46,7 +46,7 @@ export const HubPaginator = forwardRef(function HubPaginator(
 	const { first, previous, next, last } = paginatorControls(page, numberOfPages, rtl);
 	const go = ({ disabled, target }: PaginatorControl) => !disabled && setPage(target);
 
-	useImperativeHandle(ref, () => ({
+	useHubHandle(ref, {
 		get element() {
 			return element.current;
 		},
@@ -54,7 +54,7 @@ export const HubPaginator = forwardRef(function HubPaginator(
 		goToPrevious: () => go(previous),
 		goToNext: () => go(next),
 		goToLast: () => go(last)
-	}));
+	});
 
 	const arrow = (name: string, control: PaginatorControl, icon: string, wrapped: boolean, open = false) => {
 		const off = !open && control.disabled;

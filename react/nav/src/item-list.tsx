@@ -1,5 +1,5 @@
-import { forwardRef, useImperativeHandle, useRef, useState, useEffect, type HTMLAttributes, type ReactNode } from 'react';
-import { HubHost, hubClassNames, hubMergeRefs, useHubEvent, useHubLayoutEffect } from 'react-hub-ui-utils';
+import { forwardRef, useRef, useState, useEffect, type HTMLAttributes, type ReactNode } from 'react';
+import { HubHost, hubClassNames, hubMergeRefs, useHubEvent, useHubHandle, useHubLayoutEffect } from 'react-hub-ui-utils';
 import type { HubNavDropdownRenderMode } from '../../../projects/nav/src/models/nav-config.model';
 import type { HubNavItem } from '../../../projects/nav/src/models/nav-item.model';
 import type { HubNavItemTemplateContext } from '../../../projects/nav/src/models/nav-template-context.model';
@@ -287,7 +287,7 @@ export const HubNavItemList = forwardRef<HubNavItemListHandle, HubNavItemListPro
 		return () => element?.removeEventListener('keydown', onKey);
 	}, [onKey]);
 
-	useImperativeHandle(ref, () => ({
+	useHubHandle(ref, {
 		get element() {
 			return host.current!;
 		},
@@ -298,7 +298,7 @@ export const HubNavItemList = forwardRef<HubNavItemListHandle, HubNavItemListPro
 				state.dropdownTrigger,
 				forceAccordionMode ? 'accordion' : state.getEffectiveExpandMode(item)
 			)
-	}));
+	});
 
 	const list = {
 		items,

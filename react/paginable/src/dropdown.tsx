@@ -1,15 +1,6 @@
-import {
-	forwardRef,
-	useEffect,
-	useImperativeHandle,
-	useRef,
-	useState,
-	type HTMLAttributes,
-	type ReactNode,
-	type Ref
-} from 'react';
+import { forwardRef, useEffect, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
-import { HubHost, hubClassNames, useHubEvent, useHubOverlay, type OverlayRef } from 'react-hub-ui-utils';
+import { HubHost, hubClassNames, useHubEvent, useHubHandle, useHubOverlay, type OverlayRef } from 'react-hub-ui-utils';
 import { generateUniqueId } from '../../../projects/utils/src/lib/util-core';
 
 /** What a dropdown says about itself when it opens or closes. */
@@ -103,14 +94,14 @@ export const HubDropdown = forwardRef(function HubDropdown(
 
 	useEffect(() => dispose, []);
 
-	useImperativeHandle(ref, () => ({
+	useHubHandle(ref, {
 		get element() {
 			return element.current;
 		},
 		toggle,
 		openDropdown,
 		closeDropdown
-	}));
+	});
 
 	return (
 		<HubHost as="hub-dropdown" {...rest} ref={element} id={identifier} className={hubClassNames('hub-dropdown', className)}>

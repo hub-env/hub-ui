@@ -1,7 +1,6 @@
 import {
 	forwardRef,
 	useContext,
-	useImperativeHandle,
 	useRef,
 	useState,
 	type CSSProperties,
@@ -13,7 +12,14 @@ import {
 	type ReactNode,
 	type RefAttributes
 } from 'react';
-import { HubHost, hubClassNames, useHubControlled, useHubLayoutEffect, useHubTranslation } from 'react-hub-ui-utils';
+import {
+	HubHost,
+	hubClassNames,
+	useHubControlled,
+	useHubHandle,
+	useHubLayoutEffect,
+	useHubTranslation
+} from 'react-hub-ui-utils';
 import { CALENDAR_I18N } from '../../../projects/calendar/src/lib/i18n/calendar-i18n';
 import {
 	buildDay,
@@ -367,7 +373,7 @@ export const HubCalendar = forwardRef(function HubCalendar<T>(
 		}
 	});
 
-	useImperativeHandle(ref, () => ({
+	useHubHandle(ref, {
 		get element() {
 			return element.current!;
 		},
@@ -382,7 +388,7 @@ export const HubCalendar = forwardRef(function HubCalendar<T>(
 		months,
 		getEventTime: text.getEventTime,
 		getDayEventsTooltip: text.getDayEventsTooltip
-	}));
+	});
 
 	const yearTitle = () => {
 		const first = span.start.getFullYear();

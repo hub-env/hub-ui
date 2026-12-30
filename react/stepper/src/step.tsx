@@ -1,6 +1,6 @@
-import { forwardRef, useContext, useImperativeHandle, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { forwardRef, useContext, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useHubId, useHubLayoutEffect } from 'react-hub-ui-utils';
+import { useHubHandle, useHubId, useHubLayoutEffect } from 'react-hub-ui-utils';
 import { StepSlotContext, useStepper } from './context';
 
 export interface HubStepProps {
@@ -73,12 +73,12 @@ export const HubStep = forwardRef<HubStepHandle, HubStepProps>(function HubStep(
 		return () => box.remove();
 	}, [client, box, active, panel]);
 
-	useImperativeHandle(ref, () => ({
+	useHubHandle(ref, {
 		get element() {
 			return (client ? box : inline.current)!;
 		},
 		isAccessible: () => !disabled
-	}));
+	});
 
 	if (client && box) return createPortal(children, box);
 	return active ? (

@@ -11,7 +11,7 @@ import {
 	type KeyboardEvent,
 	type ReactNode
 } from 'react';
-import { HubHost, hubMergeRefs, useHubControlled, useHubLayoutEffect } from 'react-hub-ui-utils';
+import { HubHost, hubMergeRefs, useHubControlled, useHubHandle, useHubLayoutEffect } from 'react-hub-ui-utils';
 import { classes } from './classes';
 import {
 	focusSidePanel,
@@ -207,12 +207,12 @@ export const HubSidePanelContainer = forwardRef<HubSidePanelContainerHandle, Hub
 		const [first] = useState(() => new Map<unknown, boolean>());
 
 		useHubLayoutEffect(() => observeInlineSize(host.current!, setInlineSize), []);
-		useImperativeHandle(ref, () => ({
+		useHubHandle(ref, {
 			get element() {
 				return host.current!;
 			},
 			inlineSize
-		}));
+		});
 
 		const leading: ReactNode[] = [];
 		const content: ReactNode[] = [];

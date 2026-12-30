@@ -1,5 +1,5 @@
-import { forwardRef, useImperativeHandle, useRef, type HTMLAttributes, type KeyboardEvent } from 'react';
-import { HubHost, hubMergeRefs, useHubControlled } from 'react-hub-ui-utils';
+import { forwardRef, useRef, type HTMLAttributes, type KeyboardEvent } from 'react';
+import { HubHost, hubMergeRefs, useHubControlled, useHubHandle } from 'react-hub-ui-utils';
 import { classes } from './classes';
 import { headerKeyTarget } from '../../../projects/panels/src/lib/utils/roving-index';
 import type { HubTabNavAppearance, HubTabNavItem } from './types';
@@ -53,12 +53,12 @@ export const HubTabNav = forwardRef<HubTabNavHandle, HubTabNavProps>(function Hu
 		if (!item.disabled && item.value !== active) setActive(item.value);
 	};
 
-	useImperativeHandle(ref, () => ({
+	useHubHandle(ref, {
 		get element() {
 			return host.current!;
 		},
 		select
-	}));
+	});
 
 	const onKeyDown = (event: KeyboardEvent, index: number) => {
 		const enabled = (at: number) => !items[at].disabled;

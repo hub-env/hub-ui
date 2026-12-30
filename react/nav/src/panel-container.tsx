@@ -1,5 +1,5 @@
-import { forwardRef, useImperativeHandle, useRef, type HTMLAttributes, type ReactNode } from 'react';
-import { HubHost, hubClassNames, hubMergeRefs } from 'react-hub-ui-utils';
+import { forwardRef, useRef, type HTMLAttributes, type ReactNode } from 'react';
+import { HubHost, hubClassNames, hubMergeRefs, useHubHandle } from 'react-hub-ui-utils';
 import type {
 	HubNavDropdownRenderMode,
 	HubNavOutOfViewHint,
@@ -89,12 +89,12 @@ export const HubNavPanelContainer = forwardRef<HubNavPanelContainerHandle, HubNa
 		/* A header is only missing its parent context once a drill-down has replaced it. */
 		const shouldShowHeader = (_: number, panel: HubNavPanelState) => !hideFirstPanelHeader || panel.isDrillDown;
 
-		useImperativeHandle(ref, () => ({
+		useHubHandle(ref, {
 			get element() {
 				return host.current!;
 			},
 			shouldShowHeader
-		}));
+		});
 
 		return (
 			<HubNavStateContext.Provider value={state}>

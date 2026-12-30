@@ -667,6 +667,7 @@ Placeholders use the `{{name}}` syntax. A key with no translation gives an empty
 - `useHubDebouncedValue(value, delay?)`: the value once it has stopped changing
 - `useHubControlled(controlled, initial, onChange)`: a value that the caller may control or leave to the component
 - `useHubEvent(handler)`: a function that never changes and calls the last handler
+- `useHubHandle(ref, handle)`: gives a `ref` one object that lasts as long as the component, with methods that act on its last render
 - `useHubId(prefix?)`: an id that is the same on server and browser and can be used in a CSS selector
 - `useHubLayoutEffect`: `useLayoutEffect` in the browser, nothing on the server
 - `useHubUnwrapAsync(source)`: the last value of a promise or subscribable

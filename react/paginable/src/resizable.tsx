@@ -1,5 +1,5 @@
-import { forwardRef, useImperativeHandle, useRef, useState, type Ref, type RefCallback, type ThHTMLAttributes } from 'react';
-import { HubHost, useHubEvent, useHubLayoutEffect } from 'react-hub-ui-utils';
+import { forwardRef, useRef, useState, type Ref, type RefCallback, type ThHTMLAttributes } from 'react';
+import { HubHost, useHubEvent, useHubHandle, useHubLayoutEffect } from 'react-hub-ui-utils';
 import { listenColumnResize } from '../../../projects/paginable/src/lib/directives/column-resize-drag';
 
 /** Options of {@link useHubResizable}. */
@@ -47,12 +47,12 @@ export const HubResizable = forwardRef(function HubResizable(
 	const [width, setWidth] = useState<number | null>(null);
 	const bar = useHubResizable<HTMLDivElement>({ onResizable: setWidth });
 
-	useImperativeHandle(ref, () => ({
+	useHubHandle(ref, {
 		get element() {
 			return element.current;
 		},
 		onResize: setWidth
-	}));
+	});
 
 	const marker = { resizable: '' };
 

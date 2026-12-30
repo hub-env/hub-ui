@@ -44,7 +44,7 @@ export const HubPaginableTableRangeInput = forwardRef(function HubPaginableTable
 	ref: Ref<HTMLElement>
 ) {
 	const element = useRef<HTMLElement>(null);
-	useImperativeHandle(ref, () => element.current!);
+	useImperativeHandle(ref, () => element.current!, []);
 	/* What is being typed lives here until it is committed, controlled or not. */
 	const [value, setValue] = useState<HubPaginableRange | null>(given ?? defaultValue ?? EMPTY);
 	const [seen, setSeen] = useState(given);

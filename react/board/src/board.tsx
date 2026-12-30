@@ -3,7 +3,6 @@ import {
 	Fragment,
 	useContext,
 	useEffect,
-	useImperativeHandle,
 	useReducer,
 	useRef,
 	useState,
@@ -21,6 +20,7 @@ import {
 	HubHost,
 	hubClassNames,
 	resolveHubAccent,
+	useHubHandle,
 	useHubId,
 	useHubLayoutEffect,
 	useHubOutlet,
@@ -220,7 +220,7 @@ function HubBoardInner<T>(
 	const showsDropLayer = (index: number) => liveDrag.current?.type === 'card' && liveHovered.current === index;
 	const showsCardSlot = (column: number, card: number) => showsDropLayer(column) && liveDropIndex.current === card;
 
-	useImperativeHandle(ref, () => ({
+	useHubHandle(ref, {
 		get element() {
 			return host.current!;
 		},
@@ -228,7 +228,7 @@ function HubBoardInner<T>(
 		shouldShowColumnDropIndicator: showsColumnSlot,
 		shouldShowColumnDropOverlay: showsDropLayer,
 		shouldShowCardDropIndicator: showsCardSlot
-	}));
+	});
 
 	const destroyPreview = () => {
 		preview.current?.destroy();

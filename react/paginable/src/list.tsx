@@ -1,7 +1,6 @@
 import {
 	forwardRef,
 	useEffect,
-	useImperativeHandle,
 	useReducer,
 	useRef,
 	useState,
@@ -30,6 +29,7 @@ import {
 	useHubControlled,
 	useHubDragDrop,
 	useHubEvent,
+	useHubHandle,
 	useHubId,
 	useHubLayoutEffect,
 	useHubOutlet,
@@ -546,7 +546,7 @@ function HubPaginableListInner<T>(props: HubPaginableListProps<T>, ref: Ref<HubP
 		if (row?.isConnected && row.ownerDocument.activeElement !== row) row.focus();
 	});
 
-	useImperativeHandle(ref, () => ({
+	useHubHandle(ref, {
 		get element() {
 			return host.current;
 		},
@@ -563,7 +563,7 @@ function HubPaginableListInner<T>(props: HubPaginableListProps<T>, ref: Ref<HubP
 		filter,
 		resolveTarget,
 		_getRowClass: (item) => listRowClass(rowClass, item)
-	}));
+	});
 
 	const beginDrag = (container: Collection, index: number, item: unknown, mode: DragPointerMode) =>
 		hubDragDrop.begin({

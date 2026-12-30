@@ -667,6 +667,7 @@ Los huecos usan la sintaxis `{{name}}`. Una clave sin traducción da una cadena 
 - `useHubDebouncedValue(value, delay?)`: el valor cuando deja de cambiar
 - `useHubControlled(controlled, initial, onChange)`: un valor que puede controlar quien usa el componente o quedar dentro
 - `useHubEvent(handler)`: una función que nunca cambia y llama al último manejador
+- `useHubHandle(ref, handle)`: da a una `ref` un objeto que dura lo que el componente, con métodos que usan su último pintado
 - `useHubId(prefix?)`: un id igual en servidor y navegador que sirve en un selector CSS
 - `useHubLayoutEffect`: `useLayoutEffect` en el navegador, nada en el servidor
 - `useHubUnwrapAsync(source)`: el último valor de una promesa o de algo suscribible

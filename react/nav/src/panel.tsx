@@ -1,5 +1,5 @@
-import { forwardRef, useImperativeHandle, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
-import { HubHost, hubClassNames, hubMergeRefs, useHubEvent, useHubLayoutEffect } from 'react-hub-ui-utils';
+import { forwardRef, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
+import { HubHost, hubClassNames, hubMergeRefs, useHubEvent, useHubHandle, useHubLayoutEffect } from 'react-hub-ui-utils';
 import type { HubNavDropdownRenderMode, HubNavOutOfViewHint } from '../../../projects/nav/src/models/nav-config.model';
 import type { HubNavItem } from '../../../projects/nav/src/models/nav-item.model';
 import type { HubNavPanelState } from '../../../projects/nav/src/models/nav-panel-state.model';
@@ -103,7 +103,7 @@ export const HubNavPanel = forwardRef<HubNavPanelHandle, HubNavPanelProps>(funct
 		return () => element?.removeEventListener('keydown', onKey);
 	}, [onKey]);
 
-	useImperativeHandle(ref, () => ({
+	useHubHandle(ref, {
 		get element() {
 			return host.current!;
 		},
@@ -116,7 +116,7 @@ export const HubNavPanel = forwardRef<HubNavPanelHandle, HubNavPanelProps>(funct
 					?.focus();
 			});
 		}
-	}));
+	});
 
 	const back = panel.isDrillDown && (
 		<button
