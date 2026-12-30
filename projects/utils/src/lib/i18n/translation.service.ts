@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { Subject } from 'rxjs';
-import { getValue } from '../util';
-import { HUB_TRANSLATION_CONFIG, HubTranslationConfig } from './translation.tokens';
+import { getValue } from '../util-core';
+import { initialDictionary, withFallbackDictionary, type HubTranslationConfig } from './translation-core';
+import { HUB_TRANSLATION_CONFIG } from './translation.tokens';
 
 @Injectable()
 export class HubTranslationService {
@@ -20,12 +21,7 @@ export class HubTranslationService {
 	}
 
 	initialize() {
-		const language = this.#config.language ?? this.#config.fallbackLanguage ?? 'en';
-		const fallbackLanguage = this.#config.fallbackLanguage ?? 'en';
-		const fallbackTranslations = this.defaultTranslations[fallbackLanguage] ?? {};
-		const selectedTranslations = this.defaultTranslations[language] ?? fallbackTranslations;
-
-		this.setTranslations(selectedTranslations);
+		this.setTranslations(initialDictionary(this.#config, this.defaultTranslations));
 	}
 
 	/**
@@ -39,11 +35,7 @@ export class HubTranslationService {
 	 * Merges fallback translations with the provided translations and updates observers.
 	 */
 	setTranslations(translations: Record<string, string> | any = {}) {
-		const fallbackLanguage = this.#config.fallbackLanguage ?? 'en';
-		const fallbackTranslations = this.defaultTranslations[fallbackLanguage] ?? {};
-		const nextTranslations = translations ?? {};
-
-		this.translations = { ...fallbackTranslations, ...nextTranslations };
+		this.translations = withFallbackDictionary(this.#config, this.defaultTranslations, translations);
 		this.translationSource.next(this.translations);
 	}
 }

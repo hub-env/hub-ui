@@ -1,11 +1,12 @@
 import { Pipe, PipeTransform } from '@angular/core';
+import { hubIsString } from './pipe-functions';
 
 @Pipe({
 	name: 'hubIsString'
 })
 export class HubIsStringPipe implements PipeTransform {
 	transform(value: any): boolean {
-		return typeof value === 'string';
+		return hubIsString(value);
 	}
 }
 

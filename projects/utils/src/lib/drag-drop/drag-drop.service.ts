@@ -1,4 +1,5 @@
 import { computed, Injectable, signal } from '@angular/core';
+import { DragRegistry } from './drag-registry';
 import { ActiveDrag, DragRegistration, DragTarget } from './types';
 
 /**
@@ -12,7 +13,7 @@ import { ActiveDrag, DragRegistration, DragTarget } from './types';
  */
 @Injectable({ providedIn: 'root' })
 export class HubDragDropService {
-	readonly #registrations = new Map<string, DragRegistration>();
+	readonly #registry = new DragRegistry();
 	readonly #active = signal<ActiveDrag | null>(null);
 	readonly #target = signal<DragTarget | null>(null);
 
@@ -29,7 +30,7 @@ export class HubDragDropService {
 	 * @param registration The owner registration.
 	 */
 	register(registration: DragRegistration): void {
-		this.#registrations.set(registration.ownerId, registration);
+		this.#registry.register(registration);
 	}
 
 	/**
@@ -38,7 +39,7 @@ export class HubDragDropService {
 	 * @param ownerId Identifier of the owner to remove.
 	 */
 	unregister(ownerId: string): void {
-		this.#registrations.delete(ownerId);
+		this.#registry.unregister(ownerId);
 	}
 
 	/**
@@ -77,19 +78,7 @@ export class HubDragDropService {
 	 * @returns `true` when the drop is allowed.
 	 */
 	canDrop(targetOwnerId: string): boolean {
-		const active = this.#active();
-		if (!active) {
-			return false;
-		}
-		if (targetOwnerId === active.sourceId) {
-			return true;
-		}
-		const registration = this.#registrations.get(targetOwnerId);
-		if (!registration) {
-			return false;
-		}
-		const targetGroup = registration.group();
-		return active.sourceGroup != null && targetGroup != null && active.sourceGroup === targetGroup;
+		return this.#registry.accepts(this.#active(), targetOwnerId);
 	}
 
 	/**
@@ -99,7 +88,7 @@ export class HubDragDropService {
 	 * @param ownerId Identifier of the owner to refresh.
 	 */
 	refreshSource(ownerId: string): void {
-		this.#registrations.get(ownerId)?.refresh?.();
+		this.#registry.refresh(ownerId);
 	}
 
 	/**
@@ -109,7 +98,7 @@ export class HubDragDropService {
 	 * @param ownerId Identifier of the destination owner.
 	 */
 	requestCommit(ownerId: string): void {
-		this.#registrations.get(ownerId)?.commit?.();
+		this.#registry.commit(ownerId);
 	}
 
 	/**
@@ -122,15 +111,6 @@ export class HubDragDropService {
 	 * @returns The resolved target, or `null` when the point is not over a droppable owner.
 	 */
 	resolveTargetAt(clientX: number, clientY: number): DragTarget | null {
-		if (typeof document === 'undefined') {
-			return null;
-		}
-		const element = document.elementFromPoint(clientX, clientY) as HTMLElement | null;
-		const hostEl = element?.closest('[data-hub-drag-owner]') as HTMLElement | null;
-		const ownerId = hostEl?.getAttribute('data-hub-drag-owner');
-		if (!element || !ownerId || !this.canDrop(ownerId)) {
-			return null;
-		}
-		return this.#registrations.get(ownerId)?.resolveTarget?.(element, clientX, clientY) ?? null;
+		return this.#registry.targetAt(this.#active(), clientX, clientY);
 	}
 }

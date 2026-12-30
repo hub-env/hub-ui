@@ -1,4 +1,5 @@
 import { afterNextRender, Directive, effect, ElementRef, inject, input, OnDestroy, signal } from '@angular/core';
+import { type OverflowWatcher, watchOverflow } from './overflow-watcher';
 import { HUB_TOOLTIP_ADAPTER } from './tooltip.token';
 import { HubTooltipHandle, HubTooltipPlacement } from './tooltip.types';
 
@@ -70,8 +71,7 @@ export class HubOverflowTooltipDirective implements OnDestroy {
 	private readonly adapter = inject(HUB_TOOLTIP_ADAPTER);
 
 	private handle: HubTooltipHandle | null = null;
-	private resizeObserver: ResizeObserver | null = null;
-	private mutationObserver: MutationObserver | null = null;
+	private watcher: OverflowWatcher | null = null;
 
 	private readonly overflowing = signal(false);
 	private readonly ready = signal(false);
@@ -84,7 +84,7 @@ export class HubOverflowTooltipDirective implements OnDestroy {
 		effect(() => {
 			this.measureTarget();
 			if (this.ready()) {
-				this.observe();
+				this.watcher?.observe();
 			}
 		});
 
@@ -97,8 +97,7 @@ export class HubOverflowTooltipDirective implements OnDestroy {
 	}
 
 	ngOnDestroy(): void {
-		this.resizeObserver?.disconnect();
-		this.mutationObserver?.disconnect();
+		this.watcher?.destroy();
 		this.handle?.destroy();
 		this.handle = null;
 	}
@@ -110,56 +109,11 @@ export class HubOverflowTooltipDirective implements OnDestroy {
 		// is over, and the box that reports truncation may be a fraction of it.
 		this.handle = this.adapter.attach(el, '', { placement: this.placement(), showDelay: this.showDelay() });
 
-		if (typeof ResizeObserver !== 'undefined') {
-			// Re-resolving on every callback rather than closing over the element: content
-			// rendered after this point can bring the measured box with it.
-			this.resizeObserver = new ResizeObserver(() => this.measure());
-		}
-
-		if (typeof MutationObserver !== 'undefined') {
-			// A mutation can replace the measured box, so the observers are re-pointed rather
-			// than merely re-read.
-			this.mutationObserver = new MutationObserver(() => this.observe());
-			this.mutationObserver.observe(el, { childList: true, characterData: true, subtree: true });
-		}
-
-		this.observe();
+		this.watcher = watchOverflow(
+			el,
+			() => this.measureTarget(),
+			(overflowing) => this.overflowing.set(overflowing)
+		);
 		this.ready.set(true);
-	}
-
-	/**
-	 * Points the resize observer at the boxes that can change the answer — the host, whose
-	 * width bounds everything, and the measured box when it is a different element — and
-	 * takes the measurement again.
-	 */
-	private observe(): void {
-		const host = this.host.nativeElement;
-		const target = this.resolveTarget();
-
-		if (this.resizeObserver) {
-			this.resizeObserver.disconnect();
-			this.resizeObserver.observe(host);
-			if (target !== host) {
-				this.resizeObserver.observe(target);
-			}
-		}
-
-		this.measure();
-	}
-
-	/**
-	 * The element whose overflow is the question. Falls back to the host, so a selector that
-	 * matches nothing behaves exactly as no selector at all rather than silently going quiet.
-	 */
-	private resolveTarget(): HTMLElement {
-		const host = this.host.nativeElement;
-		const selector = this.measureTarget();
-		return (selector ? host.querySelector<HTMLElement>(selector) : null) ?? host;
-	}
-
-	/** Updates the truncation state from the measured box's layout. */
-	private measure(): void {
-		const el = this.resolveTarget();
-		this.overflowing.set(el.scrollWidth > el.clientWidth + 1);
 	}
 }

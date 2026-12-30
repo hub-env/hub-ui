@@ -1,14 +1,7 @@
 import { TemplateRef } from '@angular/core';
+import { createDragImageHolder, type DragImageResult } from './drag-image-core';
 
-/**
- * A rendered drag image, plus a disposer to tear it down once the drag ends.
- */
-export interface DragImageResult {
-	/** The root element to pass to `dataTransfer.setDragImage`. */
-	node: HTMLElement;
-	/** Destroys the embedded view and removes the rendered nodes. */
-	destroy(): void;
-}
+export type { DragImageResult } from './drag-image-core';
 
 /**
  * Renders a template off-screen so it can be used as a native drag image
@@ -43,13 +36,8 @@ export function createNativeDragImage(
 	if (container) {
 		mountedNodes.forEach((rootNode: Node) => container.appendChild(rootNode));
 	} else {
-		holder = document.createElement('div');
-		holder.style.position = 'fixed';
-		holder.style.top = '-9999px';
-		holder.style.left = '-9999px';
-		holder.style.pointerEvents = 'none';
+		holder = createDragImageHolder();
 		mountedNodes.forEach((rootNode: Node) => holder!.appendChild(rootNode));
-		document.body.appendChild(holder);
 	}
 
 	return {

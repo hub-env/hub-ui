@@ -7,9 +7,7 @@ import {
 	makeEnvironmentProviders,
 	PLATFORM_ID
 } from '@angular/core';
-
-/** Class every glass surface carries (ng-hub-ui-ds glass layer). */
-const GLASS_SURFACE = '.hub-glass-surface';
+import { followPointerLight } from './glass-light-core';
 
 /**
  * Makes the sheen of glass surfaces follow the pointer.
@@ -39,69 +37,9 @@ export function provideHubGlassLight(): EnvironmentProviders {
 			provide: ENVIRONMENT_INITIALIZER,
 			multi: true,
 			useValue: () => {
-				const document = inject(DOCUMENT);
-				const view = document.defaultView;
-
-				if (
-					!isPlatformBrowser(inject(PLATFORM_ID)) ||
-					!view ||
-					view.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-				) {
-					return;
+				if (isPlatformBrowser(inject(PLATFORM_ID))) {
+					inject(DestroyRef).onDestroy(followPointerLight(inject(DOCUMENT)));
 				}
-
-				// Every glass surface under the pointer, innermost first: a button on a card lights both,
-				// or the card's light would jump back to its edge whenever the pointer reached the button.
-				let lit: HTMLElement[] = [];
-				let pending: PointerEvent | null = null;
-				let frame = 0;
-
-				const unlight = (surface: HTMLElement) => {
-					surface.style.removeProperty('--hub-glass-light-x');
-					surface.style.removeProperty('--hub-glass-light-y');
-				};
-
-				const clear = () => {
-					lit.forEach(unlight);
-					lit = [];
-				};
-
-				const paint = () => {
-					frame = 0;
-					const event = pending;
-					pending = null;
-
-					const surfaces: HTMLElement[] = [];
-					let surface = event?.target instanceof Element ? event.target.closest<HTMLElement>(GLASS_SURFACE) : null;
-					while (surface) {
-						surfaces.push(surface);
-						surface = surface.parentElement?.closest<HTMLElement>(GLASS_SURFACE) ?? null;
-					}
-
-					lit.filter((previous) => !surfaces.includes(previous)).forEach(unlight);
-					lit = surfaces;
-
-					for (const target of surfaces) {
-						const box = target.getBoundingClientRect();
-						target.style.setProperty('--hub-glass-light-x', `${event!.clientX - box.left}px`);
-						target.style.setProperty('--hub-glass-light-y', `${event!.clientY - box.top}px`);
-					}
-				};
-
-				const onMove = (event: PointerEvent) => {
-					pending = event;
-					frame ||= view.requestAnimationFrame(paint);
-				};
-
-				document.addEventListener('pointermove', onMove, { passive: true });
-				document.documentElement.addEventListener('pointerleave', clear, { passive: true });
-
-				inject(DestroyRef).onDestroy(() => {
-					document.removeEventListener('pointermove', onMove);
-					document.documentElement.removeEventListener('pointerleave', clear);
-					view.cancelAnimationFrame(frame);
-					clear();
-				});
 			}
 		}
 	]);

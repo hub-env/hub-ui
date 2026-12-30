@@ -1,4 +1,5 @@
 import { Pipe, PipeTransform } from '@angular/core';
+import { hubGet } from './pipe-functions';
 
 @Pipe({
 	name: 'hubGet',
@@ -11,12 +12,7 @@ export class HubGetPipe implements PipeTransform {
 	 * @param defaultValue The value to return if the property is not found.
 	 */
 	transform(value: any, path: string, defaultValue?: any): any {
-		if (typeof path !== 'string') {
-			return value;
-		}
-		return path
-			.split('.')
-			.reduce((a, c) => (a && a[c] !== null && a[c] !== undefined ? a[c] : defaultValue || null), value);
+		return hubGet(value, path, defaultValue);
 	}
 }
 

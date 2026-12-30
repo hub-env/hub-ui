@@ -2,7 +2,8 @@ import { ChangeDetectorRef, OnDestroy, Pipe, PipeTransform, inject } from '@angu
 import { Subscription } from 'rxjs';
 import { HubTranslationService } from '../i18n/translation.service';
 import { HUB_TRANSLATION_PREFIX } from '../i18n/translation.tokens';
-import { equals, interpolateString, isDefined } from '../util';
+import { equals } from '../util-core';
+import { readTranslationParams, translateKey } from './pipe-functions';
 
 @Pipe({
 	name: 'hubTranslate',
@@ -24,10 +25,7 @@ export class HubTranslatePipe implements PipeTransform, OnDestroy {
 	 * Updates the value of a key by interpolating the translation and marking for change detection.
 	 */
 	updateValue(key: string, interpolateParams?: Object): void {
-		const scopedKey = this.prefix ? `${this.prefix}.${key}` : key;
-		const translated = this._translationSvc.getTranslation(scopedKey) ?? this._translationSvc.getTranslation(key);
-		const value = interpolateString(translated, interpolateParams);
-		this.value = value !== undefined ? value : key;
+		this.value = translateKey((name) => this._translationSvc.getTranslation(name), key, interpolateParams, this.prefix);
 		this.lastKey = key;
 		this._ref.markForCheck();
 	}
@@ -45,23 +43,7 @@ export class HubTranslatePipe implements PipeTransform, OnDestroy {
 			return this.value;
 		}
 
-		let interpolateParams: Object | undefined = undefined;
-		if (isDefined(args[0]) && args.length) {
-			if (typeof args[0] === 'string' && args[0].length) {
-				// We accept objects written in the template such as {n:1}, {'n':1}, {n:'v'}.
-				// This converts them to valid JSON.
-				let validArgs: string = args[0]
-					.replace(/(\')?([a-zA-Z0-9_]+)(\')?(\s)?:/g, '"$2":')
-					.replace(/:(\s)?(\')(.*?)(\')/g, ':"$3"');
-				try {
-					interpolateParams = JSON.parse(validArgs);
-				} catch (e) {
-					throw new SyntaxError(`Wrong parameter in HubTranslatePipe. Expected a valid Object, received: ${args[0]}`);
-				}
-			} else if (typeof args[0] === 'object' && !Array.isArray(args[0])) {
-				interpolateParams = args[0];
-			}
-		}
+		const interpolateParams = readTranslationParams(args[0]);
 
 		// Store the query, in case it changes.
 		this.lastKey = query;

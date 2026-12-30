@@ -1,7 +1,7 @@
 import { InjectionToken, Signal } from '@angular/core';
+import type { HubFieldFeedbackPlacement } from './field-feedback-types';
 
-/** Where a form field shows its validation message. */
-export type HubFieldFeedbackPlacement = 'bottom' | 'tooltip';
+export type { HubFieldFeedbackPlacement } from './field-feedback-types';
 
 /**
  * Lets a container decide where the form fields inside it show their validation messages.

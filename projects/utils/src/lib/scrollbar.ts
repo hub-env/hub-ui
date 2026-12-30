@@ -1,8 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
+import { hideScrollbar, type ScrollbarReverter } from './scrollbar-core';
 
-/** Type for the callback used to revert the scrollbar. */
-export type ScrollbarReverter = () => void;
+export type { ScrollbarReverter } from './scrollbar-core';
 
 /**
  * Utility to handle the scrollbar.
@@ -23,28 +23,6 @@ export class ScrollBar {
 	 * @return a callback used to revert the change
 	 */
 	hide(): ScrollbarReverter {
-		// Resolved from the injected document rather than from the global: on the server there is
-		// no `window` at all, and the document Angular hands over has no view either, so the whole
-		// measurement is meaningless there and the caller gets a no-op undo instead of a crash.
-		const view = this._document.defaultView;
-		if (!view) {
-			return () => undefined;
-		}
-
-		const scrollbarWidth = Math.abs(view.innerWidth - this._document.documentElement.clientWidth);
-		const body = this._document.body;
-		const bodyStyle = body.style;
-		const { overflow, paddingRight } = bodyStyle;
-		if (scrollbarWidth > 0) {
-			const actualPadding = parseFloat(view.getComputedStyle(body).paddingRight);
-			bodyStyle.paddingRight = `${actualPadding + scrollbarWidth}px`;
-		}
-		bodyStyle.overflow = 'hidden';
-		return () => {
-			if (scrollbarWidth > 0) {
-				bodyStyle.paddingRight = paddingRight;
-			}
-			bodyStyle.overflow = overflow;
-		};
+		return hideScrollbar(this._document);
 	}
 }
