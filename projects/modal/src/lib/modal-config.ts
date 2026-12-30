@@ -1,4 +1,5 @@
 import { Injectable, Injector } from '@angular/core';
+import { MODAL_DEFAULTS } from './modal-defaults';
 import { HubModalPlacement } from './modal-placement';
 // import { HubConfig } from '../hub-config';
 
@@ -318,19 +319,19 @@ export class HubModalConfig implements Required<HubModalOptions> {
 
 	ariaLabelledBy!: string;
 	ariaDescribedBy!: string;
-	closeAriaLabel = 'Close';
-	closeButton = true;
-	backdrop: boolean | 'static' = true;
+	closeAriaLabel = MODAL_DEFAULTS.closeAriaLabel;
+	closeButton = MODAL_DEFAULTS.closeButton;
+	backdrop: boolean | 'static' = MODAL_DEFAULTS.backdrop;
 	beforeDismiss!: () => boolean | Promise<boolean>;
 	centered!: boolean;
-	closeOnNavigation = true;
-	closeOnBack = true;
-	placement: HubModalPlacement = HubModalPlacement.Center;
-	offcanvas = false;
+	closeOnNavigation = MODAL_DEFAULTS.closeOnNavigation;
+	closeOnBack = MODAL_DEFAULTS.closeOnBack;
+	placement: HubModalPlacement = MODAL_DEFAULTS.placement;
+	offcanvas = MODAL_DEFAULTS.offcanvas;
 	container!: string | HTMLElement;
-	fullscreen: 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | boolean | string = false;
+	fullscreen: 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | boolean | string = MODAL_DEFAULTS.fullscreen;
 	injector!: Injector;
-	keyboard = true;
+	keyboard = MODAL_DEFAULTS.keyboard;
 	scrollable!: boolean;
 	size!: 'sm' | 'lg' | 'xl' | string;
 	variant!: 'primary' | 'success' | 'danger' | 'warning' | 'info' | (string & {});
@@ -340,8 +341,8 @@ export class HubModalConfig implements Required<HubModalOptions> {
 	headerSelector!: string;
 	footerSelector!: string;
 	bodySelector!: string;
-	dismissSelector: string = '[data-dismiss="modal"]';
-	closeSelector: string = '[data-close="modal"]';
+	dismissSelector: string = MODAL_DEFAULTS.dismissSelector;
+	closeSelector: string = MODAL_DEFAULTS.closeSelector;
 	data: any;
 
 	get animation(): boolean {

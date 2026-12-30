@@ -1,9 +1,10 @@
 import { ComponentRef, InjectionToken } from '@angular/core';
-import { ContentRef, isDefined, isPromise } from 'ng-hub-ui-utils';
+import { ContentRef, isDefined } from 'ng-hub-ui-utils';
 import { Observable, of, Subject, zip } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { HubModalBackdrop } from './modal-backdrop';
 import { HubModalOptions, HubModalUpdatableOptions } from './modal-config';
+import { createModalResult, guardModalDismiss, MODAL_BACKDROP_OPTIONS, MODAL_WINDOW_OPTIONS } from './modal-ref-core';
 import { HubModalWindow } from './modal-window';
 
 /**
@@ -73,26 +74,6 @@ export class HubActiveModal<D = unknown, R = any> {
 	dismiss(reason?: any): void {}
 }
 
-const WINDOW_ATTRIBUTES: string[] = [
-	'animation',
-	'ariaLabelledBy',
-	'ariaDescribedBy',
-	'closeAriaLabel',
-	'closeButton',
-	'backdrop',
-	'centered',
-	'placement',
-	'offcanvas',
-	'fullscreen',
-	'keyboard',
-	'scrollable',
-	'size',
-	'variant',
-	'windowClass',
-	'modalDialogClass'
-];
-const BACKDROP_ATTRIBUTES: string[] = ['animation', 'backdropClass'];
-
 /**
  * A reference to the newly opened modal returned by the `HubModal.open()` method.
  */
@@ -104,7 +85,7 @@ export class HubModalRef<C = any, R = any> {
 	private _reject!: (reason?: any) => void;
 
 	private _applyWindowOptions(windowComponentRef: ComponentRef<HubModalWindow>, options: HubModalOptions): void {
-		WINDOW_ATTRIBUTES.forEach((optionName: string) => {
+		MODAL_WINDOW_OPTIONS.forEach((optionName: string) => {
 			const opts: any = options as any;
 			if (isDefined(opts[optionName])) {
 				windowComponentRef.setInput(optionName, opts[optionName]);
@@ -113,7 +94,7 @@ export class HubModalRef<C = any, R = any> {
 	}
 
 	private _applyBackdropOptions(backdropComponentRef: ComponentRef<HubModalBackdrop>, options: HubModalOptions): void {
-		BACKDROP_ATTRIBUTES.forEach((optionName: string) => {
+		MODAL_BACKDROP_OPTIONS.forEach((optionName: string) => {
 			const opts: any = options as any;
 			if (isDefined(opts[optionName])) {
 				backdropComponentRef.setInput(optionName, opts[optionName]);
@@ -207,11 +188,10 @@ export class HubModalRef<C = any, R = any> {
 			this.dismiss(reason);
 		});
 
-		this.result = new Promise((resolve, reject) => {
-			this._resolve = resolve;
-			this._reject = reject;
-		});
-		this.result.then(null, () => {});
+		const outcome = createModalResult<R>();
+		this.result = outcome.result;
+		this._resolve = outcome.resolve;
+		this._reject = outcome.reject;
 	}
 
 	/**
@@ -242,23 +222,7 @@ export class HubModalRef<C = any, R = any> {
 	 */
 	dismiss(reason?: any): void {
 		if (this._windowCmptRef) {
-			if (!this._beforeDismiss) {
-				this._dismiss(reason);
-			} else {
-				const dismiss = this._beforeDismiss();
-				if (isPromise(dismiss as any)) {
-					(dismiss as Promise<boolean>).then(
-						(result) => {
-							if (result !== false) {
-								this._dismiss(reason);
-							}
-						},
-						() => {}
-					);
-				} else if (dismiss !== false) {
-					this._dismiss(reason);
-				}
-			}
+			guardModalDismiss(this._beforeDismiss, () => this._dismiss(reason));
 		}
 	}
 

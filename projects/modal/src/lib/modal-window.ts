@@ -14,11 +14,27 @@ import {
 	viewChild,
 	ViewEncapsulation
 } from '@angular/core';
-import { getFocusableBoundaryElements, hubRunTransition, isString, reflow, TransitionOptions } from 'ng-hub-ui-utils';
-import { fromEvent, Observable, Subject, zip } from 'rxjs';
-import { filter, switchMap, take, takeUntil, tap } from 'rxjs/operators';
+import { hubRunTransition, reflow, TransitionOptions } from 'ng-hub-ui-utils';
+import { Observable, Subject, zip } from 'rxjs';
 import { ModalDismissReasons } from './modal-dismiss-reasons';
 import { HubModalPlacement } from './modal-placement';
+import {
+	effectiveModalPlacement,
+	modalCenteredClass,
+	modalDialogClasses,
+	modalFullscreenClass,
+	modalHostPlacementClass,
+	ModalLook,
+	modalPlacementClass,
+	modalWindowClasses
+} from './modal-view-core';
+import {
+	focusModalWindow,
+	listenModalWindow,
+	ModalResizeAnimator,
+	observeModalResize,
+	restoreModalFocus
+} from './modal-window-core';
 
 /**
  * The internal component representing the modal window.
@@ -30,8 +46,7 @@ import { HubModalPlacement } from './modal-placement';
 	imports: [],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: {
-		'[class]':
-			'"hub-modal" + hostPlacementClass + (variant() ? " hub-modal--" + variant() : "") + (windowClass() ? " " + windowClass() : "")',
+		'[class]': 'hostClass',
 		'[class.fade]': 'animation()',
 		role: 'dialog',
 		tabindex: '-1',
@@ -40,19 +55,7 @@ import { HubModalPlacement } from './modal-placement';
 		'[attr.aria-describedby]': 'ariaDescribedBy()'
 	},
 	template: `
-		<div
-			#dialog
-			[class]="
-				'hub-modal__dialog' +
-				(size() ? ' hub-modal__dialog--' + size() : '') +
-				placementClass +
-				centeredClass +
-				fullscreenClass +
-				(scrollable() ? ' hub-modal__dialog--scrollable' : '') +
-				(modalDialogClass() ? ' ' + modalDialogClass() : '')
-			"
-			role="document"
-		>
+		<div #dialog [class]="dialogClass" role="document">
 			<div #content class="hub-modal__content hub-glass-surface">
 				@if (singleContent) {
 					<div #bodyContainer class="hub-modal__body"></div>
@@ -89,7 +92,6 @@ export class HubModalWindow implements OnInit, OnDestroy {
 	private _zone = inject(NgZone);
 	private _injector = inject(Injector);
 
-	private _closed$ = new Subject<void>();
 	private _elWithFocus: Element | null = null; // element that is focused prior to modal opening
 
 	private readonly _dialogEl = viewChild.required<ElementRef<HTMLElement>>('dialog');
@@ -104,11 +106,11 @@ export class HubModalWindow implements OnInit, OnDestroy {
 	 */
 	readonly animation = input<boolean>(true);
 
-	/** Watches the content box so a change in its height can be animated rather than jumped. */
-	private _resizeObserver: ResizeObserver | null = null;
-	private _lastHeight: number | null = null;
-	private _resizeAnimation: Animation | null = null;
-	private _resizeFrame: number | null = null;
+	/** Stops the listeners of the keyboard and the pointer. */
+	private _releaseEvents: (() => void) | null = null;
+	/** Stops watching the content box, whose changes of height are animated rather than jumped. */
+	private _releaseResize: (() => void) | null = null;
+	private readonly _resize = new ModalResizeAnimator(() => this.animation());
 
 	/**
 	 * Identifier to apply to the `aria-labelledby` attribute of the modal.
@@ -212,72 +214,64 @@ export class HubModalWindow implements OnInit, OnDestroy {
 	 */
 	hidden = new Subject<void>();
 
+	/** The options the classes of the window and the dialog depend on. */
+	private get _look(): ModalLook {
+		return {
+			size: this.size(),
+			placement: this.placement(),
+			offcanvas: this.offcanvas(),
+			centered: this.centered(),
+			fullscreen: this.fullscreen(),
+			scrollable: this.scrollable(),
+			variant: this.variant(),
+			windowClass: this.windowClass(),
+			modalDialogClass: this.modalDialogClass()
+		};
+	}
+
+	/** Classes of the host element. */
+	get hostClass(): string {
+		return modalWindowClasses(this._look);
+	}
+
+	/** Classes of the dialog element. */
+	get dialogClass(): string {
+		return modalDialogClasses(this._look);
+	}
+
 	/**
 	 * Computes the CSS class for fullscreen behavior based on the `fullscreen` input.
 	 */
 	get fullscreenClass(): string {
-		const fullscreen = this.fullscreen();
-		return fullscreen === true
-			? ' hub-modal__dialog--fullscreen'
-			: isString(fullscreen)
-				? ` hub-modal__dialog--fullscreen-${fullscreen}-down`
-				: '';
+		return modalFullscreenClass(this._look);
 	}
 
 	/**
 	 * Computes the CSS class corresponding to the requested modal placement.
 	 */
 	get placementClass(): string {
-		const placement = this.effectivePlacement;
-		return placement && placement !== HubModalPlacement.Center ? ` hub-modal__dialog--placement-${placement}` : '';
+		return modalPlacementClass(this._look);
 	}
 
 	/**
-	 * The placement the dialog is actually anchored to.
-	 *
-	 * A drawer with no edge is not a drawer, so asking for `offcanvas` without a placement
-	 * resolves to the end edge rather than leaving the mode inert against a centred dialog.
-	 * That is what makes opening one a single decision.
+	 * The placement the dialog is actually anchored to: a drawer with no placement takes the end edge.
 	 */
 	get effectivePlacement(): HubModalPlacement {
-		const placement = this.placement();
-
-		if (this.offcanvas() && (!placement || placement === HubModalPlacement.Center)) {
-			return HubModalPlacement.End;
-		}
-
-		return placement;
+		return effectiveModalPlacement(this._look) as HubModalPlacement;
 	}
 
 	/**
 	 * Computes the CSS class applied to the modal host to control viewport anchoring.
 	 */
 	get hostPlacementClass(): string {
-		const placement = this.effectivePlacement;
-		const placementClass = placement && placement !== HubModalPlacement.Center ? ` hub-modal--placement-${placement}` : '';
-
-		return this.offcanvas() ? `${placementClass} hub-modal--offcanvas` : placementClass;
+		return modalHostPlacementClass(this._look);
 	}
 
 	/**
 	 * Computes the CSS class used to center the modal on the secondary axis, depending on its placement.
 	 */
 	get centeredClass(): string {
-		if (!this.centered()) {
-			return '';
-		}
-
-		switch (this.placement()) {
-			case HubModalPlacement.Start:
-			case HubModalPlacement.End:
-				return ' hub-modal__dialog--centered-vertical';
-			case HubModalPlacement.Top:
-			case HubModalPlacement.Bottom:
-				return '';
-			case HubModalPlacement.Center:
-			default:
-				return ' hub-modal__dialog--centered';
-		}
+		return modalCenteredClass(this._look);
 	}
 
 	/**
@@ -344,104 +338,21 @@ export class HubModalWindow implements OnInit, OnDestroy {
 
 	ngOnDestroy() {
 		this._disableEventHandling();
-		this._resizeObserver?.disconnect();
-		this._resizeObserver = null;
-		this._cancelResizeFrame();
-		this._resizeAnimation?.cancel();
+		this._releaseResize?.();
+		this._releaseResize = null;
+		this._resize.cancel();
 	}
 
-	private _cancelResizeFrame(): void {
-		if (this._resizeFrame !== null) {
-			cancelAnimationFrame(this._resizeFrame);
-			this._resizeFrame = null;
-		}
-	}
-
-	/**
-	 * Animates the dialog between heights instead of letting it jump.
-	 *
-	 * A modal is sized by whatever it holds, so its height is `auto` before a change and `auto`
-	 * after it. CSS transitions never fire on that — the specified value did not change, only the
-	 * content did — and `interpolate-size` does not help for the same reason: it interpolates
-	 * *to* a keyword, it does not notice a box growing underneath one. So the two heights are
-	 * measured and animated explicitly, which also keeps the behaviour identical in every
-	 * browser rather than only where `interpolate-size` has shipped.
-	 */
 	private _observeResize(): void {
 		const content = this._contentEl()?.nativeElement;
 
-		if (!content || typeof ResizeObserver === 'undefined') {
-			return;
+		if (content) {
+			this._releaseResize = observeModalResize(content, () => this._onContentResized(content));
 		}
-
-		// The body runs a frame later: animating the height inside the callback changes layout
-		// again before the browser finishes delivering observations, which raises «ResizeObserver
-		// loop completed with undelivered notifications» on every growth.
-		this._resizeObserver = new ResizeObserver(() => {
-			this._cancelResizeFrame();
-			this._resizeFrame = requestAnimationFrame(() => {
-				this._resizeFrame = null;
-				this._onContentResized(content);
-			});
-		});
-
-		this._resizeObserver.observe(content);
 	}
 
 	private _onContentResized(content: HTMLElement): void {
-		// While our own animation drives the box, every one of its frames comes back through
-		// here. Reacting would cancel and restart it on each frame, which reads as a stutter
-		// rather than a movement.
-		if (this._resizeAnimation) {
-			return;
-		}
-
-		const next = content.getBoundingClientRect().height;
-		const previous = this._lastHeight;
-		this._lastHeight = next;
-
-		// The first callback is the modal arriving, which the entry transition already owns.
-		if (previous === null || Math.abs(next - previous) < 1 || !this._shouldAnimateResize()) {
-			return;
-		}
-
-		this._animateHeight(content, previous, next);
-	}
-
-	/** Honours both the modal's own opt-out and the reader's. */
-	private _shouldAnimateResize(): boolean {
-		return this.animation() && !this._document.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches;
-	}
-
-	/**
-	 * @param content - The box being resized.
-	 * @param from - Height it is leaving, in pixels.
-	 * @param to - Height it has already reached, in pixels.
-	 */
-	private _animateHeight(content: HTMLElement, from: number, to: number): void {
-		const styles = getComputedStyle(content);
-		const duration = parseFloat(styles.getPropertyValue('--hub-modal-resize-duration')) || 200;
-		const easing = styles.getPropertyValue('--hub-modal-resize-easing').trim() || 'ease-in-out';
-
-		content.style.overflow = 'hidden';
-
-		const animation = content.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration, easing });
-		this._resizeAnimation = animation;
-
-		const settle = () => {
-			content.style.overflow = '';
-
-			if (this._resizeAnimation !== animation) {
-				return;
-			}
-
-			this._resizeAnimation = null;
-			// The content may have moved again while this ran, so record where it truly ended:
-			// the next change has to measure from the real height, not the one we aimed at.
-			this._lastHeight = content.getBoundingClientRect().height;
-		};
-
-		animation.finished.then(settle).catch(settle);
+		this._resize.resized(content);
 	}
 
 	/**
@@ -506,97 +417,29 @@ export class HubModalWindow implements OnInit, OnDestroy {
 	}
 
 	private _enableEventHandling() {
-		const { nativeElement } = this._elRef;
 		this._zone.runOutsideAngular(() => {
-			fromEvent<KeyboardEvent>(nativeElement, 'keydown')
-				.pipe(
-					takeUntil(this._closed$),
-					filter((e) => e.key === 'Escape')
-				)
-				.subscribe((event) => {
-					if (this.keyboard()) {
-						requestAnimationFrame(() => {
-							if (!event.defaultPrevented) {
-								this._zone.run(() => this.dismiss(ModalDismissReasons.ESC));
-							}
-						});
-					} else if (this.backdrop() === 'static') {
-						this._bumpBackdrop();
-					}
-				});
-
-			// We're listening to 'mousedown' and 'mouseup' to prevent modal from closing when pressing the mouse
-			// inside the modal dialog and releasing it outside
-			let preventClose = false;
-			fromEvent<MouseEvent>(this._dialogEl().nativeElement, 'mousedown')
-				.pipe(
-					takeUntil(this._closed$),
-					tap(() => (preventClose = false)),
-					switchMap(() => fromEvent<MouseEvent>(nativeElement, 'mouseup').pipe(takeUntil(this._closed$), take(1))),
-					filter(({ target }) => nativeElement === target)
-				)
-				.subscribe(() => {
-					preventClose = true;
-				});
-
-			// We're listening to 'click' to dismiss modal on modal window click, except when:
-			// 1. clicking on modal dialog itself
-			// 2. closing was prevented by mousedown/up handlers
-			// 3. clicking on scrollbar when the viewport is too small and modal doesn't fit (click is not triggered at all)
-			fromEvent<MouseEvent>(nativeElement, 'click')
-				.pipe(takeUntil(this._closed$))
-				.subscribe(({ target }) => {
-					if (nativeElement === target) {
-						const backdrop = this.backdrop();
-						if (backdrop === 'static') {
-							this._bumpBackdrop();
-						} else if (backdrop === true && !preventClose) {
-							this._zone.run(() => this.dismiss(ModalDismissReasons.BACKDROP_CLICK));
-						}
-					}
-
-					preventClose = false;
-				});
+			this._releaseEvents = listenModalWindow(this._elRef.nativeElement, this._dialogEl().nativeElement, {
+				keyboard: () => this.keyboard(),
+				backdrop: () => this.backdrop(),
+				escape: () => this._zone.run(() => this.dismiss(ModalDismissReasons.ESC)),
+				backdropClick: () => this._zone.run(() => this.dismiss(ModalDismissReasons.BACKDROP_CLICK)),
+				bump: () => this._bumpBackdrop()
+			});
 		});
 	}
 
 	private _disableEventHandling() {
-		this._closed$.next();
+		this._releaseEvents?.();
+		this._releaseEvents = null;
 	}
 
 	private _setFocus() {
-		const { nativeElement } = this._elRef;
-		if (!nativeElement.contains(document.activeElement)) {
-			const autoFocusable = nativeElement.querySelector(`[hubAutofocus]`) as HTMLElement;
-
-			// The dialog's own dismiss button is skipped when choosing where focus
-			// lands. It is the first focusable element in the DOM, so it used to take
-			// the focus on every open: a destructive confirm opened with the caret on
-			// «cancel this dialog» rather than on what it asks, and the browser drew its
-			// default focus ring over the header. Whoever wants it focused can still say
-			// so with `hubAutofocus`, and a dialog whose only focusable element is the
-			// close button falls through to the dialog itself, which carries
-			// `tabindex="-1"` for exactly this.
-			const closeButton = this._closeButtonEl()?.nativeElement ?? null;
-			const firstFocusable = getFocusableBoundaryElements(nativeElement).find((element) => element !== closeButton);
-
-			const elementToFocus = autoFocusable || firstFocusable || nativeElement;
-			elementToFocus.focus();
-		}
+		focusModalWindow(this._elRef.nativeElement, this._closeButtonEl()?.nativeElement ?? null);
 	}
 
 	private _restoreFocus() {
-		const body = this._document.body;
-		const elWithFocus = this._elWithFocus;
-
-		let elementToFocus: HTMLElement;
-		if (elWithFocus instanceof HTMLElement && body.contains(elWithFocus)) {
-			elementToFocus = elWithFocus;
-		} else {
-			elementToFocus = body as unknown as HTMLElement;
-		}
 		this._zone.runOutsideAngular(() => {
-			setTimeout(() => elementToFocus.focus());
+			restoreModalFocus(this._document.body, this._elWithFocus);
 			this._elWithFocus = null;
 		});
 	}
