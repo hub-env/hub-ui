@@ -1,10 +1,5 @@
-import { DestroyRef, NgZone } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { animationFrameScheduler, asapScheduler, fromEvent } from 'rxjs';
-import { auditTime } from 'rxjs/operators';
-import { OverlayRef } from 'ng-hub-ui-utils';
-
-const EVENT_SCHEDULER = typeof requestAnimationFrame !== 'undefined' ? animationFrameScheduler : asapScheduler;
+import type { OverlayRef } from 'ng-hub-ui-utils';
+import { oncePerFrame } from './once-per-frame';
 
 /**
  * Configures DOM event handling for a rendered dropdown panel.
@@ -13,7 +8,6 @@ const EVENT_SCHEDULER = typeof requestAnimationFrame !== 'undefined' ? animation
  */
 export interface SelectPanelDomEventOptions {
 	closeOnScroll: boolean;
-	destroyRef: DestroyRef;
 	document: Document | null;
 	dropdown: HTMLElement;
 	onOutsideClick: () => void;
@@ -23,14 +17,13 @@ export interface SelectPanelDomEventOptions {
 	origin?: HTMLElement | null;
 	overlayRef: OverlayRef | null;
 	select: HTMLElement;
-	zone: NgZone;
 }
 
 /**
  * Determines whether an event originated inside the select host or dropdown panel.
  *
  * @param event - The DOM event to inspect.
- * @param select - The ng-select host element.
+ * @param select - The host element of the select.
  * @param dropdown - The rendered dropdown panel element.
  * @returns Whether the event originated inside either element.
  *
@@ -65,40 +58,46 @@ export class SelectPanelDomEvents {
 	/**
 	 * Starts dropdown DOM event monitoring.
 	 *
-	 * @since 24.0.5
-	 */
-	start(): void {
-		this.handleOutsideClick();
-		this.preventPanelMousedownFocus();
-		this.handleDocumentScroll();
-		this.handleSelectResize();
-	}
-
-	/**
-	 * Subscribes to the configured outside-click event and closes when appropriate.
+	 * @returns Stops it.
 	 *
 	 * @since 24.0.5
 	 */
-	private handleOutsideClick(): void {
-		const { destroyRef, document, outsideClickEvent, zone } = this.options;
+	start(): () => void {
+		const stops = [
+			this.handleOutsideClick(),
+			this.preventPanelMousedownFocus(),
+			this.handleDocumentScroll(),
+			this.handleSelectResize()
+		];
+		return () => stops.forEach((stop) => stop?.());
+	}
+
+	/**
+	 * Listens to the configured outside-click event and closes when appropriate.
+	 *
+	 * @returns Stops listening.
+	 *
+	 * @since 24.0.5
+	 */
+	private handleOutsideClick(): (() => void) | undefined {
+		const { document, outsideClickEvent } = this.options;
 		if (!document) {
-			return;
+			return undefined;
 		}
 
-		zone.runOutsideAngular(() => {
-			// Track where a click started because opening/focusing can move layout before click.
-			if (outsideClickEvent === 'click') {
-				fromEvent(document, 'mousedown', { capture: true })
-					.pipe(takeUntilDestroyed(destroyRef))
-					.subscribe(
-						(event) => (this.lastMousedownInside = isEventInside(event, this.options.select, this.options.dropdown))
-					);
-			}
-
-			fromEvent(document, outsideClickEvent, { capture: true })
-				.pipe(takeUntilDestroyed(destroyRef))
-				.subscribe((event) => this.checkToClose(event));
-		});
+		// Track where a click started because opening/focusing can move layout before click.
+		const notePress = (event: Event) => {
+			this.lastMousedownInside = isEventInside(event, this.options.select, this.options.dropdown);
+		};
+		const checkToClose = (event: Event) => this.checkToClose(event);
+		if (outsideClickEvent === 'click') {
+			document.addEventListener('mousedown', notePress, { capture: true });
+		}
+		document.addEventListener(outsideClickEvent, checkToClose, { capture: true });
+		return () => {
+			document.removeEventListener('mousedown', notePress, { capture: true });
+			document.removeEventListener(outsideClickEvent, checkToClose, { capture: true });
+		};
 	}
 
 	/**
@@ -114,85 +113,89 @@ export class SelectPanelDomEvents {
 		if (pressStartedInside || isEventInside(event, this.options.select, this.options.dropdown)) {
 			return;
 		}
-		this.options.zone.run(this.options.onOutsideClick);
+		this.options.onOutsideClick();
 	}
 
 	/**
 	 * Prevents panel mouse interactions from stealing input focus.
 	 *
+	 * @returns Stops preventing them.
+	 *
 	 * @since 24.0.5
 	 */
-	private preventPanelMousedownFocus(): void {
-		const { destroyRef, dropdown, zone } = this.options;
-		zone.runOutsideAngular(() => {
-			fromEvent<MouseEvent>(dropdown, 'mousedown')
-				.pipe(takeUntilDestroyed(destroyRef))
-				.subscribe((event) => {
-					if ((event.target as HTMLElement).tagName !== 'INPUT') {
-						event.preventDefault();
-					}
-				});
-		});
+	private preventPanelMousedownFocus(): () => void {
+		const { dropdown } = this.options;
+		const prevent = (event: MouseEvent) => {
+			if ((event.target as HTMLElement).tagName !== 'INPUT') {
+				event.preventDefault();
+			}
+		};
+		dropdown.addEventListener('mousedown', prevent);
+		return () => dropdown.removeEventListener('mousedown', prevent);
 	}
 
 	/**
 	 * Repositions the overlay, or closes it when `closeOnScroll` is set, when the document or an ancestor scrolls.
 	 *
+	 * @returns Stops following the scroll.
+	 *
 	 * @since 24.0.5
 	 */
-	private handleDocumentScroll(): void {
-		const { closeOnScroll, destroyRef, document, dropdown, onOutsideScroll, overlayRef, zone } = this.options;
+	private handleDocumentScroll(): (() => void) | undefined {
+		const { closeOnScroll, document, dropdown, onOutsideScroll, overlayRef } = this.options;
 		if (!document || (!overlayRef && !closeOnScroll)) {
-			return;
+			return undefined;
 		}
 
-		zone.runOutsideAngular(() => {
-			const subscribe = () =>
-				// Capture sees window and arbitrary ancestor scroll containers, whatever marker they carry.
-				fromEvent(document, 'scroll', { capture: true, passive: true })
-					// takeUntilDestroyed last: audit flushes its pending value on completion (#2869)
-					.pipe(auditTime(0, EVENT_SCHEDULER), takeUntilDestroyed(destroyRef))
-					.subscribe((event) => {
-						const target = event.target as Node | null;
-						if (target && dropdown.contains(target)) {
-							return;
-						}
-						if (closeOnScroll) {
-							zone.run(onOutsideScroll);
-						} else {
-							overlayRef?.updatePosition();
-						}
-					});
-
-			if (!closeOnScroll || typeof requestAnimationFrame === 'undefined') {
-				subscribe();
+		const { run, cancel } = oncePerFrame((target: Node | null) => {
+			if (target && dropdown.contains(target)) {
 				return;
 			}
-			// Scrolls queued before the panel opened (e.g. focus-scroll) dispatch before this frame's rAF callbacks, so they are skipped.
-			const frame = requestAnimationFrame(subscribe);
-			destroyRef.onDestroy(() => cancelAnimationFrame(frame));
+			if (closeOnScroll) {
+				onOutsideScroll();
+			} else {
+				overlayRef?.updatePosition();
+			}
 		});
+		const follow = (event: Event) => run(event.target as Node | null);
+		// Capture sees window and arbitrary ancestor scroll containers, whatever marker they carry.
+		const listen = () => document.addEventListener('scroll', follow, { capture: true, passive: true });
+		const stop = () => {
+			document.removeEventListener('scroll', follow, { capture: true });
+			cancel();
+		};
+
+		if (!closeOnScroll || typeof requestAnimationFrame === 'undefined') {
+			listen();
+			return stop;
+		}
+		// Scrolls queued before the panel opened (e.g. focus-scroll) dispatch before this frame's rAF callbacks, so they are skipped.
+		const frame = requestAnimationFrame(listen);
+		return () => {
+			cancelAnimationFrame(frame);
+			stop();
+		};
 	}
 
 	/**
 	 * Keeps the overlay width and position synchronized with the select host.
 	 *
+	 * @returns Stops watching its size.
+	 *
 	 * @since 24.0.5
 	 */
-	private handleSelectResize(): void {
-		const { destroyRef, origin, overlayRef, select, dropdown, zone } = this.options;
+	private handleSelectResize(): (() => void) | undefined {
+		const { origin, overlayRef, select, dropdown } = this.options;
 		if (!overlayRef || typeof ResizeObserver === 'undefined') {
-			return;
+			return undefined;
 		}
 
-		zone.runOutsideAngular(() => {
-			const observer = new ResizeObserver(() => {
-				// Minimum, not width: the list may grow to its options (see `SelectPanelOverlayManager.open`).
-				dropdown.style.minWidth = `${(origin ?? select).getBoundingClientRect().width}px`;
-				overlayRef.updatePosition();
-			});
-			observer.observe(select);
-			destroyRef.onDestroy(() => observer.disconnect());
+		const observer = new ResizeObserver(() => {
+			// Minimum, not width: the list may grow to its options (see `SelectPanelOverlayManager.open`).
+			dropdown.style.minWidth = `${(origin ?? select).getBoundingClientRect().width}px`;
+			overlayRef.updatePosition();
 		});
+		observer.observe(select);
+		return () => observer.disconnect();
 	}
 }

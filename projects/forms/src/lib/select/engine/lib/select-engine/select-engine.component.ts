@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
 	afterEveryRender,
 	AfterViewInit,
@@ -14,7 +13,6 @@ import {
 	ElementRef,
 	forwardRef,
 	HostAttributeToken,
-	HostListener,
 	inject,
 	InjectionToken,
 	Injector,
@@ -37,7 +35,6 @@ import {
 import { EventPhase } from '@angular/core/primitives/event-dispatch';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { Subject } from 'rxjs';
-import { debounceTime, filter, map, tap } from 'rxjs/operators';
 
 import {
 	NgClearButtonTemplateDirective,
@@ -56,8 +53,7 @@ import {
 } from '../directives/engine-templates.directive';
 
 import { NgClass, NgTemplateOutlet } from '@angular/common';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { OverlayRef } from 'ng-hub-ui-utils';
+import { OverlayRef, OverlayService } from 'ng-hub-ui-utils';
 import { SelectPanelOverlayManager } from '../select-panel/panel-overlay-manager';
 import { ClassValue, mergeClassValues, readConsumerHostClasses } from '../select-panel/panel-classes';
 import { HubSelectPanelComponent } from '../select-panel/select-panel.component';
@@ -68,14 +64,14 @@ import { DefaultSelectionModelFactory, SelectionModelFactory } from '../selectio
 import { HubSelectConfig } from '../services/select-config.service';
 import { ConsoleService } from '../services/console.service';
 import { newId } from '../types/id';
-import { DropdownPosition, KeyCode, SelectEngineOption } from '../types/select-engine.types';
-import { isDefined, isFunction, isObject, isPromise } from '../utils/value-utils';
-import { createUnmatchedOptionValue, selectedItemsToModel, validateWriteValue } from './select-engine-model-value';
+import { SelectEngineOption } from '../types/select-engine.types';
+import { isDefined, isFunction } from '../utils/value-utils';
+import { AddTagFn, CompareWithFn, SelectCore } from './select-core';
+
+export type { AddTagFn, CompareWithFn } from './select-core';
 
 /** DI token for SelectionModel implementation. You can provide custom implementation changing selection behaviour. */
 export const SELECTION_MODEL_FACTORY = new InjectionToken<SelectionModelFactory>('ng-select-selection-model');
-export type AddTagFn = (term: string) => any | Promise<any>;
-export type CompareWithFn = (a: any, b: any) => boolean;
 export type GroupValueFn = (key: string | any, children: any[]) => string | any;
 /** Custom templates the engine can render, each receiving the same context as its `ng-*-tmp` directive. */
 export interface HubSelectEngineTemplates {
@@ -146,10 +142,11 @@ function optionalBooleanAttribute(value: unknown): boolean | undefined {
 		'[class.hub-select__control--searchable]': 'searchable()',
 		'[class.hub-select__control--clearable]': 'clearable()',
 		'[class.hub-select__control--filtered]': 'filtered',
-		'[class.hub-select__control--disabled]': 'disabled()'
+		'[class.hub-select__control--disabled]': 'disabled()',
+		'(keydown)': 'handleKeyDown($event)'
 	}
 })
-export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewInit, ControlValueAccessor {
+export class HubSelectEngineComponent extends SelectCore implements OnChanges, OnInit, AfterViewInit, ControlValueAccessor {
 	readonly classes = inject(new HostAttributeToken('class'), { optional: true });
 	readonly config = inject(HubSelectConfig);
 	// signals
@@ -203,10 +200,6 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 		transform: optionalBooleanAttribute
 	});
 	readonly virtualScroll = linkedSignal(() => this._virtualScroll());
-	readonly dropdownVirtualScroll = computed(() => {
-		const value = this._virtualScroll();
-		return isDefined(value) ? value : this.isVirtualScrollDisabled(this.config);
-	});
 	/** Allow to select group when groupBy is used */
 	readonly _selectableGroup = input(false, { alias: 'selectableGroup', transform: booleanAttribute });
 	readonly selectableGroup = linkedSignal(() => this._selectableGroup());
@@ -311,16 +304,6 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 	readonly closeOnScroll = this.config.closeOnScroll ?? false;
 	// computed
 	readonly disabled = computed(() => this.readonly() || this._disabled());
-	readonly clearSearchOnAddValue = computed(() => {
-		if (isDefined(this.clearSearchOnAdd())) {
-			return this.clearSearchOnAdd();
-		}
-		if (isDefined(this.config.clearSearchOnAdd)) {
-			return this.config.clearSearchOnAdd;
-		}
-		return this.closeOnSelect();
-	});
-	readonly deselectOnClickValue = computed(() => this.config.deselectOnClick ?? this.multiple());
 	// content child queries
 	private readonly _contentOptionTemplate = contentChild(NgOptionTemplateDirective, { read: TemplateRef });
 	readonly optionTemplate = computed(() => this.templates().option ?? this._contentOptionTemplate());
@@ -361,35 +344,17 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 	// public variables
 	readonly dropdownId = newId();
 	readonly element: HTMLElement;
-	// variables
-	itemsList: ItemsList;
-	viewPortItems: SelectEngineOption[] = [];
 	private readonly _cd = inject(ChangeDetectorRef);
-	private readonly _console = inject(ConsoleService);
+	protected readonly _console = inject(ConsoleService);
 	private readonly _destroyRef = inject(DestroyRef);
 	private readonly autoFocus = inject(new HostAttributeToken('autofocus'), { optional: true });
 	/** Overlay hosting the dropdown panel while open. Bound into the panel so it can request repositioning. */
 	protected dropdownOverlayRef: OverlayRef | null = null;
 	/** Element the open list lines up with. Bound into the panel, which keeps its minimum width in step with it. */
 	protected dropdownOrigin: HTMLElement | null = null;
-	// private variables
-	private readonly _defaultLabel = 'label';
-	private readonly _document = inject(DOCUMENT);
 	private _injector = inject(Injector);
 	private readonly _dropdownOverlay: SelectPanelOverlayManager;
-	private _isComposing = false;
-	private _itemsAreUsed = false;
-	private readonly _keyPress$ = new Subject<string>();
-	private _manualOpen = false;
-	private _pressedKeys: string[] = [];
-	private _primitive: any;
-	/** Last value written via `writeValue` or emitted via `_updateNgModel`; re-applied when mode/bindings change. */
-	private _lastWrittenValue: any | any[] = null;
-	private readonly _searchTerm = signal<string | null>(null);
-	private readonly _validTerm = computed(() => {
-		const term = this._searchTerm()?.trim();
-		return term && term.length >= this.minTermLength();
-	});
+	protected readonly _searchTerm = signal<string | null>(null);
 	/** Consumer classes on the host from static `class` and `[class]` bindings. */
 	private readonly _consumerHostClasses = signal<string | null>(null);
 	/** Classes forwarded to the overlay panel (mirrored host classes + `panelClass`). */
@@ -403,8 +368,7 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 		);
 	});
 
-	/** Adds/removes `ng-select-opened` / `hub-select__control--opened` on the host — assigned in the constructor. */
-	private _reflectOpenState!: (open: boolean) => void;
+	private readonly _renderer = inject(Renderer2);
 
 	/**
 	 * Creates an instance of HubSelectEngineComponent.
@@ -412,26 +376,15 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 	 * @since 3.0.0
 	 */
 	constructor() {
+		super();
 		const config = this.config;
 		const newSelectionModel = inject<SelectionModelFactory | undefined>(SELECTION_MODEL_FACTORY, { optional: true });
 		const _elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
-		const _renderer = inject(Renderer2);
 
 		this._mergeGlobalConfig(config);
 		this.itemsList = new ItemsList(this, newSelectionModel ? newSelectionModel() : DefaultSelectionModelFactory());
 		this.element = _elementRef.nativeElement;
-		this._dropdownOverlay = new SelectPanelOverlayManager(this._injector, this._document, this.element);
-		// A host binding only runs while the PARENT view refreshes, and open() ends in a local
-		// detectChanges(), so the class never appeared without a global tick (zoneless/OnPush).
-		this._reflectOpenState = (open: boolean) => {
-			if (open) {
-				_renderer.addClass(this.element, 'ng-select-opened');
-				_renderer.addClass(this.element, 'hub-select__control--opened');
-			} else {
-				_renderer.removeClass(this.element, 'ng-select-opened');
-				_renderer.removeClass(this.element, 'hub-select__control--opened');
-			}
-		};
+		this._dropdownOverlay = new SelectPanelOverlayManager(() => this._injector.get(OverlayService), this.element);
 		effect(() => this._reflectOpenState(this.isOpen() ?? false));
 		this._handleSignalChanges();
 		afterEveryRender({
@@ -444,120 +397,11 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 			}
 		});
 		this._destroyRef.onDestroy(() => {
+			this._forgetLetters();
 			this._dropdownOverlay.destroy();
 			this.dropdownOverlayRef = null;
 		});
 	}
-
-	private _focused = false;
-
-	/**
-	 * Gets whether the component currently owns focus.
-	 *
-	 * @returns The focused.
-	 *
-	 * @since 20.4.2
-	 */
-	get focused() {
-		return this._focused;
-	}
-
-	/**
-	 * Gets whether search filtering or text composition is active.
-	 *
-	 * @returns The filtered.
-	 *
-	 * @since 3.0.0
-	 */
-	get filtered() {
-		return (!!this.searchTerm && this.searchable()) || this._isComposing;
-	}
-
-	/**
-	 * Gets the search term.
-	 *
-	 * @returns The search term.
-	 *
-	 * @since 20.4.2
-	 */
-	get searchTerm() {
-		return this._searchTerm();
-	}
-
-	/**
-	 * Gets the selected items.
-	 *
-	 * @returns The selected items.
-	 *
-	 * @since 3.0.0
-	 */
-	get selectedItems(): SelectEngineOption[] {
-		return this.itemsList.selectedItems;
-	}
-
-	/**
-	 * Gets the selected values.
-	 *
-	 * @returns The selected values.
-	 *
-	 * @since 3.0.0
-	 */
-	get selectedValues() {
-		return this.selectedItems.map((x) => x.value);
-	}
-
-	/**
-	 * Determines whether the component has selected values.
-	 *
-	 * @returns Whether has value.
-	 *
-	 * @since 3.0.0
-	 */
-	get hasValue() {
-		return this.selectedItems.length > 0;
-	}
-
-	/**
-	 * Gets the current panel position.
-	 *
-	 * @returns The current panel position.
-	 *
-	 * @since 3.0.0
-	 */
-	get currentPanelPosition(): DropdownPosition | undefined {
-		if (this.dropdownPanel()) {
-			return this.dropdownPanel().currentPosition;
-		}
-		return undefined;
-	}
-
-	/**
-	 * Determines whether the add-tag option should be displayed.
-	 *
-	 * @returns Whether show add tag.
-	 *
-	 * @since 3.0.0
-	 */
-	get showAddTag() {
-		if (!this._validTerm()) {
-			return false;
-		}
-
-		const term = (this.searchTerm ?? '').toLowerCase().trim();
-		return (
-			this.addTag() &&
-			!this.itemsList.filteredItems.some((x) => x.label?.toLowerCase() === term) &&
-			((!this.hideSelected() && this.isOpen()) || !this.selectedItems.some((x) => x.label?.toLowerCase() === term)) &&
-			!this.loading()
-		);
-	}
-
-	clearItem = (item: any) => {
-		const option = this.selectedItems.find((x) => x.value === item);
-		if (option) {
-			this.unselect(option);
-		}
-	};
 
 	/**
 	 * Initializes the instance after Angular has assigned its inputs.
@@ -611,232 +455,6 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 	}
 
 	/**
-	 * Routes a keyboard event to the appropriate ng-select interaction handler.
-	 *
-	 * @param $event - The DOM event to process.
-	 *
-	 * @since 3.0.0
-	 */
-	@HostListener('keydown', ['$event'])
-	handleKeyDown($event: KeyboardEvent) {
-		const keyName = $event.key;
-		if (Object.values(KeyCode).includes(keyName as KeyCode)) {
-			this.handleKeyCode($event);
-		} else if (keyName && keyName.length === 1) {
-			this._keyPress$.next(keyName.toLocaleLowerCase());
-		}
-	}
-
-	/**
-	 * Handles navigation and selection key codes.
-	 *
-	 * @param $event - The DOM event to process.
-	 *
-	 * @since 3.1.1
-	 */
-	handleKeyCode($event: KeyboardEvent) {
-		const target = $event.target;
-
-		const clearButton = this.clearButton();
-		if (clearButton && clearButton.nativeElement === target) {
-			this.handleKeyCodeClear($event);
-		} else {
-			this.handleKeyCodeInput($event);
-		}
-	}
-
-	/**
-	 * Handles keyboard interaction originating from the search input.
-	 *
-	 * @param $event - The DOM event to process.
-	 *
-	 * @since 11.1.2
-	 */
-	handleKeyCodeInput($event: KeyboardEvent) {
-		switch ($event.key) {
-			case KeyCode.ArrowDown:
-				this._handleArrowDown($event);
-				break;
-			case KeyCode.ArrowUp:
-				this._handleArrowUp($event);
-				break;
-			case KeyCode.Space:
-				this._handleSpace($event);
-				break;
-			case KeyCode.Enter:
-				this._handleEnter($event);
-				break;
-			case KeyCode.Tab:
-				this._handleTab($event);
-				break;
-			case KeyCode.Esc:
-				// Only consume Escape when it closes the dropdown so parent overlays/dialogs can still handle Escape when already closed
-				if (!this.isOpen() || this._manualOpen) {
-					return;
-				}
-				this.close();
-				$event.preventDefault();
-				break;
-			case KeyCode.Backspace:
-				this._handleBackspace();
-				break;
-		}
-	}
-
-	/**
-	 * Handles keyboard interaction on the clear control.
-	 *
-	 * @param $event - The DOM event to process.
-	 *
-	 * @since 11.1.2
-	 */
-	handleKeyCodeClear($event: KeyboardEvent) {
-		switch ($event.key) {
-			case KeyCode.Enter:
-			case KeyCode.Space:
-				this.handleClearClick();
-				$event.preventDefault();
-				break;
-		}
-	}
-
-	/**
-	 * Handles keyboard removal of a selected value.
-	 *
-	 * @param $event - The DOM event to process.
-	 * @param item - The option to process.
-	 *
-	 * @since 23.3.0
-	 */
-	handleRemoveKeydown($event: KeyboardEvent, item: SelectEngineOption) {
-		if (item.disabled) {
-			return;
-		}
-		if ($event.key === KeyCode.Enter || $event.key === KeyCode.Space) {
-			$event.preventDefault();
-			$event.stopPropagation();
-			this.unselect(item);
-		}
-	}
-
-	/**
-	 * Handles pointer interaction within the select container.
-	 *
-	 * @param $event - The DOM event to process.
-	 *
-	 * @since 3.0.0
-	 */
-	handleMousedown($event: MouseEvent): void {
-		if (this.disabled()) {
-			return;
-		}
-
-		const target = $event.target as HTMLElement;
-
-		// Allow highlighting/copying the selected label when search is disabled.
-		// Skipping preventDefault + toggle lets the browser start a text selection.
-		// See https://github.com/ng-select/ng-select/issues/2669
-		const onSelectedValue = !!target.closest?.('.hub-select__value');
-		const onValueIcon =
-			target.classList.contains('hub-select__value-remove') || !!target.closest?.('.hub-select__value-remove');
-		if (!this.searchable() && onSelectedValue && !onValueIcon) {
-			if (!this._focused) {
-				this.focus();
-			}
-			return;
-		}
-
-		// Skip during Angular event replay (SSR hydration): preventDefault has no effect
-		// after browser dispatch and throws — see https://github.com/ng-select/ng-select/issues/2549
-		if (target.tagName !== 'INPUT' && $event.eventPhase !== EventPhase.REPLAY) {
-			$event.preventDefault();
-		}
-
-		if (target.classList.contains('hub-select__clear')) {
-			// Don't handle clear on mousedown - let click event handle it
-			return;
-		}
-
-		if (target.classList.contains('hub-select__arrow-wrapper')) {
-			this.handleArrowClick();
-			return;
-		}
-
-		if (target.classList.contains('hub-select__value-remove')) {
-			return;
-		}
-
-		if (!this._focused) {
-			this.focus();
-		}
-
-		if (this.searchable()) {
-			this.open();
-		} else {
-			this.toggle();
-		}
-	}
-
-	/**
-	 * Toggles the dropdown from the arrow control.
-	 *
-	 * @since 3.0.0
-	 */
-	handleArrowClick() {
-		if (this.isOpen()) {
-			this.close();
-		} else {
-			this.open();
-		}
-	}
-
-	/**
-	 * Clears the model from a pointer interaction.
-	 *
-	 * @param _event - The DOM event to process.
-	 *
-	 * @since 3.0.0
-	 */
-	handleClearClick(_event?: MouseEvent) {
-		if (this.hasValue) {
-			this.itemsList.clearSelected(true);
-			this._updateNgModel();
-		}
-		this._clearSearch();
-		this.focus();
-		this.clearEvent.emit();
-
-		this._onSelectionChanged();
-	}
-
-	/**
-	 * Clears the selected model values and resets the search state.
-	 *
-	 * @since 3.0.0
-	 */
-	clearModel() {
-		if (!this.clearable()) {
-			return;
-		}
-		this.itemsList.clearSelected(false);
-		this._updateNgModel();
-	}
-
-	/**
-	 * Writes a ControlValueAccessor model value into the component.
-	 *
-	 * @param value - The value to process.
-	 *
-	 * @since 3.0.0
-	 */
-	writeValue(value: any | any[]): void {
-		this._lastWrittenValue = value;
-		this.itemsList.clearSelected(false);
-		this._handleWriteValue(value);
-		this._cd.markForCheck();
-	}
-
-	/**
 	 * Registers the ControlValueAccessor model-change callback.
 	 *
 	 * @param fn - The fn.
@@ -871,326 +489,6 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 	}
 
 	/**
-	 * Toggles the dropdown panel.
-	 *
-	 * @since 3.0.0
-	 */
-	toggle() {
-		if (!this.isOpen()) {
-			this.open();
-		} else {
-			this.close();
-		}
-	}
-
-	/**
-	 * Opens the select dropdown panel
-	 *
-	 * @since 3.0.0
-	 */
-	open() {
-		if (this.disabled() || this.isOpen() || this._manualOpen) {
-			return;
-		}
-
-		if (!this.typeahead()?.observed && !this.addTag() && this.itemsList.noItemsToSelect) {
-			return;
-		}
-		this.isOpen.set(true);
-		this._reflectOpenState(true);
-		this.itemsList.markSelectedOrDefault(true);
-		this.openEvent.emit();
-		if (!this.searchTerm) {
-			this.focus();
-		}
-		// Attach synchronously (effects only flush on the next tick): consumers expect the
-		// panel to be in the DOM right after open() returns
-		this._syncDropdownOverlay();
-		this.detectChanges();
-	}
-
-	/**
-	 * Closes the select dropdown panel
-	 *
-	 * @since 3.0.0
-	 */
-	close() {
-		if (!this.isOpen() || this._manualOpen) {
-			return;
-		}
-		this.isOpen.set(false);
-		this._reflectOpenState(false);
-		this._isComposing = false;
-		this._clearSearch();
-		this.itemsList.unmarkItem();
-		this._onTouched();
-		this.closeEvent.emit();
-		// Detach synchronously (effects only flush on the next tick): the panel must leave
-		// the DOM without relying on zone-triggered change detection (#2765)
-		this._syncDropdownOverlay();
-		this.detectChanges();
-	}
-
-	/**
-	 * Selects or unselects an option based on its current state.
-	 *
-	 * @param item - The option to process.
-	 *
-	 * @since 3.0.0
-	 */
-	toggleItem(item: SelectEngineOption) {
-		if (!item || item.disabled || this.disabled()) {
-			return;
-		}
-
-		if (this.deselectOnClickValue() && item.selected) {
-			this.unselect(item);
-		} else {
-			this.select(item);
-		}
-	}
-
-	/**
-	 * Selects an option according to the active selection mode.
-	 *
-	 * @param item - The option to process.
-	 *
-	 * @since 3.0.0
-	 */
-	select(item: SelectEngineOption) {
-		if (!item.selected) {
-			this.itemsList.select(item);
-			if (this.clearSearchOnAddValue()) {
-				this._clearSearch();
-			}
-
-			this._updateNgModel();
-			if (this.multiple()) {
-				this.addEvent.emit(item.value);
-			}
-		}
-
-		if (this.closeOnSelect() || this.itemsList.noItemsToSelect) {
-			this.close();
-		}
-
-		this._onSelectionChanged();
-	}
-
-	/**
-	 * Focuses the select element
-	 *
-	 * @since 3.0.0
-	 */
-	focus() {
-		this.searchInput()?.nativeElement.focus();
-	}
-
-	/**
-	 * Blurs the select element
-	 *
-	 * @since 3.0.0
-	 */
-	blur() {
-		this.searchInput()?.nativeElement.blur();
-	}
-
-	/**
-	 * Removes an option from the current selection.
-	 *
-	 * @param item - The option to process.
-	 *
-	 * @since 3.0.0
-	 */
-	unselect(item: SelectEngineOption) {
-		if (!item || this.disabled() || item.disabled) {
-			return;
-		}
-
-		this.itemsList.unselect(item);
-		this.focus();
-		this._updateNgModel();
-		this.removeEvent.emit(item.value);
-		this._onSelectionChanged();
-	}
-
-	/**
-	 * Creates and selects an option from the current search term.
-	 *
-	 * @since 3.0.0
-	 */
-	selectTag() {
-		let tag;
-		if (isFunction(this.addTag())) {
-			tag = (<AddTagFn>this.addTag())(this.searchTerm!);
-		} else {
-			tag = this._primitive ? this.searchTerm : { [String(this.bindLabel())]: this.searchTerm };
-		}
-
-		// Read once, up front: the panel may close before the promise resolves, and whether the
-		// created item joins the list is decided by the state the user acted in.
-		const wasOpen = this.isOpen();
-		const handleTag = (item: any) =>
-			this.typeahead()?.observed || !wasOpen ? this.itemsList.mapItem(item, null) : this.itemsList.addItem(item);
-		if (isPromise(tag)) {
-			// Close now, as the synchronous branch does: an `addTag` that opens a dialog must not
-			// leave the panel hanging over it until the promise resolves.
-			if (this.closeOnSelect()) {
-				this.close();
-			}
-
-			// Same guard as the synchronous branch: resolving with nothing means "nothing to add".
-			tag.then((item) => {
-				if (item) {
-					this.select(handleTag(item));
-				}
-			}).catch(() => {});
-		} else if (tag) {
-			this.select(handleTag(tag));
-		}
-	}
-
-	/**
-	 * Determines whether the clear control should be displayed.
-	 *
-	 * @since 3.0.0
-	 */
-	showClear() {
-		return this.clearable() && (this.hasValue || this.searchTerm) && !this.disabled();
-	}
-
-	/**
-	 * Moves keyboard focus to the clear control.
-	 *
-	 * @since 11.1.2
-	 */
-	focusOnClear() {
-		this.blur();
-		if (this.clearButton()) {
-			this.clearButton()?.nativeElement.focus();
-		}
-	}
-
-	trackByOption = (index: number, _item: SelectEngineOption) => {
-		// Track by position: options are re-created on every items change, so identity tracking
-		// would replace the option DOM between mousedown and click (#2551).
-		return index;
-	};
-
-	/**
-	 * Determines whether the empty-results message should be displayed.
-	 *
-	 * @since 3.0.0
-	 */
-	showNoItemsFound() {
-		const empty = this.itemsList.filteredItems.length === 0;
-		return (
-			((empty && !this.typeahead()?.observed && !this.loading()) ||
-				(empty && this.typeahead()?.observed && this._validTerm() && !this.loading())) &&
-			!this.showAddTag
-		);
-	}
-
-	/**
-	 * Determines whether the type-to-search prompt should be displayed.
-	 *
-	 * @since 3.0.0
-	 */
-	showTypeToSearch() {
-		const empty = this.itemsList.filteredItems.length === 0;
-		return empty && this.typeahead()?.observed && !this._validTerm() && !this.loading();
-	}
-
-	/**
-	 * Marks the start of an input method editor composition.
-	 *
-	 * @since 3.0.5
-	 */
-	onCompositionStart() {
-		this._isComposing = true;
-	}
-
-	/**
-	 * Finishes input method editor composition and applies the search term.
-	 *
-	 * @since 3.0.5
-	 */
-	onCompositionEnd() {
-		this._isComposing = false;
-	}
-
-	/**
-	 * Filters the available options using the current search configuration.
-	 *
-	 * @param term - The term.
-	 *
-	 * @since 3.0.0
-	 */
-	filter(term: string) {
-		this._searchTerm.set(term);
-		if (this.typeahead()?.observed && (this._validTerm() || this.minTermLength() === 0)) {
-			this.typeahead()?.next(term);
-		}
-
-		if (!this.typeahead()?.observed) {
-			this.itemsList.filter(term);
-			if (this.isOpen()) {
-				this.itemsList.markSelectedOrDefault(true);
-			}
-		}
-
-		this.searchEvent.emit({ term, items: this.itemsList.filteredItems.map((x) => x.value) });
-		this.open();
-	}
-
-	/**
-	 * Handles focus entering the search input.
-	 *
-	 * @param $event - The DOM event to process.
-	 *
-	 * @since 3.0.0
-	 */
-	onInputFocus($event: FocusEvent) {
-		if (this._focused) {
-			return;
-		}
-
-		this.element.classList.add('ng-select-focused', 'hub-select__control--focused');
-		this.focusEvent.emit($event);
-		this._focused = true;
-	}
-
-	/**
-	 * Handles focus leaving the search input.
-	 *
-	 * @param $event - The DOM event to process.
-	 *
-	 * @since 3.0.0
-	 */
-	onInputBlur($event: FocusEvent) {
-		this.element.classList.remove('ng-select-focused', 'hub-select__control--focused');
-		this.blurEvent.emit($event);
-		if (!this.isOpen() && !this.disabled()) {
-			this._onTouched();
-		}
-		this._focused = false;
-	}
-
-	/**
-	 * Marks an option when pointer interaction hovers it.
-	 *
-	 * @param item - The option to process.
-	 *
-	 * @since 3.0.0
-	 */
-	onItemHover(item: SelectEngineOption) {
-		if (item.disabled) {
-			return;
-		}
-		this.itemsList.markItem(item);
-	}
-
-	/**
 	 * Requests an OnPush change-detection pass.
 	 *
 	 * @since 3.0.0
@@ -1201,9 +499,73 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 		}
 	}
 
-	private _onChange = (_: any) => {};
+	/** @inheritdoc */
+	protected _markForCheck(): void {
+		this._cd.markForCheck();
+	}
 
-	private _onTouched = () => {};
+	/** @inheritdoc */
+	protected _afterPaint(then: () => void): void {
+		this.detectChanges();
+		then();
+	}
+
+	/** Skips the events that hydration replays: `preventDefault` throws on them once the browser has dispatched them (#2549). */
+	protected override _isReplayed(event: Event): boolean {
+		return event.eventPhase === EventPhase.REPLAY;
+	}
+
+	/** @inheritdoc */
+	protected _inputElement(): HTMLElement | undefined {
+		return this.searchInput()?.nativeElement;
+	}
+
+	/** @inheritdoc */
+	protected _clearElement(): HTMLElement | undefined {
+		return this.clearButton()?.nativeElement;
+	}
+
+	/**
+	 * Adds or removes the classes of an open select. A host binding only runs while the PARENT view
+	 * refreshes, and open() ends in a local detectChanges(), so the class never appeared without a
+	 * global tick (zoneless/OnPush).
+	 *
+	 * @param open - Whether the list is open.
+	 */
+	protected _reflectOpenState(open: boolean): void {
+		this._toggleHostClasses(open, 'ng-select-opened', 'hub-select__control--opened');
+	}
+
+	/** @inheritdoc */
+	protected _reflectFocus(focused: boolean): void {
+		this._toggleHostClasses(focused, 'ng-select-focused', 'hub-select__control--focused');
+	}
+
+	/** Adds or removes classes of the host right away, without waiting for its bindings. */
+	private _toggleHostClasses(on: boolean, ...names: string[]): void {
+		for (const name of names) {
+			if (on) {
+				this._renderer.addClass(this.element, name);
+			} else {
+				this._renderer.removeClass(this.element, name);
+			}
+		}
+	}
+
+	/**
+	 * Applies configured attributes to the native search input.
+	 *
+	 * @since 3.0.0
+	 */
+	private _setInputAttributes() {
+		const input = this.searchInput()?.nativeElement;
+		if (!input) {
+			return;
+		}
+		for (const [name, value] of Object.entries(this._inputAttributes())) {
+			input.setAttribute(name, value);
+		}
+	}
 
 	/**
 	 * Registers effects that synchronize signal-based inputs with component state.
@@ -1239,16 +601,7 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 					return;
 				}
 
-				untracked(() => {
-					const written = this._lastWrittenValue;
-					this._resyncSelectionFromWrittenValue();
-					const hadValue = isDefined(written) && !(Array.isArray(written) && written.length === 0);
-					if (hadValue && !this.hasValue) {
-						// The retained value cannot be represented in the new mode; emit the cleared value
-						// so the form model and the UI stay in sync
-						this._updateNgModel();
-					}
-				});
+				untracked(() => this._adaptToMode());
 			},
 			{ injector: this._injector }
 		);
@@ -1316,42 +669,6 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 	}
 
 	/**
-	 * Re-applies the last written form value against the current mode and bindings.
-	 *
-	 * @since 24.0.5
-	 */
-	private _resyncSelectionFromWrittenValue() {
-		this.itemsList.clearSelected(false);
-		this._handleWriteValue(this._lastWrittenValue);
-		this._cd.markForCheck();
-	}
-
-	/**
-	 * Maps the bound items collection into the internal option list.
-	 *
-	 * @param items - The options to process.
-	 *
-	 * @since 3.0.0
-	 */
-	private _setItems(items: readonly any[]) {
-		const firstItem = items[0];
-		this.bindLabel.set(this.bindLabel() || this._defaultLabel);
-		this._primitive = isDefined(firstItem)
-			? !isObject(firstItem)
-			: this._primitive || this.bindLabel() === this._defaultLabel;
-		this.itemsList.setItems(items);
-		if (items.length > 0 && this.hasValue) {
-			this.itemsList.mapSelectedItems();
-		}
-		if (this.isOpen() && isDefined(this.searchTerm) && !this.typeahead()?.observed) {
-			this.itemsList.filter(this.searchTerm);
-		}
-		if (this.typeahead()?.observed || this.isOpen()) {
-			this.itemsList.markSelectedOrDefault(true);
-		}
-	}
-
-	/**
 	 * Maps projected `ng-option` components into the internal option list.
 	 *
 	 * @since 3.0.0
@@ -1365,229 +682,17 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 					return;
 				}
 
-				this.bindLabel.set(this._defaultLabel);
-				const items = options.map((option) => ({
-					$ngOptionValue: option.value(),
-					$ngOptionLabel: option.label(),
-					$ngOptionClasses: option.classes(),
-					disabled: option.disabled()
-				}));
-				this.items.set(items);
-				this.itemsList.setItems(items);
-				if (this.hasValue) {
-					this.itemsList.mapSelectedItems();
-				}
-				this._cd.detectChanges();
-
-				options
-					// find item for each option
-					.map((option) => ({
-						option,
-						item: this.itemsList.findItem(option.value())
+				this._setDeclaredOptions(
+					options.map((option) => ({
+						value: option.value(),
+						label: option.label(),
+						classes: option.classes(),
+						disabled: option.disabled()
 					}))
-					// filter non found items
-					.filter((entry): entry is typeof entry & { item: SelectEngineOption } => isDefined(entry.item))
-					// process to update disabled and label
-					.forEach(({ option, item }) => {
-						item.disabled = option.disabled();
-						item.label = option.label() || item.label;
-						item.classes = option.classes();
-					});
+				);
 			},
 			{ injector: this._injector }
 		);
-	}
-
-	/**
-	 * Maps a valid external model value into selected options.
-	 *
-	 * @param value - The form value.
-	 *
-	 * @since 3.0.0
-	 */
-	private _handleWriteValue(value: any | any[]) {
-		const validation = validateWriteValue(value, {
-			bindValue: this.bindValue(),
-			compareWith: this.compareWith(),
-			multiple: this.multiple()
-		});
-		if (!validation.valid) {
-			if (validation.warning) {
-				this._console.warn(validation.warning);
-			}
-			return;
-		}
-
-		const select = (val: any) => {
-			let item = this.itemsList.findItem(val);
-			if (item) {
-				this.itemsList.select(item);
-			} else {
-				item = createUnmatchedOptionValue(val, this.bindLabel() || this._defaultLabel, this.bindValue());
-				this.itemsList.select(this.itemsList.mapItem(item, null));
-			}
-		};
-
-		if (this.multiple()) {
-			(<any[]>value).forEach((item) => select(item));
-		} else {
-			select(value);
-		}
-	}
-
-	/**
-	 * Matches typed characters to options for keyboard navigation.
-	 *
-	 * @since 3.0.0
-	 */
-	private _handleKeyPresses() {
-		if (this.searchable()) {
-			return;
-		}
-
-		this._keyPress$
-			.pipe(
-				takeUntilDestroyed(this._destroyRef),
-				tap((letter) => this._pressedKeys.push(letter)),
-				debounceTime(200),
-				filter(() => this._pressedKeys.length > 0),
-				map(() => this._pressedKeys.join(''))
-			)
-			.subscribe((term) => {
-				const item = this.itemsList.findByLabel(term);
-				if (item) {
-					if (this.isOpen()) {
-						if (!item.disabled) {
-							this.itemsList.markItem(item);
-							this._scrollToMarked();
-							// Required under zoneless CD: this subscription fires from a debounce
-							// timer, which schedules nothing by itself
-							this._cd.markForCheck();
-						}
-					} else {
-						this.select(item);
-					}
-				}
-				this._pressedKeys = [];
-			});
-	}
-
-	/**
-	 * Applies configured attributes to the native search input.
-	 *
-	 * @since 3.0.0
-	 */
-	private _setInputAttributes() {
-		const input = this.searchInput()?.nativeElement;
-		if (!input) {
-			return;
-		}
-		const attributes: Record<string, string> = {
-			type: 'text',
-			autocorrect: 'off',
-			autocapitalize: 'off',
-			autocomplete: 'off',
-			...this.inputAttrs()
-		};
-
-		for (const key of Object.keys(attributes)) {
-			input.setAttribute(key, attributes[key]);
-		}
-	}
-
-	/**
-	 * Builds and emits the current ControlValueAccessor model value.
-	 *
-	 * @since 3.0.0
-	 */
-	private _updateNgModel() {
-		const model = selectedItemsToModel(
-			this.selectedItems,
-			{
-				bindValue: this.bindValue(),
-				groupBy: this.groupBy(),
-				hasGroupValue: !!this.groupValue()
-			},
-			(value, key) => this.itemsList.resolveNested(value, key)
-		);
-
-		const selected = this.selectedItems.map((x) => x.value);
-		if (this.multiple()) {
-			this._lastWrittenValue = model;
-			this._onChange(model);
-			this.changeEvent.emit(selected);
-		} else {
-			const single = isDefined(model[0]) ? model[0] : null;
-			this._lastWrittenValue = single;
-			this._onChange(single);
-			this.changeEvent.emit(selected[0]);
-		}
-
-		// Required under zoneless CD: sole notifier for the programmatic selection
-		// APIs (select/unselect/clearModel/clearItem) called from non-Angular contexts
-		this._cd.markForCheck();
-	}
-
-	/**
-	 * Clears the current search term when configuration permits it.
-	 *
-	 * @since 3.0.0
-	 */
-	private _clearSearch() {
-		if (!this.searchTerm) {
-			return;
-		}
-
-		this._changeSearch(null);
-		this.itemsList.resetFilteredItems();
-	}
-
-	/**
-	 * Updates the search term and emits the search event.
-	 *
-	 * @param searchTerm - The search term.
-	 *
-	 * @since 3.0.6
-	 */
-	private _changeSearch(searchTerm: string | null) {
-		this._searchTerm.set(searchTerm);
-	}
-
-	/**
-	 * Scrolls the dropdown to the currently marked option.
-	 *
-	 * @since 3.0.0
-	 */
-	private _scrollToMarked() {
-		if (!this.isOpen() || !this.dropdownPanel()) {
-			return;
-		}
-		this.dropdownPanel().scrollTo(this.itemsList.markedItem);
-	}
-
-	/**
-	 * Scrolls the dropdown to the add-tag option.
-	 *
-	 * @since 3.0.0
-	 */
-	private _scrollToTag() {
-		if (!this.isOpen() || !this.dropdownPanel()) {
-			return;
-		}
-		this.dropdownPanel().scrollToTag();
-	}
-
-	/**
-	 * Synchronizes search and close behavior after selection changes.
-	 *
-	 * @since 3.0.0
-	 */
-	private _onSelectionChanged() {
-		if (this.isOpen() && this.deselectOnClickValue()) {
-			// Make sure items are rendered.
-			this._cd.detectChanges();
-			this.dropdownPanel()?.adjustPosition();
-		}
 	}
 
 	/**
@@ -1595,7 +700,7 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 	 *
 	 * @since 23.7.0
 	 */
-	private _syncDropdownOverlay() {
+	protected _syncDropdownOverlay() {
 		const template = this._dropdownTemplate();
 		const viewContainer = this._dropdownOutlet();
 		if (!template || !viewContainer) {
@@ -1605,14 +710,14 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 			const origin = this._dropdownOrigin();
 			this._dropdownOverlay.open({
 				appendTo: this.appendTo() ?? this.config.appendTo ?? null,
-				beforeAttach: (overlayRef) => {
+				attach: (overlayRef) => {
+					// The template binds both into the panel, so they are set before it is painted.
 					this.dropdownOverlayRef = overlayRef;
 					this.dropdownOrigin = origin;
+					return overlayRef.attach(template, viewContainer);
 				},
 				origin,
-				position: 'auto',
-				template,
-				viewContainer
+				position: 'auto'
 			});
 		} else {
 			this._dropdownOverlay.close();
@@ -1629,167 +734,5 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 	 */
 	private _dropdownOrigin(): HTMLElement {
 		return this.dropdownAnchor()?.() ?? this._selectContainer()?.nativeElement ?? this.element;
-	}
-
-	/**
-	 * Handles Tab selection, clear-control focus, and close behavior.
-	 *
-	 * @param $event - The DOM event to process.
-	 *
-	 * @since 3.0.0
-	 */
-	private _handleTab($event: KeyboardEvent) {
-		if (this.isOpen() === false) {
-			if (this.showClear() && !$event.shiftKey && this.config.tabFocusOnClear) {
-				this.focusOnClear();
-				$event.preventDefault();
-			} else if (!this.addTag()) {
-				return;
-			}
-		}
-
-		this.close();
-	}
-
-	/**
-	 * Handles Enter selection and dropdown opening.
-	 *
-	 * @param $event - The DOM event to process.
-	 *
-	 * @since 3.0.0
-	 */
-	private _handleEnter($event: KeyboardEvent) {
-		if (this.isOpen() || this._manualOpen) {
-			if (this.itemsList.markedItem) {
-				this.toggleItem(this.itemsList.markedItem);
-			} else if (this.showAddTag) {
-				this.selectTag();
-			}
-		} else if (this.config.openOnEnter) {
-			this.open();
-		} else {
-			return;
-		}
-
-		$event.preventDefault();
-	}
-
-	/**
-	 * Handles Space selection and dropdown opening.
-	 *
-	 * @param $event - The DOM event to process.
-	 *
-	 * @since 3.0.0
-	 */
-	private _handleSpace($event: KeyboardEvent) {
-		if (this.isOpen() || this._manualOpen) {
-			return;
-		}
-		this.open();
-		$event.preventDefault();
-	}
-
-	/**
-	 * Moves the marked option down or opens the dropdown.
-	 *
-	 * @param $event - The DOM event to process.
-	 *
-	 * @since 3.0.0
-	 */
-	private _handleArrowDown($event: KeyboardEvent) {
-		if (this._nextItemIsTag(+1)) {
-			this.itemsList.unmarkItem();
-			this._scrollToTag();
-		} else {
-			this.itemsList.markNextItem();
-			this._scrollToMarked();
-		}
-		this.open();
-		$event.preventDefault();
-	}
-
-	/**
-	 * Moves the marked option up or opens the dropdown.
-	 *
-	 * @param $event - The DOM event to process.
-	 *
-	 * @since 3.0.0
-	 */
-	private _handleArrowUp($event: KeyboardEvent) {
-		if (!this.isOpen()) {
-			return;
-		}
-
-		if (this._nextItemIsTag(-1)) {
-			this.itemsList.unmarkItem();
-			this._scrollToTag();
-		} else {
-			this.itemsList.markPreviousItem();
-			this._scrollToMarked();
-		}
-		$event.preventDefault();
-	}
-
-	/**
-	 * Determines whether the next keyboard target is the add-tag option.
-	 *
-	 * @param nextStep - The next step.
-	 * @returns Whether next item is tag.
-	 *
-	 * @since 3.0.0
-	 */
-	private _nextItemIsTag(nextStep: number): boolean {
-		const nextIndex = this.itemsList.markedIndex + nextStep;
-		return !!(
-			this.addTag() &&
-			this.searchTerm &&
-			this.itemsList.markedItem &&
-			(nextIndex < 0 || nextIndex === this.itemsList.filteredItems.length)
-		);
-	}
-
-	/**
-	 * Removes the last selected value when Backspace clearing is enabled.
-	 *
-	 * @since 3.0.0
-	 */
-	private _handleBackspace() {
-		if (this.searchTerm || !this.clearable() || !this.hasValue) {
-			return;
-		}
-
-		if (this.multiple()) {
-			const last = this.itemsList.lastSelectedItem;
-			if (last) {
-				this.unselect(last);
-			}
-		} else {
-			this.clearModel();
-		}
-	}
-
-	/**
-	 * Applies configured global defaults that were not set locally.
-	 *
-	 * @param config - The global ng-select configuration.
-	 *
-	 * @since 3.0.0
-	 */
-	private _mergeGlobalConfig(config: HubSelectConfig) {
-		this.bindValue.set(this.bindValue() || config.bindValue);
-		this.bindLabel.set(this.bindLabel() || config.bindLabel || this._defaultLabel);
-	}
-
-	/**
-	 * Gets disableVirtualScroll value from input or from config
-	 *
-	 *  @param config HubSelectConfig object
-	 *
-	 *  @returns `true` if disableVirtualScroll is enabled, `false` otherwise
-	 *
-	 * @since 14.7.0
-	 */
-	private isVirtualScrollDisabled(config: HubSelectConfig) {
-		return isDefined(config.disableVirtualScroll) ? !config.disableVirtualScroll : false;
 	}
 }

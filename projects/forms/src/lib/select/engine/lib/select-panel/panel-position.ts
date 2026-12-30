@@ -25,10 +25,10 @@ export const DROPDOWN_POSITIONS: Readonly<Record<DropdownPosition, readonly Conn
 export const DROPDOWN_CSS_POSITIONS: readonly DropdownPosition[] = ['top', 'right', 'bottom', 'left'];
 
 /**
- * Converts an overlay connection position into the matching ng-select dropdown position.
+ * Converts an overlay connection position into the matching dropdown position.
  *
  * @param pair - The active overlay connection position.
- * @returns The corresponding ng-select dropdown position.
+ * @returns The corresponding dropdown position.
  *
  * @since 24.0.5
  */

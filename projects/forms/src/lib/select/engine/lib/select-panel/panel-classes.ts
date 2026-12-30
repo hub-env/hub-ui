@@ -1,5 +1,5 @@
 /**
- * Represents the class value formats accepted by ng-select and Angular's NgClass directive.
+ * Represents the class value formats accepted for the panel.
  *
  * @since 24.0.5
  */
@@ -38,7 +38,7 @@ const INTERNAL_HOST_CLASSES = new Set([
 	'hub-select__control--right'
 ]);
 
-const ANGULAR_MANAGED_HOST_CLASSES = new Set([
+const FRAMEWORK_HOST_CLASSES = new Set([
 	'ng-star-inserted',
 	'ng-untouched',
 	'ng-touched',
@@ -51,16 +51,16 @@ const ANGULAR_MANAGED_HOST_CLASSES = new Set([
 ]);
 
 /**
- * Reads consumer-provided classes from the ng-select host while excluding internal Angular and component state classes.
+ * Reads consumer-provided classes from the host of the select, without the ones put by the select itself or by the framework.
  *
- * @param element - The ng-select host element.
+ * @param element - The host element of the select.
  * @returns A space-separated list of consumer-provided classes.
  *
  * @since 24.0.5
  */
 export function readConsumerHostClasses(element: HTMLElement): string {
 	return Array.from(element.classList)
-		.filter((className) => !INTERNAL_HOST_CLASSES.has(className) && !ANGULAR_MANAGED_HOST_CLASSES.has(className))
+		.filter((className) => !INTERNAL_HOST_CLASSES.has(className) && !FRAMEWORK_HOST_CLASSES.has(className))
 		.join(' ');
 }
 

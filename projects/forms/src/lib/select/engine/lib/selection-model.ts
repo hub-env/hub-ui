@@ -3,7 +3,7 @@ import { SelectEngineOption } from './types/select-engine.types';
 export type SelectionModelFactory = () => SelectionModel;
 
 /**
- * Creates the default selection model used by ng-select.
+ * Creates the default selection model used by the select.
  *
  * @since 3.0.0
  */
@@ -12,7 +12,7 @@ export function DefaultSelectionModelFactory() {
 }
 
 /**
- * Defines the selection model contract used by ng-select.
+ * Defines the selection model contract used by the select.
  *
  * @since 3.0.0
  */

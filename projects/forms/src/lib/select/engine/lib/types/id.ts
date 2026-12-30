@@ -1,5 +1,5 @@
 /**
- * Creates a unique identifier for an ng-select element.
+ * Creates a unique identifier for a select.
  *
  * @since 3.0.0
  */

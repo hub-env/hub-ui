@@ -1,5 +1,5 @@
 /**
- * Defines the ng option contract used by ng-select.
+ * An option, as the list of the select keeps it.
  *
  * @since 3.0.0
  */

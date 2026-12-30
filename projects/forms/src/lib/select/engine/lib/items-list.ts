@@ -1,4 +1,3 @@
-import { HubSelectEngineComponent } from './select-engine/select-engine.component';
 import { SelectionModel } from './selection-model';
 import { newId } from './types/id';
 import { SelectEngineOption } from './types/select-engine.types';
@@ -7,8 +6,24 @@ import { isDefined, isFunction, isObject } from './utils/value-utils';
 
 type OptionGroups = Map<string | SelectEngineOption | undefined, SelectEngineOption[]>;
 
+/** Options of the select that decide how its list is filtered, grouped and picked from. */
+export interface SelectListOptions {
+	readonly bindLabel: () => string | undefined;
+	readonly bindValue: () => string | undefined;
+	readonly compareWith: () => ((a: any, b: any) => boolean) | undefined;
+	readonly dropdownId: string;
+	readonly groupBy: () => string | ((value: any) => any) | undefined;
+	readonly groupValue: () => ((key: string | any, children: any[]) => string | any) | undefined;
+	readonly hideSelected: () => boolean;
+	readonly maxSelectedItems: () => number | undefined;
+	readonly multiple: () => boolean;
+	readonly searchFn: () => ((term: string, item: any) => boolean) | null;
+	readonly selectableGroup: () => boolean;
+	readonly selectableGroupAsModel: () => boolean;
+}
+
 /**
- * Manages source, filtered, grouped, marked, and selected options for an ng-select instance.
+ * Manages source, filtered, grouped, marked, and selected options of a select.
  *
  * @since 3.0.0
  */
@@ -18,13 +33,13 @@ export class ItemsList {
 	/**
 	 * Creates an instance of ItemsList.
 	 *
-	 * @param _engine - The owning select engine.
+	 * @param _engine - The options of the select.
 	 * @param _selectionModel - The selection model.
 	 *
 	 * @since 3.0.0
 	 */
 	constructor(
-		private _engine: HubSelectEngineComponent,
+		private _engine: SelectListOptions,
 		private _selectionModel: SelectionModel
 	) {}
 

@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { selectConfigDefaults } from './select-config';
 
 /**
  * Configuration provider for the NgSelect component. You can inject this service and provide application wide configuration.
@@ -10,25 +11,25 @@ export class HubSelectConfig {
 	/** Placeholder text. */
 	placeholder?: string;
 	/** Set placeholder visible even when an item is selected. */
-	fixedPlaceholder = true;
+	fixedPlaceholder = selectConfigDefaults.fixedPlaceholder;
 	/** Set custom text when filter returns empty result. */
-	notFoundText = 'No items found';
+	notFoundText = selectConfigDefaults.notFoundText;
 	/** Set custom text when using Typeahead. */
-	typeToSearchText = 'Type to search';
+	typeToSearchText = selectConfigDefaults.typeToSearchText;
 	/** Set custom text when using tagging. */
-	addTagText = 'Add item';
+	addTagText = selectConfigDefaults.addTagText;
 	/** Set custom text when loading items. */
-	loadingText = 'Loading...';
+	loadingText = selectConfigDefaults.loadingText;
 	/** Set custom text for clear all icon title. */
-	clearAllText = 'Clear all';
+	clearAllText = selectConfigDefaults.clearAllText;
 	/** Set custom text prefixed to the option label in the aria-label of the remove icon on selected values (multiple mode). */
-	removeText = 'Remove';
+	removeText = selectConfigDefaults.removeText;
 	/** Set custom aria-label for the dropdown options list. */
-	ariaLabelDropdown = 'Options List';
+	ariaLabelDropdown = selectConfigDefaults.ariaLabelDropdown;
 	/** Disable virtual scroll for the dropdown panel. */
-	disableVirtualScroll = true;
+	disableVirtualScroll = selectConfigDefaults.disableVirtualScroll;
 	/** Open dropdown using enter. */
-	openOnEnter = true;
+	openOnEnter = selectConfigDefaults.openOnEnter;
 	/** Append the dropdown overlay of every select to any element using a css selector. Painting and positioning are unaffected; the target determines DOM containment (ancestor-scoped styles, focus enclosure). */
 	appendTo?: string;
 	/** Object property to use for selected model. By default binds to whole object. */
@@ -36,19 +37,19 @@ export class HubSelectConfig {
 	/** Object property to use for label. */
 	bindLabel?: string;
 	/** @deprecated Has no effect: the Material appearances were removed along with the unused themes. */
-	appearance = 'underline';
+	appearance = selectConfigDefaults.appearance;
 	/** Clears search input when item is selected. */
 	clearSearchOnAdd?: boolean;
 	/** Deselects a selected item when it is clicked in the dropdown. */
 	deselectOnClick?: boolean;
 	/** Control tab navigation behavior for the clear button. */
-	tabFocusOnClear = true;
+	tabFocusOnClear = selectConfigDefaults.tabFocusOnClear;
 	/**
 	 * Controls which DOM event is used to detect outside clicks for closing the dropdown.
 	 * Defaults to 'click'. Set to 'mousedown' to handle early outside interactions
 	 * (useful when backdrops load on click and would otherwise close the dropdown).
 	 */
-	outsideClickEvent: 'click' | 'mousedown' = 'click';
+	outsideClickEvent: 'click' | 'mousedown' = selectConfigDefaults.outsideClickEvent;
 	/** Close the dropdown when the page or an ancestor container scrolls. */
-	closeOnScroll = false;
+	closeOnScroll = selectConfigDefaults.closeOnScroll;
 }

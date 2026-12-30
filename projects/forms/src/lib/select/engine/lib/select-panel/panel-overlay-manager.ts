@@ -1,25 +1,34 @@
-import { Injector, TemplateRef, ViewContainerRef } from '@angular/core';
-import { OverlayRef, OverlayService } from 'ng-hub-ui-utils';
+import type { OverlayConfig, OverlayPosition, OverlayRef } from 'ng-hub-ui-utils';
 
 import { DropdownPosition } from '../types/select-engine.types';
 import { DROPDOWN_POSITIONS } from './panel-position';
 
 /**
- * Describes the state required to open and position an ng-select dropdown overlay.
+ * Describes the state required to open and position the dropdown overlay of a select.
  *
  * @since 24.0.5
  */
 export interface SelectPanelOverlayRequest {
 	appendTo: string | null;
-	beforeAttach?: (overlayRef: OverlayRef) => void;
+	/**
+	 * Paints the panel in the overlay.
+	 *
+	 * @param overlayRef - The overlay, still closed.
+	 * @returns The panel, or `null` when it arrives later through {@link SelectPanelOverlayManager.panelPainted}.
+	 */
+	attach: (overlayRef: OverlayRef) => HTMLElement | null;
 	origin: HTMLElement;
 	position: DropdownPosition;
-	template: TemplateRef<unknown>;
-	viewContainer: ViewContainerRef;
+}
+
+/** Whoever creates overlays. */
+export interface SelectPanelOverlays {
+	create(config: OverlayConfig): OverlayRef;
+	position(): OverlayPosition;
 }
 
 /**
- * Owns the overlay used by one ng-select instance.
+ * Owns the overlay used by one select.
  *
  * The overlay is created on open and disposed on close, which destroys the panel with it: the
  * panel's subscriptions (outside click, scroll, resize) and its first-render work must not outlive
@@ -31,19 +40,18 @@ export class SelectPanelOverlayManager {
 	overlayRef: OverlayRef | null = null;
 
 	private panel: HTMLElement | null = null;
+	private origin: HTMLElement | null = null;
 
 	/**
 	 * Creates an instance of SelectPanelOverlayManager.
 	 *
-	 * @param injector - The injector.
-	 * @param document - The document.
-	 * @param selectElement - The select element.
+	 * @param overlays - Gives whoever creates overlays. Asked for on each open.
+	 * @param selectElement - The host element of the select.
 	 *
 	 * @since 24.0.5
 	 */
 	constructor(
-		private readonly injector: Injector,
-		private readonly document: Document,
+		private readonly overlays: () => SelectPanelOverlays,
 		private readonly selectElement: HTMLElement
 	) {}
 
@@ -56,15 +64,15 @@ export class SelectPanelOverlayManager {
 	 * @since 24.0.5
 	 */
 	open(request: SelectPanelOverlayRequest): OverlayRef {
+		this.origin = request.origin;
 		if (this.overlayRef?.hasAttached()) {
-			this.sizeToOrigin(request.origin);
-			this.overlayRef.updatePosition();
+			this.place();
 			return this.overlayRef;
 		}
 
 		// Resolved on each open so a selector keeps working when its matching element is replaced.
 		const host = request.appendTo ? this.resolveAppendToHost(request.appendTo) : undefined;
-		const overlays = this.injector.get(OverlayService);
+		const overlays = this.overlays();
 		const positionStrategy = overlays
 			.position()
 			.flexibleConnectedTo(request.origin)
@@ -77,12 +85,21 @@ export class SelectPanelOverlayManager {
 		});
 		this.overlayRef = overlayRef;
 
-		// The parent binds this reference into the panel, so publish it before attachment.
-		request.beforeAttach?.(overlayRef);
-		this.panel = overlayRef.attach(request.template, request.viewContainer);
-		this.sizeToOrigin(request.origin);
-		overlayRef.updatePosition();
+		const panel = request.attach(overlayRef);
+		if (panel) {
+			this.panelPainted(panel);
+		}
 		return overlayRef;
+	}
+
+	/**
+	 * Gives its size and its place to a panel that has just been painted.
+	 *
+	 * @param panel - Root element of the panel.
+	 */
+	panelPainted(panel: HTMLElement): void {
+		this.panel = panel;
+		this.place();
 	}
 
 	/**
@@ -94,6 +111,7 @@ export class SelectPanelOverlayManager {
 		this.overlayRef?.dispose();
 		this.overlayRef = null;
 		this.panel = null;
+		this.origin = null;
 	}
 
 	/**
@@ -106,17 +124,16 @@ export class SelectPanelOverlayManager {
 	}
 
 	/**
-	 * Makes the list at least as wide as the element it lines up with. A minimum, not a width: the
-	 * list may grow to its options (capped by the theme's max-width).
-	 *
-	 * @param origin - The element the list lines up with.
+	 * Makes the list at least as wide as the element it lines up with, and places it. A minimum, not
+	 * a width: the list may grow to its options (capped by the theme's max-width).
 	 *
 	 * @since 24.0.5
 	 */
-	private sizeToOrigin(origin: HTMLElement): void {
-		if (this.panel) {
-			this.panel.style.minWidth = `${origin.getBoundingClientRect().width}px`;
+	private place(): void {
+		if (this.panel && this.origin) {
+			this.panel.style.minWidth = `${this.origin.getBoundingClientRect().width}px`;
 		}
+		this.overlayRef?.updatePosition();
 	}
 
 	/**
@@ -129,7 +146,7 @@ export class SelectPanelOverlayManager {
 	 */
 	private resolveAppendToHost(selector: string): HTMLElement {
 		const root = this.selectElement.getRootNode();
-		const scope = typeof ShadowRoot !== 'undefined' && root instanceof ShadowRoot ? root : this.document;
+		const scope = typeof ShadowRoot !== 'undefined' && root instanceof ShadowRoot ? root : this.selectElement.ownerDocument;
 		const host = scope.querySelector<HTMLElement>(selector);
 		if (!host) {
 			throw new Error(`appendTo selector ${selector} did not found any parent element`);
