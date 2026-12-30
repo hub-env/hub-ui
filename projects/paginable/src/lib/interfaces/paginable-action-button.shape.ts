@@ -1,4 +1,4 @@
-import type { Icon } from './paginable-table-header';
+import type { Icon } from './paginable-table-header.shape';
 import type { TableRowEvent } from './table-row-event';
 import type { TableRow } from './table-row';
 

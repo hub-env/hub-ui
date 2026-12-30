@@ -43,7 +43,7 @@ import {
 } from 'ng-hub-ui-utils';
 import { BehaviorSubject, Observable, debounceTime, distinctUntilChanged, isObservable, of } from 'rxjs';
 import { TableBreakpoint } from '../../constants/breakpoints';
-import { HUB_TABLE_LAYOUT_BREAKPOINTS, HubTableLayoutBreakpoint, HubTableLayoutTrigger } from '../../constants/table-layout';
+import { HubTableLayoutTrigger } from '../../constants/table-layout';
 import { PaginableStateDefault } from '../../interfaces/paginable-state';
 import { HubPaginableDefaultsService } from '../../services/paginable-defaults.service';
 import { HubPaginableService } from '../../services/paginable.service';
@@ -70,6 +70,51 @@ import { PaginationState } from '../../interfaces/pagination-state';
 import { HubPaginableResource } from '../../interfaces/paginable-resource';
 import { TableRow } from '../../interfaces/table-row';
 import { readPaginableSource } from '../../utils/paginable-source';
+import { perPageSteps } from '../list/list-tree';
+import {
+	ColumnDrag,
+	cellWidth,
+	columnCssWidth,
+	draggedWidth,
+	handleWidth,
+	handleWidthText,
+	headersWithWidth,
+	isColumnResizable,
+	keyedWidth,
+	maxColumnWidth,
+	measureColumns,
+	minColumnWidth,
+	startColumnDrag
+} from './column-width';
+import { appliesAt, tableLayout, watchTableLayout } from './table-layout-logic';
+import {
+	SelectionRules,
+	TABLE_SORT_DIRECTIONS,
+	actionColor,
+	ariaSort,
+	batchActionClasses,
+	coherentPage,
+	fixTableHeaders,
+	headerName,
+	isColumnCounted,
+	isFilterSet,
+	nextOrdination,
+	pageRows,
+	rowActionClasses,
+	searchableKeys,
+	selectionContains,
+	selectionNeedle,
+	selectionToggled,
+	selectionValues,
+	selectionWithRows,
+	sortIconClass,
+	sortSelectOrdination,
+	sortSelectValue,
+	tablePages,
+	tableRow,
+	tableSelection,
+	withDropdownDefaults
+} from './table-logic';
 import { HUB_PAGINABLE_FORM_CONTROLS } from '../../form-controls/form-controls.token';
 import { HubPaginableControlDirective } from '../../form-controls/form-controls.directive';
 import { HubPaginableControlOption } from '../../form-controls/form-controls.types';
@@ -82,9 +127,6 @@ import { HubPaginableActionsDirective } from '../../actions/actions.directive';
 import { HubPaginableTableRangeInputComponent } from '../paginable-table-range-input/paginable-table-range-input.component';
 import { HubPaginatorComponent } from '../paginator/paginator.component';
 import { HubTableTooltipDirective } from '../../table-tooltip';
-
-/** Smallest width a column can be resized to when it declares no `minWidth`. */
-const DEFAULT_MIN_COLUMN_WIDTH = 48;
 
 /**
  * A highly configurable and feature-rich table component for Angular applications.
@@ -295,27 +337,7 @@ export class HubTableComponent<T = any> {
 	readonly headers = model<Array<PaginableTableHeader | string>>([]);
 
 	/** Computed headers with normalized configuration and automatic button column handling */
-	readonly fixedHeaders = computed(() => {
-		const headers = this.headers();
-		const fixedHeaders: Array<PaginableTableHeader> = headers.map((header) => {
-			if (typeof header === 'string') {
-				return {
-					title: header,
-					property: header
-				};
-			}
-			return header;
-		});
-
-		// Parsing headers
-		for (const header of fixedHeaders) {
-			if (header.constructor.name === 'Object' && header.buttons && !header.property) {
-				Object.assign(header, { wrapping: 'nowrap', onlyButtons: true, align: 'end' }, header);
-			}
-		}
-
-		return fixedHeaders;
-	});
+	readonly fixedHeaders = computed(() => fixTableHeaders<PaginableTableHeader>(this.headers()));
 
 	/**
 	 * Lets the user resize columns by dragging a handle on the header cell's inline-end edge or
@@ -346,47 +368,29 @@ export class HubTableComponent<T = any> {
 	 */
 	readonly #measureHandles = afterRenderEffect({
 		read: () => {
-			const pending = this.fixedHeaders().filter(
-				(header) => this.isResizable(header) && typeof header.width !== 'number'
-			);
-			if (!pending.length) {
-				return;
+			const widths = measureColumns(this.#hostRef.nativeElement, this.fixedHeaders(), this.resizableColumns());
+			if (widths) {
+				this.#measuredWidths.set(widths);
 			}
-			const cells = Array.from(
-				this.#hostRef.nativeElement.querySelector<HTMLTableElement>('.hub-table__element')?.tHead?.rows[0]?.cells ?? []
-			);
-			const widths: Record<string, number> = {};
-			for (const { property } of pending) {
-				const cell = cells.find((candidate) => candidate.dataset['col'] === property);
-				if (cell) {
-					widths[property] = Math.round(cell.getBoundingClientRect().width);
-				}
-			}
-			this.#measuredWidths.set(widths);
 		}
 	});
 
 	/** In-flight pointer gesture; plain field because nothing renders from it. */
-	#drag: { header: PaginableTableHeader; pointerId: number; startX: number; startWidth: number } | null = null;
+	#drag: ColumnDrag<PaginableTableHeader> | null = null;
 
 	/** Whether the header cell gets a resize handle. */
 	isResizable(header: PaginableTableHeader): boolean {
-		return !header.onlyButtons && (header.resizable ?? this.resizableColumns());
+		return isColumnResizable(header, this.resizableColumns());
 	}
 
 	/** Lower bound of a column's width in pixels. */
 	protected minWidthOf(header: PaginableTableHeader): number {
-		return header.minWidth ?? DEFAULT_MIN_COLUMN_WIDTH;
+		return minColumnWidth(header);
 	}
 
 	/** Upper bound of a column's width in pixels, or `null` when unbounded. */
 	protected maxWidthOf(header: PaginableTableHeader): number | null {
-		return header.maxWidth ?? null;
-	}
-
-	/** Clamps a width to the column's bounds. */
-	#clamp(header: PaginableTableHeader, width: number): number {
-		return Math.min(this.maxWidthOf(header) ?? Infinity, Math.max(this.minWidthOf(header), Math.round(width)));
+		return maxColumnWidth(header);
 	}
 
 	/**
@@ -394,14 +398,7 @@ export class HubTableComponent<T = any> {
 	 * declared width cannot start outside them; a string is passed through as any CSS length.
 	 */
 	protected columnWidth(header: PaginableTableHeader): string | null {
-		const dragging = this.#dragWidth();
-		if (dragging?.property === header.property) {
-			return `${dragging.width}px`;
-		}
-		if (typeof header.width === 'number') {
-			return `${this.#clamp(header, header.width)}px`;
-		}
-		return header.width ?? null;
+		return columnCssWidth(header, this.#dragWidth());
 	}
 
 	protected isDragging(header: PaginableTableHeader): boolean {
@@ -410,44 +407,26 @@ export class HubTableComponent<T = any> {
 
 	/** Current width in pixels for `aria-valuenow`, or `null` when it is not known yet. */
 	protected handleValue(header: PaginableTableHeader): number | null {
-		const dragging = this.#dragWidth();
-		if (dragging?.property === header.property) {
-			return dragging.width;
-		}
-		if (typeof header.width === 'number') {
-			return header.width;
-		}
-		return this.#measuredWidths()[header.property] ?? null;
+		return handleWidth(header, this.#dragWidth(), this.#measuredWidths());
 	}
 
 	/** The value in pixels, because without a maximum a screen reader would read the number as a percentage. */
 	protected handleText(header: PaginableTableHeader): string | null {
-		const value = this.handleValue(header);
-		return value === null ? null : `${value} px`;
-	}
-
-	/** Measures the header cell that holds the handle. */
-	#cellWidth(handle: EventTarget | null): number {
-		return (handle as HTMLElement).closest('th')!.getBoundingClientRect().width;
+		return handleWidthText(this.handleValue(header));
 	}
 
 	/** Lets a handle without a numeric `width` report its current size to assistive technology. */
 	protected onHandleFocus(header: PaginableTableHeader, event: FocusEvent): void {
-		const width = Math.round(this.#cellWidth(event.currentTarget));
+		const width = Math.round(cellWidth(event.currentTarget));
 		this.#measuredWidths.update((widths) => ({ ...widths, [header.property]: width }));
 	}
 
 	protected onResizeStart(header: PaginableTableHeader, event: PointerEvent): void {
-		if (event.button !== 0) {
-			return;
+		const drag = startColumnDrag(header, event);
+		if (drag) {
+			this.#drag = drag;
+			this.#dragWidth.set({ property: header.property, width: Math.round(drag.startWidth) });
 		}
-		event.preventDefault();
-		event.stopPropagation();
-		const handle = event.currentTarget as HTMLElement;
-		handle.setPointerCapture(event.pointerId);
-		const startWidth = this.#cellWidth(handle);
-		this.#drag = { header, pointerId: event.pointerId, startX: event.clientX, startWidth };
-		this.#dragWidth.set({ property: header.property, width: Math.round(startWidth) });
 	}
 
 	protected onResizeMove(event: PointerEvent): void {
@@ -455,8 +434,7 @@ export class HubTableComponent<T = any> {
 		if (!drag || drag.pointerId !== event.pointerId) {
 			return;
 		}
-		const delta = (event.clientX - drag.startX) * (this.isRtl() ? -1 : 1);
-		this.#dragWidth.set({ property: drag.header.property, width: this.#clamp(drag.header, drag.startWidth + delta) });
+		this.#dragWidth.set({ property: drag.header.property, width: draggedWidth(drag, event.clientX, this.isRtl()) });
 	}
 
 	protected onResizeEnd(event: PointerEvent): void {
@@ -474,34 +452,11 @@ export class HubTableComponent<T = any> {
 	}
 
 	protected onResizeKeydown(header: PaginableTableHeader, event: KeyboardEvent): void {
-		const step = event.shiftKey ? 50 : 10;
-		const toEnd = this.isRtl() ? -1 : 1;
 		// The model is written synchronously but the cell repaints later, so a held key reads the model first.
-		const live = this.headers().find((entry) => typeof entry !== 'string' && entry.property === header.property);
-		const liveWidth = typeof live === 'object' ? live.width : undefined;
-		const current =
-			typeof liveWidth === 'number' ? this.#clamp(header, liveWidth) : Math.round(this.#cellWidth(event.currentTarget));
-		let next: number;
-		switch (event.key) {
-			case 'ArrowRight':
-				next = current + step * toEnd;
-				break;
-			case 'ArrowLeft':
-				next = current - step * toEnd;
-				break;
-			case 'Home':
-				next = this.minWidthOf(header);
-				break;
-			case 'End':
-				next = this.maxWidthOf(header) ?? current;
-				break;
-			default:
-				return;
+		const widths = keyedWidth(header, this.headers(), event, this.isRtl());
+		if (widths) {
+			this.#commitWidth(header, widths.current, widths.next);
 		}
-		event.preventDefault();
-		event.stopPropagation();
-		next = this.#clamp(header, next);
-		this.#commitWidth(header, current, next);
 	}
 
 	/**
@@ -513,30 +468,17 @@ export class HubTableComponent<T = any> {
 			return;
 		}
 		let updated!: PaginableTableHeader;
-		this.headers.update((headers) =>
-			headers.map((entry) => {
-				const current: PaginableTableHeader = typeof entry === 'string' ? { title: entry, property: entry } : entry;
-				if (current.property !== header.property) {
-					return entry;
-				}
-				return (updated = { ...current, width });
-			})
-		);
+		this.headers.update((headers) => {
+			const written = headersWithWidth(headers, header.property, width);
+			updated = written.header;
+			return written.headers;
+		});
 		this.columnResize.emit({ property: header.property, width, previousWidth, header: updated });
 	}
 
 	/** Computed total number of columns including selection and expansion columns */
 	headersCount = computed(() => {
-		let count = this.fixedHeaders().filter((header) => {
-			if (typeof header.hidden === 'function') {
-				const result = header.hidden();
-				if (result instanceof Promise || isObservable(result)) {
-					return false;
-				}
-				return !result;
-			}
-			return !header.hidden;
-		}).length;
+		let count = this.fixedHeaders().filter((header) => isColumnCounted(header, isObservable)).length;
 		if (this.selectable() || this.batchActions().length) {
 			count++;
 		}
@@ -772,11 +714,7 @@ export class HubTableComponent<T = any> {
 	 * @returns TableRow with default collapsed and unselected state
 	 */
 	transformIntoRow(data: T): TableRow<T> {
-		return {
-			selected: false,
-			collapsed: true,
-			data
-		};
+		return tableRow(data);
 	}
 
 	/** Available options for number of items per page */
@@ -791,10 +729,7 @@ export class HubTableComponent<T = any> {
 	 * paginated. A control has to be able to say what it is currently set to.
 	 */
 	protected readonly resolvedPerPageOptions = computed<number[]>(() => {
-		const current = this.perPage();
-		const offered = this.perPageOptions() ?? [];
-		if (!current || offered.includes(current)) return [...offered];
-		return [...offered, current].sort((a, b) => a - b);
+		return perPageSteps(this.perPage()!, this.perPageOptions() ?? []);
 	});
 
 	/** `resolvedPerPageOptions` mapped to `{ value, label }` for the form-controls adapter. */
@@ -822,17 +757,8 @@ export class HubTableComponent<T = any> {
 	 * bound at all — never for a total the consumer has told us is zero.
 	 */
 	readonly numberOfPages = computed((): number | null => {
-		const perPage = this.perPage();
-		if (!perPage) {
-			return null;
-		}
-		if (this.clientMode()) {
-			return Math.max(1, Math.ceil(this.clientFilteredRows().length / perPage));
-		}
-		if (this.totalItems() != null) {
-			return Math.max(1, Math.ceil(this.totalItems()! / perPage));
-		}
-		return null;
+		const rows = this.clientMode() ? this.clientFilteredRows().length : null;
+		return tablePages(this.perPage(), rows, this.totalItems());
 	});
 
 	/** Current column sorting configuration */
@@ -862,11 +788,7 @@ export class HubTableComponent<T = any> {
 	readonly clientMode = computed<boolean>(() => this.paginate() && this.#sourceIsArray() && this.totalItems() == null);
 
 	/** Data properties scanned by the global search box in client mode. */
-	readonly searchableKeys = computed<Array<string>>(() =>
-		this.fixedHeaders()
-			.filter((header) => header.property && !header.onlyButtons && !header.buttons)
-			.map((header) => header.property)
-	);
+	readonly searchableKeys = computed<Array<string>>(() => searchableKeys(this.fixedHeaders()));
 
 	/**
 	 * Full set of rows after search, column filtering and sorting but **before**
@@ -897,11 +819,7 @@ export class HubTableComponent<T = any> {
 		if (!this.clientMode()) {
 			return this.sourceRows();
 		}
-		const rows = this.clientFilteredRows();
-		const perPage = this.perPage() || rows.length || 1;
-		const page = Math.max(1, this.page() ?? 1);
-		const start = (page - 1) * perPage;
-		return rows.slice(start, start + perPage);
+		return pageRows(this.clientFilteredRows(), this.perPage(), this.page());
 	});
 
 	/** Fingerprint of the last client-mode query, used to detect search/filter/sort changes. */
@@ -924,21 +842,10 @@ export class HubTableComponent<T = any> {
 		const current = this.page();
 
 		// Snap back to the first page when the query changed (skip the very first pass).
-		if (this.#lastQueryKey !== null && this.#lastQueryKey !== key) {
-			this.#lastQueryKey = key;
-			if (current !== 1) {
-				this.page.set(1);
-			}
-			return;
-		}
+		const page = coherentPage(this.#lastQueryKey, key, current, pages);
 		this.#lastQueryKey = key;
-
-		if (current == null) {
-			this.page.set(1);
-			return;
-		}
-		if (pages != null && pages >= 1 && current > pages) {
-			this.page.set(pages);
+		if (page !== null) {
+			this.page.set(page);
 		}
 	});
 
@@ -1041,32 +948,12 @@ export class HubTableComponent<T = any> {
 		Array<PaginableTableDropdown | PaginableActionButton>,
 		Array<PaginableTableDropdown | PaginableActionButton>
 	>([], {
-		transform: (value: Array<PaginableTableDropdown | PaginableActionButton>) => {
-			return value.map((item) => {
-				if ((item as PaginableTableDropdown).buttons) {
-					item = {
-						fill: null,
-						position: 'start',
-						color: 'light',
-						...item
-					};
-				}
-				return item;
-			});
-		}
+		transform: (value: Array<PaginableTableDropdown | PaginableActionButton>) => withDropdownDefaults(value)
 	});
 
 	/** Whether rows can be selected by clicking on them */
 	readonly selectable = input<SelectionTypes | boolean | null, SelectionTypes | boolean | null>(null, {
-		transform: (value) => {
-			if (value === true) {
-				return SelectionTypes.Single;
-			}
-			if (value === false || value == null) {
-				return null;
-			}
-			return value;
-		}
+		transform: (value) => tableSelection(value)
 	});
 
 	/**
@@ -1268,36 +1155,13 @@ export class HubTableComponent<T = any> {
 	/** Triggers already reported as invalid, so a re-evaluation does not repeat the warning. */
 	readonly #warned = new Set<string>();
 
-	/** Whether a resolved trigger applies at the current width. `Infinity` applies before any measurement. */
-	#applies(threshold: number | null): threshold is number {
-		if (threshold === null) {
-			return false;
-		}
-		const width = this.#hostWidth();
-		return threshold === Infinity || (width !== null && width < threshold);
-	}
-
 	/**
 	 * How the records are drawn right now. Among the active triggers the narrowest one wins, because
 	 * it is the most specific: with `grid="lg" list="sm"` the list only takes over below `sm`. A tie
 	 * goes to the list. Before the first measurement only `true` triggers apply, so the first paint
 	 * of a measured table is the ordinary table.
 	 */
-	protected readonly layout = computed<'table' | 'list' | 'grid'>(() => {
-		const { list, grid } = this.#thresholds();
-		let winner: 'table' | 'list' | 'grid' = 'table';
-		let narrowest = Infinity;
-		for (const [mode, threshold] of [
-			['list', list],
-			['grid', grid]
-		] as const) {
-			if (this.#applies(threshold) && (winner === 'table' || threshold < narrowest)) {
-				winner = mode;
-				narrowest = threshold;
-			}
-		}
-		return winner;
-	});
+	protected readonly layout = computed<'table' | 'list' | 'grid'>(() => tableLayout(this.#thresholds(), this.#hostWidth()));
 
 	/** Whether records are drawn as cards, in the list or the grid layout. */
 	protected readonly cards = computed(() => this.layout() !== 'table');
@@ -1321,24 +1185,16 @@ export class HubTableComponent<T = any> {
 	);
 
 	/** The two ways to sort a column. The arrow is written first so it survives when the closed select is cut short. */
-	protected readonly sortDirections = [
-		{ value: 'ASC', arrow: '↑', label: 'ASCENDING' },
-		{ value: 'DESC', arrow: '↓', label: 'DESCENDING' }
-	] as const;
+	protected readonly sortDirections = TABLE_SORT_DIRECTIONS;
 
 	/** The sort in force as the select writes it, or `null` when the order is not one it offers. */
-	protected readonly cardSortValue = computed(() => {
-		const ordination = this.ordination();
-		return ordination && this.cardSortHeaders().some(({ property }) => property === ordination.property)
-			? `${ordination.property}:${ordination.direction?.toUpperCase() === 'DESC' ? 'DESC' : 'ASC'}`
-			: null;
-	});
+	protected readonly cardSortValue = computed(() => sortSelectValue(this.ordination(), this.cardSortHeaders()));
 
 	/** Applies `property:direction`. Split at the last colon because a property may hold one. */
 	protected sortFromSelect(value: string): void {
-		const colon = value.lastIndexOf(':');
-		if (colon > 0) {
-			this.ordination.set({ property: value.slice(0, colon), direction: value.slice(colon + 1) });
+		const ordination = sortSelectOrdination(value);
+		if (ordination) {
+			this.ordination.set(ordination);
 		}
 	}
 
@@ -1346,7 +1202,7 @@ export class HubTableComponent<T = any> {
 	protected readonly cardTemplate = computed(() => (this.cards() ? this.cardTpl() : undefined));
 
 	/** Whether the row actions are folded behind one trigger. */
-	protected readonly actionsCollapsed = computed(() => this.#applies(this.#thresholds().actionsMenu));
+	protected readonly actionsCollapsed = computed(() => appliesAt(this.#thresholds().actionsMenu, this.#hostWidth()));
 
 	/**
 	 * Keeps the resolved thresholds and the observed width in step with the inputs. The observer
@@ -1354,76 +1210,23 @@ export class HubTableComponent<T = any> {
 	 * pays nothing.
 	 */
 	readonly #watchLayout = effect((onCleanup) => {
-		const browser = isPlatformBrowser(this.#platformId);
-		const host = this.#hostRef.nativeElement;
-		const resolve = (name: string, value: HubTableLayoutTrigger): number | null => {
-			if (value === true) {
-				return Infinity;
-			}
-			if (typeof value !== 'string') {
-				return null;
-			}
-			if (Object.hasOwn(HUB_TABLE_LAYOUT_BREAKPOINTS, value)) {
-				return HUB_TABLE_LAYOUT_BREAKPOINTS[value as HubTableLayoutBreakpoint];
-			}
-			const pixels = browser ? this.#toPixels(value, host) : null;
-			if (pixels === null && browser && isDevMode() && !this.#warned.has(`${name}:${value}`)) {
-				this.#warned.add(`${name}:${value}`);
-				console.warn(
-					`hub-table: "${value}" is not a breakpoint name or a CSS length, so [${name}] stays off. ` +
-						`Use true, one of ${Object.keys(HUB_TABLE_LAYOUT_BREAKPOINTS).join(', ')} or a length such as "36rem".`
-				);
-			}
-			return pixels;
-		};
-
-		const thresholds = {
-			list: resolve('list', this.list()),
-			grid: resolve('grid', this.grid()),
-			actionsMenu: this.hasActionsAdapter ? resolve('actionsMenu', this.actionsMenu()) : null
-		};
-		this.#thresholds.set(thresholds);
-
-		const measured = Object.values(thresholds).some((threshold) => threshold !== null && threshold !== Infinity);
-		if (!measured || !browser || typeof ResizeObserver === 'undefined') {
-			this.#hostWidth.set(null);
-			return;
-		}
-
-		const observer = new ResizeObserver((entries) => {
-			const entry = entries[entries.length - 1];
-			if (entry) {
-				this.#hostWidth.set(entry.contentRect.width);
-			}
+		const stop = watchTableLayout({
+			host: this.#hostRef.nativeElement,
+			triggers: {
+				list: this.list(),
+				grid: this.grid(),
+				actionsMenu: this.hasActionsAdapter ? this.actionsMenu() : false
+			},
+			browser: isPlatformBrowser(this.#platformId),
+			explain: isDevMode(),
+			warned: this.#warned,
+			thresholds: (thresholds) => this.#thresholds.set(thresholds),
+			width: (width) => this.#hostWidth.set(width)
 		});
-		observer.observe(host);
-		onCleanup(() => observer.disconnect());
+		if (stop) {
+			onCleanup(stop);
+		}
 	});
-
-	/**
-	 * Resolves a CSS length to pixels. A plain pixel value is read directly; anything else
-	 * (`rem`, `em`, `calc()`) is laid out on a throwaway probe inside the host, so the browser does
-	 * the unit arithmetic against the host's own font size.
-	 *
-	 * @returns The length in pixels, or `null` when the browser does not accept it as a width.
-	 */
-	#toPixels(value: string, host: HTMLElement): number | null {
-		const pixels = /^\s*(\d+(?:\.\d+)?)px\s*$/.exec(value);
-		if (pixels) {
-			return Number(pixels[1]);
-		}
-
-		const probe = document.createElement('div');
-		probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;block-size:0;overflow:hidden';
-		probe.style.inlineSize = value;
-		if (!probe.style.inlineSize) {
-			return null;
-		}
-		host.appendChild(probe);
-		const width = probe.getBoundingClientRect().width;
-		probe.remove();
-		return width;
-	}
 
 	/** Disabled state for the entire table component */
 	disabled: boolean = false;
@@ -1463,11 +1266,7 @@ export class HubTableComponent<T = any> {
 	 * @param value The value to set (can be single item or array)
 	 */
 	writeValue(value: any): void {
-		if (value) {
-			this.value = Array.isArray(value) ? [...value] : [value];
-		} else {
-			this.value = [];
-		}
+		this.value = selectionValues(value);
 		this.markSelected();
 	}
 
@@ -1579,17 +1378,7 @@ export class HubTableComponent<T = any> {
 		if (!header.sortable) {
 			return;
 		}
-		if (!this.ordination() || this.ordination()?.property !== header.property) {
-			this.ordination.set({
-				property: header.property as any,
-				direction: 'ASC'
-			});
-		} else {
-			this.ordination.set({
-				property: header.property,
-				direction: this.ordination()?.direction === 'ASC' ? 'DESC' : 'ASC'
-			});
-		}
+		this.ordination.set(nextOrdination(this.ordination(), header.property));
 	}
 
 	/**
@@ -1609,10 +1398,7 @@ export class HubTableComponent<T = any> {
 	getOrdenationClass(
 		header: PaginableTableHeader
 	): 'hub-table__icon--sort' | 'hub-table__icon--sort-up' | 'hub-table__icon--sort-down' {
-		if (!this.ordination || this.ordination()?.property !== header.property) {
-			return 'hub-table__icon--sort';
-		}
-		return this.ordination()?.direction.toUpperCase() === 'ASC' ? 'hub-table__icon--sort-up' : 'hub-table__icon--sort-down';
+		return sortIconClass(this.ordination(), header.property);
 	}
 
 	/**
@@ -1626,17 +1412,7 @@ export class HubTableComponent<T = any> {
 	 * @returns The ARIA sort value, or `null` when the column is not sortable.
 	 */
 	ariaSortFor(header: PaginableTableHeader): 'ascending' | 'descending' | 'none' | null {
-		if (!header.sortable) {
-			return null;
-		}
-
-		const ordination = this.ordination();
-
-		if (ordination?.property !== header.property) {
-			return 'none';
-		}
-
-		return ordination.direction?.toUpperCase() === 'DESC' ? 'descending' : 'ascending';
+		return ariaSort(header, this.ordination());
 	}
 
 	/**
@@ -1651,7 +1427,7 @@ export class HubTableComponent<T = any> {
 	 * @returns A human-readable column name.
 	 */
 	columnName(header: PaginableTableHeader, title: unknown = header.title): string {
-		return typeof title === 'string' && title.length ? title : header.property;
+		return headerName(header, title);
 	}
 
 	/**
@@ -1776,7 +1552,7 @@ export class HubTableComponent<T = any> {
 	 * @returns List of CSS class names to bind in template.
 	 */
 	getBatchActionClassList(button: PaginableActionButton): Array<string> {
-		return this.withDefaultActionClass(button.classlist, 'hub-table__batch-actions-btn--default');
+		return batchActionClasses(button);
 	}
 
 	/**
@@ -1823,22 +1599,12 @@ export class HubTableComponent<T = any> {
 	actionAccent(button: PaginableActionButton): string | null {
 		// `default` is the plain bordered button: colouring it would be giving it a variant by
 		// the back door, exactly as the class list below refuses to.
-		if ((button.variant ?? 'default') === 'default') {
-			return null;
-		}
-
-		return resolveHubAccent(button.color ?? 'neutral');
+		const color = actionColor(button);
+		return color === null ? null : resolveHubAccent(color);
 	}
 
 	getRowActionClassList(button: PaginableActionButton): Array<string> {
-		const variant = button.variant ?? 'default';
-		const classes = [`hub-table__cell-btn--${variant}`];
-
-		if (button.classlist) {
-			classes.push(...(Array.isArray(button.classlist) ? button.classlist : [button.classlist]));
-		}
-
-		return classes;
+		return rowActionClasses(button);
 	}
 
 	/**
@@ -1951,18 +1717,7 @@ export class HubTableComponent<T = any> {
 			return;
 		}
 		// A fresh array per change: a consumer binding a signal sees the same reference as "no change".
-		this.value = [...this.value];
-		for (const row of rows) {
-			const bindValue = this.bindValue();
-			const needle = bindValue ? (row.data as Record<string, any>)[bindValue] : row.data;
-			const index = this.#indexOfValue(needle);
-			if (index > -1 && !this.allRowsSelected) {
-				this.value.splice(index, 1);
-			} else if (index === -1 && this.allRowsSelected) {
-				this.value.push(needle);
-			}
-			row.selected = this.allRowsSelected;
-		}
+		this.value = selectionWithRows(this.value, rows, this.allRowsSelected, this.#selectionRules());
 		this.emitValue();
 	}
 
@@ -1985,26 +1740,8 @@ export class HubTableComponent<T = any> {
 			return;
 		}
 
-		const bindValue = this.bindValue();
-		const needle = bindValue ? (row.data as Record<string, any>)[bindValue] : row.data;
-
-		const index = this.#indexOfValue(needle);
-		this.value = [...this.value];
-		if (index > -1) {
-			this.value.splice(index, 1);
-			row.selected = false;
-		} else {
-			this.value.push(needle);
-			row.selected = true;
-		}
-
-		if (!this.multipleSelectable()) {
-			this.value = row.selected ? [needle] : [];
-			rows.forEach((o) => {
-				const needle = bindValue ? (o.data as Record<string, any>)[bindValue] : o.data;
-				o.selected = this.#indexOfValue(needle) > -1;
-			});
-		} else {
+		this.value = selectionToggled(this.value, rows, row, this.multipleSelectable(), this.#selectionRules());
+		if (this.multipleSelectable()) {
 			this.allRowsSelected = rows.every((o) => o.selected);
 		}
 
@@ -2030,9 +1767,7 @@ export class HubTableComponent<T = any> {
 		const bindValue = this.bindValue();
 
 		rows.forEach((row) => {
-			const data: any = row.data as any;
-			const needle = bindValue ? data[bindValue] : (data as any);
-			row.selected = this._contains(this.value as any, needle as any);
+			row.selected = this._contains(this.value as any, selectionNeedle(row, bindValue));
 		});
 		this.allRowsSelected = rows.every((o) => o.selected);
 	}
@@ -2064,33 +1799,12 @@ export class HubTableComponent<T = any> {
 	 * @todo Move this utility function to a shared utils file
 	 */
 	private _contains(items: T[], needle: T): boolean {
-		const compareFn = this.compareFn();
-		if (compareFn) {
-			return items.some((item) => compareFn(item, needle));
-		}
-		if (typeof needle === 'object' && needle !== null) {
-			return items.some((o) => JSON.stringify(o) === JSON.stringify(needle));
-		}
-		return items.indexOf(needle) > -1;
+		return selectionContains(items, needle, this.compareFn());
 	}
 
-	/**
-	 * Position of a selection value inside the current selection.
-	 *
-	 * Without a `compareFn` this is `indexOf`, which the toggles have always used — note
-	 * that it is reference equality for objects, stricter than the serialization
-	 * {@link _contains} falls back to. The two defaults are left as they were; a
-	 * `compareFn` settles both at once.
-	 *
-	 * @param needle The value the row contributes to the selection.
-	 * @returns Its index, or `-1`.
-	 */
-	#indexOfValue(needle: unknown): number {
-		const compareFn = this.compareFn();
-		if (compareFn) {
-			return this.value.findIndex((item) => compareFn(item, needle as T));
-		}
-		return this.value.indexOf(needle as T);
+	/** What the toggles need to know to change the selection. */
+	#selectionRules(): SelectionRules {
+		return { bindValue: this.bindValue(), compare: this.compareFn() as SelectionRules['compare'] };
 	}
 
 	/**
@@ -2142,9 +1856,7 @@ export class HubTableComponent<T = any> {
 	 * @returns `true` when the filter holds a value that narrows the collection
 	 */
 	isFilterActive(value: unknown): boolean {
-		const isSet = (slot: unknown) => slot !== null && slot !== undefined && slot !== '';
-
-		return Array.isArray(value) ? value.some(isSet) : isSet(value);
+		return isFilterSet(value);
 	}
 
 	/**
@@ -2181,31 +1893,5 @@ export class HubTableComponent<T = any> {
 			return rowClass;
 		}
 		return '';
-	}
-
-	/**
-	 * Ensures the action button has a default BEM class when no custom BEM variant is provided.
-	 *
-	 * @param classList Raw `classlist` value from action configuration.
-	 * @param defaultClass Default BEM class name for library styling.
-	 * @returns Normalized class list with deduplicated entries.
-	 */
-	private withDefaultActionClass(classList: string | Array<string> | undefined, defaultClass: string): Array<string> {
-		const normalized = this.normalizeClassList(classList);
-		if (!normalized.some((item) => item.startsWith('hub-table__'))) {
-			return [defaultClass, ...normalized];
-		}
-		return normalized;
-	}
-
-	/**
-	 * Converts a class list input into a flat, deduplicated string array.
-	 *
-	 * @param classList Action `classlist` value.
-	 * @returns Normalized class name array.
-	 */
-	private normalizeClassList(classList: string | Array<string> | undefined): Array<string> {
-		const tokens = Array.isArray(classList) ? classList : typeof classList === 'string' ? classList.split(/\s+/) : [];
-		return [...new Set(tokens.map((item) => item.trim()).filter(Boolean))];
 	}
 }
