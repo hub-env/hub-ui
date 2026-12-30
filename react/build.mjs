@@ -27,6 +27,24 @@ function every(names = fs.readdirSync(here).filter(exists), order = new Set()) {
 	}
 	return [...order];
 }
+const capital = (text) => text[0].toUpperCase() + text.slice(1);
+const component = (tag) => `Hub${tag.split('-').map(capital).join('')}`;
+/** What each comment of the shared SCSS says in React. The first ones have no rule of their own to follow. */
+const WORDS = [
+	[/\bng-hub-ui-(?!ds\b)/g, 'react-hub-ui-'],
+	[/hub-button(?:,| or) \[hubButton\]/g, '.hub-btn'],
+	[/`<hub-([\w-]+)>` \/ `\[hub\w+\]`/g, (_, tag) => `\`<hub-${tag}>\``],
+	[/`\[hub(Prepend|Append)\]`/g, (_, side) => `\`${side.toLowerCase()}Content\``],
+	[
+		/`\[(?:hub([A-Z]\w+)|(tooltip))\]`( directive)?/g,
+		(_, name, old, kind) => `\`useHub${name ?? capital(old)}\`${kind ? ' hook' : ''}`
+	],
+	[/`\[(\w+)\]`/g, '`$1`'],
+	[/`<hub-([\w-]+)>`/g, (_, tag) => `\`${component(tag)}\``],
+	[/<hub-([\w-]+)([^>]*)>/g, (_, tag, props) => `<${component(tag)}${props.replace(/\bclass=/, 'className=')}>`]
+];
+const speakReact = (scss) =>
+	scss.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, (comment) => WORDS.reduce((text, [from, to]) => text.replace(from, to), comment));
 const names = process.argv.length > 2 ? process.argv.slice(2) : every();
 for (const name of names) {
 	const root = path.resolve(here, name);
@@ -86,8 +104,12 @@ for (const name of names) {
 	const assets = fs.existsSync(path.join(twin, 'ng-package.json'))
 		? (JSON.parse(fs.readFileSync(path.join(twin, 'ng-package.json'), 'utf8')).assets ?? [])
 		: [];
+	const scss = path.join(outDir, 'styles');
 	for (const { input } of assets.filter((a) => a.output === 'styles'))
-		fs.cpSync(path.join(twin, input), path.join(outDir, 'styles'), { recursive: true });
+		fs.cpSync(path.join(twin, input), scss, { recursive: true, filter: (file) => !file.endsWith('.spec.ts') });
+	for (const file of fs.existsSync(scss) ? fs.readdirSync(scss, { recursive: true }) : [])
+		if (file.endsWith('.scss'))
+			fs.writeFileSync(path.join(scss, file), speakReact(fs.readFileSync(path.join(scss, file), 'utf8')));
 	/* Each build empties the folder, the sheet included. */
 	const styles = spawnSync(process.execPath, [path.join(here, 'styles.mjs'), name], { encoding: 'utf8' });
 	if (styles.status) {

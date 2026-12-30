@@ -49,6 +49,22 @@ const walk = (dir) =>
 				: [path.join(dir, e.name)]
 		);
 
+/** The sheets a library offers to be loaded by name. The ones that start with `_` are pieces of others. */
+function publishedSheets(lib) {
+	const file = path.join(projects, lib, 'ng-package.json');
+	const { assets = [] } = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+	return assets
+		.filter((asset) => asset.output === 'styles')
+		.map((asset) => path.join(projects, lib, asset.input))
+		.flatMap((dir) =>
+			fs
+				.readdirSync(dir)
+				.filter((name) => /^[^_].*\.scss$/.test(name))
+				.sort()
+				.map((name) => path.join(dir, name))
+		);
+}
+
 /** The styled components of a library, read from their decorators. */
 function componentsOf(lib) {
 	const found = [];
@@ -302,6 +318,13 @@ for (const lib of libs) {
 			parts.push(`/* ${c.selector} */\n${css}`);
 		}
 	}
+	/* A library that draws nothing by itself may publish sheets, as utils does with its tooltip. */
+	if (!parts.length)
+		for (const file of publishedSheets(lib)) {
+			const { css } = sass.compile(file, { loadPaths, style: 'expanded', charset: false, logger: sass.Logger.silent });
+			parts.push(css.replace(/\/\*[\s\S]*?\*\/\s*/g, ''));
+			sheets++;
+		}
 	if (!parts.length) continue;
 	const out = parts.join('\n\n');
 	total.left += (out.match(/:host|::ng-deep|_ngcontent|_nghost/g) ?? []).length;
