@@ -14,6 +14,7 @@ import {
 import { HubLoadingComponent } from '../components/loading/loading.component';
 import { HUB_LOADING_CONFIG } from '../loading-config';
 import { HubLoadingOptions } from '../models/loading.types';
+import { HubLoadingCounter } from './loading-counter';
 
 /**
  * Drives a single application-wide fullscreen loading overlay.
@@ -64,15 +65,14 @@ export class HubLoadingService {
 	/** Live reference to the mounted overlay; `null` whenever nothing is showing. */
 	private overlayRef: ComponentRef<HubLoadingComponent> | null = null;
 
-	/**
-	 * Options accumulated by the active `show()` / `update()` calls, layered over
-	 * `HUB_LOADING_CONFIG`. Reset once the counter reaches zero so a later overlay
-	 * never inherits a stale message from a finished operation.
-	 */
-	private options: HubLoadingOptions = {};
-
 	/** True while at least one caller is still waiting. Safe to read during SSR. */
 	readonly isLoading: Signal<boolean> = computed(() => this.pending() > 0);
+
+	/** The counting and the options, shared with every framework. */
+	private readonly counter = new HubLoadingCounter(
+		{ read: () => untracked(this.pending), write: (value) => this.pending.set(value) },
+		{ mount: () => this.mount(), apply: () => this.applyOptions(), unmount: () => this.unmount() }
+	);
 
 	/**
 	 * Registers one caller and mounts the overlay if it is not up yet.
@@ -81,9 +81,7 @@ export class HubLoadingService {
 	 * only the keys supplied are changed, so nested calls compose instead of resetting.
 	 */
 	show(options: HubLoadingOptions = {}): void {
-		this.mergeOptions(options);
-		this.pending.update((count) => count + 1);
-		this.mount();
+		this.counter.show(options);
 	}
 
 	/**
@@ -92,17 +90,12 @@ export class HubLoadingService {
 	 * negative, so a stray `hide()` cannot make a later `show()` a no-op.
 	 */
 	hide(): void {
-		this.pending.update((count) => Math.max(0, count - 1));
-
-		if (untracked(this.pending) === 0) {
-			this.unmount();
-		}
+		this.counter.hide();
 	}
 
 	/** Drops every pending caller and removes the overlay immediately. */
 	hideAll(): void {
-		this.pending.set(0);
-		this.unmount();
+		this.counter.hideAll();
 	}
 
 	/**
@@ -112,23 +105,7 @@ export class HubLoadingService {
 	 * @param options - Presentation overrides merged over the active ones.
 	 */
 	update(options: HubLoadingOptions): void {
-		this.mergeOptions(options);
-		this.applyOptions();
-	}
-
-	/**
-	 * Copies only the keys the caller actually supplied.
-	 *
-	 * A plain spread would let an `undefined` property erase a configured default,
-	 * which would make `{ message: undefined }` and `{ message: null }` behave the
-	 * same; here `undefined` means "leave it alone" and `null` means "clear it".
-	 */
-	private mergeOptions(options: HubLoadingOptions): void {
-		for (const [key, value] of Object.entries(options)) {
-			if (value !== undefined) {
-				(this.options as Record<string, unknown>)[key] = value;
-			}
-		}
+		this.counter.update(options);
 	}
 
 	/**
@@ -158,11 +135,10 @@ export class HubLoadingService {
 		this.applyOptions();
 	}
 
-	/** Destroys the overlay and forgets the accumulated options. */
+	/** Destroys the overlay. */
 	private unmount(): void {
 		const ref = this.overlayRef;
 		this.overlayRef = null;
-		this.options = {};
 
 		if (!ref) {
 			return;
@@ -188,7 +164,7 @@ export class HubLoadingService {
 			return;
 		}
 
-		const resolved = { ...this.config, ...this.options };
+		const resolved = { ...this.config, ...this.counter.options };
 		ref.setInput('mode', 'fullscreen');
 		ref.setInput('variant', resolved.variant);
 		ref.setInput('image', resolved.image);

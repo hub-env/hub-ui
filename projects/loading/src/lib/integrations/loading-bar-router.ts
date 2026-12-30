@@ -9,6 +9,7 @@ import {
 	Router
 } from '@angular/router';
 import { HubLoadingBarService } from '../services/loading-bar.service';
+import { createHubLoadingNavigation } from './loading-bar-navigation';
 
 /** Every way a navigation can stop, successful or not. All four must release the bar. */
 function isNavigationSettled(event: RouterNavigationEvent): boolean {
@@ -26,12 +27,7 @@ function isNavigationSettled(event: RouterNavigationEvent): boolean {
  * including when it is cancelled by a guard or fails, because a bar left running after a
  * rejected navigation is a bar that never goes away.
  *
- * Navigations are tracked with a flag rather than by pairing events one-to-one. The
- * router's event sequence varies with configuration (a blocking initial navigation, a
- * redirect, a skipped same-URL navigation), and the flag guarantees exactly one
- * `start()` / `complete()` pair per navigation whatever order the events arrive in — a
- * missed `NavigationStart` during bootstrap can no longer leave an unmatched `complete()`
- * decrementing somebody else's count.
+ * One `start()` / `complete()` pair is made per navigation, whatever the order of the events.
  *
  * Combine with {@link hubLoadingBarInterceptor} when routes fetch their own data: the
  * navigation settles as soon as the component is created, so without the interceptor the
@@ -51,20 +47,13 @@ export function provideHubLoadingBarRouter(): EnvironmentProviders {
 		provideAppInitializer(() => {
 			const router = inject(Router);
 			const bar = inject(HubLoadingBarService);
-			let navigating = false;
+			const navigation = createHubLoadingNavigation(bar);
 
 			const subscription = router.events.subscribe((event) => {
 				if (event instanceof NavigationStart) {
-					if (!navigating) {
-						navigating = true;
-						bar.start();
-					}
-					return;
-				}
-
-				if (isNavigationSettled(event) && navigating) {
-					navigating = false;
-					bar.complete();
+					navigation.started();
+				} else if (isNavigationSettled(event)) {
+					navigation.settled();
 				}
 			});
 

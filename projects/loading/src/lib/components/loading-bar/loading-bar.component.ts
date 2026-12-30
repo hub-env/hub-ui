@@ -3,6 +3,7 @@ import { resolveHubAccent } from 'ng-hub-ui-utils';
 import { HUB_LOADING_BAR_CONFIG } from '../../loading-bar-config';
 import { HubLoadingBarMode, HubLoadingBarPlacement } from '../../models/loading-bar.types';
 import { HubLoadingBarService } from '../../services/loading-bar.service';
+import { hubLoadingBarModifiers } from './loading-bar-classes';
 
 /**
  * The thin strip that reports page-level progress — the bar under the navbar.
@@ -127,21 +128,9 @@ export class HubLoadingBarComponent {
 	);
 
 	/** Mode and placement modifiers; kept as one binding so neither can drop the other. */
-	protected readonly _modifierClasses = computed(() => {
-		const classes = [`hub-loading-bar--${this.mode()}`];
-
-		if (this.mode() !== 'inline') {
-			classes.push(`hub-loading-bar--${this.placement()}`);
-		}
-		if (this.indeterminate()) {
-			classes.push('hub-loading-bar--indeterminate');
-		}
-		if (this.glow()) {
-			classes.push('hub-loading-bar--glow');
-		}
-
-		return classes.join(' ');
-	});
+	protected readonly _modifierClasses = computed(() =>
+		hubLoadingBarModifiers(this.mode(), this.placement(), this.indeterminate(), this.glow())
+	);
 
 	/**
 	 * Single accent slot consumed by the stylesheet. `null` leaves the binding off

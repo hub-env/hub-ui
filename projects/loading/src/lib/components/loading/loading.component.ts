@@ -14,6 +14,7 @@ import {
 import { resolveHubAccent } from 'ng-hub-ui-utils';
 import { HUB_LOADING_CONFIG } from '../../loading-config';
 import { HubLoadingImageAnimation, HubLoadingMode, HubLoadingSize, HubLoadingVariant } from '../../models/loading.types';
+import { HubLoadingPlacement } from './loading-placement';
 
 /**
  * Activity indicator rendered inline, over its container or over the viewport.
@@ -139,47 +140,20 @@ export class HubLoadingComponent {
 		const document = inject(DOCUMENT);
 		const isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
-		/** Where the template put the node, remembered on the first move so it can be put back. */
-		let home: { parent: Node; before: Node | null } | null = null;
+		const placement = new HubLoadingPlacement(host);
 
 		effect(() => {
 			const selector = this.mode() === 'fullscreen' ? this.appendTo() : null;
 
 			// The server renders the indicator where it is written; hydration finds it there and
 			// the move happens once on the client, after the first change detection.
-			if (!isBrowser) {
-				return;
-			}
-
-			const target = selector ? document.querySelector(selector) : null;
-
-			if (!target) {
-				if (home) {
-					// The anchor may be gone if the surrounding view was rebuilt, and inserting
-					// before a node that moved throws; appending to the old parent still lands the
-					// indicator back in the block it came from.
-					home.parent.insertBefore(host, home.before?.parentNode === home.parent ? home.before : null);
-					home = null;
-				}
-				return;
-			}
-
-			if (target === host.parentNode) {
-				return;
-			}
-
-			if (host.parentNode) {
-				home ??= { parent: host.parentNode, before: host.nextSibling };
-			}
-			target.appendChild(host);
-		});
-
-		inject(DestroyRef).onDestroy(() => {
-			// Angular removes the host node it created, but this one no longer hangs from the view
-			// being torn down, so nothing else would take it off the page.
-			if (home) {
-				host.remove();
+			if (isBrowser) {
+				placement.moveTo(document, selector);
 			}
 		});
+
+		// Angular removes the host node it created, but a moved one no longer hangs from the view
+		// being torn down, so nothing else would take it off the page.
+		inject(DestroyRef).onDestroy(() => placement.release());
 	}
 }
