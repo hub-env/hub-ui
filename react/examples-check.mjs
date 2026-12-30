@@ -1,6 +1,6 @@
 /**
  * Proves that each example of the site is the same thing in Angular and in React: same markup, same
- * accessibility tree, same look and same answer to the mouse and the keyboard.
+ * accessibility tree, same look, same place and same answer to the mouse and the keyboard.
  *
  * It opens the examples of a library twice, side by side, with the clock and the random numbers under
  * control, and compares them after loading and after every step of an automatic walk: point at each
@@ -17,8 +17,8 @@
  *   WORKERS=6         pairs of pages open at the same time (4 by default)
  *   TRIES=3           a difference counts when it shows up in this many attempts, each on new pages and the later
  *                     ones slower (1 by default).
- *                     Where a list stops scrolling may depend on how busy the machine is; a real difference is always there
- *   BREAK=markup|look|answer|missing   spoils the React side on purpose: the check has to notice
+ *                     A busy machine may be late once; a real difference is always there
+ *   BREAK=markup|look|answer|scroll|page|missing   spoils the React side on purpose: the check has to notice
  *   OUT=<file>        writes the result as JSON
  */
 import { createServer } from 'node:http';
@@ -58,7 +58,8 @@ const server = createServer((req, res) => {
 	fs.createReadStream(file).pipe(res);
 }).listen(0);
 const base = `http://localhost:${server.address().port}`;
-const browser = await chromium.launch();
+/* The browser animates the scroll of the keyboard on its own, out of reach of the clock the pages are given. */
+const browser = await chromium.launch({ args: ['--disable-smooth-scrolling'] });
 
 /**
  * `<hub-badge variant="soft">` leaves `variant="soft"` written in the page, and `<button hubButton>`
@@ -213,8 +214,20 @@ const prepare = (written) => {
 					!(window.__still ?? []).includes(e)
 			)
 		].filter(Boolean);
+	/** The example and everything it is inside of: one of them scrolls, which one depends on the width. */
+	const around = (id) => {
+		const list = [];
+		for (let e = frame(id); e; e = e.parentElement) list.push(e);
+		return list;
+	};
 	const CONTROLS =
 		'button, a[href], input, select, textarea, summary, [role=button], [role=tab], [role=menuitem], [role=option], [role=switch], [role=checkbox], [role=slider], [role=gridcell], [tabindex="0"], [contenteditable]';
+
+	/** What a person could use now in the example, in the order of the page. */
+	const usable = (id) =>
+		[...document.querySelectorAll(`example-viewer[id="${id}"] .example-viewer-body :is(${CONTROLS})`)].filter(
+			(e) => e.checkVisibility() && !e.disabled && !e.closest('[inert]')
+		);
 
 	window.__hub = {
 		/** Without this an example that nobody wrote in React would show the Angular one and pass. */
@@ -256,11 +269,13 @@ const prepare = (written) => {
 		start: () => {
 			window.__still = [...document.body.children];
 		},
-		/** Leaves only one example on the page: the rest would slow every reading down. */
-		only: (id) =>
+		/** Leaves only one example on the page, seen from the top: the rest would slow every reading down. */
+		only: (id) => {
 			document.querySelectorAll('example-viewer').forEach((e) => {
 				e.style.display = e.id === id ? '' : 'none';
-			}),
+			});
+			around(id).forEach((e) => (e.scrollTop = 0));
+		},
 		spoil: (how) => {
 			const body = document.querySelector('.hub-playground__stage, example-viewer .example-viewer-body');
 			const first = body.querySelector('[class*=hub-]');
@@ -281,14 +296,32 @@ const prepare = (written) => {
 					},
 					true
 				);
+			if (how === 'scroll')
+				document.addEventListener('keydown', (e) => {
+					for (let p = e.target; p; p = p.parentElement) p.scrollTop += 9;
+				});
+			if (how === 'page') document.body.classList.add('spoiled');
 		},
-		/** Text of the example as it is now, with the element that has the focus. */
+		/**
+		 * Text of the example as it is now, with the element that has the focus and what it does to the
+		 * page around it. The last line says how far everything is scrolled.
+		 */
 		markup: (id) => {
 			const name = namer();
 			const out = [];
 			roots(id).forEach((r, i) => (i ? write(r, name, 0, out) : inside(r, name, 0, out)));
-			const all = roots(id).flatMap((r) => [...r.querySelectorAll('*')]);
+			const all = roots(id).flatMap((r, i) => [...(i ? [r] : []), ...r.querySelectorAll('*')]);
 			out.push(`focus: ${all.indexOf(document.activeElement)}`);
+			for (const e of [document.documentElement, document.body]) out.push(`${e.localName}: ${attributes(e, name)}`);
+			const scrolled = (e, who) =>
+				Math.max(Math.abs(e.scrollLeft), Math.abs(e.scrollTop)) > 1 ? [`${who} ${e.scrollLeft},${e.scrollTop}`] : [];
+			out.push(
+				[
+					'scroll:',
+					...around(id).flatMap((e) => scrolled(e, 'page')),
+					...all.flatMap((e, i) => scrolled(e, `#${i}`))
+				].join(' ')
+			);
 			return out;
 		},
 		/** One line per element: a digest of every computed property of it and of its two pseudo-elements. */
@@ -323,15 +356,10 @@ const prepare = (written) => {
 				})
 			];
 		},
-		controls: (id) =>
-			[...document.querySelectorAll(`example-viewer[id="${id}"] .example-viewer-body :is(${CONTROLS})`)].filter(
-				(e) => e.checkVisibility() && !e.disabled && !e.closest('[inert]')
-			).length,
+		controls: (id) => usable(id).length,
+		/** Brings a control to the middle of the screen and says where the pointer has to go. */
 		mark: (id, i) => {
-			document.querySelectorAll('[data-walk]').forEach((e) => e.removeAttribute('data-walk'));
-			const e = [...document.querySelectorAll(`example-viewer[id="${id}"] .example-viewer-body :is(${CONTROLS})`)].filter(
-				(x) => x.checkVisibility() && !x.disabled && !x.closest('[inert]')
-			)[i];
+			const e = usable(id)[i];
 			if (!e) return null;
 			const box = (e.scrollIntoView({ block: 'center' }), e.getBoundingClientRect());
 			return {
@@ -344,11 +372,7 @@ const prepare = (written) => {
 				file: e.matches('input[type=file], input[type=color]')
 			};
 		},
-		focus: (id, i) => {
-			[...document.querySelectorAll(`example-viewer[id="${id}"] .example-viewer-body :is(${CONTROLS})`)]
-				.filter((x) => x.checkVisibility() && !x.disabled && !x.closest('[inert]'))
-				[i]?.focus();
-		}
+		focus: (id, i) => usable(id)[i]?.focus()
 	};
 };
 
@@ -368,9 +392,19 @@ async function open(lib, framework, where = 'examples') {
 		(url) => url.hostname !== 'localhost',
 		(route) => route.abort()
 	);
-	/* The one frame that keeps its own pace once the clock is ours. */
-	await page.addInitScript(() => (window.__frame = window.requestAnimationFrame.bind(window)));
+	/* A whole frame of the browser, which keeps its own pace once the clock is ours. */
+	await page.addInitScript(() => {
+		const next = window.requestAnimationFrame.bind(window);
+		const { port1, port2 } = new MessageChannel();
+		window.__frame = () =>
+			new Promise((done) => {
+				port1.onmessage = done;
+				next(() => port2.postMessage(0));
+			});
+	});
 	await page.clock.install({ time: START });
+	/* The cookie notice covers the controls of a small screen until somebody answers it. */
+	await page.addInitScript(() => localStorage.setItem('hub-ui.analytics-consent', 'denied'));
 	await page.addInitScript(prepare, written);
 	await page.goto(`${base}/${view === 'rtl' ? 'ar' : 'en'}/${lib}/${where}/?framework=${framework}`, {
 		waitUntil: 'load',
@@ -380,7 +414,17 @@ async function open(lib, framework, where = 'examples') {
 		where === 'playground' ? '.hub-playground__stage > *' : 'example-viewer .example-viewer-body > *',
 		{ timeout: 15000 }
 	);
+	/* A link that leaves the page would end the walk: the page stays, and where it wanted to go is compared. */
+	await page.route('**/*', (route) => {
+		if (!route.request().isNavigationRequest()) return route.fallback();
+		errors.push(`it leaves for ${new URL(route.request().url()).pathname}`);
+		return route.fulfill({ status: 204 });
+	});
 	await page.evaluate(() => {
+		/* The site writes in the address which example is on screen and moves the page there. Without its marks it stops. */
+		document
+			.querySelectorAll('[data-hub-nav-scroll-spy-section]:has(example-viewer)')
+			.forEach((e) => e.removeAttribute('data-hub-nav-scroll-spy-section'));
 		document.querySelectorAll('link[rel=stylesheet]').forEach((l) => (l.media = 'all'));
 		const still = document.createElement('style');
 		still.textContent =
@@ -394,24 +438,29 @@ async function open(lib, framework, where = 'examples') {
 	return { page, errors, context };
 }
 
-const settle = async (page) => {
-	await page.clock.runFor(250);
-};
-/** Slower: the browser scrolls and measures at its own pace, so it goes a frame at a time, the same way on both sides. */
-const settleCarefully = async (page) => {
-	for (let i = 0; i < 3; i++) {
-		await page.evaluate(() => new Promise((done) => window.__frame(() => window.__frame(done))));
-		await page.clock.runFor(80);
+/**
+ * Lets a quarter of a second go by. A browser tells the page that something has moved or changed size
+ * before the next frame runs, and a component may depend on that order, so each jump of the clock waits
+ * for a real frame.
+ */
+const settle = async (page, jumps = [20, 230]) => {
+	for (const time of jumps) {
+		await page.evaluate(() => window.__frame());
+		await page.clock.runFor(time);
 	}
 };
+/** The same, a frame at a time, for a second look. */
+const settleCarefully = (page) => settle(page, [20, 20, 20, 20, 20, 150]);
 /** The same value, allowing for the hundredths of a pixel the browser loses when a sentence comes in several pieces. */
-const alike = (a = '', b = '') => {
+const alike = (a = '', b = '', margin = /px/.test(a) ? 0.05 : 0) => {
 	if (a === b) return true;
 	const numbers = /-?\d+(?:\.\d+)?/g;
 	if (a.replace(numbers, '') !== b.replace(numbers, '')) return false;
 	const [x, y] = [a.match(numbers) ?? [], b.match(numbers) ?? []];
-	return x.every((value, i) => Math.abs(value - y[i]) <= (/px/.test(a) ? 0.05 : 0));
+	return x.every((value, i) => Math.abs(value - y[i]) <= margin);
 };
+/** The scroll moves by whole pixels, so those hundredths may take it to the next one. */
+const equal = (a, b) => a.slice(0, -1).join('\n') === b.slice(0, -1).join('\n') && alike(a.at(-1), b.at(-1), 1);
 const firstDifference = (a, b) => {
 	const i = a.findIndex((line, n) => line !== b[n]);
 	const at = i < 0 ? a.length : i;
@@ -431,8 +480,13 @@ async function compareLibrary({ lib, ids: given, where, attempt }) {
 	let steps = 0;
 	let seen = '';
 	if (process.env.BREAK) await b.page.evaluate((how) => window.__hub.spoil(how), process.env.BREAK);
+	/** Compares what has gone wrong since the last time, so that each error belongs to an example. */
+	const compareErrors = (id) => {
+		const [x, y] = [a.errors.splice(0), b.errors.splice(0)];
+		if (x.join() !== y.join()) problems.push([id, 'errors and pages it leaves for', firstDifference(x, y)]);
+	};
 	const finish = async (examples) => {
-		if (a.errors.join() !== b.errors.join()) problems.push(['', 'errors on the page', firstDifference(a.errors, b.errors)]);
+		compareErrors('');
 		await Promise.all([a.context.close(), b.context.close()]);
 		return { lib, examples, steps, problems, ids };
 	};
@@ -447,20 +501,21 @@ async function compareLibrary({ lib, ids: given, where, attempt }) {
 		const readBoth = () => both((p) => p.evaluate((one) => window.__hub.markup(one), id));
 		let [x, y] = await readBoth();
 		/* The clock is under control, but not what the browser announces when it is ready, such as a size or a scroll: a busy machine takes longer. */
-		for (let tries = 0; tries < 7 && x.join('\n') !== y.join('\n'); tries++) {
+		for (let tries = 0; tries < 7 && !equal(x, y); tries++) {
 			await both(async (p) => {
 				await p.waitForTimeout(30 * 2 ** tries);
 				await calm(p);
 			});
 			[x, y] = await readBoth();
 		}
-		if (x.join('\n') !== y.join('\n')) {
+		if (!equal(x, y)) {
 			problems.push([id, step, firstDifference(x, y)]);
 			return false;
 		}
 		/* Reading every style is the slow part, so it waits for the markup to change. */
-		if (look && seen !== x.join('\n')) {
-			seen = x.join('\n');
+		const text = x.slice(0, -1).join('\n');
+		if (look && seen !== text) {
+			seen = text;
 			let [m, n] = await both((p) => p.evaluate((one) => window.__hub.look(one), id));
 			/* The browser notices what is under the pointer a moment after the page moves. */
 			for (let tries = 0; tries < 5 && m.join() !== n.join(); tries++) {
@@ -521,6 +576,7 @@ async function compareLibrary({ lib, ids: given, where, attempt }) {
 		ids = ids.slice(0, PART);
 	}
 	for (const id of ids) {
+		compareErrors('');
 		await both(async (p) => {
 			await p.evaluate((one) => window.__hub.only(one), id);
 			await calm(p);
@@ -540,8 +596,12 @@ async function compareLibrary({ lib, ids: given, where, attempt }) {
 		}
 		const count = Math.min(limit, await a.page.evaluate((one) => window.__hub.controls(one), id));
 		walk: for (let i = 0; i < count; i++) {
-			const [m] = await both((p) => p.evaluate(([one, n]) => window.__hub.mark(one, n), [id, i]));
+			const [m, n] = await both((p) => p.evaluate(([one, k]) => window.__hub.mark(one, k), [id, i]));
 			if (!m) break;
+			if (!n || Math.abs(m.x - n.x) > 1 || Math.abs(m.y - n.y) > 1) {
+				problems.push([id, `control ${i + 1}`, `in another place: ${m.x}, ${m.y}  ≠  ${n?.x}, ${n?.y}`]);
+				break;
+			}
 			const actions = [
 				['point at', (p) => p.mouse.move(m.x, m.y)],
 				...(m.link || m.file
@@ -572,6 +632,7 @@ async function compareLibrary({ lib, ids: given, where, attempt }) {
 			await p.keyboard.press('Escape');
 			await calm(p);
 		});
+		compareErrors(id);
 	}
 	return finish(ids.length);
 }
