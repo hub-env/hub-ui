@@ -1,0 +1,16 @@
+[
+	"calendar event tooltips Truncation is measured where the text is cut covers the whole chip, and measures the title inside it",
+	"calendar event tooltips Truncation is measured where the text is cut does the same in the week view, for the all-day strip and the hour grid alike",
+	"calendar event tooltips Truncation is measured where the text is cut does the same in the day view",
+	"calendar event tooltips Truncation is measured where the text is cut gives every chip a tooltip, not only the all-day ones",
+	"calendar event tooltips Truncation is measured where the text is cut announces the whole row, title and hour, not just the half that was clipped",
+	"calendar event tooltips Truncation is measured where the text is cut carries the hour into the week and day views as well",
+	"calendar event tooltips Truncation is measured where the text is cut listens on the element every part of the chip lives inside",
+	"calendar event tooltips Truncation is measured where the text is cut has one tooltip per chip, not one per part of it",
+	"calendar event tooltips The \"+N more\" chip names what it hides lists the whole day: the all-day event named, the timed ones under their hour",
+	"calendar event tooltips The \"+N more\" chip names what it hides writes the minutes here even where the chip abbreviates them away",
+	"calendar event tooltips The \"+N more\" chip names what it hides starts straight at the bullets when the day holds nothing all-day",
+	"calendar event tooltips The \"+N more\" chip names what it hides heads one line per all-day event, so every line is one event",
+	"calendar event tooltips The \"+N more\" chip names what it hides translates the all-day heading rather than printing it in English",
+	"hub-calendar compact month Compact cells leaves a consumer day-cell template in charge where one is given"
+]
