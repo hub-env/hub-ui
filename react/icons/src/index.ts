@@ -1,0 +1,15 @@
+export * from '../../../projects/icons/src/lib/models/default-icons-config';
+export type * from '../../../projects/icons/src/lib/models/icon-pack';
+export type * from '../../../projects/icons/src/lib/models/icon-render-spec';
+export type * from '../../../projects/icons/src/lib/models/icons-config';
+export * from '../../../projects/icons/src/lib/packs/bootstrap';
+export * from '../../../projects/icons/src/lib/packs/class-pack';
+export * from '../../../projects/icons/src/lib/packs/font-awesome';
+export * from '../../../projects/icons/src/lib/packs/ligature-pack';
+export * from '../../../projects/icons/src/lib/packs/material-symbols';
+export * from '../../../projects/icons/src/lib/packs/solar';
+export * from '../../../projects/icons/src/lib/packs/svg-pack';
+export { HUB_ICONS_CONFIG, HubIconsProvider, type HubIconsProviderProps } from './config';
+export * from './icon';
+export * from './registry';
+export * from './use-icon';
