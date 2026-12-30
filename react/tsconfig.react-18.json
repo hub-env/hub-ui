@@ -1,0 +1,14 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"paths": {
+			"ng-hub-ui-utils": ["./utils/src/index.ts"],
+			"react-hub-ui-utils": ["./utils/src/index.ts"],
+			"react-hub-ui-badges": ["./badges/src/index.ts"],
+			"react": ["./react-18/node_modules/@types/react"],
+			"react/*": ["./react-18/node_modules/@types/react/*"],
+			"react-dom": ["./react-18/node_modules/@types/react-dom"],
+			"react-dom/*": ["./react-18/node_modules/@types/react-dom/*"]
+		}
+	}
+}

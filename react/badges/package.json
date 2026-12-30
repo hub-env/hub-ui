@@ -1,0 +1,22 @@
+{
+	"name": "react-hub-ui-badges",
+	"version": "19.0.0",
+	"type": "module",
+	"license": "MIT",
+	"sideEffects": [
+		"*.css"
+	],
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		},
+		"./styles.css": "./styles.css",
+		"./package.json": "./package.json"
+	},
+	"peerDependencies": {
+		"ng-hub-ui-ds": ">=22.14.1",
+		"react": ">=18.0.0",
+		"react-hub-ui-utils": ">=19.0.0"
+	}
+}

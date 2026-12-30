@@ -1,0 +1,96 @@
+/**
+ * Builds the React packages from their own source plus the Angular-free files of their Angular twin,
+ * and then their stylesheets.
+ *
+ * Usage: node react/build.mjs [library…]     every package when none is named, each one after those it uses
+ *   OUT_DIR=<folder>   somewhere else than `dist/react/<library>`
+ */
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { build } from 'tsdown';
+
+const here = import.meta.dirname;
+const exists = (name) => fs.existsSync(path.join(here, name, 'src/index.ts'));
+/** The packages in the order they need each other. */
+function every(names = fs.readdirSync(here).filter(exists), order = new Set()) {
+	for (const name of names) {
+		if (order.has(name)) continue;
+		const peers = JSON.parse(fs.readFileSync(path.join(here, name, 'package.json'), 'utf8')).peerDependencies ?? {};
+		every(
+			Object.keys(peers)
+				.map((peer) => peer.replace('react-hub-ui-', ''))
+				.filter((peer) => exists(peer) && !order.has(peer)),
+			order
+		);
+		order.add(name);
+	}
+	return [...order];
+}
+const names = process.argv.length > 2 ? process.argv.slice(2) : every();
+for (const name of names) {
+	const root = path.resolve(here, name);
+	const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+	const outDir = process.env.OUT_DIR ?? path.join(here, '../dist/react', name);
+	/* Types count too: a file that only mentions a type of Angular puts it in the types of the package. */
+	const angular = new Set();
+	await build({
+		cwd: root,
+		entry: { index: 'src/index.ts' },
+		outDir,
+		format: 'esm',
+		platform: 'neutral',
+		target: 'es2022',
+		clean: true,
+		config: false,
+		logLevel: 'warn',
+		tsconfig: path.join(here, 'tsconfig.json'),
+		dts: true,
+		deps: { neverBundle: [/^react(-dom)?(\/|$)/, /^react-hub-ui-/] },
+		/* The bundler drops the directive of each file, so the bundle gets it back when it holds components. */
+		banner: fs.readdirSync(path.join(root, 'src'), { recursive: true }).some((f) => f.endsWith('.tsx'))
+			? { js: "'use client';" }
+			: undefined,
+		plugins: [
+			{
+				name: 'hub-siblings',
+				resolveId(source, importer) {
+					/* A shared file asks for the Angular package: in React the answer is its React twin. */
+					if (source.startsWith('ng-hub-ui-')) return { id: source.replace('ng-', 'react-'), external: true };
+					if (source.startsWith('@angular/')) {
+						angular.add(`${path.relative(path.join(here, '..'), importer ?? '')} brings ${source}`);
+						return { id: source, external: true };
+					}
+					return null;
+				}
+			}
+		]
+	});
+	if (angular.size) {
+		console.error(`${pkg.name} cannot carry Angular:\n   ${[...angular].join('\n   ')}`);
+		process.exitCode = 1;
+		continue;
+	}
+	for (const file of ['package.json', 'README.md', 'README.es.md', 'CHANGELOG.md', 'BREAKING_CHANGES.md', 'LICENSE'])
+		if (fs.existsSync(path.join(root, file))) fs.copyFileSync(path.join(root, file), path.join(outDir, file));
+	/* The SCSS a theme starts from is the one the Angular package publishes. */
+	const twin = path.join(here, '../projects', name);
+	const assets = fs.existsSync(path.join(twin, 'ng-package.json'))
+		? (JSON.parse(fs.readFileSync(path.join(twin, 'ng-package.json'), 'utf8')).assets ?? [])
+		: [];
+	for (const { input } of assets.filter((a) => a.output === 'styles'))
+		fs.cpSync(path.join(twin, input), path.join(outDir, 'styles'), { recursive: true });
+	/* Each build empties the folder, the sheet included. */
+	const styles = spawnSync(process.execPath, [path.join(here, 'styles.mjs'), name], { encoding: 'utf8' });
+	if (styles.status) {
+		console.error(styles.stderr || styles.stdout);
+		process.exitCode = 1;
+	}
+	console.log(
+		name,
+		fs
+			.readdirSync(outDir)
+			.map((f) => `${f} ${fs.statSync(path.join(outDir, f)).size}`)
+			.join(' | ')
+	);
+}

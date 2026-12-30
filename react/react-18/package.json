@@ -1,0 +1,13 @@
+{
+	"name": "react-hub-ui-react-18",
+	"private": true,
+	"description": "React 18, its types and its testing tools, kept apart because npm does not install two versions of React together.",
+	"dependencies": {
+		"@testing-library/dom": "10.4.0",
+		"@testing-library/react": "16.3.3",
+		"@types/react": "18.3.33",
+		"@types/react-dom": "18.3.7",
+		"react": "18.3.1",
+		"react-dom": "18.3.1"
+	}
+}

@@ -1,0 +1,624 @@
+/**
+ * Proves that each example of the site is the same thing in Angular and in React: same markup, same
+ * accessibility tree, same look and same answer to the mouse and the keyboard.
+ *
+ * It opens the examples of a library twice, side by side, with the clock and the random numbers under
+ * control, and compares them after loading and after every step of an automatic walk: point at each
+ * control, press it, leave with Escape, reach it with the keyboard and use its keys.
+ *
+ * It does the same with the playground of each library that has one: every control, value by value.
+ *
+ * Usage: node react/examples-check.mjs <site root> [library…]
+ *   PAGE=examples|playground   only one of the two pages
+ *   SAME=1            Angular against Angular. What differs here is not steady: no React version could match it
+ *   VIEW=mobile|dark|rtl   instead of a light desktop
+ *   EXAMPLE=a,b       only these examples
+ *   CONTROLS=5        how many controls of each example it uses (12 by default)
+ *   WORKERS=6         pairs of pages open at the same time (4 by default)
+ *   BREAK=markup|look|answer|missing   spoils the React side on purpose: the check has to notice
+ *   OUT=<file>        writes the result as JSON
+ */
+import { createServer } from 'node:http';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { angularSurface } from './api-check.mjs';
+
+const site = path.resolve(process.argv[2]);
+const { chromium } = createRequire(path.join(site, 'package.json'))('playwright');
+const www = path.join(site, process.env.WWW ?? 'dist/check/browser');
+const view = process.env.VIEW ?? 'desktop';
+const limit = Number(process.env.CONTROLS ?? 12);
+const same = Boolean(process.env.SAME);
+const NO_EXAMPLES = ['ds', 'mcp', 'installer'];
+const wanted = process.argv.slice(3);
+const libs = fs
+	.readdirSync(path.join(site, 'libraries/projects'))
+	.filter((d) => !d.startsWith('.') && !NO_EXAMPLES.includes(d) && (!wanted.length || wanted.includes(d)));
+
+const types = {
+	'.js': 'text/javascript',
+	'.css': 'text/css',
+	'.html': 'text/html',
+	'.json': 'application/json',
+	'.svg': 'image/svg+xml',
+	'.woff2': 'font/woff2'
+};
+const server = createServer((req, res) => {
+	let file = path.join(www, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+	if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+	if (!fs.existsSync(file) && !path.extname(file)) file = path.join(www, 'index.html');
+	if (!file.startsWith(www) || !fs.existsSync(file)) return res.writeHead(404).end();
+	res.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' });
+	fs.createReadStream(file).pipe(res);
+}).listen(0);
+const base = `http://localhost:${server.address().port}`;
+const browser = await chromium.launch();
+
+/**
+ * `<hub-badge variant="soft">` leaves `variant="soft"` written in the page, and `<button hubButton>`
+ * leaves `hubbutton`. They are how Angular is told things, not part of the result, so they are left
+ * out, unless the browser itself gives that attribute a meaning on that element.
+ */
+const written = { tags: {}, any: [] };
+for (const lib of libs.length
+	? fs.readdirSync(path.join(site, 'libraries/projects')).filter((d) => !d.startsWith('.') && !NO_EXAMPLES.includes(d))
+	: []) {
+	for (const item of angularSurface(lib).filter((i) => i.selector)) {
+		const inputs = item.inputs.map((i) => i.toLowerCase());
+		for (const one of item.selector.split(',')) {
+			const tag = /^\s*([a-z][\w-]*)/.exec(one)?.[1];
+			const names = [...one.matchAll(/\[([\w-]+)/g)].map((m) => m[1].toLowerCase());
+			if (tag?.includes('-') && !names.length) (written.tags[tag] ??= []).push(...inputs);
+			else written.any.push(...names, ...inputs);
+		}
+	}
+}
+
+/** Runs in the page before anything else: the same "random" numbers on both sides, and the readers. */
+const prepare = (written) => {
+	let seed = 7;
+	const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+	Math.random = next;
+	crypto.getRandomValues = (list) => {
+		for (let i = 0; i < list.length; i++) list[i] = Math.floor(next() * 256);
+		return list;
+	};
+	crypto.randomUUID = () => 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(next() * 16).toString(16));
+
+	const REFERS = new Set([
+		'id',
+		'for',
+		'aria-labelledby',
+		'aria-describedby',
+		'aria-controls',
+		'aria-activedescendant',
+		'aria-owns',
+		'aria-details',
+		'aria-errormessage',
+		'aria-flowto',
+		'headers',
+		'list',
+		'popovertarget',
+		'name'
+	]);
+	const hash = (text) => {
+		let h = 5381;
+		for (let i = 0; i < text.length; i++) h = (h * 33) ^ text.charCodeAt(i);
+		return (h >>> 0).toString(36);
+	};
+
+	/** Generated names change between versions, so each one is replaced by the order in which it appears. */
+	const namer = () => {
+		const seen = new Map();
+		return (id) => {
+			if (!seen.has(id)) seen.set(id, `#${seen.size + 1}`);
+			return seen.get(id);
+		};
+	};
+
+	const any = new Set(written.any);
+	const native = new Map();
+	/** Whether the browser knows this attribute on this kind of element. */
+	const means = (e, attribute) => {
+		if (!native.has(e.localName)) {
+			const names = new Set(['for', 'class']);
+			for (const key in e) names.add(key.toLowerCase());
+			native.set(e.localName, names);
+		}
+		return native.get(e.localName).has(attribute);
+	};
+	const ALWAYS = /^(aria-.*|class|style|id|role|tabindex|dir|lang|hidden|inert)$/;
+
+	const attributes = (e, name) => {
+		const out = [];
+		for (const a of e.attributes) {
+			if (/^(_ng|ng-|ng$)/.test(a.name)) continue;
+			if (!ALWAYS.test(a.name) && (written.tags[e.localName]?.includes(a.name) || (any.has(a.name) && !means(e, a.name))))
+				continue;
+			let value = a.value;
+			if (a.name === 'class') {
+				value = [...e.classList]
+					.filter((c) => !/^ng-/.test(c))
+					.map((c) => (/-owner-\d+$/.test(c) ? name(c) : c))
+					.sort()
+					.join(' ');
+				if (!value) continue;
+			} else if (a.name === 'style') {
+				value = [...e.style]
+					.sort()
+					.map((p) => `${p}:${e.style.getPropertyValue(p)}`)
+					.join(';');
+				if (!value) continue;
+			} else if (REFERS.has(a.name)) value = value.split(/\s+/).filter(Boolean).map(name).join(' ');
+			else if (a.name === 'href' && value.startsWith('#')) value = `#${name(value.slice(1))}`;
+			else if (/^data-.*-(owner|key|id)$/.test(a.name))
+				value = value
+					.split(':')
+					.map((piece) => (/^(root|\d*)$/.test(piece) ? piece : name(piece)))
+					.join(':');
+			else if (value.startsWith('blob:')) value = 'blob:';
+			else value = value.replace(/url\(#([^)]+)\)/g, (_, id) => `url(${name(id)})`);
+			out.push(`${a.name}="${value}"`);
+		}
+		/* What the person sees in a field is not in its attributes. */
+		for (const p of ['value', 'checked', 'selected', 'indeterminate', 'open'])
+			if (
+				p in e &&
+				typeof e[p] !== 'object' &&
+				!(p === 'value' && ['LI', 'BUTTON', 'PROGRESS', 'METER'].includes(e.tagName))
+			)
+				out.push(`.${p}=${e[p]}`);
+		return out.sort().join(' ');
+	};
+	const write = (node, name, depth, out) => {
+		out.push(`${'  '.repeat(depth)}<${node.localName} ${attributes(node, name)}>`);
+		inside(node, name, depth + 1, out);
+	};
+	/** Each framework cuts a sentence into pieces of its own, so the text is read as a whole. */
+	const inside = (parent, name, depth, out) => {
+		let text = '';
+		const flush = () => {
+			const t = text.replace(/\s+/g, ' ').trim();
+			if (t) out.push(`${'  '.repeat(depth)}"${t}"`);
+			text = '';
+		};
+		for (const child of parent.childNodes) {
+			if (child.nodeType === Node.TEXT_NODE) text += child.data;
+			else if (child.nodeType === Node.ELEMENT_NODE && !['SCRIPT', 'STYLE', 'LINK'].includes(child.tagName)) {
+				flush();
+				write(child, name, depth, out);
+			}
+		}
+		flush();
+	};
+	/** The example without the element that carries it, which is only the frame each framework needs. */
+	const stage = () => document.querySelector('.hub-playground__stage');
+	const frame = (id) =>
+		id === 'playground'
+			? (stage().querySelector('react-outlet') ?? stage())
+			: document.querySelector(`example-viewer[id="${id}"] .example-viewer-body > *`);
+	/** The example, and what it hangs from the body: panels, dialogs, messages. */
+	const roots = (id) =>
+		[
+			frame(id),
+			...[...document.body.children].filter(
+				(e) =>
+					!['APP-ROOT', 'SCRIPT', 'STYLE', 'LINK', 'NOSCRIPT'].includes(e.tagName) &&
+					!(window.__still ?? []).includes(e)
+			)
+		].filter(Boolean);
+	const CONTROLS =
+		'button, a[href], input, select, textarea, summary, [role=button], [role=tab], [role=menuitem], [role=option], [role=switch], [role=checkbox], [role=slider], [role=gridcell], [tabindex="0"], [contenteditable]';
+
+	window.__hub = {
+		/** Without this an example that nobody wrote in React would show the Angular one and pass. */
+		isReact: (id) => frame(id)?.localName === 'react-outlet',
+		tabs: () => document.querySelectorAll('.hub-playground__tab').length,
+		tab: (i) => document.querySelectorAll('.hub-playground__tab')[i]?.click(),
+		reset: () => document.querySelector('.hub-playground__reset')?.click(),
+		/** `[control, value]` of everything the playground lets the reader change. */
+		values: () =>
+			[...document.querySelectorAll('.hub-playground__controls .hub-playground__field')].flatMap((field, i) => {
+				const label = field.querySelector('.hub-playground__label-text')?.textContent.trim() ?? String(i);
+				const box = field.querySelector('input[type=checkbox]');
+				if (box) return [[i, label, !box.checked]];
+				const list = field.querySelector('select');
+				if (list) return [...list.options].map((o) => [i, label, o.value]);
+				const input = field.querySelector('input');
+				if (!input) return [];
+				if (input.type === 'color') return [[i, label, '#7c3aed']];
+				if (['number', 'range'].includes(input.type))
+					return [...new Set([input.min || '0', input.max || '7'])].map((v) => [i, label, v]);
+				return [
+					[i, label, 'Another text'],
+					[i, label, '']
+				];
+			}),
+		set: (i, value) => {
+			const input = document
+				.querySelectorAll('.hub-playground__controls .hub-playground__field')
+				[i]?.querySelector('input, select');
+			if (!input) return;
+			if (typeof value === 'boolean') {
+				if (input.checked !== value) input.click();
+				return;
+			}
+			input.value = value;
+			for (const type of ['input', 'change']) input.dispatchEvent(new Event(type, { bubbles: true }));
+		},
+		ids: () => [...document.querySelectorAll('example-viewer')].map((e) => e.id).filter(Boolean),
+		start: () => {
+			window.__still = [...document.body.children];
+		},
+		/** Leaves only one example on the page: the rest would slow every reading down. */
+		only: (id) =>
+			document.querySelectorAll('example-viewer').forEach((e) => {
+				e.style.display = e.id === id ? '' : 'none';
+			}),
+		spoil: (how) => {
+			const body = document.querySelector('.hub-playground__stage, example-viewer .example-viewer-body');
+			const first = body.querySelector('[class*=hub-]');
+			if (how === 'markup') first.setAttribute('aria-label', 'spoiled');
+			/* Only the look changes here: the markup stays as it was, or the first comparison would already tell. */
+			if (how === 'look')
+				document.head.append(
+					Object.assign(document.createElement('style'), {
+						textContent:
+							':is(.example-viewer-body, .hub-playground__stage) [class*=hub-]{letter-spacing:.1px!important}'
+					})
+				);
+			if (how === 'answer')
+				document.addEventListener(
+					'click',
+					(e) => {
+						if (e.target.closest?.('.example-viewer-body')) e.stopImmediatePropagation();
+					},
+					true
+				);
+		},
+		/** Text of the example as it is now, with the element that has the focus. */
+		markup: (id) => {
+			const name = namer();
+			const out = [];
+			roots(id).forEach((r, i) => (i ? write(r, name, 0, out) : inside(r, name, 0, out)));
+			const all = roots(id).flatMap((r) => [...r.querySelectorAll('*')]);
+			out.push(`focus: ${all.indexOf(document.activeElement)}`);
+			return out;
+		},
+		/** One line per element: a digest of every computed property of it and of its two pseudo-elements. */
+		look: (id) =>
+			window.__hub.dressed(id).map((e) =>
+				[null, '::before', '::after']
+					.map((pseudo) => {
+						const s = getComputedStyle(e, pseudo);
+						return pseudo && s.content === 'none'
+							? '-'
+							: hash(
+									[...s]
+										.filter((p) => !p.startsWith('--'))
+										.map((p) => s.getPropertyValue(p))
+										.join('|')
+								);
+					})
+					.join(' ')
+			),
+		dressed: (id) =>
+			roots(id)
+				.flatMap((r, i) => [...(i ? [r] : []), ...r.querySelectorAll('*')])
+				.filter((e) => !(e instanceof SVGElement && e.tagName !== 'svg')),
+		/** Every property of one element, to say in what it differs. */
+		properties: (id, i) => {
+			const e = window.__hub.dressed(id)[i];
+			return [
+				['who', `<${e.localName} class="${e.getAttribute('class') ?? ''}">`],
+				...[null, '::before', '::after'].flatMap((pseudo) => {
+					const s = getComputedStyle(e, pseudo);
+					return [...s].filter((n) => !n.startsWith('--')).map((n) => [`${n}${pseudo ?? ''}`, s.getPropertyValue(n)]);
+				})
+			];
+		},
+		controls: (id) =>
+			[...document.querySelectorAll(`example-viewer[id="${id}"] .example-viewer-body :is(${CONTROLS})`)].filter(
+				(e) => e.checkVisibility() && !e.disabled && !e.closest('[inert]')
+			).length,
+		mark: (id, i) => {
+			document.querySelectorAll('[data-walk]').forEach((e) => e.removeAttribute('data-walk'));
+			const e = [...document.querySelectorAll(`example-viewer[id="${id}"] .example-viewer-body :is(${CONTROLS})`)].filter(
+				(x) => x.checkVisibility() && !x.disabled && !x.closest('[inert]')
+			)[i];
+			if (!e) return null;
+			const box = (e.scrollIntoView({ block: 'center' }), e.getBoundingClientRect());
+			return {
+				x: box.x + box.width / 2,
+				y: box.y + box.height / 2,
+				link: Boolean(e.closest('a[href]:not([href^="#"])')),
+				typing: e.matches(
+					'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), textarea, [contenteditable]'
+				),
+				file: e.matches('input[type=file], input[type=color]')
+			};
+		},
+		focus: (id, i) => {
+			[...document.querySelectorAll(`example-viewer[id="${id}"] .example-viewer-body :is(${CONTROLS})`)]
+				.filter((x) => x.checkVisibility() && !x.disabled && !x.closest('[inert]'))
+				[i]?.focus();
+		}
+	};
+};
+
+const START = new Date('2026-06-15T10:00:00');
+async function open(lib, framework, where = 'examples') {
+	const context = await browser.newContext({
+		viewport: view === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+		reducedMotion: 'reduce',
+		colorScheme: view === 'dark' ? 'dark' : 'light',
+		locale: 'en-GB',
+		timezoneId: 'Europe/Madrid'
+	});
+	const page = await context.newPage();
+	const errors = [];
+	page.on('pageerror', (e) => errors.push(String(e).split('\n')[0]));
+	await page.route(
+		(url) => url.hostname !== 'localhost',
+		(route) => route.abort()
+	);
+	await page.clock.install({ time: START });
+	await page.addInitScript(prepare, written);
+	await page.goto(`${base}/${view === 'rtl' ? 'ar' : 'en'}/${lib}/${where}/?framework=${framework}`, {
+		waitUntil: 'load',
+		timeout: 20000
+	});
+	await page.waitForSelector(
+		where === 'playground' ? '.hub-playground__stage > *' : 'example-viewer .example-viewer-body > *',
+		{ timeout: 15000 }
+	);
+	await page.evaluate(() => {
+		document.querySelectorAll('link[rel=stylesheet]').forEach((l) => (l.media = 'all'));
+		const still = document.createElement('style');
+		still.textContent =
+			'*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important;scroll-behavior:auto!important}';
+		document.head.append(still);
+	});
+	await page.waitForTimeout(900);
+	await page.clock.pauseAt(new Date(START.getTime() + 60_000));
+	await page.clock.runFor(1500);
+	await page.evaluate(() => window.__hub.start());
+	return { page, errors, context };
+}
+
+const settle = async (page) => {
+	await page.clock.runFor(250);
+};
+/** The same value, allowing for the hundredths of a pixel the browser loses when a sentence comes in several pieces. */
+const alike = (a = '', b = '') => {
+	if (a === b) return true;
+	const numbers = /-?\d+(?:\.\d+)?/g;
+	if (a.replace(numbers, '') !== b.replace(numbers, '')) return false;
+	const [x, y] = [a.match(numbers) ?? [], b.match(numbers) ?? []];
+	return x.every((value, i) => Math.abs(value - y[i]) <= (/px/.test(a) ? 0.05 : 0));
+};
+const firstDifference = (a, b) => {
+	const i = a.findIndex((line, n) => line !== b[n]);
+	const at = i < 0 ? a.length : i;
+	return `${a[at]?.trim() ?? '(nothing)'}  ≠  ${b[at]?.trim() ?? '(nothing)'}`;
+};
+
+/** Compares some examples of a library: the ones it is given, or the first ones, leaving the rest in the queue. */
+async function compareLibrary({ lib, ids: given, where }) {
+	const [a, b] = await Promise.all([
+		open(lib, 'angular', where),
+		open(lib, same || process.env.BREAK === 'missing' ? 'angular' : 'react', where)
+	]);
+	const both = (action) => Promise.all([action(a.page), action(b.page)]);
+	const problems = [];
+	let steps = 0;
+	let seen = '';
+	if (process.env.BREAK) await b.page.evaluate((how) => window.__hub.spoil(how), process.env.BREAK);
+	const finish = async (examples) => {
+		if (a.errors.join() !== b.errors.join()) problems.push(['', 'errors on the page', firstDifference(a.errors, b.errors)]);
+		await Promise.all([a.context.close(), b.context.close()]);
+		return { lib, examples, steps, problems };
+	};
+	/** An example passes only when it is really drawn by React. */
+	const isThere = async (id) => {
+		if (same || (await b.page.evaluate((one) => window.__hub.isReact(one), id))) return true;
+		problems.push([id, 'at the start', 'there is no React version of it']);
+		return false;
+	};
+	const compare = async (id, step, look) => {
+		steps++;
+		const readBoth = () => both((p) => p.evaluate((one) => window.__hub.markup(one), id));
+		let [x, y] = await readBoth();
+		/* The clock is under control, but not what the browser announces when it is ready, such as a size. */
+		for (let tries = 0; tries < 6 && x.join('\n') !== y.join('\n'); tries++) {
+			await both(async (p) => {
+				await p.waitForTimeout(40);
+				await settle(p);
+			});
+			[x, y] = await readBoth();
+		}
+		if (x.join('\n') !== y.join('\n')) {
+			problems.push([id, step, firstDifference(x, y)]);
+			return false;
+		}
+		/* Reading every style is the slow part, so it waits for the markup to change. */
+		if (look && seen !== x.join('\n')) {
+			seen = x.join('\n');
+			let [m, n] = await both((p) => p.evaluate((one) => window.__hub.look(one), id));
+			/* The browser notices what is under the pointer a moment after the page moves. */
+			for (let tries = 0; tries < 3 && m.join() !== n.join(); tries++) {
+				await both(async (p) => {
+					await p.waitForTimeout(60);
+					await settle(p);
+				});
+				[m, n] = await both((p) => p.evaluate((one) => window.__hub.look(one), id));
+			}
+			const doubtful = m.flatMap((v, i) => (v === n[i] ? [] : [i]));
+			const [v, w] = doubtful.length
+				? await both((p) =>
+						p.evaluate(([one, list]) => list.map((i) => window.__hub.properties(one, i)), [id, doubtful])
+					)
+				: [[], []];
+			const bad = v.flatMap((values, k) => {
+				const what = values.flatMap(([key, value], i) =>
+					i && !alike(value, w[k][i]?.[1]) ? [`${key}: ${value} ≠ ${w[k][i]?.[1]}`] : []
+				);
+				return what.length ? [`${values[0][1]} in ${what.slice(0, 6).join(' · ')}`] : [];
+			});
+			if (bad.length) {
+				/* The innermost one is usually the cause: its parents only follow its size. */
+				problems.push([id, step, `${bad.length} of ${m.length} elements look different, such as ${bad.at(-1)}`]);
+				return false;
+			}
+		}
+		return true;
+	};
+	if (where === 'playground') {
+		const [tabs] = await both((p) => p.evaluate(() => window.__hub.tabs()));
+		for (let i = 0; i < Math.max(tabs, 1); i++) {
+			await both(async (p) => {
+				await p.evaluate((n) => window.__hub.tab(n), i);
+				await settle(p);
+			});
+			if (!(await isThere('playground'))) continue;
+			if (!(await compare('playground', `tab ${i + 1}`, true))) continue;
+			const [values] = await both((p) => p.evaluate(() => window.__hub.values()));
+			for (const [control, label, value] of values) {
+				await both(async (p) => {
+					await p.evaluate(() => window.__hub.reset());
+					await settle(p);
+					await p.evaluate(([n, v]) => window.__hub.set(n, v), [control, value]);
+					await settle(p);
+				});
+				await compare('playground', `tab ${i + 1}: ${label} = ${JSON.stringify(value)}`, true);
+			}
+		}
+		return finish(0);
+	}
+	const only = process.env.EXAMPLE?.split(',');
+	let ids = given;
+	if (!ids) {
+		const [all, others] = await both((p) => p.evaluate(() => window.__hub.ids()));
+		if (all.join() !== others.join()) problems.push(['', 'list of examples', `${all.length} ≠ ${others.length}`]);
+		ids = all.filter((one) => !only || only.includes(one));
+		for (let i = PART; i < ids.length; i += PART) queue.unshift({ lib, where, ids: ids.slice(i, i + PART) });
+		ids = ids.slice(0, PART);
+	}
+	for (const id of ids) {
+		await both(async (p) => {
+			await p.evaluate((one) => window.__hub.only(one), id);
+			await settle(p);
+		});
+		if (!(await isThere(id)) || !(await compare(id, 'at the start', true))) continue;
+		const [names, otherNames] = await both(async (p) =>
+			(
+				await p
+					.locator(`example-viewer[id="${id}"] .example-viewer-body`)
+					.ariaSnapshot()
+					.catch((e) => String(e).split('\n')[0])
+			).replace(/blob:\S+/g, 'blob:')
+		);
+		if (names !== otherNames) {
+			problems.push([id, 'accessibility tree', firstDifference(names.split('\n'), otherNames.split('\n'))]);
+			continue;
+		}
+		const count = Math.min(limit, await a.page.evaluate((one) => window.__hub.controls(one), id));
+		walk: for (let i = 0; i < count; i++) {
+			const [m] = await both((p) => p.evaluate(([one, n]) => window.__hub.mark(one, n), [id, i]));
+			if (!m) break;
+			const actions = [
+				['point at', (p) => p.mouse.move(m.x, m.y)],
+				...(m.link || m.file
+					? []
+					: [
+							['press', (p) => p.mouse.click(m.x, m.y)],
+							['Escape after pressing', (p) => p.keyboard.press('Escape')]
+						]),
+				['focus', (p) => p.evaluate(([one, n]) => window.__hub.focus(one, n), [id, i])],
+				...(m.typing ? [['type', (p) => p.keyboard.type('1a')]] : []),
+				...(m.link || m.file
+					? []
+					: ['ArrowDown', 'ArrowRight', 'Home', 'End', 'Enter', 'Space', 'Escape'].map((key) => [
+							key,
+							(p) => p.keyboard.press(key)
+						])),
+				['leave', (p) => p.mouse.move(2, 2)]
+			];
+			for (const [name, action] of actions) {
+				await both(async (p) => {
+					await action(p);
+					await settle(p);
+				});
+				if (!(await compare(id, `control ${i + 1}: ${name}`, name === 'press'))) break walk;
+			}
+		}
+		await both(async (p) => {
+			await p.keyboard.press('Escape');
+			await settle(p);
+		});
+	}
+	return finish(ids.length);
+}
+
+const PART = 6;
+/** The playgrounds are the ones whose page asks for one. */
+const hasPlayground = (lib) =>
+	fs.existsSync(
+		path.join(
+			site,
+			'src/app/pages',
+			lib === 'paginable' ? 'table' : lib,
+			`${lib === 'paginable' ? 'table' : lib}-playground.ts`
+		)
+	);
+const pages = process.env.PAGE ? [process.env.PAGE] : process.env.EXAMPLE ? ['examples'] : ['examples', 'playground'];
+const queue = libs.flatMap((lib) =>
+	pages.filter((where) => where === 'examples' || hasPlayground(lib)).map((where) => ({ lib, where }))
+);
+const parts = [];
+let busy = 0;
+await Promise.all(
+	Array.from({ length: Number(process.env.WORKERS ?? 4) }, async () => {
+		/* A part being compared may leave more in the queue, so an empty queue is not the end while one is open. */
+		while (queue.length || busy) {
+			const part = queue.shift();
+			if (!part) {
+				await new Promise((resolve) => setTimeout(resolve, 100));
+				continue;
+			}
+			busy++;
+			const failed = (error) => ({
+				lib: part.lib,
+				examples: 0,
+				steps: 0,
+				problems: [['', 'could not be compared', String(error).split('\n')[0]]]
+			});
+			parts.push(await compareLibrary(part).catch(failed));
+			busy--;
+		}
+	})
+);
+await browser.close();
+server.close();
+
+const results = libs.map((lib) => {
+	const own = parts.filter((p) => p.lib === lib);
+	return {
+		lib,
+		examples: own.reduce((sum, p) => sum + p.examples, 0),
+		steps: own.reduce((sum, p) => sum + p.steps, 0),
+		problems: own.flatMap((p) => p.problems)
+	};
+});
+for (const r of results) {
+	console.log(
+		`${r.lib.padEnd(14)} examples ${String(r.examples).padStart(3)} · steps ${String(r.steps).padStart(5)} · different ${String(new Set(r.problems.map((p) => p[0])).size).padStart(3)}`
+	);
+	r.problems.forEach(([id, step, what]) => console.log(`     ${id} · ${step}: ${what.slice(0, 300)}`));
+}
+if (process.env.OUT) fs.writeFileSync(process.env.OUT, JSON.stringify(results, null, '\t'));
+const total = (key) => results.reduce((sum, r) => sum + r[key], 0);
+const different = results.reduce((sum, r) => sum + new Set(r.problems.map((p) => p[0])).size, 0);
+console.log(`TOTAL examples ${total('examples')} · steps ${total('steps')} · different ${different}`);
+process.exitCode = different ? 1 : 0;

@@ -1,0 +1,17 @@
+{
+	"name": "react-hub-ui-utils",
+	"version": "19.0.0",
+	"type": "module",
+	"license": "MIT",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"peerDependencies": {
+		"react": ">=18.0.0"
+	}
+}

@@ -28,7 +28,8 @@
 			"ng-hub-ui-spreadsheet/signals": ["./projects/spreadsheet/signals/src/public-api.ts"],
 			"ng-hub-ui-stepper": ["./projects/stepper/src/public-api.ts"],
 			"ng-hub-ui-toast": ["./projects/toast/src/public-api.ts"],
-			"ng-hub-ui-utils": ["./projects/utils/src/public-api.ts"]
+			"ng-hub-ui-utils": ["./projects/utils/src/public-api.ts"],
+			"react-hub-ui-*": ["./dist/react/*"]
 		},
 		"strict": true,
 		"noImplicitOverride": true,

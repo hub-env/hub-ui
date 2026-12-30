@@ -1,0 +1,25 @@
+{
+	"compilerOptions": {
+		"strict": true,
+		"noImplicitOverride": true,
+		"noPropertyAccessFromIndexSignature": true,
+		"noImplicitReturns": true,
+		"noFallthroughCasesInSwitch": true,
+		"skipLibCheck": true,
+		"resolveJsonModule": true,
+		"isolatedModules": true,
+		"target": "ES2022",
+		"module": "preserve",
+		"moduleResolution": "bundler",
+		"lib": ["ES2022", "DOM", "DOM.Iterable"],
+		"jsx": "react-jsx",
+		"types": ["node"],
+		"noEmit": true,
+		"paths": {
+			"ng-hub-ui-utils": ["./utils/src/index.ts"],
+			"react-hub-ui-utils": ["./utils/src/index.ts"],
+			"react-hub-ui-badges": ["./badges/src/index.ts"]
+		}
+	},
+	"include": ["*/src/**/*.ts", "*/src/**/*.tsx", "react-version.test.tsx"]
+}
