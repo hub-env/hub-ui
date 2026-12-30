@@ -281,7 +281,7 @@ const prepare = ({ written, words }) => {
 
 	window.__hub = {
 		/** Without this an example that nobody wrote in React would show the Angular one and pass. */
-		isReact: (id) => outlet(id)?.localName === 'react-outlet',
+		isReact: (id) => (id === 'playground' ? stage().firstElementChild : outlet(id))?.localName === 'react-outlet',
 		tabs: () => document.querySelectorAll('.hub-playground__tab').length,
 		tab: (i) => document.querySelectorAll('.hub-playground__tab')[i]?.click(),
 		reset: () => document.querySelector('.hub-playground__reset')?.click(),
