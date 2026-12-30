@@ -1,5 +1,8 @@
 {
 	"angular": "22.21.0",
-	"exceptions": {},
+	"exceptions": {
+		"HubButtonBarOptionsDirective": { "kind": "covered-by", "by": "HubButtonBar.options" },
+		"HubButtonBarMenuDirective": { "kind": "covered-by", "by": "HubButtonBar.menu" }
+	},
 	"tests": {}
 }

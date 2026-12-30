@@ -1,0 +1,18 @@
+[
+	"only one dropdown open at a time forgets a menu destroyed while it was open",
+	"actions cell folded behind one trigger opens the folded menu from its end edge by default and honours a requested placement",
+	"the hub-fab stylesheet exception dresses the speed dial trigger, which lives in another component view",
+	"the hub-fab stylesheet exception emits the built-in colours on the same plain selector the public mixin does",
+	"the hub-fab stylesheet exception namespaces every selector it publishes under the library own classes",
+	"HubButtonBarComponent wide opens the options from the caret",
+	"HubButtonBarComponent wide lists only the menu template in the menu",
+	"HubButtonBarComponent folded keeps only the main button and lists options, folded buttons and the menu, in that order",
+	"HubButtonBarComponent folded names an icon-only button by its aria-label, then by its tooltip, and keeps its icon",
+	"HubButtonBarComponent folded takes each entry's icon and colour from its button",
+	"HubButtonBarComponent folded draws a hold-to-confirm button as a refused entry, since a click cannot hold",
+	"HubButtonBarComponent folded runs the button's own click handler from its entry",
+	"HubButtonBarComponent folded keeps a disabled button inert from the menu",
+	"HubButtonBarComponent folded follows a folded routerLink through the button's own link",
+	"HubButtonBarComponent folded survives the FLIP path when the Web Animations API is missing",
+	"HubButtonBarComponent folds every button, options included, when none is solid"
+]
