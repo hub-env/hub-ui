@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, input, model } from '@angular/core';
 import { HUB_TRANSLATION_PREFIX, TranslatePipe, UcfirstPipe } from 'ng-hub-ui-utils';
+import { PaginatorControls, PaginatorPlacement, paginatorControls, paginatorLabelKey } from './paginator-logic';
 
 /** Where a paginator sits relative to the rows it pages, when that has to be said out loud. */
-export type PaginatorPlacement = 'top' | 'bottom';
+export type { PaginatorPlacement } from './paginator-logic';
 
 /**
  * Component for handling pagination controls in a table or list throughout the library.
@@ -63,16 +64,7 @@ export class HubPaginatorComponent {
 	/**
 	 * Translation key for the navigation landmark's accessible name.
 	 */
-	readonly ariaLabelKey = computed<string>(() => {
-		switch (this.placement()) {
-			case 'top':
-				return 'PAGINATION_TOP';
-			case 'bottom':
-				return 'PAGINATION_BOTTOM';
-			default:
-				return 'PAGINATION';
-		}
-	});
+	readonly ariaLabelKey = computed<string>(() => paginatorLabelKey(this.placement()));
 
 	/**
 	 * Returns whether paginator should behave in right-to-left mode.
@@ -89,7 +81,7 @@ export class HubPaginatorComponent {
 	 * @returns `true` when total number of pages is known.
 	 */
 	hasKnownLastPage(): boolean {
-		return typeof this.numberOfPages() === 'number' && (this.numberOfPages() ?? 0) > 0;
+		return this.#controls().hasKnownLastPage;
 	}
 
 	/**
@@ -98,10 +90,7 @@ export class HubPaginatorComponent {
 	 * @returns Target page for the first control.
 	 */
 	getFirstControlTarget(): number {
-		if (this.isRtl()) {
-			return this.hasKnownLastPage() ? (this.numberOfPages() ?? this.page()) : this.page() + 1;
-		}
-		return 1;
+		return this.#controls().first.target;
 	}
 
 	/**
@@ -110,13 +99,7 @@ export class HubPaginatorComponent {
 	 * @returns Target page for previous/forward mirrored control.
 	 */
 	getPreviousControlTarget(): number {
-		if (this.isRtl()) {
-			if (!this.hasKnownLastPage()) {
-				return this.page() + 1;
-			}
-			return Math.min(this.page() + 1, this.numberOfPages() ?? this.page());
-		}
-		return Math.max(1, this.page() - 1);
+		return this.#controls().previous.target;
 	}
 
 	/**
@@ -125,10 +108,7 @@ export class HubPaginatorComponent {
 	 * @returns Target page for next/backward mirrored control.
 	 */
 	getNextControlTarget(): number {
-		if (this.isRtl()) {
-			return Math.max(1, this.page() - 1);
-		}
-		return this.page() + 1;
+		return this.#controls().next.target;
 	}
 
 	/**
@@ -137,50 +117,40 @@ export class HubPaginatorComponent {
 	 * @returns Target page for the last control.
 	 */
 	getLastControlTarget(): number {
-		if (this.isRtl()) {
-			return 1;
-		}
-		return this.numberOfPages() ?? 1;
+		return this.#controls().last.target;
 	}
 
 	/**
 	 * Returns whether the double-left control must be disabled.
 	 */
 	isFirstControlDisabled(): boolean {
-		if (this.isRtl()) {
-			return this.hasKnownLastPage() ? this.page() >= (this.numberOfPages() ?? this.page()) : false;
-		}
-		return this.page() <= 1;
+		return this.#controls().first.disabled;
 	}
 
 	/**
 	 * Returns whether the single-left control must be disabled.
 	 */
 	isPreviousControlDisabled(): boolean {
-		if (this.isRtl()) {
-			return this.hasKnownLastPage() ? this.page() >= (this.numberOfPages() ?? this.page()) : false;
-		}
-		return this.page() <= 1;
+		return this.#controls().previous.disabled;
 	}
 
 	/**
 	 * Returns whether the single-right control must be disabled.
 	 */
 	isNextControlDisabled(): boolean {
-		if (this.isRtl()) {
-			return this.page() <= 1;
-		}
-		return this.hasKnownLastPage() ? this.page() >= (this.numberOfPages() ?? this.page()) : false;
+		return this.#controls().next.disabled;
 	}
 
 	/**
 	 * Returns whether the double-right control must be disabled.
 	 */
 	isLastControlDisabled(): boolean {
-		if (this.isRtl()) {
-			return this.page() <= 1;
-		}
-		return this.hasKnownLastPage() ? this.page() >= (this.numberOfPages() ?? this.page()) : false;
+		return this.#controls().last.disabled;
+	}
+
+	/** Where each control leads with the inputs of this moment. */
+	#controls(): PaginatorControls {
+		return paginatorControls(this.page(), this.numberOfPages(), this.isRtl());
 	}
 
 	/**

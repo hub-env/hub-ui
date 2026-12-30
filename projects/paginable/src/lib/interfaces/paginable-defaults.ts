@@ -1,22 +1,7 @@
 /**
  * Application-wide default values for the paginable components.
  *
- * Every field maps to a component `@Input` and is applied unless that instance
- * overrides it locally. Register these through the library provider:
- *
- * ```ts
- * import { providePaginable } from 'ng-hub-ui-paginable';
- *
- * providers: [
- *   providePaginable({
- *     defaults: {
- *       paginate: true,
- *       perPage: 25,
- *       perPageOptions: [25, 50, 100]
- *     }
- *   })
- * ];
- * ```
+ * Every field is an input of a component, and is applied unless that component states its own.
  */
 export interface PaginableDefaults {
 	/**

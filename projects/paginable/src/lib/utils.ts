@@ -1,5 +1,6 @@
 import { Type } from '@angular/core';
 import { PaginableStateComponentLoader, PaginableStateContext, PaginableStateDefault } from './interfaces/paginable-state';
+import { reduceStateDefault } from './state-default';
 
 /**
  * A `PaginableStateDefault` reduced to a single shape: exactly one of `component`
@@ -30,19 +31,5 @@ function isComponentType(value: unknown): value is Type<unknown> {
  * @returns The normalized descriptor, or null when nothing is registered.
  */
 export function normalizeStateDefault(value: PaginableStateDefault | null | undefined): NormalizedStateDefault | null {
-	if (!value) {
-		return null;
-	}
-
-	if (isComponentType(value)) {
-		return { component: value };
-	}
-
-	if (typeof value === 'function') {
-		return { loader: value as PaginableStateComponentLoader };
-	}
-
-	const descriptor = value;
-	const inner = normalizeStateDefault(descriptor.component);
-	return inner ? { ...inner, inputs: descriptor.inputs } : null;
+	return reduceStateDefault<Type<unknown>>(value, isComponentType) as NormalizedStateDefault | null;
 }

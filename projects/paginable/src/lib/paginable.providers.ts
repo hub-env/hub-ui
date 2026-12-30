@@ -1,35 +1,12 @@
 import { EnvironmentProviders, makeEnvironmentProviders, Provider, provideAppInitializer, inject } from '@angular/core';
 import { HUB_TRANSLATION_CONFIG, HubTranslationService } from 'ng-hub-ui-utils';
-import { locale as anLocale } from './assets/i18n/an';
-import { locale as arLocale } from './assets/i18n/ar';
-import { locale as astLocale } from './assets/i18n/ast';
-import { locale as caLocale } from './assets/i18n/ca';
-import { locale as deLocale } from './assets/i18n/de';
-import { locale as enLocale } from './assets/i18n/en';
-import { locale as esLocale } from './assets/i18n/es';
-import { locale as euLocale } from './assets/i18n/eu';
-import { locale as glLocale } from './assets/i18n/gl';
-import { locale as ruLocale } from './assets/i18n/ru';
-import { locale as zhLocale } from './assets/i18n/zh';
+import { PAGINABLE_DICTIONARIES } from './paginable.dictionaries';
 import { PaginableTableConfig } from './interfaces/paginable-table-config';
 import { HubPaginableDefaultsService } from './services/paginable-defaults.service';
 import { HubPaginableService } from './services/paginable.service';
 import { PaginableConfigService } from './services/paginate-config.service';
 
-/** Bundled translation dictionaries shared by every provisioning entry point. */
-export const PAGINABLE_DICTIONARIES = {
-	[enLocale.lang]: enLocale.data,
-	[esLocale.lang]: esLocale.data,
-	[caLocale.lang]: caLocale.data,
-	[euLocale.lang]: euLocale.data,
-	[glLocale.lang]: glLocale.data,
-	[astLocale.lang]: astLocale.data,
-	[anLocale.lang]: anLocale.data,
-	[deLocale.lang]: deLocale.data,
-	[zhLocale.lang]: zhLocale.data,
-	[arLocale.lang]: arLocale.data,
-	[ruLocale.lang]: ruLocale.data
-};
+export { PAGINABLE_DICTIONARIES };
 
 /**
  * Core provider set shared by {@link providePaginable} and the legacy
@@ -63,6 +40,20 @@ export function paginableCoreProviders(config?: PaginableTableConfig): (Provider
  * Standalone-friendly entry point. Register in `bootstrapApplication` providers
  * (or a route's `providers`) to configure the paginable library, including
  * application-wide default state components.
+ *
+ * ```ts
+ * import { providePaginable } from 'ng-hub-ui-paginable';
+ *
+ * providers: [
+ *   providePaginable({
+ *     defaults: {
+ *       paginate: true,
+ *       perPage: 25,
+ *       perPageOptions: [25, 50, 100]
+ *     }
+ *   })
+ * ];
+ * ```
  *
  * @param config Optional paginable configuration.
  * @returns Environment providers for the paginable library.

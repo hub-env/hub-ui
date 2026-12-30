@@ -1,6 +1,6 @@
 import { Directive, ElementRef, effect, inject, input, OnDestroy } from '@angular/core';
 import { HUB_TABLE_TOOLTIP_ADAPTER } from './table-tooltip.token';
-import { HubTableTooltipHandle } from './table-tooltip.types';
+import { TableTooltip } from './table-tooltip-logic';
 
 /**
  * Puts a tooltip on a control the table draws itself, and makes sure that control still
@@ -32,76 +32,18 @@ export class HubTableTooltipDirective implements OnDestroy {
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly adapter = inject(HUB_TABLE_TOOLTIP_ADAPTER, { optional: true });
 
-	private handle: HubTableTooltipHandle | null = null;
+	private readonly label = new TableTooltip(this.adapter);
 
 	constructor() {
 		effect(() => {
-			const element = this.host.nativeElement;
 			const text = (this.text() ?? '').toString().trim();
 
-			this.applyTooltip(element, text);
-			this.applyAccessibleName(element, text);
+			this.label.apply(this.host.nativeElement, text);
 		});
 	}
 
 	/** @inheritDoc */
 	ngOnDestroy(): void {
-		this.handle?.destroy();
-		this.handle = null;
-	}
-
-	/**
-	 * Routes the label to the themed tooltip or to the native attribute.
-	 *
-	 * Never both: `title` alongside an attached tooltip shows the browser's own on top
-	 * of the themed one, a second later and in a different place.
-	 *
-	 * @param element - The control being described.
-	 * @param text - Label, already trimmed.
-	 */
-	private applyTooltip(element: HTMLElement, text: string): void {
-		if (!this.adapter) {
-			if (text) {
-				element.setAttribute('title', text);
-			} else {
-				element.removeAttribute('title');
-			}
-
-			return;
-		}
-
-		if (!text) {
-			this.handle?.destroy();
-			this.handle = null;
-
-			return;
-		}
-
-		if (this.handle) {
-			this.handle.update(text);
-		} else {
-			this.handle = this.adapter.attach(element, text);
-		}
-	}
-
-	/**
-	 * Names the control when nothing inside it does.
-	 *
-	 * Read from the DOM rather than from configuration: whether a label is rendered
-	 * depends on which fields the consumer filled in, and the element already knows.
-	 *
-	 * @param element - The control being described.
-	 * @param text - Label, already trimmed.
-	 */
-	private applyAccessibleName(element: HTMLElement, text: string): void {
-		const rendersItsOwnText = !!element.textContent?.trim();
-
-		if (!text || rendersItsOwnText) {
-			element.removeAttribute('aria-label');
-
-			return;
-		}
-
-		element.setAttribute('aria-label', text);
+		this.label.destroy();
 	}
 }
