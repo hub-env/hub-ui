@@ -1,11 +1,7 @@
 import { Directive, inject, TemplateRef } from '@angular/core';
-import { HubFileItem } from '../interfaces/file-input.interface';
+import type { HubFileIconContext } from '../interfaces/file-templates';
 
-/** Context handed to a projected `hubFileIcon` template. */
-export interface HubFileIconContext {
-	/** The item whose icon is being rendered. */
-	$implicit: HubFileItem;
-}
+export type { HubFileIconContext };
 
 /**
  * Overrides the glyph `<hub-file-input>` renders next to a non-image file.

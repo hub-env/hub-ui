@@ -12,7 +12,7 @@ import { defaultInvalidFeedback } from '../shared/hub-error-display';
 export type HubFeedbackAnimationPreset = 'collapse' | 'fade' | 'slide' | 'none';
 
 /**
- * Your own motion for validation messages: CSS classes Angular adds while the message
+ * Your own motion for validation messages: CSS classes added while the message
  * enters and while it leaves. Their rules must be global (not encapsulated in a component),
  * because the class lands on the field's feedback element.
  */
@@ -27,7 +27,7 @@ export interface HubFeedbackAnimationClasses {
 export type HubFeedbackAnimation = HubFeedbackAnimationPreset | HubFeedbackAnimationClasses;
 
 /**
- * Global configuration contract for `ng-hub-ui-forms`.
+ * What can be configured for every field at once.
  */
 export interface HubFormsConfig {
 	/**
@@ -73,7 +73,7 @@ export interface HubFormsConfig {
 }
 
 /**
- * Default configuration used when {@link provideHubForms} is not called.
+ * The configuration of the fields when nobody gives one.
  */
 export const defaultHubFormsConfig: HubFormsConfig = {
 	invalidFeedbackTemplateFn: defaultInvalidFeedback,

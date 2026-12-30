@@ -19,7 +19,8 @@ import {
 	TemplateRef,
 	ViewContainerRef,
 	viewChild,
-	ViewEncapsulation
+	ViewEncapsulation,
+	WritableSignal
 } from '@angular/core';
 import { ValidationErrors, ValidatorFn } from '@angular/forms';
 import { HUB_DROPDOWN_POSITIONS, HubTooltipDirective, OverlayRef, OverlayService } from 'ng-hub-ui-utils';
@@ -29,48 +30,32 @@ import {
 	HubDatepickerLabels,
 	HubDatepickerMode,
 	HubDatepickerValueFormat,
-	HubDateRange,
 	HubDateValue
 } from '../../interfaces/datepicker.interface';
 import { HUB_FORMS_CONFIG } from '../../services/forms-config';
 import { HubAppendDirective } from '../../directives/append.directive';
 import { HubPrependDirective } from '../../directives/prepend.directive';
 import { HubFieldControl } from '../../shared/hub-field-control';
-import { addMonths, buildCalendarGrid, isBeforeDay, isInRange, isSameDay, weekdayLabels } from './date-utils';
-import { decadeStart, HubDatepickerPeriodGridComponent } from './period-grid.component';
-import { HubDatepickerTimeFieldComponent } from './time-field.component';
+import { toAddonList } from '../../utils/addons';
+import { weekdayLabels } from './date-utils';
+import { DatepickerEngine, emptyDatepicker } from './datepicker-engine';
 import {
-	carriesTime,
-	clampToBounds,
-	compareAt,
-	compareInstant,
-	isPeriodUnit,
-	parseFlexible,
-	resolveHour12,
-	startOfUnit,
-	unitOutOfBounds,
-	withTime
-} from './time-utils';
-import { parseTypedDate, parseTypedTime, TypedDateFormat, typedDateHint } from './typed-date';
-import { serializeValue } from './value-format';
-
-/** A calendar cell enriched with its selection / range / disabled / focus state. */
-interface DatepickerCell {
-	date: Date;
-	day: number;
-	currentMonth: boolean;
-	today: boolean;
-	disabled: boolean;
-	selected: boolean;
-	rangeStart: boolean;
-	rangeEnd: boolean;
-	inRange: boolean;
-	/** Inside the band a half-open range would take if it closed on the previewed cell. */
-	preview: boolean;
-	/** The previewed cell itself — the end the range would take right now. */
-	previewEnd: boolean;
-	focused: boolean;
-}
+	DatepickerCell,
+	DatepickerSettings,
+	datepickerSettings,
+	DatepickerState,
+	dayCells,
+	monthTitle,
+	panelUnit,
+	periodTitle,
+	previewBand,
+	selectionText,
+	shownErrors,
+	shownTimes
+} from './datepicker-view';
+import { HubDatepickerPeriodGridComponent } from './period-grid.component';
+import { HubDatepickerTimeFieldComponent } from './time-field.component';
+import { parseFlexible, startOfUnit } from './time-utils';
 
 /**
  * Accessible, fully customizable date / range picker built from scratch on native `Date` + CDK
@@ -215,7 +200,10 @@ export class HubDatepickerComponent extends HubFieldControl {
 	protected readonly _text = signal<string | null>(null);
 
 	/** The parse error of the committed text, read by the validator. */
-	#parseError: { text: string; format: string } | null = null;
+	readonly #parseError = signal<DatepickerState['parseError']>(null);
+
+	/** Last range actually published, so an abandoned half-selection has somewhere to return to. */
+	readonly #committed = signal<DatepickerState['committed']>({ start: null, end: null });
 
 	// ── Inputs ──────────────────────────────────────────────────────────────────
 
@@ -349,8 +337,8 @@ export class HubDatepickerComponent extends HubFieldControl {
 	protected readonly _appendTpl = contentChild(HubAppendDirective, { read: TemplateRef });
 
 	/** Normalized addon lists. */
-	protected readonly _prependAddons = computed<string[]>(() => this.#toAddonList(this.prepend()));
-	protected readonly _appendAddons = computed<string[]>(() => this.#toAddonList(this.append()));
+	protected readonly _prependAddons = computed<string[]>(() => toAddonList(this.prepend()));
+	protected readonly _appendAddons = computed<string[]>(() => toAddonList(this.append()));
 
 	/** Whether anything is attached to each edge, which squares off that side. */
 	protected readonly hasPrepend = computed<boolean>(() => this._prependAddons().length > 0 || !!this._prependTpl());
@@ -375,12 +363,60 @@ export class HubDatepickerComponent extends HubFieldControl {
 
 	// ── Resolved config (input ?? global) ────────────────────────────────────────
 
-	protected readonly _labels = computed<HubDatepickerLabels>(() => ({ ...this.#config.labels, ...this.labels() }));
-	protected readonly _firstDayOfWeek = computed(() => this.firstDayOfWeek() ?? this.#config.firstDayOfWeek);
-	protected readonly _weekdayFormat = computed(() => this.weekdayFormat() ?? this.#config.weekdayFormat);
-	protected readonly _displayFormat = computed(() => this.displayFormat() ?? this.#config.displayFormat);
-	protected readonly _timeDisplayFormat = computed(() => this.timeDisplayFormat() ?? this.#config.timeDisplayFormat);
-	protected readonly _rangeSeparator = computed(() => this.rangeSeparator() ?? this.#config.rangeSeparator);
+	/** Everything the field goes by: its inputs and, for what they do not say, the global config. */
+	readonly #settings = computed<DatepickerSettings>(() =>
+		datepickerSettings(
+			{
+				mode: this.mode(),
+				granularity: this.granularity(),
+				valueFormat: this.valueFormat(),
+				parse: this.parse(),
+				locale: this.locale(),
+				firstDayOfWeek: this.firstDayOfWeek(),
+				weekdayFormat: this.weekdayFormat(),
+				monthFormat: this.monthFormat(),
+				displayFormat: this.displayFormat(),
+				timeDisplayFormat: this.timeDisplayFormat(),
+				minuteStep: this.minuteStep(),
+				secondStep: this.secondStep(),
+				hourFormat: this.hourFormat(),
+				rangeSeparator: this.rangeSeparator(),
+				min: this._minDate(),
+				max: this._maxDate(),
+				disabledDates: this.disabledDates(),
+				closeOnSelect: this.closeOnSelect(),
+				labels: this.labels(),
+				canOpen: !this.disabled() && !this.readonly(),
+				canType: this._typeable(),
+				writePattern: formatDate
+			},
+			this.#config
+		)
+	);
+
+	/** Everything the field holds, as one thing. */
+	readonly #state = computed<DatepickerState>(() => ({
+		start: this._start(),
+		end: this._end(),
+		startDraft: this._startDraft(),
+		endDraft: this._endDraft(),
+		viewDate: this._viewDate(),
+		focusedDate: this._focusedDate(),
+		previewTarget: this._previewTarget(),
+		open: this._open(),
+		navView: this._navView(),
+		text: this._text(),
+		parseError: this.#parseError(),
+		committed: this.#committed(),
+		focused: this._focused()
+	}));
+
+	protected readonly _labels = computed<HubDatepickerLabels>(() => this.#settings().labels);
+	protected readonly _firstDayOfWeek = computed(() => this.#settings().firstDayOfWeek);
+	protected readonly _weekdayFormat = computed(() => this.#settings().weekdayFormat);
+	protected readonly _displayFormat = computed(() => this.#settings().displayFormat);
+	protected readonly _timeDisplayFormat = computed(() => this.#settings().timeDisplayFormat);
+	protected readonly _rangeSeparator = computed(() => this.#settings().rangeSeparator);
 	/**
 	 * Precision each point carries.
 	 *
@@ -389,15 +425,11 @@ export class HubDatepickerComponent extends HubFieldControl {
 	 * more specific of the two statements. Raising it keeps a misconfigured control usable
 	 * instead of rendering two time strips that cannot exist.
 	 */
-	protected readonly _granularity = computed<HubDatepickerGranularity>(() => {
-		const declared = this.granularity() ?? this.#config.granularity;
-
-		return this.mode() === 'day-time-range' && !carriesTime(declared) ? 'hour' : declared;
-	});
-	protected readonly _valueFormat = computed(() => this.valueFormat() ?? this.#config.valueFormat);
-	protected readonly _minuteStep = computed(() => this.minuteStep() ?? this.#config.minuteStep);
-	protected readonly _secondStep = computed(() => this.secondStep() ?? this.#config.secondStep);
-	protected readonly _hourFormat = computed(() => this.hourFormat() ?? this.#config.hourFormat);
+	protected readonly _granularity = computed<HubDatepickerGranularity>(() => this.#settings().granularity);
+	protected readonly _valueFormat = computed(() => this.#settings().valueFormat);
+	protected readonly _minuteStep = computed(() => this.#settings().minuteStep);
+	protected readonly _secondStep = computed(() => this.#settings().secondStep);
+	protected readonly _hourFormat = computed(() => this.#settings().hourFormat);
 
 	protected readonly _minDate = computed(() => parseFlexible(this.min(), this.parse()));
 	protected readonly _maxDate = computed(() => parseFlexible(this.max(), this.parse()));
@@ -405,37 +437,32 @@ export class HubDatepickerComponent extends HubFieldControl {
 	// ── Derived panel state ───────────────────────────────────────────────────────
 
 	/** Whether the granularity carries a time-of-day, and so shows the time strip. */
-	protected readonly _hasTime = computed(() => carriesTime(this._granularity()));
+	protected readonly _hasTime = computed(() => this.#settings().hasTime);
 
 	/** Whether the granularity is coarser than a day, and so uses the period grid. */
-	protected readonly _isPeriod = computed(() => isPeriodUnit(this._granularity()));
+	protected readonly _isPeriod = computed(() => this.#settings().isPeriod);
 
 	/** Unit the panel grid is showing right now: the browsing grid when one is open, else its own. */
-	protected readonly _panelUnit = computed<'day' | 'month' | 'year'>(
-		() => this._navView() ?? (this._isPeriod() ? (this._granularity() as 'month' | 'year') : 'day')
-	);
+	protected readonly _panelUnit = computed<'day' | 'month' | 'year'>(() => panelUnit(this.#settings(), this._navView()));
 
 	/**
 	 * Whether the day grid picks TWO days. False in `day-time-range`, which picks one — the
 	 * grid then behaves exactly as it does in `single` mode, and the second point is a time
 	 * rather than a date.
 	 */
-	protected readonly _isRange = computed(() => this.mode() === 'range');
+	protected readonly _isRange = computed(() => this.#settings().isRange);
 
 	/** One date, two times within it. */
-	protected readonly _isDayTimeRange = computed(() => this.mode() === 'day-time-range');
+	protected readonly _isDayTimeRange = computed(() => this.#settings().isDayTimeRange);
 
 	/**
 	 * Whether the value is a {@link HubDateRange} — true for both two-ended modes. Kept apart
 	 * from {@link _isRange} because the two questions have different answers here: the value has
 	 * two ends, but the day grid only ever picks one day.
 	 */
-	protected readonly _emitsRange = computed(() => this._isRange() || this._isDayTimeRange());
+	protected readonly _emitsRange = computed(() => this.#settings().emitsRange);
 
-	protected readonly _hour12 = computed(() => resolveHour12(this.locale(), this._hourFormat()));
-
-	/** Last range actually published, so an abandoned half-selection has somewhere to return to. */
-	#committed: { start: Date | null; end: Date | null } = { start: null, end: null };
+	protected readonly _hour12 = computed(() => this.#settings().hour12);
 
 	protected readonly rangeStart = computed<Date | null>(() => this._start());
 	protected readonly rangeEnd = computed<Date | null>(() => (this._isRange() ? this._end() : null));
@@ -448,13 +475,9 @@ export class HubDatepickerComponent extends HubFieldControl {
 	 * that would leave the bounds is refused, *every* arrow press would then be refused and the
 	 * spinbuttons would read as dead until a day was picked.
 	 */
-	protected readonly startTimeValue = computed<Date>(
-		() => this._start() ?? clampToBounds(this._startDraft(), this._minDate(), this._maxDate())
-	);
+	protected readonly startTimeValue = computed<Date>(() => shownTimes(this.#settings(), this.#state()).start);
 
-	protected readonly endTimeValue = computed<Date>(
-		() => this._end() ?? clampToBounds(this._endDraft(), this._minDate(), this._maxDate())
-	);
+	protected readonly endTimeValue = computed<Date>(() => shownTimes(this.#settings(), this.#state()).end);
 
 	/**
 	 * Whether the input is focused. Tracked rather than read from `:focus` because the calendar
@@ -487,66 +510,16 @@ export class HubDatepickerComponent extends HubFieldControl {
 	protected readonly inputText = computed<string>(() => this._text() ?? this.displayValue());
 
 	/** Locale-formatted display string for the input. */
-	protected readonly displayValue = computed<string>(() => {
-		const format = this.#resolveDisplay();
-		const start = this._start();
-
-		// One day and two times reads as "01/09/2026, 09:00 – 11:00": naming the day twice would
-		// be noise, since the mode guarantees it is the same one. Falls back to the generic
-		// two-ended shape when `displayFormat` is a pattern or a function — the caller said
-		// exactly what they wanted, and this is not the place to second-guess it.
-		if (this._isDayTimeRange()) {
-			if (!start) {
-				return '';
-			}
-
-			const end = this._end();
-			const time = this.#resolveTimeDisplay();
-
-			if (!end) {
-				return format(start);
-			}
-
-			return `${format(start)}${this._rangeSeparator()}${time ? time(end) : format(end)}`;
-		}
-
-		if (!this._isRange()) {
-			return start ? format(start) : '';
-		}
-
-		const end = this._end();
-
-		if (!start && !end) {
-			return '';
-		}
-
-		return `${start ? format(start) : ''}${this._rangeSeparator()}${end ? format(end) : ''}`;
-	});
+	protected readonly displayValue = computed<string>(() => selectionText(this.#settings(), this.#state()));
 
 	protected readonly weekdays = computed<string[]>(() =>
 		weekdayLabels(this.locale(), this._firstDayOfWeek(), this._weekdayFormat())
 	);
 
-	protected readonly monthYearLabel = computed<string>(() =>
-		new Intl.DateTimeFormat(this.locale(), {
-			month: this.monthFormat(),
-			year: 'numeric'
-		}).format(this._viewDate())
-	);
+	protected readonly monthYearLabel = computed<string>(() => monthTitle(this.#settings(), this._viewDate()));
 
 	/** Header title of the period panel: the year for months, the decade for years. */
-	protected readonly periodLabel = computed<string>(() => {
-		const year = this._viewDate().getFullYear();
-
-		if (this._panelUnit() === 'month') {
-			return `${year}`;
-		}
-
-		const start = decadeStart(year);
-
-		// The page renders a padding year at each end; the title names the decade itself.
-		return `${start} – ${start + 9}`;
-	});
+	protected readonly periodLabel = computed<string>(() => periodTitle(this._panelUnit(), this._viewDate()));
 
 	/**
 	 * The band a half-open range would take if it closed right now, ordered low to high.
@@ -556,80 +529,54 @@ export class HubDatepickerComponent extends HubFieldControl {
 	 * target is normalized against the anchor because a range can be drawn backwards — picking
 	 * the later day first and sweeping left is as natural as the other way round.
 	 */
-	protected readonly previewRange = computed<{ from: Date; to: Date } | null>(() => {
-		const anchor = this._start();
-		const target = this._previewTarget();
-
-		if (!this._isRange() || !anchor || this._end() || !target) {
-			return null;
-		}
-
-		return isBeforeDay(target, anchor) ? { from: target, to: anchor } : { from: anchor, to: target };
-	});
+	protected readonly previewRange = computed<{ from: Date; to: Date } | null>(() =>
+		previewBand(this.#settings(), this.#state())
+	);
 
 	/** Enriched 6×7 grid for the displayed month. */
-	protected readonly grid = computed<DatepickerCell[]>(() => {
-		const start = this._start();
-		const end = this.rangeEnd();
-		const focused = this._focusedDate();
-		const min = this._minDate();
-		const max = this._maxDate();
-		const disabledFn = this.disabledDates();
-		const isRange = this._isRange();
-		const preview = this.previewRange();
+	protected readonly grid = computed<DatepickerCell[]>(() => dayCells(this.#settings(), this.#state()));
 
-		return buildCalendarGrid(this._viewDate(), this._firstDayOfWeek()).map((c) => ({
-			...c,
-			disabled: unitOutOfBounds(c.date, min, max, 'day') || (disabledFn ? disabledFn(c.date) : false),
-			selected: !isRange && isSameDay(c.date, start),
-			rangeStart: isRange && isSameDay(c.date, start),
-			rangeEnd: isRange && isSameDay(c.date, end),
-			inRange: isRange && isInRange(c.date, start, end),
-			// The anchor already paints as `rangeStart`, so the band starts after it — same
-			// exclusive shape as `inRange`, with the previewed end drawn on top of it.
-			preview: !!preview && isInRange(c.date, preview.from, preview.to),
-			previewEnd:
-				!!preview && !isSameDay(c.date, start) && (isSameDay(c.date, preview.from) || isSameDay(c.date, preview.to)),
-			focused: isSameDay(c.date, focused)
-		}));
+	/** Every signal of the state by its name, for the engine to read and write them together. */
+	readonly #signals = {
+		start: this._start,
+		end: this._end,
+		startDraft: this._startDraft,
+		endDraft: this._endDraft,
+		viewDate: this._viewDate,
+		focusedDate: this._focusedDate,
+		previewTarget: this._previewTarget,
+		open: this._open,
+		navView: this._navView,
+		text: this._text,
+		parseError: this.#parseError,
+		committed: this.#committed,
+		focused: this._focused
+	};
+
+	/** What the field does with a pick, a key or a text. The value and the overlay stay here. */
+	readonly #engine = new DatepickerEngine({
+		settings: () => this.#settings(),
+		state: () => this.#state(),
+		remember: (changes) => {
+			for (const [name, value] of Object.entries(changes)) {
+				(this.#signals[name as keyof DatepickerState] as WritableSignal<unknown>).set(value);
+			}
+		},
+		showPanel: () => this.#openOverlay(),
+		hidePanel: () => this.#closeOverlay(),
+		panelId: () => `${this.id}-calendar`,
+		publish: (value) => this.#publish(value),
+		touched: () => this.onTouched?.(),
+		opened: () => this.opened.emit(),
+		closed: () => this.closed.emit(),
+		cleared: () => this.cleared.emit(),
+		viewChanged: (date) => this.viewChange.emit(date)
 	});
 
 	// ── CVA ───────────────────────────────────────────────────────────────────────
 
 	writeValue(value: unknown): void {
-		this._text.set(null);
-		this.#parseError = null;
-
-		const granularity = this._granularity();
-		const parse = this.parse();
-
-		if (this._emitsRange()) {
-			const range = (value ?? {}) as HubDateRange<unknown>;
-			const start = parseFlexible(range?.start ?? null, parse);
-			const incomingEnd = parseFlexible(range?.end ?? null, parse);
-
-			// A `day-time-range` cannot express a span that crosses midnight, so an incoming one
-			// is pulled onto the start's day, keeping the time the caller asked for. Silent on
-			// purpose — `writeValue` must not write back — exactly like the granularity
-			// truncation on the line below, which has always rewritten what it was handed.
-			const end =
-				this._isDayTimeRange() && start && incomingEnd
-					? withTime(start, incomingEnd.getHours(), incomingEnd.getMinutes(), incomingEnd.getSeconds())
-					: incomingEnd;
-
-			this._start.set(start ? startOfUnit(start, granularity) : null);
-			this._end.set(end ? startOfUnit(end, granularity) : null);
-			this.#committed = { start: this._start(), end: this._end() };
-			this.#anchor(start ?? new Date());
-
-			return;
-		}
-
-		const date = parseFlexible(value, parse);
-
-		this._start.set(date ? startOfUnit(date, granularity) : null);
-		this._end.set(null);
-		this.#anchor(date ?? new Date());
+		this.#engine.load(value);
 	}
 
 	// ── Validation ────────────────────────────────────────────────────────────────
@@ -660,7 +607,7 @@ export class HubDatepickerComponent extends HubFieldControl {
 	protected override updateNativeErrors(target?: EventTarget | null): void {
 		super.updateNativeErrors(target);
 
-		const own = this._control ? null : this.#validate();
+		const own = this._control ? null : this.#engine.errors();
 
 		if (own) {
 			this._nativeErrors.set({ ...this._nativeErrors(), ...own });
@@ -673,42 +620,10 @@ export class HubDatepickerComponent extends HubFieldControl {
 	 * control keeps both keys.
 	 */
 	override get errors(): ValidationErrors | null {
-		const errors = super.errors;
-		if (!errors?.['hubDatepickerParse'] || !errors['required']) {
-			return errors;
-		}
-		const { required: _required, ...rest } = errors;
-		return rest;
+		return shownErrors(super.errors);
 	}
 
-	readonly #validator: ValidatorFn = () => this.#validate();
-
-	/**
-	 * Judges the selection the component holds, not the serialized value, so a typed date and a
-	 * programmatic one meet the same bounds. Bounds compare at the granularity: `min` of 14:00
-	 * does not reject a day-granularity pick of that same day.
-	 */
-	#validate(): ValidationErrors | null {
-		const errors: ValidationErrors = {};
-		const [min, max, disabled, granularity] = [this._minDate(), this._maxDate(), this.disabledDates(), this._granularity()];
-
-		if (this.#parseError) {
-			errors['hubDatepickerParse'] = this.#parseError;
-		}
-
-		// The bound travels already written the way the field writes dates, so the message matches the input.
-		const format = this.#resolveDisplay();
-		for (const actual of [this._start(), this._end()]) {
-			if (!actual) continue;
-			if (min && compareAt(actual, min, granularity) < 0)
-				errors['hubDatepickerMin'] ??= { min, actual, minText: format(min) };
-			if (max && compareAt(actual, max, granularity) > 0)
-				errors['hubDatepickerMax'] ??= { max, actual, maxText: format(max) };
-			if (disabled?.(actual)) errors['hubDatepickerDisabled'] ??= { actual };
-		}
-
-		return Object.keys(errors).length ? errors : null;
-	}
+	readonly #validator: ValidatorFn = () => this.#engine.errors();
 
 	/** Re-runs the validators of a control that already holds a value. */
 	#revalidate(): void {
@@ -724,176 +639,30 @@ export class HubDatepickerComponent extends HubFieldControl {
 
 	/** A click on a typeable input opens the calendar but never closes it: it may be placing the caret. */
 	protected onInputClick(): void {
-		if (!this._typeable()) {
-			this.toggleCalendar();
-		} else if (!this._open()) {
-			this.open();
-		}
+		this.#engine.inputClicked();
 	}
 
 	/** Keeps the typed text and lets the calendar follow it while it already reads as a date. */
 	protected onInput(event: Event): void {
-		const text = (event.target as HTMLInputElement).value;
-		const parsed = this.#parseText(text.trim());
-
-		this._text.set(text);
-
-		if (parsed?.start) {
-			this.#anchor(parsed.start);
-		}
+		this.#engine.type((event.target as HTMLInputElement).value);
 	}
 
 	/** Commits what was typed unless focus only moved into the field's own calendar. */
 	protected onInputBlur(event: FocusEvent): void {
-		const next = event.relatedTarget;
-
-		this.setFocused(false);
-
-		if (!(next instanceof Element && next.closest('.hub-datepicker__overlay'))) {
-			this.#commitText();
-		}
-
+		this.#engine.inputBlurred(event.relatedTarget);
 		this.handleBlur(event);
 	}
 
 	/** Enter commits pending text instead of submitting the form around the field. */
 	protected onInputEnter(event: Event): void {
-		if (this._text() === null) {
-			return;
-		}
-
-		event.preventDefault();
-
-		if (this.#commitText()) {
-			this.close();
-		}
-	}
-
-	/**
-	 * Turns the typed text into the selection and publishes it through {@link #emit}, the path a
-	 * calendar pick takes. Text that is not a date empties the value but stays on screen, and the
-	 * validator reports it: nothing is ever snapped to another date.
-	 *
-	 * @returns `false` when the text could not be parsed.
-	 */
-	#commitText(): boolean {
-		const text = this._text();
-
-		if (text === null) {
-			return true;
-		}
-
-		if (!text.trim()) {
-			const hadValue = !!(this._start() || this._end());
-
-			this._start.set(null);
-			this._end.set(null);
-
-			if (hadValue || this.#parseError) {
-				this.#emit();
-			}
-
-			this._text.set(null);
-
-			return true;
-		}
-
-		const parsed = this.#parseText(text.trim());
-
-		if (!parsed) {
-			this._start.set(null);
-			this._end.set(null);
-			this.#committed = { start: null, end: null };
-			this.#parseError = { text, format: this.#hint() };
-			this.#publish(null);
-			this.onTouched?.();
-
-			return false;
-		}
-
-		this._start.set(parsed.start);
-		this._end.set(parsed.end);
-		this.#anchor(parsed.start ?? new Date());
-		this.#emit();
-
-		return true;
-	}
-
-	/**
-	 * Reads the typed text as a point, or as two for the ranges. The second end of a
-	 * `day-time-range` may be a bare time, as the field displays it. Several separators are
-	 * tried so a pasted range with a plain hyphen still reads.
-	 */
-	#parseText(text: string): { start: Date | null; end: Date | null } | null {
-		const spec = this.#typedSpec();
-
-		if (!this._emitsRange()) {
-			const start = parseTypedDate(text, spec);
-
-			return start ? { start, end: null } : null;
-		}
-
-		const separator = this._rangeSeparator();
-
-		for (const candidate of new Set([separator, separator.trim(), '–', '—', ' - ', ' to '])) {
-			const parts = candidate ? text.split(candidate) : [];
-			const start = parts.length === 2 ? parseTypedDate(parts[0], spec) : null;
-
-			if (!start) continue;
-
-			let end = this._isDayTimeRange()
-				? (parseTypedTime(parts[1], spec, start) ?? parseTypedDate(parts[1], spec))
-				: parseTypedDate(parts[1], spec);
-
-			if (!end) continue;
-
-			if (this._isDayTimeRange()) {
-				end = startOfUnit(withTime(start, end.getHours(), end.getMinutes(), end.getSeconds()), this._granularity());
-			}
-
-			return compareInstant(end, start) < 0 ? null : { start, end };
-		}
-
-		return null;
-	}
-
-	/**
-	 * What the field writes, as the parser needs it. A display function cannot be inverted, so
-	 * its fields are read in the locale's own order, taken from the global `Intl` options.
-	 */
-	#typedSpec(): TypedDateFormat {
-		const format = this._displayFormat();
-
-		return {
-			locale: this.locale(),
-			granularity: this._granularity(),
-			format:
-				typeof format === 'string'
-					? format
-					: this.#narrowOptions(typeof format === 'function' ? this.#config.displayFormat : format)
-		};
-	}
-
-	/** Human hint of the expected text, for the parse error. */
-	#hint(): string {
-		const point = typedDateHint(this.#typedSpec());
-
-		return this._emitsRange() ? `${point}${this._rangeSeparator()}${point}` : point;
+		this.#engine.inputEntered(event);
 	}
 
 	// ── Panel ──────────────────────────────────────────────────────────────────────
 
 	/** Opens the calendar (no-op when disabled/read-only). */
 	protected open(): void {
-		if (this.disabled() || this.readonly()) {
-			return;
-		}
-
-		this.#anchor(this._start() ?? new Date());
-		this._navView.set(null);
-		this._open.set(true);
-		this.#openOverlay();
-		this.opened.emit();
+		this.#engine.open();
 	}
 
 	/**
@@ -943,44 +712,22 @@ export class HubDatepickerComponent extends HubFieldControl {
 
 	/** Closes the calendar and marks the control as touched. */
 	protected close(): void {
-		if (!this._open()) {
-			return;
-		}
-
-		if (!this._focused()) {
-			this.#commitText();
-		}
-
-		this.#rollbackPendingRange();
-		this._open.set(false);
-		this._navView.set(null);
-		this.#closeOverlay();
-		this._previewTarget.set(null);
-		this.onTouched?.();
-		this.closed.emit();
+		this.#engine.close();
 	}
 
 	/** Toggles the calendar. */
 	protected toggleCalendar(): void {
-		this._open() ? this.close() : this.open();
+		this.#engine.toggle();
 	}
 
 	/** Shifts the displayed month by `delta` and emits {@link viewChange}. */
 	protected shiftMonth(delta: number): void {
-		const next = addMonths(this._viewDate(), delta);
-
-		this._viewDate.set(next);
-		this.viewChange.emit(new Date(next.getFullYear(), next.getMonth(), 1));
+		this.#engine.shiftMonth(delta);
 	}
 
 	/** Shifts the period panel by one page: a year for months, a decade for years. */
 	protected shiftPeriod(delta: number): void {
-		const view = this._viewDate();
-		const step = this._panelUnit() === 'month' ? delta : delta * 10;
-		const next = new Date(view.getFullYear() + step, view.getMonth(), 1);
-
-		this._viewDate.set(next);
-		this.viewChange.emit(new Date(next.getFullYear(), next.getMonth(), 1));
+		this.#engine.shiftPeriod(delta);
 	}
 
 	/**
@@ -993,8 +740,7 @@ export class HubDatepickerComponent extends HubFieldControl {
 	 * @param unit - The grid to open.
 	 */
 	protected showView(unit: 'month' | 'year'): void {
-		this._navView.set(unit);
-		this.#focusPanelCell();
+		this.#engine.showView(unit);
 	}
 
 	/**
@@ -1004,47 +750,17 @@ export class HubDatepickerComponent extends HubFieldControl {
 	 * @param date - First instant of the picked period.
 	 */
 	protected onPeriodPick(date: Date): void {
-		const browsing = this._navView();
-
-		if (!browsing) {
-			this.selectPeriod(date);
-
-			return;
-		}
-
-		const focused = this._focusedDate();
-		const month = browsing === 'year' ? focused.getMonth() : date.getMonth();
-		const daysInMonth = new Date(date.getFullYear(), month + 1, 0).getDate();
-		const target = clampToBounds(
-			new Date(date.getFullYear(), month, Math.min(focused.getDate(), daysInMonth)),
-			this._minDate(),
-			this._maxDate()
-		);
-
-		this.#anchor(target);
-		this.viewChange.emit(new Date(target.getFullYear(), target.getMonth(), 1));
-		// A year pick still has to choose a month unless the panel's own grid already is one.
-		this._navView.set(browsing === 'year' && !this._isPeriod() ? 'month' : null);
-		this.#focusPanelCell();
+		this.#engine.pickPeriod(date);
 	}
 
 	/** Jumps the view to today (and focuses it). */
 	protected goToToday(): void {
-		const today = new Date();
-
-		this._navView.set(null);
-		this._viewDate.set(today);
-		this._focusedDate.set(today);
-		this.viewChange.emit(new Date(today.getFullYear(), today.getMonth(), 1));
+		this.#engine.goToToday();
 	}
 
 	/** Clears the value. */
 	protected clear(): void {
-		this._start.set(null);
-		this._end.set(null);
-		this._previewTarget.set(null);
-		this.#emit();
-		this.cleared.emit();
+		this.#engine.clear();
 	}
 
 	// ── Selection ───────────────────────────────────────────────────────────────────
@@ -1056,12 +772,7 @@ export class HubDatepickerComponent extends HubFieldControl {
 	 * @param cell - The picked cell.
 	 */
 	protected selectDay(cell: DatepickerCell): void {
-		if (cell.disabled) {
-			return;
-		}
-
-		this._focusedDate.set(cell.date);
-		this.#select(cell.date);
+		this.#engine.selectDay(cell);
 	}
 
 	/**
@@ -1073,14 +784,12 @@ export class HubDatepickerComponent extends HubFieldControl {
 	 * @param cell - The cell the pointer entered.
 	 */
 	protected previewDay(cell: DatepickerCell): void {
-		if (!cell.disabled) {
-			this._previewTarget.set(cell.date);
-		}
+		this.#engine.preview(cell);
 	}
 
 	/** Drops the pending band — the pointer left the grid, or the range is no longer half-open. */
 	protected clearPreview(): void {
-		this._previewTarget.set(null);
+		this.#engine.clearPreview();
 	}
 
 	/**
@@ -1089,34 +798,17 @@ export class HubDatepickerComponent extends HubFieldControl {
 	 * @param date - First instant of the picked period.
 	 */
 	protected selectPeriod(date: Date): void {
-		this._focusedDate.set(date);
-		this.#select(date);
+		this.#engine.selectPeriod(date);
 	}
 
 	/** Writes a new start time, emitting only once a day has actually been picked. */
 	protected onStartTimeChange(next: Date): void {
-		if (this._start()) {
-			this._start.set(next);
-			this.#reorderIfNeeded();
-			this.#emit();
-
-			return;
-		}
-
-		this._startDraft.set(next);
+		this.#engine.changeTime('start', next);
 	}
 
 	/** Writes a new end time, emitting only once the range end has actually been picked. */
 	protected onEndTimeChange(next: Date): void {
-		if (this._end()) {
-			this._end.set(next);
-			this.#reorderIfNeeded();
-			this.#emit();
-
-			return;
-		}
-
-		this._endDraft.set(next);
+		this.#engine.changeTime('end', next);
 	}
 
 	/**
@@ -1125,321 +817,15 @@ export class HubDatepickerComponent extends HubFieldControl {
 	 * @param event - The originating keyboard event (handled on the grid container).
 	 */
 	protected onGridKeydown(event: KeyboardEvent): void {
-		const grid = event.currentTarget as HTMLElement;
-		let next: Date | null = null;
-		const focused = this._focusedDate();
-
-		switch (event.key) {
-			case 'ArrowLeft':
-				next = this.#addDays(focused, -1);
-				break;
-			case 'ArrowRight':
-				next = this.#addDays(focused, 1);
-				break;
-			case 'ArrowUp':
-				next = this.#addDays(focused, -7);
-				break;
-			case 'ArrowDown':
-				next = this.#addDays(focused, 7);
-				break;
-			case 'Home':
-				next = this.#addDays(focused, -((focused.getDay() - this._firstDayOfWeek() + 7) % 7));
-				break;
-			case 'End':
-				next = this.#addDays(focused, 6 - ((focused.getDay() - this._firstDayOfWeek() + 7) % 7));
-				break;
-			case 'PageUp':
-				next = addMonths(focused, event.shiftKey ? -12 : -1);
-				break;
-			case 'PageDown':
-				next = addMonths(focused, event.shiftKey ? 12 : 1);
-				break;
-			case 'Enter':
-			case ' ': {
-				event.preventDefault();
-				const cell = this.grid().find((c) => isSameDay(c.date, focused));
-				if (cell) this.selectDay(cell);
-				return;
-			}
-			case 'Escape':
-				event.preventDefault();
-				this.close();
-				return;
-			default:
-				return;
-		}
-
-		event.preventDefault();
-		this._focusedDate.set(next);
-		// Keyboard navigation measures the pending range too, so arrowing towards the end date
-		// shows the same band the pointer would.
-		this._previewTarget.set(next);
-
-		if (next.getMonth() !== this._viewDate().getMonth() || next.getFullYear() !== this._viewDate().getFullYear()) {
-			this._viewDate.set(next);
-			this.viewChange.emit(new Date(next.getFullYear(), next.getMonth(), 1));
-		}
-
-		// Move DOM focus to the newly focused cell after the grid re-renders.
-		const time = next.getTime();
-		setTimeout(() => grid.querySelector<HTMLElement>(`[data-time="${time}"]`)?.focus(), 0);
+		this.#engine.gridKey(event);
 	}
 
 	/** Moves the period grid's focus without selecting. */
 	protected onPeriodFocusMove(date: Date): void {
-		this._focusedDate.set(date);
-
-		if (date.getFullYear() !== this._viewDate().getFullYear()) {
-			this._viewDate.set(date);
-			this.viewChange.emit(new Date(date.getFullYear(), date.getMonth(), 1));
-		}
+		this.#engine.movePeriodFocus(date);
 	}
 
 	// ── Internals ─────────────────────────────────────────────────────────────────
-
-	/**
-	 * Applies a picked calendar point to the selection, attaching the working time-of-day and
-	 * ordering the range endpoints **by instant** — which is what makes a same-day 21:00 → 09:00
-	 * pair reorder itself instead of being kept in click order.
-	 */
-	#select(picked: Date): void {
-		const granularity = this._granularity();
-		const min = this._minDate();
-		const max = this._maxDate();
-		const compose = (time: Date): Date =>
-			startOfUnit(
-				clampToBounds(
-					this._hasTime() ? withTime(picked, time.getHours(), time.getMinutes(), time.getSeconds()) : picked,
-					min,
-					max
-				),
-				granularity
-			);
-
-		// One day, both ends. The two times are already on screen, so picking the day settles
-		// the whole span at once — and there is no second day to wait for, which is the entire
-		// difference from `range`.
-		if (this._isDayTimeRange()) {
-			this._start.set(compose(this.startTimeValue()));
-			this._end.set(compose(this.endTimeValue()));
-			this.#reorderIfNeeded();
-			this.#emit();
-
-			// Never auto-closes: the times are the rest of the answer.
-			return;
-		}
-
-		if (!this._isRange()) {
-			this._start.set(compose(this.startTimeValue()));
-			this.#emit();
-
-			if (this.closeOnSelect() && !this._hasTime()) {
-				this.close();
-			}
-
-			return;
-		}
-
-		const start = this._start();
-		const end = this._end();
-
-		if (!start || end) {
-			// Begin a new range.
-			this._start.set(compose(this.startTimeValue()));
-			this._end.set(null);
-			this.#emit();
-
-			return;
-		}
-
-		const candidate = compose(this.endTimeValue());
-		const [a, b] = compareInstant(candidate, start) < 0 ? [candidate, start] : [start, candidate];
-
-		this._start.set(a);
-		this._end.set(b);
-		this.#emit();
-
-		if (!this._hasTime()) {
-			this.close();
-		}
-	}
-
-	/**
-	 * Drops a range that was only half picked when the panel closed.
-	 *
-	 * The first click of a span is a question, not an answer, and {@link #emit} never published
-	 * it. Leaving it on screen would show a selection the model does not hold, so the panel goes
-	 * back to the last value that was actually committed.
-	 */
-	#rollbackPendingRange(): void {
-		if (!this._emitsRange() || !this._start() || this._end()) {
-			return;
-		}
-
-		this._start.set(this.#committed.start);
-		this._end.set(this.#committed.end);
-	}
-
-	/** Keeps the two endpoints ordered after a time edit has moved one past the other. */
-	#reorderIfNeeded(): void {
-		const start = this._start();
-		const end = this._end();
-
-		if (start && end && compareInstant(start, end) > 0) {
-			this._start.set(end);
-			this._end.set(start);
-		}
-	}
-
-	/**
-	 * Moves DOM focus to the focused cell of whichever grid the panel shows now. Runs after the
-	 * next render because the grid it targets does not exist until the view has switched.
-	 */
-	#focusPanelCell(): void {
-		setTimeout(() => {
-			document
-				.getElementById(`${this.id}-calendar`)
-				?.querySelector<HTMLElement>('.hub-datepicker__period-cell[tabindex="0"], .hub-datepicker__cell[tabindex="0"]')
-				?.focus();
-		}, 0);
-	}
-
-	/** Points the view and the keyboard focus at a date. */
-	#anchor(date: Date): void {
-		this._viewDate.set(date);
-		this._focusedDate.set(date);
-	}
-
-	/** Drops empty entries so `prepend=""` renders nothing rather than an empty box. */
-	#toAddonList(value: string | string[]): string[] {
-		return Array.isArray(value) ? value.filter((item) => item != null && item !== '') : value ? [value] : [];
-	}
-
-	#addDays(date: Date, days: number): Date {
-		return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-	}
-
-	/**
-	 * Resolves {@link displayFormat} into a formatting function, narrowed to the granularity: the
-	 * time options are composed over it once a time is carried, and the parts finer than the unit
-	 * are dropped when it is coarser than a day.
-	 *
-	 * The narrowing matters because the default `displayFormat` names a day. Without it a month
-	 * picker emitting `2026-09` would read `09/01/2026` in the field — showing a day nobody chose.
-	 *
-	 * An explicit pattern string or function is never narrowed: the caller said exactly what they
-	 * wanted.
-	 */
-	#resolveDisplay(): (date: Date) => string {
-		const format = this._displayFormat();
-		const locale = this.locale();
-
-		if (typeof format === 'function') {
-			return format;
-		}
-
-		if (typeof format === 'string') {
-			return (date: Date) => formatDate(date, format, locale);
-		}
-
-		const formatter = new Intl.DateTimeFormat(locale, this.#narrowOptions(format));
-
-		return (date: Date) => formatter.format(date);
-	}
-
-	/**
-	 * Formatter for the trailing end of a `day-time-range` — the time alone, since the date is
-	 * already on the other side of the separator.
-	 *
-	 * Returns `null` when `displayFormat` is a pattern string or a function: those describe a
-	 * whole point, there is no time half to extract from them, and the caller asked for exactly
-	 * that shape.
-	 *
-	 * @returns A time-only formatter, or `null` when the display format is caller-supplied.
-	 */
-	#resolveTimeDisplay(): ((date: Date) => string) | null {
-		if (typeof this._displayFormat() !== 'object') {
-			return null;
-		}
-
-		const formatter = new Intl.DateTimeFormat(this.locale(), {
-			...this._timeDisplayFormat(),
-			...(this._granularity() === 'second' ? { second: '2-digit' } : {}),
-			hour12: this._hour12()
-		});
-
-		return (date: Date) => formatter.format(date);
-	}
-
-	/**
-	 * Fits `Intl` options to the current granularity, adding the time parts or removing the ones
-	 * finer than the picked unit.
-	 *
-	 * @param format - The resolved `Intl` options.
-	 * @returns Options describing exactly the precision the picker offers.
-	 */
-	#narrowOptions(format: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOptions {
-		const granularity = this._granularity();
-
-		if (granularity === 'year') {
-			return { year: format.year ?? 'numeric' };
-		}
-
-		if (granularity === 'month') {
-			return { year: format.year ?? 'numeric', month: format.month ?? '2-digit' };
-		}
-
-		if (!this._hasTime()) {
-			return format;
-		}
-
-		// `hour12` is threaded through so the input cannot read `02:30 PM` while the panel that
-		// produced it reads `14:30`.
-		return {
-			...format,
-			...this._timeDisplayFormat(),
-			...(granularity === 'second' ? { second: '2-digit' } : {}),
-			hour12: this._hour12()
-		};
-	}
-
-	/** Serializes the current selection and pushes it to the control and to {@link valueChange}. */
-	#emit(): void {
-		this._text.set(null);
-		this.#parseError = null;
-
-		const granularity = this._granularity();
-		const valueFormat = this._valueFormat();
-		const start = this._start();
-
-		if (this._emitsRange()) {
-			const end = this._end();
-
-			// A half-open range is not an answer, so it is not published. Emitting the first pick
-			// used to destroy a complete value the instant the user began choosing a new span —
-			// and if they then clicked away, the control was left holding `{ start, end: null }`,
-			// a shape no consumer asked for and every consumer has to defend against. The pick
-			// stays on screen; the model keeps what it had until the second end lands.
-			if (start && !end) {
-				return;
-			}
-
-			const value =
-				start || end
-					? {
-							start: serializeValue(start, granularity, valueFormat),
-							end: serializeValue(end, granularity, valueFormat)
-						}
-					: null;
-
-			this.#committed = { start, end };
-			this.#publish(value);
-
-			return;
-		}
-
-		this.#publish(serializeValue(start, granularity, valueFormat));
-	}
 
 	/** Hands a value to the control and the output, and refreshes native errors when unbound. */
 	#publish(value: unknown): void {

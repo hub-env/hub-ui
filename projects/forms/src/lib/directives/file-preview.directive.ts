@@ -1,17 +1,7 @@
 import { Directive, inject, TemplateRef } from '@angular/core';
-import { HubFileItem } from '../interfaces/file-input.interface';
+import type { HubFilePreviewContext } from '../interfaces/file-templates';
 
-/** Context handed to a projected `hubFilePreview` template. */
-export interface HubFilePreviewContext {
-	/** The item being rendered. */
-	$implicit: HubFileItem;
-	/** Removes this item from the selection (and cancels its upload, if any). */
-	remove: () => void;
-	/** Re-runs the upload of this item. No-op when no uploader is registered. */
-	retry: () => void;
-	/** Aborts the in-flight upload of this item. No-op when it is not uploading. */
-	cancel: () => void;
-}
+export type { HubFilePreviewContext };
 
 /**
  * Replaces the entire rendering of a selected file in `<hub-file-input>`.

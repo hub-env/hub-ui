@@ -35,47 +35,35 @@ import { HubAppendDirective } from '../../directives/append.directive';
 import { HubPrependDirective } from '../../directives/prepend.directive';
 import { HubFieldControl } from '../../shared/hub-field-control';
 import { controlHasMinOrMaxValidator, isDefined } from '../../utils/utils';
-import { applyMask, isMaskActive } from '../../utils/mask';
-import { scorePasswordStrength } from '../../utils/password-strength';
 import { HUB_FORMS_CONFIG } from '../../services/forms-config';
-import { HubTooltipDirective, parseColor, readableOn, toHex } from 'ng-hub-ui-utils';
+import { HubTooltipDirective, readableOn } from 'ng-hub-ui-utils';
 import { toAddonList } from '../../utils/addons';
-
-/** Value held by a `<hub-input>` across its supported formats. */
-type HubInputValue = number | string | boolean | File | FileList | null;
-
-/** A swatch as the template draws it: normalized once, so the view never re-derives it per check. */
-interface HubResolvedSwatch {
-	/** The colour written to the control, verbatim. */
-	value: string;
-	/** Accessible name: the given label, or the value. */
-	label: string;
-	/** Comparison key, so `#7C3AED`, `#7c3aed` and `rgb(124 58 237)` count as the same colour. */
-	key: string;
-	/** Colour of the selection mark on this swatch (`#000000` or `#ffffff`). */
-	ink: string;
-}
-
-/** Hex colour as a person types it: optional `#`, then 3 or 6 digits, any case. */
-const HEX_TEXT = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
-
-/**
- * Normalises typed hex to lowercase `#rrggbb`, the only notation `<input type="color">` accepts,
- * so what the text field writes to the form is also what the picker can open on.
- *
- * @param text - Text from the hex field.
- * @returns The normalised colour, or `null` when the text is not a hex colour (yet).
- */
-function normalizeHexText(text: string): string | null {
-	const digits = HEX_TEXT.exec(text.trim())?.[1];
-
-	if (!digits) {
-		return null;
-	}
-
-	const full = digits.length === 3 ? [...digits].map((digit) => digit + digit).join('') : digits;
-	return `#${full.toLowerCase()}`;
-}
+import {
+	checkedCell,
+	hexOf,
+	HubResolvedSwatch,
+	nextCell,
+	normalizeHexText,
+	openColorPicker,
+	pickerHex,
+	resolveSwatches,
+	swatchCells,
+	SwatchWrapWatch
+} from './color-swatches';
+import {
+	fileNames,
+	HubInputValue,
+	isCheckable,
+	isNumeric,
+	isTextLike,
+	maskedValue,
+	nativeType,
+	numberOrNull,
+	shownValue,
+	stepDown,
+	stepUp,
+	strengthOf
+} from './input-value';
 
 /**
  * Accessible form field with automatic validation-error display.
@@ -155,21 +143,10 @@ export class HubInputComponent extends HubFieldControl {
 	/** Whether the opt-in strength meter renders under the field (password format only). */
 	readonly passwordStrength = input(false, { transform: booleanAttribute });
 
-	/**
-	 * Current strength score of the typed value. Clamped to `[0, 4]` here — at the source —
-	 * so a misconfigured custom `strengthFn` returning an out-of-range number (e.g. `5` or
-	 * `-1`) cannot corrupt the label lookup or the template's segment/`data-level` rendering.
-	 */
-	protected readonly strengthScore = computed<HubPasswordStrengthScore>(() => {
-		const value = this._value();
-
-		if (typeof value !== 'string' || !value) {
-			return 0;
-		}
-
-		const raw = (this._passwordLabels.strengthFn ?? scorePasswordStrength)(value);
-		return Math.min(Math.max(raw, 0), 4) as HubPasswordStrengthScore;
-	});
+	/** Current strength score of the typed value. */
+	protected readonly strengthScore = computed<HubPasswordStrengthScore>(() =>
+		strengthOf(this._value(), this._passwordLabels.strengthFn)
+	);
 
 	/** Whether the strength meter should render right now. */
 	protected readonly showsStrength = computed<boolean>(() => {
@@ -362,21 +339,10 @@ export class HubInputComponent extends HubFieldControl {
 	protected readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
 
 	/** Whether the current format renders a checkable control (checkbox / switch). */
-	protected readonly isCheckable = computed<boolean>(
-		() => this.type() === this._inputFormats.Checkbox || this.type() === this._inputFormats.Switch
-	);
+	protected readonly isCheckable = computed<boolean>(() => isCheckable(this.type()));
 
 	/** Whether the current format renders a typeable text-like control (drives the `search` event). */
-	protected readonly isTextLike = computed<boolean>(() => {
-		const t = this.type();
-		return (
-			t !== this._inputFormats.Checkbox &&
-			t !== this._inputFormats.Switch &&
-			t !== this._inputFormats.Counter &&
-			t !== this._inputFormats.Color &&
-			t !== this._inputFormats.File
-		);
-	});
+	protected readonly isTextLike = computed<boolean>(() => isTextLike(this.type()));
 
 	/**
 	 * Colours offered by the `color` format. With any, the field is a grid of swatches the size of a
@@ -417,54 +383,21 @@ export class HubInputComponent extends HubFieldControl {
 		() => this.type() === this._inputFormats.Color && this._swatches().length > 0
 	);
 
-	/**
-	 * The palette in force, normalized for the template. Entries the colour parser cannot read are
-	 * dropped here: a swatch has to be a colour the form can store and the mark's ink can be worked
-	 * out for, and a `var(--brand)` is neither once it leaves the page that defined it.
-	 */
-	protected readonly _swatches = computed<HubResolvedSwatch[]>(() => {
-		const resolved: HubResolvedSwatch[] = [];
-
-		for (const swatch of this.swatches() ?? this.#colorConfig.swatches) {
-			const value = typeof swatch === 'string' ? swatch : swatch?.value;
-
-			if (typeof value !== 'string' || !parseColor(value)) {
-				if (isDevMode()) {
-					console.warn(
-						`[ng-hub-ui-forms] hub-input: ignoring swatch ${JSON.stringify(value ?? swatch)}, which is not a CSS colour.`
-					);
-				}
-				continue;
+	/** The palette in force, normalized for the template. */
+	protected readonly _swatches = computed<HubResolvedSwatch[]>(() =>
+		resolveSwatches(this.swatches() ?? this.#colorConfig.swatches, (entry) => {
+			if (isDevMode()) {
+				console.warn(
+					`[ng-hub-ui-forms] hub-input: ignoring swatch ${JSON.stringify(entry)}, which is not a CSS colour.`
+				);
 			}
+		})
+	);
 
-			const label = (typeof swatch === 'string' ? '' : swatch.label) || value;
-			resolved.push({ value, label, key: this.#colorKey(value), ink: readableOn(value) });
-		}
-
-		return resolved;
-	});
-
-	/**
-	 * Index of the checked cell: a preset, the custom cell (`swatches.length`) when the value is any
-	 * other colour and custom colours are allowed, or `-1` when nothing is checked — which includes a
-	 * value that is not a colour at all, since no cell could honestly show it.
-	 */
-	protected readonly checkedSwatch = computed<number>(() => {
-		const value = this._value();
-
-		if (typeof value !== 'string' || !parseColor(value)) {
-			return -1;
-		}
-
-		const key = this.#colorKey(value);
-		const index = this._swatches().findIndex((swatch) => swatch.key === key);
-
-		if (index >= 0) {
-			return index;
-		}
-
-		return this.allowCustomColor() ? this._swatches().length : -1;
-	});
+	/** Index of the checked cell; the custom one is `swatches.length`, and `-1` is none. */
+	protected readonly checkedSwatch = computed<number>(() =>
+		checkedCell(this._value(), this._swatches(), this.allowCustomColor())
+	);
 
 	/** Whether the custom cell holds the current value. */
 	protected readonly customChecked = computed<boolean>(
@@ -484,7 +417,7 @@ export class HubInputComponent extends HubFieldControl {
 	});
 
 	/** The native picker only speaks `#rrggbb`; anything it cannot show opens it on black. */
-	protected readonly customHex = computed<string>(() => (toHex(this.customValue()) ?? '#000000').slice(0, 7));
+	protected readonly customHex = computed<string>(() => pickerHex(this.customValue()));
 
 	/** The cell Tab lands on — the checked one, or the first when none is (roving tabindex). */
 	protected readonly tabbableSwatch = computed<number>(() => Math.max(this.checkedSwatch(), 0));
@@ -507,20 +440,8 @@ export class HubInputComponent extends HubFieldControl {
 	 */
 	protected readonly pickerLabel = this.#colorConfig.pickerLabel ?? defaultHubColorConfig.pickerLabel;
 
-	/**
-	 * The value as lowercase `#rrggbb`, for the classic field's square, text and native picker; empty
-	 * when the value is not a colour. Values in other notations (`rgb(…)`, a keyword) are converted,
-	 * since the native picker only speaks hex.
-	 */
-	protected readonly classicHex = computed<string>(() => {
-		const value = this._value();
-
-		if (typeof value !== 'string' || !value) {
-			return '';
-		}
-
-		return normalizeHexText(value) ?? toHex(value)?.slice(0, 7).toLowerCase() ?? '';
-	});
+	/** The value as lowercase `#rrggbb`, for the classic field's square, text and native picker. */
+	protected readonly classicHex = computed<string>(() => hexOf(this._value()));
 
 	/**
 	 * What the classic field's hex text shows. It follows the value, except while the text already
@@ -532,11 +453,8 @@ export class HubInputComponent extends HubFieldControl {
 		computation: (hex, previous) => (previous && normalizeHexText(previous.value) === hex ? previous.value : hex)
 	});
 
-	/** Watches the swatch list's size; created lazily, only in a browser that has one. */
-	#swatchObserver: ResizeObserver | null = null;
-
-	/** The list element currently observed, so a re-rendered list is swapped in rather than piled up. */
-	#observedSwatchList: HTMLElement | null = null;
+	/** Watches the swatch list's size. */
+	readonly #swatchWatch = new SwatchWrapWatch((wrapped) => this.swatchesWrapped.set(wrapped));
 
 	/**
 	 * Keeps the wrap state honest. Render effects never run on the server, so this is browser-only by
@@ -546,26 +464,14 @@ export class HubInputComponent extends HubFieldControl {
 	private readonly _swatchWrapWatch = afterRenderEffect(() => {
 		this._swatches();
 		this.allowCustomColor();
-		this.#watchSwatchWrap(this.swatchList()?.nativeElement ?? null);
+		this.#swatchWatch.watch(this.swatchList()?.nativeElement ?? null);
 	});
 
 	/** Disconnects the swatch observer with the component. */
-	private readonly _swatchCleanup = inject(DestroyRef).onDestroy(() => this.#swatchObserver?.disconnect());
+	private readonly _swatchCleanup = inject(DestroyRef).onDestroy(() => this.#swatchWatch.stop());
 
 	/** Display label for the selected file(s). */
-	protected readonly fileLabel = computed<string>(() => {
-		const v = this._value();
-
-		if (v instanceof File) {
-			return v.name;
-		}
-
-		if (typeof FileList !== 'undefined' && v instanceof FileList) {
-			return v.length === 1 ? v[0].name : `${v.length} files`;
-		}
-
-		return '';
-	});
+	protected readonly fileLabel = computed<string>(() => fileNames(this._value()));
 
 	/** Normalized list of prepend addons. */
 	protected readonly _prepend = computed<string[]>(() => toAddonList(this.prepend()));
@@ -580,23 +486,7 @@ export class HubInputComponent extends HubFieldControl {
 	protected readonly hasAppend = computed<boolean>(() => this._append().length > 0);
 
 	/** Resolves the actual native `type` attribute, accounting for password reveal. */
-	protected readonly resolvedType = computed<string>(() => {
-		// Readonly must not auto-expose the secret by falling through to type="text"; an
-		// explicit toggle click may still reveal it.
-		if (this.type() === this._inputFormats.Password) {
-			return this.passwordRevealed() ? 'text' : 'password';
-		}
-
-		if (this.readonly()) {
-			return this._inputFormats.Text;
-		}
-
-		if (this.type() === this._inputFormats.Counter) {
-			return this._inputFormats.Number;
-		}
-
-		return this.type();
-	});
+	protected readonly resolvedType = computed<string>(() => nativeType(this.type(), this.passwordRevealed(), this.readonly()));
 
 	override ngAfterContentInit(): void {
 		super.ngAfterContentInit();
@@ -604,19 +494,7 @@ export class HubInputComponent extends HubFieldControl {
 	}
 
 	writeValue(value: HubInputValue): void {
-		if (this.isCheckable()) {
-			this._value.set(!!value);
-			return;
-		}
-
-		// Display masked values formatted, regardless of whether the form stores the
-		// masked or unmasked representation.
-		if (isMaskActive(this.mask()) && value != null && typeof value === 'string') {
-			this._value.set(applyMask(value, this.mask()).masked);
-			return;
-		}
-
-		this._value.set(value ?? '');
+		this._value.set(shownValue(value, this.type(), this.mask()));
 	}
 
 	/**
@@ -636,31 +514,24 @@ export class HubInputComponent extends HubFieldControl {
 			if (this.indeterminate()) {
 				this.indeterminate.set(false);
 			}
-		} else if (this.type() === this._inputFormats.Number || this.type() === this._inputFormats.Counter) {
-			newValue = hasTarget
-				? isNaN(event.target.valueAsNumber)
-					? null
-					: event.target.valueAsNumber
-				: isNaN(Number(event))
-					? null
-					: Number(event);
+		} else if (isNumeric(this.type())) {
+			newValue = numberOrNull(hasTarget ? event.target.valueAsNumber : event);
 		} else {
 			newValue = hasTarget ? event.target.value : event;
 		}
 
 		// Apply the pattern mask for text-like formats: the field shows the formatted
 		// value while the form receives the formatted or unmasked value per `unmaskValue`.
-		if (isMaskActive(this.mask()) && typeof newValue === 'string') {
-			const { masked, unmasked } = applyMask(newValue, this.mask());
-			this._value.set(masked);
+		const formatted = maskedValue(newValue, this.mask(), this.unmaskValue());
+		if (formatted) {
+			this._value.set(formatted.shown);
 			if (hasTarget && event.target) {
-				event.target.value = masked;
+				event.target.value = formatted.shown;
 			}
-			const formValue = this.unmaskValue() ? unmasked : masked;
 			this.updateNativeErrors(event?.target ?? null);
-			this.onChange?.(formValue);
-			this.valueChange.emit(formValue);
-			this.#scheduleSearch(masked);
+			this.onChange?.(formatted.value);
+			this.valueChange.emit(formatted.value);
+			this.#scheduleSearch(formatted.shown);
 			return;
 		}
 
@@ -695,20 +566,12 @@ export class HubInputComponent extends HubFieldControl {
 
 	/** Increments the counter value, clamped to `max`. */
 	protected add(): void {
-		const current = Number(this._value() ?? this.min() ?? 0);
-		const next = current + this.step();
-		const max = this.max();
-
-		this.setValue(isDefined(max) && next > max! ? max! : next);
+		this.setValue(stepUp(Number(this._value() ?? this.min() ?? 0), this.step(), this.max()));
 	}
 
 	/** Decrements the counter value, clamped to `min`. */
 	protected subtract(): void {
-		const current = Number(this._value() ?? this.max() ?? 0);
-		const next = current - this.step();
-		const min = this.min();
-
-		this.setValue(isDefined(min) && next < min! ? min! : next);
+		this.setValue(stepDown(Number(this._value() ?? this.max() ?? 0), this.step(), this.min()));
 	}
 
 	/** Toggles password visibility. */
@@ -768,7 +631,7 @@ export class HubInputComponent extends HubFieldControl {
 		if (swatch) {
 			this.setValue(swatch.value);
 		} else if (this.allowCustomColor()) {
-			this.#openPicker(this.customColorInput()?.nativeElement);
+			openColorPicker(this.customColorInput()?.nativeElement);
 		}
 	}
 
@@ -778,7 +641,7 @@ export class HubInputComponent extends HubFieldControl {
 			return;
 		}
 
-		this.#openPicker(this.classicColorInput()?.nativeElement);
+		openColorPicker(this.classicColorInput()?.nativeElement);
 	}
 
 	/**
@@ -822,42 +685,24 @@ export class HubInputComponent extends HubFieldControl {
 	protected handleSwatchKeydown(event: KeyboardEvent, index: number): void {
 		const count = this._swatches().length + (this.allowCustomColor() ? 1 : 0);
 		const isCustom = index === this._swatches().length;
-		const rtl = getComputedStyle(event.currentTarget as Element).direction === 'rtl';
-		let target: number;
 
-		switch (event.key) {
-			case 'ArrowDown':
-				target = index + 1;
-				break;
-			case 'ArrowUp':
-				target = index - 1;
-				break;
-			case 'ArrowRight':
-				target = rtl ? index - 1 : index + 1;
-				break;
-			case 'ArrowLeft':
-				target = rtl ? index + 1 : index - 1;
-				break;
-			case 'Home':
-				target = 0;
-				break;
-			case 'End':
-				target = count - 1;
-				break;
-			case ' ':
-			case 'Enter':
-				if (event.key === ' ' || isCustom) {
-					event.preventDefault();
-					this.activateSwatch(index);
-				}
-				return;
-			default:
-				return;
+		if (event.key === ' ' || event.key === 'Enter') {
+			if (event.key === ' ' || isCustom) {
+				event.preventDefault();
+				this.activateSwatch(index);
+			}
+			return;
+		}
+
+		const rtl = getComputedStyle(event.currentTarget as Element).direction === 'rtl';
+		const target = nextCell(event.key, index, count, rtl);
+
+		if (target === null) {
+			return;
 		}
 
 		event.preventDefault();
-		target = (target + count) % count;
-		this.#swatchCells()[target]?.focus();
+		swatchCells(this.swatchList()?.nativeElement)[target]?.focus();
 
 		if (target < this._swatches().length) {
 			this.activateSwatch(target);
@@ -967,75 +812,5 @@ export class HubInputComponent extends HubFieldControl {
 		if (changed) {
 			control.updateValueAndValidity({ emitEvent: false });
 		}
-	}
-
-	/**
-	 * Opens a native colour picker from the element standing in for it. `showPicker()` is what lets a
-	 * press on another element open it; `click()` covers browsers without it, or refusing it here.
-	 *
-	 * @param native - The hidden `<input type="color">` to open, if rendered.
-	 */
-	#openPicker(native: HTMLInputElement | undefined): void {
-		if (!native) {
-			return;
-		}
-
-		try {
-			if (typeof native.showPicker === 'function') {
-				native.showPicker();
-				return;
-			}
-		} catch {
-			// Refused (a cross-origin frame, say): the click below still opens it.
-		}
-
-		native.click();
-	}
-
-	/** The swatch cells in DOM order, the custom cell last. */
-	#swatchCells(): HTMLElement[] {
-		return Array.from(this.swatchList()?.nativeElement.querySelectorAll<HTMLElement>('.hub-input__swatch') ?? []);
-	}
-
-	/**
-	 * Points the observer at the current list (none when the grid is not rendered) and measures.
-	 *
-	 * @param list - The rendered swatch list, or `null`.
-	 */
-	#watchSwatchWrap(list: HTMLElement | null): void {
-		if (list !== this.#observedSwatchList) {
-			this.#swatchObserver?.disconnect();
-			this.#observedSwatchList = list;
-
-			if (list && typeof ResizeObserver !== 'undefined') {
-				this.#swatchObserver ??= new ResizeObserver(() => this.#measureSwatchWrap());
-				this.#swatchObserver.observe(list);
-			}
-		}
-
-		this.#measureSwatchWrap();
-	}
-
-	/**
-	 * Wrapped when the last cell starts lower than the first. It answers the same question as comparing
-	 * the content height with one row, without computing a row height that zoom and sub-pixel rounding
-	 * would blur. The box keeps its border width in both states, so dropping the chrome never gives the
-	 * cells more room and cannot flip the answer back on the next observation.
-	 */
-	#measureSwatchWrap(): void {
-		const cells = this.#observedSwatchList ? this.#swatchCells() : [];
-		this.swatchesWrapped.set(cells.length > 1 && cells[cells.length - 1].offsetTop > cells[0].offsetTop);
-	}
-
-	/**
-	 * Comparison key of a colour, so `#7C3AED`, `#7c3aed` and `rgb(124 58 237)` are the same swatch:
-	 * its hex form, or the trimmed lowercase text for the one kind of value the parser cannot read — a
-	 * form value that is not a colour (swatches themselves are validated before they get here).
-	 *
-	 * @param value - A CSS colour string.
-	 * @returns The key to compare swatches with.
-	 */
-	#colorKey(value: string): string {
-		return toHex(value) ?? value.trim().toLowerCase();
 	}
 }

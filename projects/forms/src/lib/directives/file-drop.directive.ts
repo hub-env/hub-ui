@@ -18,12 +18,11 @@ import {
 import { isPlatformBrowser } from '@angular/common';
 
 import { HubFileDropOverlayComponent } from '../components/file-drop/file-drop-overlay.component';
-import { HubFileRejection, HubFileRejectionReason } from '../interfaces/file-input.interface';
+import { HubFileRejection } from '../interfaces/file-input.interface';
 import { HUB_FORMS_CONFIG } from '../services/forms-config';
-import { matchesAccept } from '../utils/file-accept';
+import { describeLimits, FileDrag, HubFileDropScope, sortFiles } from '../utils/file-drag';
 
-/** What the drag is watched on: the element carrying the directive, or the whole window. */
-export type HubFileDropScope = 'element' | 'window';
+export type { HubFileDropScope } from '../utils/file-drag';
 
 /**
  * Turns a container — or the whole window — into a zone that takes dropped files.
@@ -107,11 +106,11 @@ export class HubFileDropDirective {
 	/** Whether a file drag is currently over the target. */
 	readonly dragActive = signal(false);
 
-	/**
-	 * Enter and leave fire once per element the drag crosses, so a page full of children would
-	 * flicker the card on every one of them. Counting depth is what makes it steady.
-	 */
-	#depth = 0;
+	readonly #drag = new FileDrag({
+		enabled: () => !this.dropDisabled(),
+		active: (dragging) => this.dragActive.set(dragging),
+		dropped: (files) => this.#sort(files)
+	});
 
 	#overlayRef: ComponentRef<HubFileDropOverlayComponent> | null = null;
 
@@ -128,10 +127,10 @@ export class HubFileDropDirective {
 		effect((onCleanup) => {
 			const target: EventTarget = this.hubFileDrop() === 'window' ? this.#document : this.#element.nativeElement;
 			const stops = [
-				this.#renderer.listen(target, 'dragenter', (event: DragEvent) => this.#onEnter(event)),
-				this.#renderer.listen(target, 'dragover', (event: DragEvent) => this.#onOver(event)),
-				this.#renderer.listen(target, 'dragleave', (event: DragEvent) => this.#onLeave(event)),
-				this.#renderer.listen(target, 'drop', (event: DragEvent) => this.#onDrop(event))
+				this.#renderer.listen(target, 'dragenter', (event: DragEvent) => this.#drag.enter(event)),
+				this.#renderer.listen(target, 'dragover', (event: DragEvent) => this.#drag.over(event)),
+				this.#renderer.listen(target, 'dragleave', (event: DragEvent) => this.#drag.leave(event)),
+				this.#renderer.listen(target, 'drop', (event: DragEvent) => this.#drag.drop(event))
 			];
 
 			onCleanup(() => stops.forEach((stop) => stop()));
@@ -154,88 +153,14 @@ export class HubFileDropDirective {
 		destroyRef.onDestroy(() => this.#destroyOverlay());
 	}
 
-	/** Whether the zone takes files at all right now. */
-	#enabled(): boolean {
-		return !this.dropDisabled();
-	}
-
-	/**
-	 * Raises the card, once, for a drag that actually carries files.
-	 *
-	 * @param event - The dragenter event.
-	 */
-	#onEnter(event: DragEvent): void {
-		if (!this.#enabled() || !carriesFiles(event)) {
-			return;
-		}
-
-		event.preventDefault();
-		this.#depth++;
-		this.dragActive.set(true);
-	}
-
-	/**
-	 * Keeps the target alive. A `dragover` that does not call `preventDefault` refuses the drop —
-	 * and on the window that refusal is what makes the browser open the file and lose the page.
-	 *
-	 * @param event - The dragover event.
-	 */
-	#onOver(event: DragEvent): void {
-		if (!this.#enabled() || !carriesFiles(event)) {
-			return;
-		}
-
-		event.preventDefault();
-
-		if (event.dataTransfer) {
-			event.dataTransfer.dropEffect = 'copy';
-		}
-	}
-
-	/**
-	 * Lowers the card once the drag has left the target and every child of it.
-	 *
-	 * @param event - The dragleave event.
-	 */
-	#onLeave(event: DragEvent): void {
-		if (!this.#enabled()) {
-			return;
-		}
-
-		event.preventDefault();
-		this.#depth = Math.max(0, this.#depth - 1);
-
-		if (this.#depth === 0) {
-			this.dragActive.set(false);
-		}
-	}
-
-	/**
-	 * Applies the constraints to what was dropped and publishes both halves of the answer.
-	 *
-	 * @param event - The drop event.
-	 */
-	#onDrop(event: DragEvent): void {
-		if (!this.#enabled()) {
-			return;
-		}
-
-		event.preventDefault();
-		this.#depth = 0;
-		this.dragActive.set(false);
-
-		const accepted: File[] = [];
-		const rejections: HubFileRejection[] = [];
-
-		for (const file of extractFiles(event.dataTransfer)) {
-			const rejection = this.#reject(file, accepted.length);
-
-			if (rejection) {
-				rejections.push(rejection);
-			} else {
-				accepted.push(file);
-			}
-		}
+	/** Applies the constraints to what was dropped and publishes both halves of the answer. */
+	#sort(files: File[]): void {
+		const { accepted, rejections } = sortFiles(files, {
+			accept: this.accept(),
+			minSize: this.minSize(),
+			maxSize: this.maxSize(),
+			maxFiles: this.maxFiles()
+		});
 
 		if (accepted.length > 0) {
 			this.filesDropped.emit(accepted);
@@ -246,51 +171,10 @@ export class HubFileDropDirective {
 		}
 	}
 
-	/**
-	 * Checks one candidate against the declared constraints.
-	 *
-	 * @param file - The candidate.
-	 * @param accepted - How many files of this drop have already passed.
-	 * @returns The rejection, or `null` when the file passes.
-	 */
-	#reject(file: File, accepted: number): HubFileRejection | null {
-		const build = (reason: HubFileRejectionReason, limit: string | number | null): HubFileRejection => ({
-			file,
-			reason,
-			limit
-		});
-
-		if (!matchesAccept(file, this.accept())) {
-			return build('accept', this.accept());
-		}
-
-		const minSize = this.minSize();
-
-		if (minSize != null && file.size < minSize) {
-			return build('minSize', minSize);
-		}
-
-		const maxSize = this.maxSize();
-
-		if (maxSize != null && file.size > maxSize) {
-			return build('maxSize', maxSize);
-		}
-
-		const maxFiles = this.maxFiles();
-
-		if (maxFiles != null && accepted + 1 > maxFiles) {
-			return build('maxFiles', maxFiles);
-		}
-
-		return null;
-	}
-
 	/** The restrictions written out, the same sentence a file field puts under its dropzone. */
 	#constraintsText(): string {
-		const accept = this.accept();
-
-		return this.#config.fileInput.constraints({
-			accept: !accept || accept === '*' || accept === '*/*' ? null : accept,
+		return describeLimits(this.#config.fileInput, {
+			accept: this.accept(),
 			maxSize: this.maxSize(),
 			maxFiles: this.maxFiles()
 		});
@@ -338,35 +222,4 @@ export class HubFileDropDirective {
  */
 function toLimit(value: unknown): number | null {
 	return value == null || value === '' ? null : numberAttribute(value);
-}
-
-/**
- * Whether a drag event carries files, as opposed to text or a page element.
- *
- * @param event - The drag event.
- * @returns `true` when the payload includes files.
- */
-function carriesFiles(event: DragEvent): boolean {
-	return Array.from(event.dataTransfer?.types ?? []).includes('Files');
-}
-
-/**
- * Extracts the files a drop carries, skipping the non-file payloads a page can also hold.
- *
- * @param transfer - The `DataTransfer` of the event.
- * @returns The files it carries.
- */
-function extractFiles(transfer: DataTransfer | null): File[] {
-	if (!transfer) {
-		return [];
-	}
-
-	if (transfer.items?.length) {
-		return Array.from(transfer.items)
-			.filter((item) => item.kind === 'file')
-			.map((item) => item.getAsFile())
-			.filter((file): file is File => file !== null);
-	}
-
-	return Array.from(transfer.files ?? []);
 }

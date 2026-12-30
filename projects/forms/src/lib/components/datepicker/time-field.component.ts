@@ -1,6 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, input, model, ViewEncapsulation } from '@angular/core';
 import { HubDatepickerGranularity, HubDatepickerLabels } from '../../interfaces/datepicker.interface';
-import { clampToBounds, compareInstant, meridiemLabels, stepValue, withTime } from './time-utils';
+import {
+	meridiemOf,
+	otherMeridiem,
+	TimeFieldSettings,
+	timeFits,
+	timeKey,
+	timeText,
+	TimeUnit,
+	typedUnit
+} from './time-field-view';
 
 /**
  * The time strip of `<hub-datepicker>`: hour, minute and (at second granularity) second, plus an
@@ -56,7 +65,7 @@ import { clampToBounds, compareInstant, meridiemLabels, stepValue, withTime } fr
 				[attr.aria-valuenow]="value().getMinutes()"
 				[attr.aria-valuemin]="0"
 				[attr.aria-valuemax]="59"
-				[value]="pad(value().getMinutes())"
+				[value]="text('minute')"
 				(keydown)="onKeydown($event, 'minute')"
 				(blur)="commit($event, 'minute')"
 			/>
@@ -75,7 +84,7 @@ import { clampToBounds, compareInstant, meridiemLabels, stepValue, withTime } fr
 					[attr.aria-valuenow]="value().getSeconds()"
 					[attr.aria-valuemin]="0"
 					[attr.aria-valuemax]="59"
-					[value]="pad(value().getSeconds())"
+					[value]="text('second')"
 					(keydown)="onKeydown($event, 'second')"
 					(blur)="commit($event, 'second')"
 				/>
@@ -131,21 +140,18 @@ export class HubDatepickerTimeFieldComponent {
 
 	protected readonly showsSeconds = computed(() => this.granularity() === 'second');
 	protected readonly isPm = computed(() => this.value().getHours() >= 12);
-	protected readonly meridiemLabel = computed(() => meridiemLabels(this.locale())[this.isPm() ? 1 : 0]);
+	protected readonly meridiemLabel = computed(() => meridiemOf(this.value(), this.locale()));
 
-	protected readonly displayHours = computed(() => {
-		const hours = this.value().getHours();
-
-		return this.hour12() ? `${hours % 12 === 0 ? 12 : hours % 12}` : this.pad(hours);
-	});
+	protected readonly displayHours = computed(() => timeText(this.value(), 'hour', this.hour12()));
 
 	/** Spoken form of the hour, so a 12-hour clock announces its day period too. */
 	protected readonly hourValueText = computed(() =>
 		this.hour12() ? `${this.displayHours()} ${this.meridiemLabel()}` : this.displayHours()
 	);
 
-	protected pad(value: number): string {
-		return `${value}`.padStart(2, '0');
+	/** What a box shows. */
+	protected text(field: TimeUnit): string {
+		return timeText(this.value(), field, this.hour12());
 	}
 
 	/**
@@ -154,40 +160,15 @@ export class HubDatepickerTimeFieldComponent {
 	 * @param event - The originating key event.
 	 * @param field - Which field it came from.
 	 */
-	protected onKeydown(event: KeyboardEvent, field: 'hour' | 'minute' | 'second'): void {
-		const current = this.value();
-		let next: Date | null = null;
-
-		switch (event.key) {
-			case 'ArrowUp':
-				next = this.#step(current, field, 1);
-				break;
-			case 'ArrowDown':
-				next = this.#step(current, field, -1);
-				break;
-			case 'PageUp':
-				next = this.#jump(current, field, 1);
-				break;
-			case 'PageDown':
-				next = this.#jump(current, field, -1);
-				break;
-			case 'Home':
-				next = this.#set(current, field, 0);
-				break;
-			case 'End':
-				next = this.#set(current, field, field === 'hour' ? 23 : 59);
-				break;
-			case 'Enter':
-				event.preventDefault();
-				this.commit(event, field);
-				return;
-			default:
-				return;
-		}
-
-		event.preventDefault();
-		event.stopPropagation();
-		this.#apply(next);
+	protected onKeydown(event: KeyboardEvent, field: TimeUnit): void {
+		timeKey(
+			event,
+			this.value(),
+			field,
+			this.#settings(),
+			(next) => this.#apply(next),
+			() => this.commit(event, field)
+		);
 	}
 
 	/**
@@ -197,92 +178,34 @@ export class HubDatepickerTimeFieldComponent {
 	 * @param event - The blur or `Enter` event.
 	 * @param field - Which field it came from.
 	 */
-	protected commit(event: Event, field: 'hour' | 'minute' | 'second'): void {
+	protected commit(event: Event, field: TimeUnit): void {
 		const input = event.target as HTMLInputElement;
-		const typed = parseInt(input.value, 10);
 
-		if (!isNaN(typed)) {
-			this.#apply(this.#set(this.value(), field, this.#fromDisplayed(typed, field)));
-		}
+		this.#apply(typedUnit(this.value(), field, input.value, this.#settings()));
 
 		// Re-render from the model: a rejected or clamped entry must not linger in the box.
-		input.value =
-			field === 'hour'
-				? this.displayHours()
-				: this.pad(field === 'minute' ? this.value().getMinutes() : this.value().getSeconds());
+		input.value = this.text(field);
 	}
 
 	/** Flips AM↔PM by moving the hour half a day. */
 	protected toggleMeridiem(): void {
-		const current = this.value();
-
-		this.#apply(withTime(current, (current.getHours() + 12) % 24, current.getMinutes(), current.getSeconds()));
+		this.#apply(otherMeridiem(this.value()));
 	}
 
-	/** Translates a typed hour on a 12-hour clock back to its 24-hour value. */
-	#fromDisplayed(typed: number, field: 'hour' | 'minute' | 'second'): number {
-		if (field !== 'hour' || !this.hour12()) {
-			return typed;
-		}
-
-		const base = typed % 12;
-
-		return this.isPm() ? base + 12 : base;
-	}
-
-	#set(date: Date, field: 'hour' | 'minute' | 'second', raw: number): Date {
-		const bounded = Math.max(0, Math.min(field === 'hour' ? 23 : 59, raw));
-
-		switch (field) {
-			case 'hour':
-				return withTime(date, bounded, date.getMinutes(), date.getSeconds());
-			case 'minute':
-				return withTime(date, date.getHours(), bounded, date.getSeconds());
-			case 'second':
-				return withTime(date, date.getHours(), date.getMinutes(), bounded);
-		}
-	}
-
-	#step(date: Date, field: 'hour' | 'minute' | 'second', direction: 1 | -1): Date {
-		switch (field) {
-			case 'hour':
-				return this.#set(date, 'hour', stepValue(date.getHours(), 1, direction, 24));
-			case 'minute':
-				return this.#set(date, 'minute', stepValue(date.getMinutes(), this.minuteStep(), direction, 60));
-			case 'second':
-				return this.#set(date, 'second', stepValue(date.getSeconds(), this.secondStep(), direction, 60));
-		}
-	}
-
-	/** `PageUp`/`PageDown`: a full cycle of the next unit up. */
-	#jump(date: Date, field: 'hour' | 'minute' | 'second', direction: 1 | -1): Date {
-		if (field === 'hour') {
-			return this.#set(date, 'hour', (date.getHours() + direction * 12 + 24) % 24);
-		}
-
-		const value = field === 'minute' ? date.getMinutes() : date.getSeconds();
-
-		return this.#set(date, field, (value + direction * 60 + 60) % 60);
-	}
-
-	/**
-	 * Writes a candidate time to the model, refusing it outright when it would leave the bounds.
-	 *
-	 * Refusing rather than clamping is deliberate: clamping a repeated arrow press would pin the
-	 * value to the bound and read as the control being stuck.
-	 */
+	/** Writes a candidate time to the model, unless it would leave the bounds. */
 	#apply(next: Date | null): void {
-		if (!next) {
-			return;
+		if (next && timeFits(next, this.#settings())) {
+			this.value.set(next);
 		}
+	}
 
-		const min = this.min();
-		const max = this.max();
-
-		if (compareInstant(clampToBounds(next, min, max), next) !== 0) {
-			return;
-		}
-
-		this.value.set(next);
+	#settings(): TimeFieldSettings {
+		return {
+			hour12: this.hour12(),
+			minuteStep: this.minuteStep(),
+			secondStep: this.secondStep(),
+			min: this.min(),
+			max: this.max()
+		};
 	}
 }

@@ -16,7 +16,6 @@ import {
 	viewChild,
 	ViewEncapsulation
 } from '@angular/core';
-import { Subscription } from 'rxjs';
 import { HubFileIconDirective } from '../../directives/file-icon.directive';
 import { HubFileDropzoneNoticeDirective } from '../../directives/file-dropzone-notice.directive';
 import { HubFilePreviewContext, HubFilePreviewDirective } from '../../directives/file-preview.directive';
@@ -26,46 +25,25 @@ import {
 	HubFileInputAppearance,
 	HubFileItem,
 	HubFilePreview,
-	HubFileRejection,
-	HubFileRejectionReason,
-	HubFileStatus
+	HubFileRejection
 } from '../../interfaces/file-input.interface';
 import { HUB_FILE_UPLOADER } from '../../services/file-uploader';
 import { HUB_FORMS_CONFIG } from '../../services/forms-config';
 import { HubFieldControl } from '../../shared/hub-field-control';
-import { resolveCurrentFile, urlFileName } from '../../utils/current-file';
-import { matchesAccept } from '../../utils/file-accept';
-import { fileKey } from '../../utils/file-key';
-import { acceptsOnlyImages, fileExtension, fileKind, HubFileKind, isPreviewableImage } from '../../utils/file-kind';
+import { FileDrag, filesOf } from '../../utils/file-drag';
 import { HubFileValue, toFileArray } from '../../utils/file-value';
-import { uuid } from '../../utils/utils';
 import { HubTooltipDirective } from 'ng-hub-ui-utils';
-
-/**
- * One tile of `preview="inline"` or `preview="grid"`: a picked file or a stored one, drawn the same
- * way — its image, or its kind icon and its name.
- */
-interface HubFileTile {
-	/** Stable identity for `@for`: `item:<id>` or `current:<url>`. */
-	readonly key: string;
-	/** The name shown and read out; the field's label, or the stand-in, when the name is unknown. */
-	readonly name: string;
-	/** The name without its extension, the part that gives way to an ellipsis when space runs out. */
-	readonly stem: string;
-	/** The extension with its dot, kept whole so a truncated name still says what the file is. */
-	readonly ext: string;
-	/** The family, which picks the icon when there is no image to paint. */
-	readonly kind: HubFileKind;
-	/** The image to paint, or `null` to draw the kind icon and the name instead. */
-	readonly src: string | null;
-	/** The held item, or `null` for a stored file. */
-	readonly item: HubFileItem | null;
-	/** The stored file, or `null` for a held item. */
-	readonly current: HubCurrentFile | null;
-}
-
-/** Where the dropzone goes: the full box, the add tile at the end of the grid, or nowhere. */
-type HubDropzonePlacement = 'zone' | 'add' | 'none';
+import { FileShelf } from './file-shelf';
+import {
+	fileFieldDescription,
+	type FileFieldSettings,
+	type FileFieldState,
+	fileFieldView,
+	type FileFieldView,
+	type HubDropzonePlacement,
+	type HubFileTile,
+	uploadErrorText
+} from './file-view';
 
 /**
  * Accessible file field with drag-and-drop, clipboard paste, per-file constraints, previews and
@@ -123,36 +101,16 @@ export class HubFileInputComponent extends HubFieldControl {
 	readonly #config = inject(HUB_FORMS_CONFIG);
 	readonly #uploader = inject(HUB_FILE_UPLOADER, { optional: true });
 	readonly #isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
-	readonly #subscriptions = new Map<string, Subscription>();
-
-	/**
-	 * Object URLs minted on demand to open a picked file that is not painted — a PDF, or an image
-	 * with `imagePreview` off — in a new tab. Minted only when the user asks, released with the file.
-	 */
-	readonly #openUrls = new Map<string, string>();
 
 	protected readonly _labelTypes = HubLabelTypes;
 
 	protected readonly _items = signal<HubFileItem[]>([]);
 
-	/** Depth counter for `dragenter`/`dragleave`: children of the dropzone fire their own events. */
-	#dragDepth = 0;
-
-	/** The tile a pending pick replaces, set by its "Replace" pill and consumed by the next `change`. */
-	#replaceTarget: string | null = null;
-
-	/** Raised by the pill for the one click it forwards to the native input. */
-	#armingReplace = false;
-
 	/** The control that opened the enlarged image, to give focus back when it closes. */
 	#viewerOpener: HTMLElement | null = null;
 
 	/** Releases every object URL and aborts every in-flight upload when the field goes away. */
-	private readonly _cleanup = inject(DestroyRef).onDestroy(() => {
-		this.#subscriptions.forEach((subscription) => subscription.unsubscribe());
-		this.#subscriptions.clear();
-		this._items().forEach((item) => this.#revokePreview(item));
-	});
+	private readonly _cleanup = inject(DestroyRef).onDestroy(() => this.#shelf.destroy());
 
 	/** Label text. */
 	readonly label = input<string>('');
@@ -332,27 +290,13 @@ export class HubFileInputComponent extends HubFieldControl {
 	protected readonly dropSubtextLabel = computed<string>(() => this.dropSubtext() ?? this.labels().dropSubtext);
 
 	/** The hint summarizing the active constraints. */
-	protected readonly constraintsHint = computed<string>(() => {
-		const override = this.hint();
-
-		if (override != null) {
-			return override;
-		}
-
-		const accept = this.accept();
-
-		return this.labels().constraints({
-			accept: !accept || accept === '*' || accept === '*/*' ? null : accept,
-			maxSize: this.maxSize(),
-			maxFiles: this.multiple() ? this.maxFiles() : null
-		});
-	});
+	protected readonly constraintsHint = computed<string>(() => this.#view().hint);
 
 	/** Whether the user may pick, drop, paste or replace a file. */
-	protected readonly _canChange = computed<boolean>(() => !this.disabled() && !this.readonly());
+	protected readonly _canChange = computed<boolean>(() => this.#view().canChange);
 
 	/** Whether the user may remove what the field holds. */
-	protected readonly _canRemove = computed<boolean>(() => this._canChange() && this.clearable());
+	protected readonly _canRemove = computed<boolean>(() => this.#view().canRemove);
 
 	/** Whether the empty field is drawn as one row rather than as a panel. */
 	protected readonly _isCompact = computed<boolean>(() => this.appearance() === 'compact');
@@ -398,114 +342,85 @@ export class HubFileInputComponent extends HubFieldControl {
 	/** Images that failed to load; their tiles draw the image icon instead. */
 	readonly #broken = signal<ReadonlySet<string>>(new Set());
 
-	/** Every stored file the input names, resolved, in its order — dismissed ones included. */
-	readonly #allCurrents = computed<HubCurrentFile[]>(() =>
-		this._isInline()
-			? [this.currentFile()]
-					.flat()
-					.map((value) => resolveCurrentFile(value))
-					.filter((current): current is HubCurrentFile => current !== null)
-			: []
-	);
+	/** Everything the field shows, worked out from its inputs and from what it holds. */
+	readonly #view = computed<FileFieldView>(() => fileFieldView(this.#settings(), this.#state()));
 
 	/** The stored files still in view. A single field shows the first only. */
-	protected readonly _currents = computed<HubCurrentFile[]>(() => {
-		const dismissed = this.#dismissed();
-		const visible = this.#allCurrents().filter((current) => !dismissed.has(current.url));
-
-		return this.multiple() ? visible : visible.slice(0, 1);
-	});
+	protected readonly _currents = computed<HubCurrentFile[]>(() => this.#view().currents);
 
 	/**
 	 * The tiles, in the order they are shown. In an inline grid the stored files come first, in the
 	 * input's order, and a picked file that replaced one of them takes its place; the other picked
 	 * files follow in the value's order. A single field shows its held file, or else its stored one.
 	 */
-	protected readonly _tiles = computed<HubFileTile[]>(() => {
-		const preview = this.preview();
-		const items = this._items();
-
-		if (preview === 'grid') {
-			return this.previewTpt() ? [] : items.map((item) => this.#itemTile(item));
-		}
-
-		if (preview !== 'inline') {
-			return [];
-		}
-
-		if (!this.multiple()) {
-			const item = items[0];
-
-			return item ? [this.#itemTile(item)] : this._currents().map((current) => this.#currentTile(current));
-		}
-
-		const dismissed = this.#dismissed();
-		const byAnchor = new Map<string, HubFileItem>();
-
-		for (const item of items) {
-			const url = this.#anchors().get(item.id);
-
-			if (url) {
-				byAnchor.set(url, item);
-			}
-		}
-
-		const tiles: HubFileTile[] = [];
-		const placed = new Set<string>();
-
-		for (const current of this.#allCurrents()) {
-			const replacement = byAnchor.get(current.url);
-
-			if (!dismissed.has(current.url)) {
-				tiles.push(this.#currentTile(current));
-			} else if (replacement) {
-				tiles.push(this.#itemTile(replacement));
-				placed.add(replacement.id);
-			}
-		}
-
-		return [...tiles, ...items.filter((item) => !placed.has(item.id)).map((item) => this.#itemTile(item))];
-	});
+	protected readonly _tiles = computed<HubFileTile[]>(() => this.#view().tiles);
 
 	/** How many files the field holds: the picked ones, plus the stored ones an inline grid shows. */
-	protected readonly _heldCount = computed<number>(
-		() => this._items().length + (this._inlineMultiple() ? this._currents().length : 0)
-	);
+	protected readonly _heldCount = computed<number>(() => this.#view().count);
 
 	/** Whether an inline grid is full, which takes its add tile away. */
-	protected readonly _atLimit = computed<boolean>(() => {
-		const max = this.maxFiles();
-
-		return this._inlineMultiple() && max != null && this._heldCount() >= max;
-	});
+	protected readonly _atLimit = computed<boolean>(() => this.#view().isFull);
 
 	/** Whether the dropzone currently accepts a drop. */
-	protected readonly dropEnabled = computed<boolean>(() => this.dragDrop() && this._canChange() && !this._atLimit());
+	protected readonly dropEnabled = computed<boolean>(() => this.#view().canDrop);
 
 	/**
 	 * Where the dropzone goes. List and grid always keep it. Inline keeps it while the field is
 	 * empty, turns it into the add tile at the end of a grid, and drops it for a filled single field,
 	 * a full grid, or one that cannot take files.
 	 */
-	protected readonly _dropzone = computed<HubDropzonePlacement>(() => {
-		if (!this._isInline() || this._tiles().length === 0) {
-			return 'zone';
-		}
-
-		return this._inlineMultiple() && this._canChange() && !this._atLimit() ? 'add' : 'none';
-	});
+	protected readonly _dropzone = computed<HubDropzonePlacement>(() => this.#view().dropzone);
 
 	/** Whether the "3 of 5 files" counter is shown. */
-	protected readonly _showCount = computed<boolean>(() => this._inlineMultiple() && this.maxFiles() != null);
+	protected readonly _showCount = computed<boolean>(() => this.#view().showsCount);
 
 	/** The ids the native input is described by: the constraints hint and the counter. */
-	protected readonly _describedBy = computed<string | null>(() => {
-		const ids = [
-			this.constraintsHint() && this._dropzone() !== 'none' ? `${this.id}-hint` : null,
-			this._showCount() ? `${this.id}-count` : null
-		].filter((id): id is string => id !== null);
+	protected readonly _describedBy = computed<string | null>(() => fileFieldDescription(this.id, this.#view()));
 
-		return ids.length ? ids.join(' ') : null;
+	readonly #drag = new FileDrag({
+		enabled: () => this.dropEnabled(),
+		active: (dragging) => this.isDragging.set(dragging),
+		dropped: (files) => {
+			this.#shelf.add(files);
+			this.handleBlur();
+		}
+	});
+
+	/** What the field does with its files. The value, the outputs and the signals stay here. */
+	readonly #shelf = new FileShelf({
+		isBrowser: this.#isBrowser,
+		send: this.#uploader
+			? (file, id, observer) => {
+					const subscription = this.#uploader!.upload(file, { id }).subscribe(observer);
+
+					return () => subscription.unsubscribe();
+				}
+			: null,
+		settings: () => this.#settings(),
+		view: () => this.#view(),
+		state: () => this.#state(),
+		remember: ({ items, dismissed, anchors }) => {
+			if (items) {
+				this._items.set(items);
+			}
+
+			if (dismissed) {
+				this.#dismissed.set(dismissed);
+			}
+
+			if (anchors) {
+				this.#anchors.set(anchors);
+			}
+		},
+		announce: (message) => this.#announce(message),
+		changed: (value) => {
+			this.onChange?.(value);
+			this.valueChange.emit(value);
+		},
+		rejected: (rejections) => this.rejected.emit(rejections),
+		removed: (file) => this.fileRemoved.emit(file),
+		storedRemoved: (current) => this.currentFileRemoved.emit(current),
+		uploadsChanged: (items) => this.uploadStateChange.emit(items)
 	});
 
 	/**
@@ -532,17 +447,11 @@ export class HubFileInputComponent extends HubFieldControl {
 	 * @returns The error message.
 	 */
 	protected errorText(item: HubFileItem): string {
-		const error = item.error as { message?: string } | null;
-
-		return error?.message ?? String(error ?? '');
+		return uploadErrorText(item);
 	}
 
 	writeValue(value: HubFileValue | FileList): void {
-		this._items().forEach((item) => this.#revokePreview(item));
-		this.#subscriptions.forEach((subscription) => subscription.unsubscribe());
-		this.#subscriptions.clear();
-		this.#anchors.set(new Map());
-		this._items.set(toFileArray(value).map((file) => this.#createItem(file)));
+		this.#shelf.load(toFileArray(value));
 	}
 
 	/** Opens the native file dialog. */
@@ -558,41 +467,17 @@ export class HubFileInputComponent extends HubFieldControl {
 	 * @param id - The id of the item to remove.
 	 */
 	remove(id: string): void {
-		const item = this._items().find((candidate) => candidate.id === id);
-
-		if (!item || this.disabled()) {
-			return;
-		}
-
-		this.#abort(id);
-		this.#revokePreview(item);
-		this.#unanchor(id);
-		this._items.update((items) => items.filter((candidate) => candidate.id !== id));
-		this.#emitValue();
-		this.fileRemoved.emit(item.file);
-		this.#announce(this.labels().filesSelected(this._items().length));
+		this.#shelf.remove(id);
 	}
 
 	/** Removes every file, aborting any upload in flight. */
 	clear(): void {
-		if (this.disabled()) {
-			return;
-		}
-
-		this.#subscriptions.forEach((subscription) => subscription.unsubscribe());
-		this.#subscriptions.clear();
-		this._items().forEach((item) => this.#revokePreview(item));
-		this.#anchors.set(new Map());
-		this._items.set([]);
-		this.#emitValue();
-		this.#announce(this.labels().filesSelected(0));
+		this.#shelf.clear();
 	}
 
 	/** Uploads every file that has not been uploaded yet. No-op without a registered uploader. */
 	upload(): void {
-		this._items()
-			.filter((item) => item.status === 'ready' || item.status === 'error')
-			.forEach((item) => this.#startUpload(item.id));
+		this.#shelf.uploadAll();
 	}
 
 	/**
@@ -601,12 +486,7 @@ export class HubFileInputComponent extends HubFieldControl {
 	 * @param id - The id of the uploading item.
 	 */
 	cancel(id: string): void {
-		if (!this.#subscriptions.has(id)) {
-			return;
-		}
-
-		this.#abort(id);
-		this.#patch(id, { status: 'ready', progress: null, error: null, response: null });
+		this.#shelf.cancel(id);
 	}
 
 	/**
@@ -615,7 +495,7 @@ export class HubFileInputComponent extends HubFieldControl {
 	 * @param id - The id of the item to upload again.
 	 */
 	retry(id: string): void {
-		this.#startUpload(id);
+		this.#shelf.upload(id);
 	}
 
 	/**
@@ -625,20 +505,7 @@ export class HubFileInputComponent extends HubFieldControl {
 	 * @param event - The `change` event of the hidden native input.
 	 */
 	protected handleNativeChange(event: Event): void {
-		const native = event.target as HTMLInputElement;
-		const files = Array.from(native.files ?? []);
-		const target = this.#replaceTarget ? this._tiles().find((tile) => tile.key === this.#replaceTarget) : null;
-
-		this.#replaceTarget = null;
-
-		if (target && files[0]) {
-			this.#replace(target, files[0]);
-		} else {
-			this.#addFiles(files);
-		}
-
-		// Without this, re-picking the very same file fires no second `change` event.
-		native.value = '';
+		this.#shelf.take(event.target as HTMLInputElement);
 	}
 
 	/**
@@ -647,15 +514,7 @@ export class HubFileInputComponent extends HubFieldControl {
 	 * @param event - The drop event.
 	 */
 	protected handleDrop(event: DragEvent): void {
-		if (!this.dropEnabled()) {
-			return;
-		}
-
-		event.preventDefault();
-		this.#dragDepth = 0;
-		this.isDragging.set(false);
-		this.#addFiles(this.#extractFiles(event.dataTransfer));
-		this.handleBlur();
+		this.#drag.drop(event);
 	}
 
 	/**
@@ -664,13 +523,7 @@ export class HubFileInputComponent extends HubFieldControl {
 	 * @param event - The dragenter event.
 	 */
 	protected handleDragEnter(event: DragEvent): void {
-		if (!this.dropEnabled() || !this.#carriesFiles(event)) {
-			return;
-		}
-
-		event.preventDefault();
-		this.#dragDepth++;
-		this.isDragging.set(true);
+		this.#drag.enter(event);
 	}
 
 	/**
@@ -679,15 +532,7 @@ export class HubFileInputComponent extends HubFieldControl {
 	 * @param event - The dragover event.
 	 */
 	protected handleDragOver(event: DragEvent): void {
-		if (!this.dropEnabled() || !this.#carriesFiles(event)) {
-			return;
-		}
-
-		event.preventDefault();
-
-		if (event.dataTransfer) {
-			event.dataTransfer.dropEffect = 'copy';
-		}
+		this.#drag.over(event);
 	}
 
 	/**
@@ -696,16 +541,7 @@ export class HubFileInputComponent extends HubFieldControl {
 	 * @param event - The dragleave event.
 	 */
 	protected handleDragLeave(event: DragEvent): void {
-		if (!this.dropEnabled()) {
-			return;
-		}
-
-		event.preventDefault();
-		this.#dragDepth = Math.max(0, this.#dragDepth - 1);
-
-		if (this.#dragDepth === 0) {
-			this.isDragging.set(false);
-		}
+		this.#drag.leave(event);
 	}
 
 	/**
@@ -718,11 +554,11 @@ export class HubFileInputComponent extends HubFieldControl {
 			return;
 		}
 
-		const files = this.#extractFiles(event.clipboardData);
+		const files = filesOf(event.clipboardData);
 
 		if (files.length > 0) {
 			event.preventDefault();
-			this.#addFiles(files);
+			this.#shelf.add(files);
 		}
 	}
 
@@ -760,11 +596,7 @@ export class HubFileInputComponent extends HubFieldControl {
 			return;
 		}
 
-		const url = this.#openUrl(tile.item);
-
-		if (url) {
-			window.open(url, '_blank', 'noopener');
-		}
+		this.#shelf.open(tile.item);
 	}
 
 	/** Closes the enlarged image. */
@@ -800,19 +632,12 @@ export class HubFileInputComponent extends HubFieldControl {
 	 * @param tile - The tile whose file is being replaced.
 	 */
 	protected replaceTile(tile: HubFileTile): void {
-		if (!this._canChange()) {
-			return;
-		}
-
-		this.#replaceTarget = tile.key;
-		this.#armingReplace = true;
-		this.nativeInput()?.nativeElement.click();
-		this.#armingReplace = false;
+		this.#shelf.pickFor(tile, this.nativeInput()?.nativeElement);
 	}
 
 	/** Forgets the pending replacement when the file dialog is dismissed without a pick. */
 	protected cancelReplace(): void {
-		this.#replaceTarget = null;
+		this.#shelf.forgetTarget();
 	}
 
 	/**
@@ -823,24 +648,7 @@ export class HubFileInputComponent extends HubFieldControl {
 	 * @param index - Its position, to find the tile focus moves to.
 	 */
 	protected removeTile(tile: HubFileTile, index: number): void {
-		if (!this._canRemove() || tile.item?.status === 'uploading') {
-			return;
-		}
-
-		// The other tiles keep their DOM nodes (`@for` tracks by key), so the one to focus next can be
-		// picked before the removal and is still the same element after it.
-		const host = this._elementRef.nativeElement as HTMLElement;
-		const opens = Array.from(host.querySelectorAll<HTMLElement>('.hub-file-input__tile-open'));
-		const next = opens[index + 1] ?? opens[index - 1] ?? null;
-
-		if (tile.item) {
-			this.remove(tile.item.id);
-		} else if (tile.current) {
-			this.#dismiss(tile.current.url);
-			this.currentFileRemoved.emit(tile.current);
-		}
-
-		(next ?? this.nativeInput()?.nativeElement)?.focus();
+		this.#shelf.removeTile(tile, index, this._elementRef.nativeElement, this.nativeInput()?.nativeElement);
 	}
 
 	/**
@@ -877,514 +685,40 @@ export class HubFileInputComponent extends HubFieldControl {
 	 * @param event - The click reaching the native input.
 	 */
 	protected guardNativeClick(event: Event): void {
-		if (this.readonly()) {
-			event.preventDefault();
-		}
-
-		if (!this.#armingReplace) {
-			this.#replaceTarget = null;
-		}
+		this.#shelf.nativeClicked(event);
 	}
 
-	/**
-	 * Validates and appends the incoming files, emitting the new value and any rejections.
-	 *
-	 * A single inline field holds one tile, so a new file replaces it — the stored one included,
-	 * which is then announced as removed. Elsewhere in single mode the incoming file replaces the
-	 * current one, so the constraint checks run against an empty baseline rather than against the
-	 * file about to be discarded.
-	 *
-	 * @param incoming - The files to add.
-	 */
-	#addFiles(incoming: File[]): void {
-		if (!this._canChange() || incoming.length === 0) {
-			return;
-		}
-
-		const shown = this._inlineSingle() ? this._tiles()[0] : undefined;
-
-		if (shown) {
-			this.#replace(shown, incoming[0]);
-			return;
-		}
-
-		const multiple = this.multiple();
-		const current = this._items();
-		const baseline = multiple ? current : [];
-		const accepted: HubFileItem[] = [];
-		const rejections: HubFileRejection[] = [];
-		const keys = new Set(baseline.map((item) => fileKey(item.file)));
-
-		let count = baseline.length + (this._inlineMultiple() ? this._currents().length : 0);
-		let total = baseline.reduce((sum, item) => sum + item.file.size, 0);
-
-		for (const file of incoming) {
-			const rejection = this.#reject(file, count, total, keys);
-
-			if (rejection) {
-				rejections.push(rejection);
-				continue;
-			}
-
-			keys.add(fileKey(file));
-			count++;
-			total += file.size;
-			accepted.push(this.#createItem(file));
-		}
-
-		if (accepted.length > 0) {
-			if (!multiple) {
-				current.forEach((item) => this.#abort(item.id));
-				current.forEach((item) => this.#revokePreview(item));
-			}
-
-			this._items.set([...baseline, ...accepted]);
-			this.#emitValue();
-
-			if (this.#uploader && this.autoUpload()) {
-				accepted.forEach((item) => this.#startUpload(item.id));
-			}
-		}
-
-		if (rejections.length > 0) {
-			this.rejected.emit(rejections);
-		}
-
-		this.#announce(this.#summarize(accepted.length, rejections));
-	}
-
-	/**
-	 * Swaps one tile's file for a new one, in place. It is a removal and an addition in one step, so
-	 * it emits what a removal emits — {@link fileRemoved} for a picked file, {@link currentFileRemoved}
-	 * for a stored one — and checks the new file against the constraints as if the old one were gone.
-	 *
-	 * @param tile - The tile being replaced.
-	 * @param file - The file taking its place.
-	 */
-	#replace(tile: HubFileTile, file: File): void {
-		const items = this._items();
-		const others = tile.item ? items.filter((item) => item.id !== tile.item!.id) : items;
-		const count = this.multiple() ? this._heldCount() - 1 : 0;
-		const total = others.reduce((sum, item) => sum + item.file.size, 0);
-		const rejection = this.#reject(file, count, total, new Set(others.map((item) => fileKey(item.file))));
-
-		if (rejection) {
-			this.rejected.emit([rejection]);
-			this.#announce(this.labels().rejection(rejection));
-			return;
-		}
-
-		const next = this.#createItem(file);
-
-		if (tile.item) {
-			const old = tile.item;
-			const anchor = this.#anchors().get(old.id);
-
-			this.#abort(old.id);
-			this.#revokePreview(old);
-			this.#unanchor(old.id);
-			this._items.set(items.map((item) => (item.id === old.id ? next : item)));
-
-			if (anchor) {
-				this.#anchor(next.id, anchor);
-			}
-
-			this.#emitValue();
-			this.fileRemoved.emit(old.file);
-		} else if (tile.current) {
-			this.#dismiss(tile.current.url);
-			this._items.set(this.multiple() ? [...items, next] : [next]);
-
-			if (this.multiple()) {
-				this.#anchor(next.id, tile.current.url);
-			}
-
-			this.#emitValue();
-			this.currentFileRemoved.emit(tile.current);
-		}
-
-		if (this.#uploader && this.autoUpload()) {
-			this.#startUpload(next.id);
-		}
-
-		this.#announce(this.labels().filesSelected(this._items().length));
-	}
-
-	/**
-	 * Applies the declared constraints to a single candidate file.
-	 *
-	 * @param file - The candidate.
-	 * @param count - How many files are already accepted.
-	 * @param total - The combined size of the already-accepted files.
-	 * @param keys - Identity keys of the already-accepted files, for duplicate detection.
-	 * @returns The rejection, or `null` when the file passes every constraint.
-	 */
-	#reject(file: File, count: number, total: number, keys: Set<string>): HubFileRejection | null {
-		const build = (reason: HubFileRejectionReason, limit: string | number | null): HubFileRejection => ({
-			file,
-			reason,
-			limit
-		});
-
-		if (!this.allowDuplicates() && keys.has(fileKey(file))) {
-			return build('duplicate', null);
-		}
-
-		if (!matchesAccept(file, this.accept())) {
-			return build('accept', this.accept());
-		}
-
-		const minSize = this.minSize();
-
-		if (minSize != null && file.size < minSize) {
-			return build('minSize', minSize);
-		}
-
-		const maxSize = this.maxSize();
-
-		if (maxSize != null && file.size > maxSize) {
-			return build('maxSize', maxSize);
-		}
-
-		const maxFiles = this.multiple() ? this.maxFiles() : 1;
-
-		if (maxFiles != null && count + 1 > maxFiles) {
-			return build('maxFiles', maxFiles);
-		}
-
-		const maxTotalSize = this.maxTotalSize();
-
-		if (maxTotalSize != null && total + file.size > maxTotalSize) {
-			return build('maxTotalSize', maxTotalSize);
-		}
-
-		return null;
-	}
-
-	/**
-	 * Describes a held item as a tile.
-	 *
-	 * @param item - The held item.
-	 * @returns Its tile.
-	 */
-	#itemTile(item: HubFileItem): HubFileTile {
-		const { name, type } = item.file;
-
-		return this.#tile(`item:${item.id}`, name, fileKind(type, name), item.previewUrl, item, null);
-	}
-
-	/**
-	 * Describes a stored file as a tile, guessing its kind from its type, its name or its URL.
-	 *
-	 * @param current - The stored file.
-	 * @returns Its tile.
-	 */
-	#currentTile(current: HubCurrentFile): HubFileTile {
-		// An explicit name without an extension ("Signed contract") says nothing about the type; the
-		// URL may still end in one.
-		const hint = fileExtension(current.name) ? current.name : urlFileName(current.url);
-		let kind = fileKind(current.type, hint);
-		let previewable = isPreviewableImage(current.type, hint);
-
-		// `/api/companies/1/logo` reveals nothing, but in a field that only accepts images the stored
-		// file is one. If the guess is wrong the `<img>` fails and the image icon takes its place.
-		if (kind === 'generic' && acceptsOnlyImages(this.accept())) {
-			kind = 'image';
-			previewable = true;
-		}
-
-		// A stored file with no name — a bare `data:` URL, an opaque API path — is the field's own value,
-		// so it takes the field's label ("Remove Logo"); the generic stand-in is for a field with none.
-		const name = current.name || this.label() || this.labels().currentFile;
-
-		return this.#tile(`current:${current.url}`, name, kind, previewable ? current.url : null, null, current);
-	}
-
-	/**
-	 * Builds a tile, splitting off the extension so the stem alone gives way to the ellipsis, and
-	 * dropping the image when previews are off or it already failed to load.
-	 *
-	 * @param key - The tile's identity.
-	 * @param name - The name to show.
-	 * @param kind - The file family.
-	 * @param src - The image URL, or `null` when there is no image to paint.
-	 * @param item - The held item, if any.
-	 * @param current - The stored file, if any.
-	 * @returns The tile.
-	 */
-	#tile(
-		key: string,
-		name: string,
-		kind: HubFileKind,
-		src: string | null,
-		item: HubFileItem | null,
-		current: HubCurrentFile | null
-	): HubFileTile {
-		const dot = fileExtension(name) ? name.lastIndexOf('.') : -1;
-		const painted = src && this.imagePreview() && !this.#broken().has(src) ? src : null;
-
+	#settings(): FileFieldSettings {
 		return {
-			key,
-			name,
-			stem: dot > 0 ? name.slice(0, dot) : name,
-			ext: dot > 0 ? name.slice(dot) : '',
-			kind,
-			src: painted,
-			item,
-			current
+			label: this.label(),
+			labels: this.labels(),
+			hint: this.hint(),
+			multiple: this.multiple(),
+			accept: this.accept(),
+			minSize: this.minSize(),
+			maxSize: this.maxSize(),
+			maxTotalSize: this.maxTotalSize(),
+			maxFiles: this.maxFiles(),
+			allowDuplicates: this.allowDuplicates(),
+			autoUpload: this.autoUpload(),
+			disabled: this.disabled(),
+			readonly: this.readonly(),
+			clearable: this.clearable(),
+			dragDrop: this.dragDrop(),
+			preview: this.preview(),
+			drawsFiles: Boolean(this.previewTpt()),
+			imagePreview: this.imagePreview(),
+			currentFile: this.currentFile()
 		};
 	}
 
-	/**
-	 * Hides a stored file until `currentFile` changes.
-	 *
-	 * @param url - Its URL.
-	 */
-	#dismiss(url: string): void {
-		this.#dismissed.update((dismissed) => new Set(dismissed).add(url));
-	}
-
-	/**
-	 * Pins a picked file to the place of the stored file it replaced.
-	 *
-	 * @param id - The item id.
-	 * @param url - The stored file's URL.
-	 */
-	#anchor(id: string, url: string): void {
-		this.#anchors.update((anchors) => new Map(anchors).set(id, url));
-	}
-
-	/**
-	 * Forgets where a picked file was pinned.
-	 *
-	 * @param id - The item id.
-	 */
-	#unanchor(id: string): void {
-		if (this.#anchors().has(id)) {
-			this.#anchors.update((anchors) => {
-				const next = new Map(anchors);
-
-				next.delete(id);
-
-				return next;
-			});
-		}
-	}
-
-	/**
-	 * The URL a picked file opens at in a new tab: its thumbnail's, or one minted now, on demand.
-	 *
-	 * @param item - The held item.
-	 * @returns The URL, or `null` outside a browser.
-	 */
-	#openUrl(item: HubFileItem): string | null {
-		if (!this.#isBrowser) {
-			return null;
-		}
-
-		let url = item.previewUrl ?? this.#openUrls.get(item.id) ?? null;
-
-		if (!url) {
-			url = URL.createObjectURL(item.file);
-			this.#openUrls.set(item.id, url);
-		}
-
-		return url;
-	}
-
-	/**
-	 * Wraps a file in an item, minting its preview URL when it is an image a browser can paint and
-	 * previews are on. HEIC, TIFF and the like are left without one: an `<img>` pointed at them
-	 * renders a broken frame.
-	 *
-	 * @param file - The accepted file.
-	 * @returns The new item, in the `ready` state.
-	 */
-	#createItem(file: File): HubFileItem {
-		const previewable =
-			this.#isBrowser && this.preview() !== 'none' && this.imagePreview() && isPreviewableImage(file.type, file.name);
-
+	#state(): FileFieldState {
 		return {
-			id: uuid(),
-			file,
-			previewUrl: previewable ? URL.createObjectURL(file) : null,
-			status: 'ready',
-			progress: null,
-			error: null,
-			response: null
+			items: this._items(),
+			dismissed: this.#dismissed(),
+			anchors: this.#anchors(),
+			broken: this.#broken()
 		};
-	}
-
-	/**
-	 * Releases the object URLs of an item. Skipping this leaks the whole file for the page's lifetime.
-	 *
-	 * @param item - The item whose URLs should be released.
-	 */
-	#revokePreview(item: HubFileItem): void {
-		if (!this.#isBrowser) {
-			return;
-		}
-
-		if (item.previewUrl) {
-			URL.revokeObjectURL(item.previewUrl);
-		}
-
-		const openUrl = this.#openUrls.get(item.id);
-
-		if (openUrl) {
-			URL.revokeObjectURL(openUrl);
-			this.#openUrls.delete(item.id);
-		}
-	}
-
-	/** Writes the native value to the form control and emits it. */
-	#emitValue(): void {
-		const files = this._items().map((item) => item.file);
-		const value: HubFileValue = this.multiple() ? files : (files[0] ?? null);
-
-		this.onChange?.(value);
-		this.valueChange.emit(value);
-	}
-
-	/**
-	 * Subscribes to the registered uploader for one item, mapping its events onto the item's status.
-	 *
-	 * @param id - The id of the item to upload.
-	 */
-	#startUpload(id: string): void {
-		const uploader = this.#uploader;
-		const item = this._items().find((candidate) => candidate.id === id);
-
-		if (!uploader || !item) {
-			return;
-		}
-
-		this.#abort(id);
-		this.#patch(id, { status: 'uploading', progress: null, error: null, response: null });
-
-		const subscription = uploader.upload(item.file, { id }).subscribe({
-			next: (event) => {
-				if (event.status === 'progress') {
-					// A transport that cannot report a total leaves `progress` null, which the template
-					// renders as an indeterminate bar rather than a bar frozen at 0%.
-					const progress = event.total ? Math.round((event.loaded / event.total) * 100) : null;
-					this.#patch(id, { status: 'uploading', progress });
-					return;
-				}
-
-				if (event.status === 'done') {
-					// The body is what identifies the stored file server-side; without keeping it the
-					// application has no way to reference what it just uploaded.
-					this.#patch(id, { status: 'done', progress: 100, error: null, response: event.response ?? null });
-					return;
-				}
-
-				this.#patch(id, { status: 'error', error: event.error });
-			},
-			error: (error: unknown) => this.#patch(id, { status: 'error', error }),
-			complete: () => {
-				// An uploader that completes without emitting `done` still finished successfully.
-				const current = this._items().find((candidate) => candidate.id === id);
-
-				if (current?.status === 'uploading') {
-					this.#patch(id, { status: 'done', progress: 100, error: null });
-				}
-			}
-		});
-
-		this.#subscriptions.set(id, subscription);
-	}
-
-	/**
-	 * Unsubscribes from an item's upload, which aborts the underlying request.
-	 *
-	 * @param id - The id of the item.
-	 */
-	#abort(id: string): void {
-		this.#subscriptions.get(id)?.unsubscribe();
-		this.#subscriptions.delete(id);
-	}
-
-	/**
-	 * Immutably updates one item and notifies listeners of the new upload state.
-	 *
-	 * @param id - The id of the item to update.
-	 * @param patch - The fields to overwrite.
-	 */
-	#patch(
-		id: string,
-		patch: Partial<Pick<HubFileItem, 'status' | 'progress' | 'error' | 'response'>> & { status: HubFileStatus }
-	): void {
-		let changed = false;
-
-		this._items.update((items) =>
-			items.map((item) => {
-				if (item.id !== id) {
-					return item;
-				}
-
-				changed = true;
-				return { ...item, ...patch };
-			})
-		);
-
-		if (changed) {
-			this.uploadStateChange.emit(this._items());
-		}
-	}
-
-	/**
-	 * Extracts the files carried by a drop or a paste.
-	 *
-	 * Reads `items` when present so non-file payloads (dragged text, HTML) are skipped, and falls
-	 * back to `files` otherwise.
-	 *
-	 * @param transfer - The `DataTransfer` of the event.
-	 * @returns The files it carries.
-	 */
-	#extractFiles(transfer: DataTransfer | null): File[] {
-		if (!transfer) {
-			return [];
-		}
-
-		if (transfer.items?.length) {
-			return Array.from(transfer.items)
-				.filter((item) => item.kind === 'file')
-				.map((item) => item.getAsFile())
-				.filter((file): file is File => file !== null);
-		}
-
-		return Array.from(transfer.files ?? []);
-	}
-
-	/**
-	 * Whether a drag event carries files, as opposed to text or a page element.
-	 *
-	 * @param event - The drag event.
-	 * @returns `true` when the payload includes files.
-	 */
-	#carriesFiles(event: DragEvent): boolean {
-		return Array.from(event.dataTransfer?.types ?? []).includes('Files');
-	}
-
-	/**
-	 * Builds the live-region message describing the outcome of an add.
-	 *
-	 * @param acceptedCount - How many files were accepted.
-	 * @param rejections - The files that were refused.
-	 * @returns The message to announce.
-	 */
-	#summarize(acceptedCount: number, rejections: HubFileRejection[]): string {
-		const labels = this.labels();
-		const parts: string[] = [];
-
-		if (acceptedCount > 0) {
-			parts.push(labels.filesSelected(this._items().length));
-		}
-
-		rejections.forEach((rejection) => parts.push(labels.rejection(rejection)));
-
-		return parts.join(' ');
 	}
 
 	/**

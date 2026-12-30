@@ -1,36 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, ViewEncapsulation } from '@angular/core';
 import { HubDatepickerGranularity, HubDatepickerLabels } from '../../interfaces/datepicker.interface';
-import { compareAt, startOfUnit, unitOutOfBounds } from './time-utils';
+import { PeriodCell, periodCells, periodGridKey, periodPageStart } from './period-grid-view';
 
-/** A cell of the month / year grid, enriched with its selection and range state. */
-export interface PeriodCell {
-	/** First instant of the period this cell represents. */
-	date: Date;
-	/** Localized label (month name, or the year number). */
-	label: string;
-	/** Whether the period contains today. */
-	current: boolean;
-	/** Whether the year falls outside the decade being shown (the two padding cells). */
-	outside: boolean;
-	disabled: boolean;
-	selected: boolean;
-	rangeStart: boolean;
-	rangeEnd: boolean;
-	inRange: boolean;
-	focused: boolean;
-}
-
-/**
- * A year page shows one decade plus a padding year at each end, so 12 cells fill the 3×4 layout
- * and the neighbouring decades stay one click away — the same trick the day grid already uses to
- * show the tail of the previous month and the head of the next.
- */
-const YEARS_PER_PAGE = 12;
-
-/** First year of the decade containing `year`. */
-export function decadeStart(year: number): number {
-	return Math.floor(year / 10) * 10;
-}
+export { decadeStart } from './datepicker-view';
+export type { PeriodCell } from './period-grid-view';
 
 /**
  * The coarse-unit panel of `<hub-datepicker>`: a 12-cell grid of months, or of years.
@@ -108,51 +81,21 @@ export class HubDatepickerPeriodGridComponent {
 	readonly dismiss = output<void>();
 
 	/** First period of the currently displayed page — January for months, the padding year for years. */
-	protected readonly pageStart = computed<Date>(() => {
-		const year = this.viewDate().getFullYear();
+	protected readonly pageStart = computed<Date>(() => periodPageStart(this.granularity(), this.viewDate()));
 
-		return this.granularity() === 'month' ? new Date(year, 0, 1) : new Date(decadeStart(year) - 1, 0, 1);
-	});
-
-	protected readonly cells = computed<PeriodCell[]>(() => {
-		const granularity = this.granularity();
-		const start = this.pageStart();
-		const focused = this.focusedDate();
-		const selectionStart = this.selectionStart();
-		const selectionEnd = this.selectionEnd();
-		const isRange = this.range();
-		const min = this.min();
-		const max = this.max();
-		const today = new Date();
-		const monthNames = new Intl.DateTimeFormat(this.locale(), { month: 'short' });
-		const decade = decadeStart(this.viewDate().getFullYear());
-
-		return Array.from({ length: YEARS_PER_PAGE }, (_, index) => {
-			const date =
-				granularity === 'month' ? new Date(start.getFullYear(), index, 1) : new Date(start.getFullYear() + index, 0, 1);
-
-			const isStart = !!selectionStart && compareAt(date, selectionStart, granularity) === 0;
-			const isEnd = !!selectionEnd && compareAt(date, selectionEnd, granularity) === 0;
-
-			return {
-				date,
-				label: granularity === 'month' ? monthNames.format(date) : `${date.getFullYear()}`,
-				current: compareAt(date, today, granularity) === 0,
-				outside: granularity === 'year' && (date.getFullYear() < decade || date.getFullYear() > decade + 9),
-				disabled: unitOutOfBounds(date, min, max, granularity),
-				selected: !isRange && isStart,
-				rangeStart: isRange && isStart,
-				rangeEnd: isRange && isEnd,
-				inRange:
-					isRange &&
-					!!selectionStart &&
-					!!selectionEnd &&
-					compareAt(date, selectionStart, granularity) > 0 &&
-					compareAt(date, selectionEnd, granularity) < 0,
-				focused: compareAt(date, focused, granularity) === 0
-			};
-		});
-	});
+	protected readonly cells = computed<PeriodCell[]>(() =>
+		periodCells({
+			granularity: this.granularity(),
+			viewDate: this.viewDate(),
+			focusedDate: this.focusedDate(),
+			selectionStart: this.selectionStart(),
+			selectionEnd: this.selectionEnd(),
+			range: this.range(),
+			locale: this.locale(),
+			min: this.min(),
+			max: this.max()
+		})
+	);
 
 	/**
 	 * Keyboard navigation, mirroring the day grid one unit coarser.
@@ -160,74 +103,10 @@ export class HubDatepickerPeriodGridComponent {
 	 * @param event - The originating key event (handled on the grid container).
 	 */
 	protected onKeydown(event: KeyboardEvent): void {
-		const grid = event.currentTarget as HTMLElement;
-		const focused = startOfUnit(this.focusedDate(), this.granularity());
-		// Column comes from the cell's position on the page, not from the month or year number:
-		// a year page starts on a padding year, so the two do not line up.
-		const focusedIndex = this.cells().findIndex((cell) => cell.focused);
-		const column = (focusedIndex < 0 ? 0 : focusedIndex) % 3;
-		let next: Date | null = null;
-
-		switch (event.key) {
-			case 'ArrowLeft':
-				next = this.#shift(focused, -1);
-				break;
-			case 'ArrowRight':
-				next = this.#shift(focused, 1);
-				break;
-			case 'ArrowUp':
-				next = this.#shift(focused, -3);
-				break;
-			case 'ArrowDown':
-				next = this.#shift(focused, 3);
-				break;
-			case 'Home':
-				next = this.#shift(focused, -column);
-				break;
-			case 'End':
-				next = this.#shift(focused, 2 - column);
-				break;
-			case 'PageUp':
-				next = this.#shift(focused, -this.#pageSize());
-				break;
-			case 'PageDown':
-				next = this.#shift(focused, this.#pageSize());
-				break;
-			case 'Enter':
-			case ' ': {
-				event.preventDefault();
-				const cell = this.cells().find((c) => c.focused);
-
-				if (cell && !cell.disabled) {
-					this.pick.emit(cell.date);
-				}
-
-				return;
-			}
-			case 'Escape':
-				event.preventDefault();
-				this.dismiss.emit();
-				return;
-			default:
-				return;
-		}
-
-		event.preventDefault();
-		this.focusMove.emit(next);
-
-		// Move DOM focus to the newly focused cell once the grid has re-rendered.
-		const time = next.getTime();
-		setTimeout(() => grid.querySelector<HTMLElement>(`[data-time="${time}"]`)?.focus(), 0);
-	}
-
-	#shift(date: Date, delta: number): Date {
-		return this.granularity() === 'month'
-			? new Date(date.getFullYear(), date.getMonth() + delta, 1)
-			: new Date(date.getFullYear() + delta, 0, 1);
-	}
-
-	/** One page: a year of months, or a decade of years. */
-	#pageSize(): number {
-		return this.granularity() === 'month' ? 12 : 10;
+		periodGridKey(event, { granularity: this.granularity(), focusedDate: this.focusedDate() }, this.cells(), {
+			pick: (date) => this.pick.emit(date),
+			focusMove: (date) => this.focusMove.emit(date),
+			dismiss: () => this.dismiss.emit()
+		});
 	}
 }
