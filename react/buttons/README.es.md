@@ -121,7 +121,7 @@ export function Acciones({ editar, borrar }: { editar: () => void; borrar: () =>
 
 ### `HubButton`
 
-Sin `as` pinta un elemento `<hub-button>`. Con `as` pinta ese elemento o componente, que tiene que pasar su `ref` a su elemento raíz.
+Sin `as` pinta un elemento propio llamado `hub-button`. Con `as` pinta ese elemento o componente, que tiene que pasar su `ref` a su elemento raíz.
 
 | Prop              | Tipo                                                                                                       | Por defecto         | Descripción                                                                        |
 | ----------------- | ---------------------------------------------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------- |
@@ -144,7 +144,7 @@ La `ref` es el elemento.
 <HubButton as="a" variant="link" href="/docs">Leer más</HubButton>
 ```
 
-> **Consejo:** usa `as="button"` o `as="a"` cuando necesites la semántica de esos elementos. La forma `<hub-button>` se anuncia con `role="button"`, recibe el foco y responde a Enter y Espacio, así que no la metas dentro de otro control.
+> **Consejo:** usa `as="button"` o `as="a"` cuando necesites la semántica de esos elementos. La forma `hub-button` se anuncia con `role="button"`, recibe el foco y responde a Enter y Espacio, así que no la metas dentro de otro control.
 
 #### Carga
 

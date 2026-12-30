@@ -121,7 +121,7 @@ export function Actions({ edit, remove }: { edit: () => void; remove: () => void
 
 ### `HubButton`
 
-Without `as` it draws a `<hub-button>` element. With `as` it draws that element or component, which has to pass its `ref` to its root element.
+Without `as` it draws a custom element named `hub-button`. With `as` it draws that element or component, which has to pass its `ref` to its root element.
 
 | Prop              | Type                                                                                                      | Default             | Description                                                                              |
 | ----------------- | --------------------------------------------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------- |
@@ -144,7 +144,7 @@ The `ref` is the element.
 <HubButton as="a" variant="link" href="/docs">Read more</HubButton>
 ```
 
-> **Tip:** use `as="button"` or `as="a"` when you need the semantics of those elements. The `<hub-button>` form reports `role="button"`, takes the focus and answers to Enter and Space, so do not nest it inside another control.
+> **Tip:** use `as="button"` or `as="a"` when you need the semantics of those elements. The `hub-button` form reports `role="button"`, takes the focus and answers to Enter and Space, so do not nest it inside another control.
 
 #### Loading
 

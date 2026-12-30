@@ -39,7 +39,8 @@ export class HubPortalStack {
 			hideScrollBar: () => createHubScrollBar().hide(),
 			trapFocus: (element) => hubFocusTrap(element)
 		},
-		(refs) => this.#activeInstances.next(refs)
+		/* A new list each time: state that is handed the same array again does not repaint. */
+		(refs) => this.#activeInstances.next([...refs])
 	);
 
 	/** Gives the open portals every time one opens or leaves. */

@@ -156,6 +156,11 @@ function HubButtonRender(
 		['click']
 	);
 
+	/* React writes a boolean attribute empty. The element says `disabled="true"`, as a stylesheet may expect. */
+	useHubLayoutEffect(() => {
+		if (!isElementForm && inert) host.current?.setAttribute('disabled', 'true');
+	}, [isElementForm, inert]);
+
 	const bar = useContext(ButtonBarContext);
 	const id = useHubId('hub-button-bar');
 	const register = bar?.register;

@@ -70,6 +70,16 @@ afterEach(async () => {
 });
 
 describe('react portal', () => {
+	it('gives a new list of open portals every time', async () => {
+		const lists: HubPortalRef[][] = [];
+		const subscription = portal.activeInstances.subscribe((open) => lists.push(open));
+		await run(() => portal.open('One', { animation: false }));
+		await run(() => portal.dismissAll());
+		subscription.unsubscribe();
+		expect(lists.map((open) => open.length)).toEqual([1, 0]);
+		expect(lists[0]).not.toBe(lists[1]);
+	});
+
 	it('keeps the slots right while the content changes', async () => {
 		const opener = host.querySelector<HTMLElement>('.opener')!;
 		opener.focus();
