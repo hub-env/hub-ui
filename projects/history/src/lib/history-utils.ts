@@ -1,4 +1,4 @@
-import { HistoryPatchOperation } from './history-types';
+import { HistoryPatchOperation } from './history-data.types';
 
 /**
  * Creates a deep clone using structuredClone when available.
