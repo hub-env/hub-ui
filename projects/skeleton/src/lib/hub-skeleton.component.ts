@@ -17,13 +17,8 @@ import {
 	HubSkeletonTemplateInput
 } from './models/hub-skeleton.types';
 import { HubSkeletonPresetRegistryService } from './services/hub-skeleton-preset-registry.service';
-import {
-	interpolateHubSkeletonParams,
-	parseHubSkeletonDsl,
-	resolveBreakpointFromWidth,
-	resolveHubSkeletonNodes,
-	resolveTemplateDsl
-} from './utils/hub-skeleton-dsl';
+import { resolveBreakpointFromWidth } from './utils/hub-skeleton-dsl';
+import { hubSkeletonNodeStyles, resolveHubSkeletonView } from './utils/hub-skeleton-view';
 
 /**
  * Dynamic skeleton component that renders bundled presets or compact inline DSL templates.
@@ -198,18 +193,13 @@ export class HubSkeletonComponent implements OnInit, OnDestroy {
 	readonly activeBreakpoint = computed(() => resolveBreakpointFromWidth(this.viewportWidth()));
 
 	/** Resolved render nodes after preset expansion and breakpoint evaluation. */
-	readonly resolvedNodes = computed<readonly HubSkeletonRenderNode[]>(() => {
-		const { template, params, variant } = this.resolveRuntimeTemplate();
-		const dsl = interpolateHubSkeletonParams(resolveTemplateDsl(template, this.activeBreakpoint()), params);
-		const ast = parseHubSkeletonDsl(dsl);
-
-		return resolveHubSkeletonNodes(ast, {
-			breakpoint: this.activeBreakpoint(),
-			params,
-			registry: this.registry,
-			fallbackVariant: variant ?? undefined
-		});
-	});
+	readonly resolvedNodes = computed<readonly HubSkeletonRenderNode[]>(() =>
+		resolveHubSkeletonView(
+			{ preset: this.preset(), template: this.template(), params: this.params(), variant: this.variant() },
+			this.registry,
+			this.activeBreakpoint()
+		)
+	);
 
 	ngOnInit(): void {
 		if (!isPlatformBrowser(this.platformId) || !this.document.defaultView) {
@@ -235,66 +225,6 @@ export class HubSkeletonComponent implements OnInit, OnDestroy {
 	 * @returns Style object.
 	 */
 	buildStyles(node: HubSkeletonRenderNode): Record<string, string | null> {
-		const props = node.props;
-		return {
-			'--hub-skeleton-node-width': props['width'] ?? null,
-			'--hub-skeleton-node-height': this.toCssSize(props['height']),
-			'--hub-skeleton-node-size': this.toCssSize(props['size']),
-			'--hub-skeleton-node-radius': this.toCssSize(props['radius']),
-			'--hub-skeleton-node-gap': this.toCssSize(props['gap']),
-			'--hub-skeleton-node-columns': props['columns'] ?? null,
-			'--hub-skeleton-node-align': props['align'] ?? null,
-			'--hub-skeleton-node-justify': props['justify'] ?? null
-		};
-	}
-
-	private resolveRuntimeTemplate(): {
-		readonly template: HubSkeletonTemplateInput;
-		readonly params: HubSkeletonParams;
-		readonly variant: string | null;
-	} {
-		const presetName = this.preset();
-		const variantName = this.variant();
-		const inlineTemplate = this.template();
-
-		if (presetName) {
-			const preset = this.registry.getPreset(presetName);
-			if (!preset) {
-				throw new Error(`Unknown skeleton preset "${presetName}".`);
-			}
-
-			const activeVariant = variantName ? preset.variants?.[variantName] : undefined;
-			return {
-				template: activeVariant?.template ?? preset.template,
-				params: {
-					...preset.defaults,
-					...activeVariant?.defaults,
-					...this.params()
-				},
-				variant: variantName
-			};
-		}
-
-		if (!inlineTemplate) {
-			throw new Error('hub-skeleton requires either `preset` or `template`.');
-		}
-
-		return {
-			template: inlineTemplate,
-			params: this.params(),
-			variant: variantName
-		};
-	}
-
-	private toCssSize(value: string | undefined): string | null {
-		if (!value) {
-			return null;
-		}
-
-		if (/^-?\d+(\.\d+)?$/.test(value)) {
-			return `${value}px`;
-		}
-
-		return value;
+		return hubSkeletonNodeStyles(node);
 	}
 }
