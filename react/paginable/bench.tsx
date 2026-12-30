@@ -1,8 +1,18 @@
 /** How the Angular tests of this library find what they ask for in React, where the name does not say it. */
 import { iconClasses, resolveIcon } from '../../projects/paginable/src/lib/components/icon/icon-classes';
+import { fireEvent } from '@testing-library/react';
+import { selectionMode } from '../../projects/paginable/src/lib/components/list/list-tree';
+import {
+	emptyMenuFilter,
+	menuFilterMatchModes
+} from '../../projects/paginable/src/lib/components/menu-filter/menu-filter.logic';
 import { paginatorControls } from '../../projects/paginable/src/lib/components/paginator/paginator-logic';
+import { SelectionTypes } from '../../projects/paginable/src/lib/enums/selection-types';
+import { hubDragDrop } from 'react-hub-ui-utils';
+import { afterEach } from 'vitest';
 import type { Glue } from '../bench/stand-in';
-import { HubPaginableProvider, HubTableTooltipProvider } from './src/index';
+import { HubPaginableList, HubPaginableProvider, HubTableTooltipProvider } from './src/index';
+import { MenuFilter } from './src/menu-filter';
 
 const icon: Glue = {
 	instance: (_, props) => {
@@ -34,7 +44,41 @@ const paginator: Glue = {
 	}
 };
 
+/* Angular gives each test its own drag service; the React one is shared by the whole page. */
+afterEach(() => hubDragDrop.end());
+
+/** The list, and what a test reads from its instance that follows from the props alone. */
+const list: Glue = {
+	react: HubPaginableList,
+	instance: (_, props) => ({
+		selectable: () => selectionMode(props['selectable']),
+		multipleSelectable: () => selectionMode(props['selectable']) === SelectionTypes.Multiple,
+		flush: () => !!props['flush'],
+		/* The drag store is one for every list, which is what Angular's injected service is. */
+		dragService: { target: () => hubDragDrop.target }
+	})
+};
+
+/** The filter menu, which is not exported: the table is the only one that shows it. */
+const menuFilter: Glue = {
+	react: MenuFilter,
+	instance: (_, props) => {
+		const modes = () => menuFilterMatchModes(props['header']?.filter?.type);
+		return {
+			matchModes: modes,
+			defaultValue: () => emptyMenuFilter(modes()),
+			add: () => fireEvent.click(document.querySelector('.hub-filter__add-rule-btn')!),
+			/* Writing no value is what the menu starts with. */
+			writeValue: (value: unknown) => {
+				if (value != null) throw new Error('MenuFilter takes its value as a prop');
+			}
+		};
+	}
+};
+
 const glue: Record<string, Glue> = {
+	HubListComponent: list,
+	MenuFilterComponent: menuFilter,
 	HubPaginableIconComponent: icon,
 	HubIconComponent: icon,
 	HubPaginatorComponent: paginator,

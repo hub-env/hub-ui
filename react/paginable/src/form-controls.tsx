@@ -1,0 +1,126 @@
+import { createContext, useContext, useRef, useState, type ReactNode, type RefCallback } from 'react';
+import { useHubControlled, useHubEvent, useHubLayoutEffect } from 'react-hub-ui-utils';
+import { nameAdapterControl } from '../../../projects/paginable/src/lib/form-controls/control-name';
+import type {
+	HubPaginableControlConfig,
+	HubPaginableControlHandle,
+	HubPaginableControlKind,
+	HubPaginableControlLabelType,
+	HubPaginableControlOption
+} from '../../../projects/paginable/src/lib/form-controls/form-controls.model';
+
+export type * from '../../../projects/paginable/src/lib/form-controls/form-controls.model';
+
+/** Draws the inputs and selects of a table with a component library. */
+export interface HubPaginableFormControlsAdapter {
+	/** Creates one control inside `container`, which is left to it. */
+	create(container: Element, config: HubPaginableControlConfig): HubPaginableControlHandle;
+}
+
+/** The form controls adapter in force, or `null` to draw native controls. */
+export const HUB_PAGINABLE_FORM_CONTROLS = createContext<HubPaginableFormControlsAdapter | null>(null);
+
+/** Props of {@link HubPaginableFormControlsProvider}. */
+export interface HubPaginableFormControlsProviderProps {
+	/** Draws the controls of the tables below. */
+	adapter: HubPaginableFormControlsAdapter;
+	/** The part of the application that uses it. */
+	children?: ReactNode;
+}
+
+/** Sets who draws the inputs and selects of the tables inside it. */
+export function HubPaginableFormControlsProvider({ adapter, children }: HubPaginableFormControlsProviderProps) {
+	return <HUB_PAGINABLE_FORM_CONTROLS.Provider value={adapter}>{children}</HUB_PAGINABLE_FORM_CONTROLS.Provider>;
+}
+
+/** Options of {@link useHubPaginableControl}. */
+export interface HubPaginableControlOptions {
+	/** Value of the control, when the application keeps it. */
+	value?: unknown;
+	/** Value at first, when the control keeps it. @default '' */
+	defaultValue?: unknown;
+	/** Called when the person changes the value. */
+	onValueChange?: (value: unknown) => void;
+	/** Native input type of an `input` control. @default 'text' */
+	controlType?: string;
+	/** Placeholder text. */
+	placeholder?: string;
+	/** Name of the control, for the adapter to draw as a `<label>`. */
+	label?: string;
+	/** How the adapter should show the label. */
+	labelType?: HubPaginableControlLabelType | '';
+	/** Accessible name, given to the control if the adapter left it without one. */
+	ariaLabel?: string;
+	/** Extra CSS class of the control. */
+	cssClass?: string;
+	/** Options of a `select` control. */
+	options?: ReadonlyArray<HubPaginableControlOption>;
+}
+
+/**
+ * Draws one control through the adapter of {@link HubPaginableFormControlsProvider}. It is created
+ * once; afterwards only its value follows. Without an adapter it does nothing.
+ *
+ * @param kind Whether it is a text-like input or a select.
+ * @returns Props for the element the control is drawn in, which has to be left empty.
+ */
+export function useHubPaginableControl<E extends Element = HTMLElement>(
+	kind: HubPaginableControlKind,
+	options: HubPaginableControlOptions = {}
+): { ref: RefCallback<E> } {
+	const adapter = useContext(HUB_PAGINABLE_FORM_CONTROLS);
+	const [container, ref] = useState<E | null>(null);
+	const [value, setValue] = useHubControlled<unknown>(options.value, options.defaultValue ?? '', options.onValueChange);
+	const handle = useRef<HubPaginableControlHandle | null>(null);
+	const emitted = useRef<unknown>(Symbol('uninitialized'));
+	const change = useHubEvent((next: unknown) => {
+		emitted.current = next;
+		setValue(next);
+	});
+
+	useHubLayoutEffect(() => {
+		if (!adapter || !container) return;
+		const {
+			controlType = 'text',
+			placeholder = '',
+			label = '',
+			labelType,
+			ariaLabel = '',
+			cssClass = '',
+			options: choices = []
+		} = options;
+		handle.current = adapter.create(container, {
+			kind,
+			value,
+			type: controlType,
+			placeholder,
+			label,
+			labelType: labelType || undefined,
+			ariaLabel,
+			cssClass,
+			options: choices,
+			onValueChange: change
+		});
+
+		const name = ariaLabel || label;
+		let observer: MutationObserver | null = null;
+		const named = () => nameAdapterControl(Array.from(container.children), name);
+		/* The adapter may paint after returning. */
+		if (name && !named()) {
+			observer = new MutationObserver(() => named() && observer?.disconnect());
+			observer.observe(container, { childList: true, subtree: true });
+		}
+		return () => {
+			observer?.disconnect();
+			handle.current?.destroy();
+			handle.current = null;
+		};
+	}, [adapter, container]);
+
+	useHubLayoutEffect(() => {
+		/* Writing back what the person has just typed would move the caret. */
+		if (value !== emitted.current) handle.current?.setValue(value);
+	}, [value]);
+
+	return { ref };
+}

@@ -21,7 +21,7 @@ export type { PaginatorPlacement } from '../../../projects/paginable/src/lib/com
 export type { PaginableStateContext } from '../../../projects/paginable/src/lib/interfaces/paginable-state-context';
 export type * from '../../../projects/paginable/src/lib/interfaces/paginable-table-pagination';
 export type * from '../../../projects/paginable/src/lib/interfaces/pagination-state';
-export * from './icon';
+export { HubPaginableIcon, type HubPaginableIconProps } from './icon';
 export * from './paginator';
 export * from './services';
 export * from './state-outlet';
@@ -31,3 +31,19 @@ export * from './dropdown';
 export * from './range-input';
 export * from './table-tooltip';
 export type * from '../../../projects/paginable/src/lib/interfaces/paginable-defaults';
+export * from './actions';
+export * from './form-controls';
+export type * from './interfaces';
+export {
+	BooleanMatchModes,
+	DateMatchModes,
+	MenuFilterOperators,
+	NullMatchModes,
+	NumberMatchModes,
+	StringMatchModes
+} from './interfaces';
+export * from './list';
+export * from './list-drag-handle';
+export * from './resizable';
+export * from './table-dropdown';
+export { MenuFilterInputType } from '../../../projects/paginable/src/lib/interfaces/menu-filter-input-type';

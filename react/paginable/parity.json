@@ -1,6 +1,31 @@
 {
 	"angular": "22.39.0",
-	"exceptions": {},
+	"exceptions": {
+		"PaginableListItemDirective": {
+			"kind": "covered-by",
+			"by": "HubPaginableList.renderItem"
+		},
+		"HubListDragPlaceholderDirective": {
+			"kind": "covered-by",
+			"by": "HubPaginableList.renderPlaceholder"
+		},
+		"HubListDragPreviewDirective": {
+			"kind": "covered-by",
+			"by": "HubPaginableList.renderPreview"
+		},
+		"PaginableTableErrorDirective": {
+			"kind": "covered-by",
+			"by": "HubPaginableList.renderError"
+		},
+		"PaginableTableLoadingDirective": {
+			"kind": "covered-by",
+			"by": "HubPaginableList.renderLoading"
+		},
+		"PaginableTableNotFoundDirective": {
+			"kind": "covered-by",
+			"by": "HubPaginableList.renderNoResults"
+		}
+	},
 	"tests": {
 		"HubPaginatorComponent Template and Styling Integration should load component styles": {
 			"kind": "angular-only",
@@ -56,6 +81,186 @@
 			"kind": "angular-only",
 			"about": "reactive-forms",
 			"why": "setDisabledState only stores a flag that the template never reads."
+		},
+		"HubListDragPlaceholderDirective should create an instance": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubListDragPlaceholderDirective should expose a template reference": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubListDragPreviewDirective should create an instance": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubListDragPreviewDirective should expose a template reference": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableListItemDirective should create an instance": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableListItemDirective should have a template reference": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableListItemDirective should be accessible via ViewChild": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableListItemDirective should provide template context": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"list icon tokens ships a default for every glyph it draws": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the styles compiled into the Angular component definition; React has none."
+		},
+		"list icon tokens exposes the ink and the size of its glyphs as its own variables": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the styles compiled into the Angular component definition; React has none."
+		},
+		"menu filter icon tokens ships a default for every glyph it draws": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the styles compiled into the Angular component definition; React has none."
+		},
+		"menu filter icon tokens exposes the ink and the size of its glyphs as its own variables": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the styles compiled into the Angular component definition; React has none."
+		},
+		"table dropdown icon tokens ships a default for the glyph it draws": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the styles compiled into the Angular component definition; React has none."
+		},
+		"table dropdown icon tokens exposes the ink and the size of its glyph as its own variables": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the styles compiled into the Angular component definition; React has none."
+		},
+		"HubPaginableErrorDirective should create an instance": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableErrorDirective should have a template reference": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableErrorDirective should be accessible via ViewChild": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableErrorDirective should provide template context": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableErrorDirective should work with errorTpt selector": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableLoadingDirective should create an instance": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableLoadingDirective should have a template reference": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableLoadingDirective should be accessible via ViewChild": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableLoadingDirective should provide template context": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableLoadingDirective should work with loadingTpt selector": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableNoResultsDirective should create an instance": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableNoResultsDirective should have a template reference": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableNoResultsDirective should be accessible via ViewChild": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableNoResultsDirective should provide template context": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableNoResultsDirective should work with the noResultsTpt selector": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableNoResultsDirective should keep supporting the legacy noDataTpt selector": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableNoResultsDirective should keep supporting the legacy paginableTableNotFound selector": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableNoResultsDirective should keep supporting the previous paginableEmptyState selector": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"ng-hub-ui-paginable public surface PaginableListComponent still resolves to HubListComponent": {
+			"kind": "alias-of",
+			"of": "HubListComponent should create the list component"
+		},
+		"ng-hub-ui-paginable public surface PaginableTableErrorDirective still resolves to HubPaginableErrorDirective": {
+			"kind": "alias-of",
+			"of": "HubListComponent should render the error state when error is set"
+		},
+		"ng-hub-ui-paginable public surface PaginableTableLoadingDirective still resolves to HubPaginableLoadingDirective": {
+			"kind": "alias-of",
+			"of": "HubListComponent should render the loading state when loading is set"
+		},
+		"ng-hub-ui-paginable public surface PaginableEmptyStateDirective still resolves to HubPaginableNoResultsDirective": {
+			"kind": "alias-of",
+			"of": "HubListComponent should render the no-results state when there are no items"
+		},
+		"ng-hub-ui-paginable public surface PaginableTableNotFoundDirective still resolves to HubPaginableNoResultsDirective": {
+			"kind": "alias-of",
+			"of": "HubListComponent should render the no-results state when there are no items"
 		}
 	}
 }

@@ -9,15 +9,20 @@ export interface HubPaginableIconProps extends Omit<HTMLAttributes<HTMLElement>,
 	config: string | Icon | undefined;
 }
 
+/** The glyph of an icon, without the element around it. */
+export function iconGlyph(config: string | Icon | undefined) {
+	const { type, value } = resolveIcon(config);
+	return value && <i className={iconClasses(value, type) ?? undefined}> {type === 'material' ? value : ''} </i>;
+}
+
 /** An icon of Font Awesome, Bootstrap Icons or Material Symbols, as the columns and actions describe it. */
 export const HubPaginableIcon = forwardRef(function HubPaginableIcon(
 	{ config, ...rest }: HubPaginableIconProps,
 	ref: Ref<HTMLElement>
 ) {
-	const { type, value } = resolveIcon(config);
 	return (
 		<HubHost as="hub-paginable-icon" {...rest} ref={ref}>
-			{value && <i className={iconClasses(value, type) ?? undefined}> {type === 'material' ? value : ''} </i>}
+			{iconGlyph(config)}
 		</HubHost>
 	);
 });
