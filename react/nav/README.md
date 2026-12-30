@@ -52,6 +52,7 @@ This package is part of [Hub UI](https://hubui.dev/en/?framework=react), a colle
 - Active entries that follow the URL, with fragments and query parameters
 - A scroll spy for documentation pages and one-page layouts
 - An icon rail for vertical navs, with tooltips and a built-in toggle
+- Long labels cut with an ellipsis, with the full text in a tooltip only when they are cut. `HubTooltipProvider`, of `react-hub-ui-utils`, changes the tooltip
 - A pill that points back to the active entry when it is scrolled out of view
 - Keyboard support and ARIA roles
 - Themed with `--hub-nav-*` CSS variables
@@ -158,11 +159,13 @@ const [rail, setRail] = useState(false);
 <HubNav items={items} rail={rail} onRailChange={setRail} config={{ orientation: 'vertical' }} />;
 ```
 
-The built-in button sits on the outer edge of the sidebar; `config.railToggle: false` hides it. Below `collapseBreakpoint` the rail is ignored and the mobile menu takes over. The library stores nothing, so save the preference in `onRailChange` if you want it back on the next visit.
+While the rail is on, the nav is `--hub-nav-rail-width` wide (`4rem`), the labels keep their accessible name and show as tooltips, and the groups open as flyouts on click.
+
+The built-in button sits on the outer edge of the sidebar; `config.railToggle: false` hides it. Its size, padding, border, colours, shadow and position are the `--hub-nav-rail-toggle-*` variables, and the arrow is the SVG mask of `--hub-nav-rail-toggle-icon`. Below `collapseBreakpoint` the rail is ignored and the mobile menu takes over. The library stores nothing, so save the preference in `onRailChange` if you want it back on the next visit.
 
 ### Scroll spy
 
-`useHubNavScrollSpy` gives a `ref` for the element that holds the sections. Given the nav, the section under the reader marks the entry with that `id` or `fragment`, and pressing an entry scrolls to its section. No URL is written. The spy follows the nearest scrolling ancestor of the sections; give it `scrollContainer` when that is another element.
+`useHubNavScrollSpy` gives a `ref` for the element that holds the sections. Given the nav, the section under the reader marks the entry with that `id` or `fragment`, and pressing an entry scrolls to its section. No URL is written. The spy follows the nearest scrolling ancestor of the sections; give it `scrollContainer` when that is another element. `clickSettleMs` keeps the section a press asked for while the page is still on its way, so a stray turn of the wheel does not leave the mark halfway.
 
 ```tsx
 import { useRef } from 'react';
@@ -253,11 +256,11 @@ interface HubNavConfig {
 
 `followReplacedUrls` (default `true`) says how soon the nav follows a URL that was replaced, as a scroll spy does. With a number it waits that many milliseconds of quiet; with `false` it only marks where the reader chose to go.
 
-`outOfViewHint` (default `'off'`) docks a pill on the edge of the list while the active entry is out of view; pressing it scrolls back to the entry. `'hover'` shows it only while the pointer or the focus is in the nav.
+`outOfViewHint` (default `'off'`) docks a pill on the edge of the list while the active entry is out of view; pressing it scrolls back to the entry and moves the focus there. `'hover'` shows it only while the pointer or the focus is in the nav. It works in the vertical and horizontal desktop nav, in the rail, where it shows the icon alone, and in each side panel. Submenus and the mobile menu do not have it. Its variables are `--hub-nav-active-hint-*`.
 
-`panelCloseOnReclick` (default `true`) closes a panel when its entry is pressed again.
+`panelCloseOnReclick` (default `true`) closes a panel when its entry is pressed again. Set it to `false` when the panel is part of the page; Escape inside the panel still closes it.
 
-The built-in labels are read from `labels`, then from the `HUBUI.NAV.*` keys of a `HubTranslationProvider` of `react-hub-ui-utils`, and finally in English.
+The built-in labels are read from `labels`, then from the `HUBUI.NAV.*` keys of a `HubTranslationProvider` of `react-hub-ui-utils`, and finally in English. They are `toggleNavigation`, `closeNavigation`, `collapseNavigation`, `expandNavigation`, `goBack`, `closePanel`, `toggleSection`, `scrollToActive`, `navigation` and `panelNavigation`. `toggleSection`, `scrollToActive` and `panelNavigation` can hold `{label}`, the name of the entry. `navigation` names the `<nav>` landmark unless `ariaLabel` says something else, and `panelNavigation` names each side panel.
 
 The configuration shared by every nav is changed with `useHubNavConfig().updateConfig({ ... })` and restored with `resetToDefaults()`.
 
@@ -286,7 +289,9 @@ interface HubNavItem {
 
 #### Active entries
 
-An entry is active on its own route and on anything below it, so `/customers` stays marked at `/customers/42/edit`. Matching is by whole segments and ignores the query. A root entry (`/`) matches only itself, and when one route sits under another only the most specific one is marked. `routerLinkActiveOptions: { exact: true }` marks an entry only on its exact route. `active` on an entry and `activeItemId` on the nav come before the URL.
+An entry is active on its own route and on anything below it, so `/customers` stays marked at `/customers/42/edit`. Matching is by whole segments and ignores the query. A root entry (`/`) matches only itself, and when one route sits under another only the most specific one is marked. `routerLinkActiveOptions: { exact: true }` marks an entry only on its exact route.
+
+Two things come before the URL, in this order: `active` on an entry, `false` included, so an entry can refuse the mark on its own route, and `activeItemId` on the nav. While `activeItemId` is set no route is compared, and with `null` the URL decides again. An entry marked in either way announces `aria-current="location"` instead of `page`.
 
 ### Parts and hooks
 
@@ -300,6 +305,8 @@ An entry is active on its own route and on anything below it, so `/customers` st
 | `useHubNavConfig`                                           | Configuration shared by every nav.             |
 | `useHubNavScrollSpy`, `useHubNavScrollSpySection`           | Scroll spy.                                    |
 | `HubLinkProvider`, `useHubLink`                             | Link of your router.                           |
+
+`useHubNavScrollSpy(enabled, options)` takes `offset`, `sectionSelector`, `nav`, `scrollContainer`, `clickSettleMs` and `onActiveSectionChange`. It gives the `ref` of the container and `scrollTo(sectionId, behavior?)`.
 
 ## Styling
 

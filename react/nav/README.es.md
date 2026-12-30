@@ -54,6 +54,7 @@ Este paquete forma parte de [Hub UI](https://hubui.dev/es/?framework=react), una
 - Carril de iconos en las barras verticales, con tooltips y botón incluido
 - Una píldora que devuelve a la entrada activa cuando queda fuera de la vista
 - Manejo con teclado y roles ARIA
+- Etiquetas largas cortadas con puntos suspensivos, con el texto entero en un tooltip solo cuando no caben. `HubTooltipProvider`, de `react-hub-ui-utils`, cambia el tooltip
 - Se tematiza con las variables CSS `--hub-nav-*`
 
 ## Instalación
@@ -158,11 +159,13 @@ const [rail, setRail] = useState(false);
 <HubNav items={items} rail={rail} onRailChange={setRail} config={{ orientation: 'vertical' }} />;
 ```
 
-El botón incluido está en el borde exterior de la barra; `config.railToggle: false` lo oculta. Por debajo de `collapseBreakpoint` el carril se ignora y manda el menú móvil. La biblioteca no guarda nada: para recordar la preferencia hay que guardarla en `onRailChange`.
+Con el carril activado, la navegación mide `--hub-nav-rail-width` (`4rem`), las etiquetas conservan su nombre accesible y salen como tooltips, y los grupos se abren en un desplegable al pulsarlos.
+
+El botón incluido está en el borde exterior de la barra; `config.railToggle: false` lo oculta. Su tamaño, su relleno, su borde, sus colores, su sombra y su posición son las variables `--hub-nav-rail-toggle-*`, y la flecha es la máscara SVG de `--hub-nav-rail-toggle-icon`. Por debajo de `collapseBreakpoint` el carril se ignora y manda el menú móvil. La biblioteca no guarda nada: para recordar la preferencia hay que guardarla en `onRailChange`.
 
 ### Scroll spy
 
-`useHubNavScrollSpy` da un `ref` para el elemento que contiene las secciones. Si recibe la navegación, la sección que se está leyendo marca la entrada con ese `id` o `fragment`, y al pulsar una entrada se desplaza hasta su sección. No se escribe ninguna URL. El spy sigue al ancestro con desplazamiento más cercano a las secciones; si es otro elemento, se le pasa en `scrollContainer`.
+`useHubNavScrollSpy` da un `ref` para el elemento que contiene las secciones. Si recibe la navegación, la sección que se está leyendo marca la entrada con ese `id` o `fragment`, y al pulsar una entrada se desplaza hasta su sección. No se escribe ninguna URL. El spy sigue al ancestro con desplazamiento más cercano a las secciones; si es otro elemento, se le pasa en `scrollContainer`. `clickSettleMs` mantiene la sección pedida con un clic mientras la página llega a ella, para que un giro suelto de la rueda no deje la marca a medio camino.
 
 ```tsx
 import { useRef } from 'react';
@@ -253,11 +256,11 @@ interface HubNavConfig {
 
 `followReplacedUrls` (por defecto `true`) dice cuánto tarda la navegación en seguir una URL sustituida, como hace un scroll spy. Con un número espera esos milisegundos de calma; con `false` solo marca donde se ha elegido ir.
 
-`outOfViewHint` (por defecto `'off'`) coloca una píldora en el borde de la lista mientras la entrada activa está fuera de la vista; al pulsarla se vuelve a ella. `'hover'` la muestra solo con el puntero o el foco dentro de la navegación.
+`outOfViewHint` (por defecto `'off'`) coloca una píldora en el borde de la lista mientras la entrada activa está fuera de la vista; al pulsarla se vuelve a ella y el foco va detrás. `'hover'` la muestra solo con el puntero o el foco dentro de la navegación. Funciona en la navegación de escritorio vertical y horizontal, en el carril, donde solo enseña el icono, y en cada panel lateral. Los submenús y el menú móvil no la tienen. Sus variables son `--hub-nav-active-hint-*`.
 
-`panelCloseOnReclick` (por defecto `true`) cierra un panel al pulsar otra vez su entrada.
+`panelCloseOnReclick` (por defecto `true`) cierra un panel al pulsar otra vez su entrada. Ponlo a `false` cuando el panel forma parte de la página; Escape dentro del panel lo sigue cerrando.
 
-Los textos incluidos salen de `labels`, después de las claves `HUBUI.NAV.*` de un `HubTranslationProvider` de `react-hub-ui-utils` y, por último, del inglés.
+Los textos incluidos salen de `labels`, después de las claves `HUBUI.NAV.*` de un `HubTranslationProvider` de `react-hub-ui-utils` y, por último, del inglés. Son `toggleNavigation`, `closeNavigation`, `collapseNavigation`, `expandNavigation`, `goBack`, `closePanel`, `toggleSection`, `scrollToActive`, `navigation` y `panelNavigation`. `toggleSection`, `scrollToActive` y `panelNavigation` pueden llevar `{label}`, el nombre de la entrada. `navigation` da nombre a la región `<nav>`, salvo que `ariaLabel` diga otra cosa, y `panelNavigation`, a cada panel lateral.
 
 La configuración común a todas las navegaciones se cambia con `useHubNavConfig().updateConfig({ ... })` y se restaura con `resetToDefaults()`.
 
@@ -286,7 +289,9 @@ interface HubNavItem {
 
 #### Entrada activa
 
-Una entrada está activa en su ruta y en todo lo que cuelga de ella, así que `/customers` sigue marcada en `/customers/42/edit`. La comparación va por segmentos completos e ignora los parámetros. Una entrada raíz (`/`) solo coincide consigo misma y, cuando una ruta está dentro de otra, se marca la más concreta. `routerLinkActiveOptions: { exact: true }` marca la entrada solo en su ruta exacta. `active` en la entrada y `activeItemId` en la navegación mandan sobre la URL.
+Una entrada está activa en su ruta y en todo lo que cuelga de ella, así que `/customers` sigue marcada en `/customers/42/edit`. La comparación va por segmentos completos e ignora los parámetros. Una entrada raíz (`/`) solo coincide consigo misma y, cuando una ruta está dentro de otra, se marca la más concreta. `routerLinkActiveOptions: { exact: true }` marca la entrada solo en su ruta exacta.
+
+Dos cosas mandan sobre la URL, en este orden: `active` en la entrada, también con `false`, que sirve para que una entrada no se marque en su propia ruta, y `activeItemId` en la navegación. Mientras `activeItemId` tiene valor no se compara ninguna ruta, y con `null` vuelve a decidir la URL. Una entrada marcada de cualquiera de las dos maneras anuncia `aria-current="location"` en vez de `page`.
 
 ### Piezas y hooks
 
@@ -300,6 +305,8 @@ Una entrada está activa en su ruta y en todo lo que cuelga de ella, así que `/
 | `useHubNavConfig`                                           | Configuración común.                                    |
 | `useHubNavScrollSpy`, `useHubNavScrollSpySection`           | Scroll spy.                                             |
 | `HubLinkProvider`, `useHubLink`                             | El enlace de tu enrutador.                              |
+
+`useHubNavScrollSpy(enabled, options)` admite `offset`, `sectionSelector`, `nav`, `scrollContainer`, `clickSettleMs` y `onActiveSectionChange`. Da la `ref` del contenedor y `scrollTo(sectionId, behavior?)`.
 
 ## Estilos
 
