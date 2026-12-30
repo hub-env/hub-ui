@@ -16,6 +16,7 @@ import {
 } from '@angular/core';
 import Sortable, { MoveEvent, Options, SortableEvent } from 'sortablejs';
 import { GLOBALS } from './globals';
+import { buildKeyboardSortEvent, isCloningDrag, suppressNativeSortableEvents } from './sortable-dom';
 import { SortableBindings } from './sortable-bindings';
 import {
 	DEFAULT_SORTABLE_KEYBOARD_MESSAGES,
@@ -352,7 +353,7 @@ export class SortableDirective implements OnInit, OnChanges, OnDestroy {
 
 		afterNextRender(
 			() => {
-				this.suppressNativeSortableEvents(container);
+				this.nativeEventCleanup.push(...suppressNativeSortableEvents(container));
 
 				// Create SortableJS instance outside Angular zone to prevent
 				// SortableJS's internal DOM observers from triggering Angular
@@ -430,7 +431,7 @@ export class SortableDirective implements OnInit, OnChanges, OnDestroy {
 	 */
 	private applyKeyboardReorder(container: HTMLElement, request: SortableKeyboardReorder): void {
 		const { item, from, to, reference } = request;
-		const event = this.buildKeyboardSortEvent(container, item, from, to);
+		const event = buildKeyboardSortEvent(container, item, from, to);
 
 		// The listener is installed from an `afterNextRender` callback, which is not a place the
 		// zone can be relied on, so the mutation is put back inside it explicitly. Without this a
@@ -445,33 +446,6 @@ export class SortableDirective implements OnInit, OnChanges, OnDestroy {
 			this.proxyEvent('onUpdate', event);
 			this.proxyEvent('onSort', event);
 		});
-	}
-
-	/**
-	 * Builds the `SortableEvent` a keyboard reorder reports, shaped exactly like the one
-	 * SortableJS hands over for a same-list drop so a single handler serves both paths.
-	 *
-	 * `from` and `to` are the same container because the keyboard never moves an item between
-	 * lists, and `clone` is the item itself — SortableJS types the field as non-nullable and no
-	 * clone exists here.
-	 *
-	 * @param container - Element holding the sortable items.
-	 * @param item - Element that moved.
-	 * @param from - Index it left.
-	 * @param to - Index it reached.
-	 * @returns A SortableJS-shaped event describing the move.
-	 */
-	private buildKeyboardSortEvent(container: HTMLElement, item: HTMLElement, from: number, to: number): SortableEvent {
-		return Object.assign(new CustomEvent('update'), {
-			item,
-			clone: item,
-			from: container,
-			to: container,
-			oldIndex: from,
-			newIndex: to,
-			oldDraggableIndex: from,
-			newDraggableIndex: to
-		}) as unknown as SortableEvent;
 	}
 
 	/**
@@ -581,34 +555,9 @@ export class SortableDirective implements OnInit, OnChanges, OnDestroy {
 		}
 	}
 
-	/**
-	 * Checks if the current drag operation is cloning items.
-	 * @returns True if cloning, false otherwise
-	 */
+	/** Whether the current drag operation is cloning items. */
 	private get isCloning(): boolean {
-		if (!this.sortableInstance?.options?.group) {
-			return false;
-		}
-
-		const group = this.sortableInstance.options.group;
-
-		// Check if group has checkPull function
-		if (typeof group === 'object' && 'checkPull' in group && typeof group.checkPull === 'function') {
-			try {
-				// Cast to any to avoid strict type checking on checkPull signature
-				const result = (group.checkPull as any)(this.sortableInstance, this.sortableInstance);
-				return result === 'clone';
-			} catch {
-				return false;
-			}
-		}
-
-		// Fallback: check if pull is set to 'clone'
-		if (typeof group === 'object' && 'pull' in group) {
-			return group.pull === 'clone';
-		}
-
-		return false;
+		return isCloningDrag(this.sortableInstance);
 	}
 
 	/**
@@ -902,46 +851,5 @@ export class SortableDirective implements OnInit, OnChanges, OnDestroy {
 		// event.from is the source container, event.item is the dragged element.
 		// insertBefore automatically removes the item from its current parent (target).
 		this.renderer.insertBefore(from, item, from.children[oldIndex] || null);
-	}
-
-	/**
-	 * Suppresses native CustomEvent emissions from SortableJS to avoid collisions
-	 * with Angular output bindings like (update), (add), etc.
-	 * Without this, a template listener may run once for Sortable's native event
-	 * and once again for the directive output.
-	 *
-	 * Only SortableJS's own events are stopped, and it sends them as `CustomEvent`. Several of
-	 * its names are also native DOM events: a plain `change` from a checkbox or a select inside
-	 * a sortable item was stopped too, so no field in a sortable list could report a change.
-	 *
-	 * @param container - Sortable container element
-	 */
-	private suppressNativeSortableEvents(container: HTMLElement): void {
-		const sortableNativeEvents = [
-			'start',
-			'end',
-			'add',
-			'update',
-			'sort',
-			'remove',
-			'filter',
-			'change',
-			'choose',
-			'unchoose',
-			'clone'
-		] as const;
-
-		sortableNativeEvents.forEach((eventName) => {
-			const handler = (event: Event) => {
-				if (event instanceof CustomEvent) {
-					event.stopImmediatePropagation();
-				}
-			};
-
-			container.addEventListener(eventName, handler, true);
-			this.nativeEventCleanup.push(() => {
-				container.removeEventListener(eventName, handler, true);
-			});
-		});
 	}
 }

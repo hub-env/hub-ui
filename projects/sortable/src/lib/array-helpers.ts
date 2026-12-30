@@ -5,8 +5,6 @@
  *
  * @example
  * ```typescript
- * import { moveItemInArray, transferArrayItem } from 'ng-hub-ui-sortable';
- *
  * // Reorder within same array
  * moveItemInArray(myArray, 2, 0);
  *

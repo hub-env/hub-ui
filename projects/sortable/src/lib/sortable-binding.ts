@@ -1,5 +1,4 @@
-import { isSignal, WritableSignal } from '@angular/core';
-import { SortableData, SortableFormArrayLike } from './sortable.types';
+import type { SortableFormArrayLike, SortableData, WritableSignal } from './sortable-data';
 
 /**
  * Provides a unified interface for manipulating sortable data regardless of its underlying type.
@@ -40,7 +39,7 @@ export class SortableBinding<T = unknown> {
 	 * @private
 	 */
 	private isSignalArray(): boolean {
-		return isSignal(this.target) && typeof (this.target as WritableSignal<T[]>).set === 'function';
+		return typeof this.target === 'function' && typeof (this.target as WritableSignal<T[]>).set === 'function';
 	}
 
 	/**

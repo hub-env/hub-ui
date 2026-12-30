@@ -1,5 +1,5 @@
 import { SortableBinding } from './sortable-binding';
-import { SortableData } from './sortable.types';
+import type { SortableData } from './sortable-data';
 
 /**
  * Manages multiple sortable bindings for synchronized operations across parallel arrays.
