@@ -1,5 +1,16 @@
 {
 	"angular": "22.22.0",
-	"exceptions": {},
+	"exceptions": {
+		"PanelHeadingDirective": {
+			"kind": "covered-by",
+			"by": "HubPanel.heading",
+			"reason": "The header template is a node passed as the heading prop"
+		},
+		"PanelHeadingActionsDirective": {
+			"kind": "covered-by",
+			"by": "HubPanel.headingActions",
+			"reason": "The actions template is a node passed as the headingActions prop"
+		}
+	},
 	"tests": {}
 }

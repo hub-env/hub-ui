@@ -1,0 +1,9 @@
+[
+	"hub-side-panel-container containing block declares nothing that makes it the containing block for a fixed descendant",
+	"hub-side-panel width cap caps the panel without a container-relative unit",
+	"hub-side-panel shape tokens defaults both tokens to zero, so a panel that sets neither is square and flush as before",
+	"hub-side-panel shape tokens rounds the corners the position leaves free, from the one radius token",
+	"hub-side-panel shape tokens draws the whole outline once the panel is held off the edge, and one line while flush",
+	"hub-side-panel shape tokens changes the rule once the tokens are given a value",
+	"hub-side-panel shape tokens claims neither token on the host, so a value set on any ancestor reaches the panel"
+]
