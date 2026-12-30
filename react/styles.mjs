@@ -5,6 +5,7 @@
  * root class of the component, which is its selector (`hub-badge` → `.hub-badge`).
  *
  * Usage: node react/styles.mjs [library…]
+ *   OUT=<folder>   writes there instead of in `dist`
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,6 +30,7 @@ const NEVER_APPLIES = {
 const NOT_FOR = {
 	paginable: { 'hub-table__search-input': 'hub-input' }
 };
+const dist = process.env.OUT ?? path.join(here, '../dist');
 const wanted = process.argv.slice(2);
 const every = fs.readdirSync(projects).filter((d) => !NOT_PORTED.includes(d) && !d.startsWith('.'));
 const libs = every.filter((d) => !wanted.length || wanted.includes(d));
@@ -306,7 +308,7 @@ for (const lib of libs) {
 			})
 		).processSync(rule.selector);
 	});
-	const dir = path.join(here, '../dist/react', lib);
+	const dir = path.join(dist, 'react', lib);
 	fs.mkdirSync(dir, { recursive: true });
 	fs.writeFileSync(path.join(dir, 'styles.css'), out);
 	console.log(`${lib.padEnd(14)} ${String(parts.length).padStart(2)} sheets → ${(out.length / 1024).toFixed(1)} KB`);
@@ -319,7 +321,7 @@ console.log(
 
 /* The list the comparison uses to tell the styles of the libraries from those of the site. */
 fs.writeFileSync(
-	path.join(here, '../dist/components.json'),
+	path.join(dist, 'components.json'),
 	JSON.stringify(
 		every.flatMap((lib) =>
 			componentsOf(lib).map((c) => ({

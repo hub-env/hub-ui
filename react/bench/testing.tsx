@@ -13,6 +13,7 @@ import { settle } from './act';
 import { pendingWatches, runEffects, setInjector, withView } from './context';
 import * as core from './core';
 import { asService, Mounted } from './mounted';
+import { publish, withdraw } from './sheet';
 import { isContext, makers, providedAs, PROVIDER, standInOf, type BenchProvider } from './stand-in';
 import { creatingWith, flatten, HostView, useMounted, transformed } from './template';
 
@@ -105,6 +106,7 @@ class Bed {
 
 	/** Paints everything again, and again while the effects and the queries of the test change something. */
 	paint(): void {
+		publish();
 		for (let round = 0; round < 10; round++) {
 			settle(() => {
 				runEffects();
@@ -198,6 +200,7 @@ class Bed {
 	}
 
 	destroy(): void {
+		withdraw();
 		if (this.root) settle(() => this.root!.unmount());
 		this.root = null;
 		this.fixtures.forEach((fixture) => fixture.container.remove());

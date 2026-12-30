@@ -9,7 +9,7 @@ import { hubMergeProps } from 'react-hub-ui-utils';
 import { ElementRef, IN, members, metadata, OUT, TemplateRef } from './core';
 import { attribute, eventOf, eventProp, parseStyle, styleProperty, toClasses, toStyle } from './dom';
 import { assignModel, evaluate, type Names } from './expressions';
-import { controlOf, fieldProps, nativeFieldProps } from './forms';
+import { fieldProps, nativeFieldProps, useControl } from './forms';
 import { Mounted } from './mounted';
 import { isHook, standInOf, type StandIn } from './stand-in';
 import type { View } from './context';
@@ -68,6 +68,8 @@ interface Written {
 	style: Record<string, any>;
 	references: any[];
 	order: number;
+	/** The closest `[formGroup]` around the element. */
+	group: any;
 }
 
 let created = 0;
@@ -275,7 +277,9 @@ export class HostView implements View {
 		const owner = known?.info.coveredBy?.split('.');
 		if (!known || (!owner?.[1] && !known.glue.fill)) return false;
 		const inputs = inputsOf(known, written);
-		const parent = owner ? [...parents].reverse().find((one) => one.names.includes(owner[0])) : parents.at(-1);
+		const named = owner && [...parents].reverse().find((one) => one.names.includes(owner[0]));
+		/* Several components may have the same slot, and the parity of the package names one of them. */
+		const parent = named ?? (!owner || known.glue.fill ? parents.at(-1) : undefined);
 		for (const reference of node.references ?? []) this.references.set(reference.name, content);
 		if (!parent) return false;
 		if (known.glue.fill) known.glue.fill(parent.props, content, inputs);
@@ -311,7 +315,8 @@ export class HostView implements View {
 			classes: [],
 			style: {},
 			references: node.references,
-			order: created++
+			order: created++,
+			group: scope.get('\0group')
 		};
 		for (const { name, value } of node.attributes) {
 			if (name === 'class') written.classes.push(...toClasses(value));
@@ -344,6 +349,7 @@ export class HostView implements View {
 	#element(node: any, scope: Scope, parents: Slots[]): ReactNode {
 		if (node.name === 'ng-content') return (scope.get('\0content') as ReactNode) ?? null;
 		const written = this.#read(node, scope);
+		scope = withGroup(this, scope, written);
 		const names = [...written.values.keys(), ...written.handlers.keys(), ...written.forced.keys()];
 		const selector = createSelector(node.name, names, written.values, written.classes);
 		const types = this.#match(selector);
@@ -450,6 +456,7 @@ class Scope implements Names {
 	get(name: string): any {
 		if (Object.hasOwn(this.locals, name)) return this.locals[name];
 		if (this.parent) return this.parent.get(name);
+		if (name === '$any') return (value: any) => value;
 		if (this.view.references.has(name)) return this.view.references.get(name);
 		if (name.startsWith('\0')) return undefined;
 		if (!(name in this.view.instance)) this.view.early = true;
@@ -471,6 +478,13 @@ class Scope implements Names {
 	}
 }
 const isSignalLike = (value: any) => typeof value.set === 'function' || Object.getOwnPropertySymbols(value).length > 0;
+
+/** Leaves the group of an element where the controls inside it look for it. */
+function withGroup(view: HostView, scope: Scope, { values, group }: Written): Scope {
+	const name = values.get('formGroupName') ?? values.get('formArrayName');
+	const own = values.get('formGroup') ?? (name == null ? undefined : group?.get([name]));
+	return own ? new Scope(view, { '\0group': own }, scope) : scope;
+}
 
 /** The inputs of a class among what the template writes, by the name of the class member's alias. */
 function inputsOf({ info }: StandIn, values: Map<string, any>): Record<string, any> {
@@ -543,7 +557,8 @@ function Element({ view, tag, type, hooks, own, written, slots, content }: Eleme
 		);
 		const result = tool.glue.call ? tool.glue.call(tool.hook, inputs) : callHook(tool, inputs);
 		record.handle = result;
-		const { ref, ...rest } = result ?? {};
+		/* A hook that also gives methods keeps the props of the element apart. */
+		const { ref, ...rest } = result?.props ?? result ?? {};
 		const passed = Object.fromEntries(
 			Object.entries(rest).filter(([name]) =>
 				/^(on[A-Z]|aria-|data-)|^(className|style|id|role|title|tabIndex|type|disabled|href|htmlFor|children)$/.test(
@@ -561,10 +576,14 @@ function Element({ view, tag, type, hooks, own, written, slots, content }: Eleme
 		records.push(record);
 	}
 
-	const control = controlOf(view, element, written.values);
+	const control = useControl(written.values, written.handlers, written.group);
 	if (control) {
-		['formControl', 'formControlName', 'ngModel', 'ngModelOptions', 'name'].forEach((name) => used.add(name));
-		if (known) props = { ...fieldProps(control, written.handlers), ...props };
+		['formControl', 'ngModel', 'ngModelOptions', 'name'].forEach((name) => used.add(name));
+		/* On an element of the browser it stays written, and tests look for it. */
+		if (known) {
+			used.add('formControlName');
+			props = hubMergeProps(fieldProps(control, known.glue.states), props);
+		}
 	}
 	if (written.values.has('formGroup')) used.add('formGroup');
 
@@ -596,7 +615,7 @@ function Element({ view, tag, type, hooks, own, written, slots, content }: Eleme
 		else native.push([name.replace(event, kind), listen]);
 	}
 	if (control && !known) {
-		const field = nativeFieldProps(control, element);
+		const field = nativeFieldProps(control, element, written.values.get('type'));
 		properties.push(...field.properties);
 		native.push(...field.listeners);
 		if (field.disabled) props['disabled'] = true;
@@ -649,7 +668,7 @@ function Element({ view, tag, type, hooks, own, written, slots, content }: Eleme
 
 	if (known) {
 		Object.assign(props, slots);
-		if (known.glue.props) props = known.glue.props(props, Object.fromEntries(written.values));
+		if (known.glue.props) props = known.glue.props(props, Object.fromEntries(written.values), written.group);
 		return createElement(known.component!, props, content);
 	}
 	if (tag.includes('-') && props['className']) {

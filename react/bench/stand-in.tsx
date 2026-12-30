@@ -32,10 +32,12 @@ export interface ClassInfo {
 export interface Glue {
 	/** What to mount, or the hook to call, when it is not the one with the same name. */
 	react?: any;
+	/** For a field with a control: whether it also shows its errors, and so takes them and `touched`. */
+	states?: boolean;
 	/** Slots of a component: the selector Angular projects by, and the prop React has for it. */
 	slots?: Record<string, string>;
-	/** Changes the props before they reach React. */
-	props?: (props: Record<string, any>, inputs: Record<string, any>) => Record<string, any>;
+	/** Changes the props before they reach React. `group` is the closest `[formGroup]` around the element. */
+	props?: (props: Record<string, any>, inputs: Record<string, any>, group?: any) => Record<string, any>;
 	/** For a directive that ends up in a prop of another component: writes it there. */
 	fill?: (props: Record<string, any>, content: any, inputs: Record<string, any>) => void;
 	/** Members an instance has in Angular and React gives in another way. */

@@ -8,7 +8,9 @@
  *
  * Whatever cannot be told from the names goes in the `bench.tsx` of each package.
  */
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
 import { reactNames } from '../api-check.mjs';
@@ -19,6 +21,9 @@ const here = import.meta.dirname;
 const tools = path.dirname(here);
 const projects = fs.realpathSync(path.join(tools, '../projects'));
 const VIRTUAL = '\0bench:';
+const SHEET = '\0bench-sheet:';
+/** A test that looks at the styles of the page. Parsing them takes time, so the rest go without. */
+const READS_STYLES = /querySelectorAll\('style'\)|\bstyleSheets\b|\bgetComputedStyle\b/;
 /** Name of a class whose match in React paints nothing, to see that its tests notice. */
 const BREAK = process.env.BREAK;
 const ANGULAR = {
@@ -321,13 +326,23 @@ export function benchSpecs() {
 		);
 }
 
+/** The generated stylesheet of a package, made from the sources of this moment. */
+function sheetOf(lib) {
+	const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-sheet-'));
+	execFileSync(process.execPath, [path.join(tools, 'styles.mjs'), lib], { env: { ...process.env, OUT: folder } });
+	const file = path.join(folder, 'react', lib, 'styles.css');
+	const css = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+	fs.rmSync(folder, { recursive: true });
+	return css;
+}
+
 /** Vite plugin. It only touches what is asked for from the folder of the Angular libraries. */
 export function angularBench() {
 	return {
 		name: 'hub-angular-bench',
 		enforce: 'pre',
 		resolveId(source, importer) {
-			if (source.startsWith(VIRTUAL)) return source;
+			if (source.startsWith(VIRTUAL) || source.startsWith(SHEET)) return source;
 			const from = importer?.startsWith(VIRTUAL) ? null : importer?.replace(/\?real$/, '');
 			if (source.endsWith('?real')) return source;
 			/* A test wants the Angular classes, which are stand-ins. Anybody else wants the code, and that is React's. */
@@ -340,9 +355,17 @@ export function angularBench() {
 			return hasAngular(file) ? VIRTUAL + file : file;
 		},
 		load(id) {
+			if (id.startsWith(SHEET)) {
+				const css = JSON.stringify(sheetOf(id.slice(SHEET.length)));
+				return `import { register } from ${JSON.stringify(path.join(here, 'sheet.ts'))};\nregister(${css});`;
+			}
 			if (id.startsWith(VIRTUAL)) return standInModule(id.slice(VIRTUAL.length));
 			if (id.endsWith('?real')) return fs.readFileSync(id.slice(0, -5), 'utf8');
 			return null;
+		},
+		transform(code, id) {
+			if (!isIn(id) || !id.endsWith('.spec.ts') || !READS_STYLES.test(code)) return null;
+			return { code: `${code}\nimport ${JSON.stringify(SHEET + libOf(id))};`, map: null };
 		}
 	};
 }
