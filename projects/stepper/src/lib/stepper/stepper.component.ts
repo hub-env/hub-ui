@@ -16,13 +16,7 @@ import {
 	contentChildren
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import {
-	HUB_TRANSLATION_PREFIX,
-	HubOverflowTooltipDirective,
-	resolveHubAccent,
-	TranslatePipe,
-	UcfirstPipe
-} from 'ng-hub-ui-utils';
+import { HUB_TRANSLATION_PREFIX, HubOverflowTooltipDirective, TranslatePipe, UcfirstPipe } from 'ng-hub-ui-utils';
 import { NextButtonDirective } from '../next-button.directive';
 import { PreviousButtonDirective } from '../previous-button.directive';
 import { StepComponent } from '../step/step.component';
@@ -36,24 +30,12 @@ import {
 	StepperOptions,
 	StepperStepChangeGuard
 } from './stepper-options';
+import { isPathInOrder, railTarget, stepperAccent } from './stepper.logic';
 
 /**
  * Renders and controls a multi-step workflow.
  * It coordinates navigation, state transitions and projected templates for steps and controls.
  */
-/** Variants with exact design-system token coverage via the SCSS `@each` loop. */
-const STEPPER_BUILT_IN_VARIANTS = new Set<string>([
-	'primary',
-	'secondary',
-	'success',
-	'danger',
-	'warning',
-	'info',
-	'neutral',
-	'light',
-	'dark'
-]);
-
 /** Monotonic counter used to build unique, stable per-instance ARIA ids. */
 let nextStepperInstanceId = 0;
 
@@ -127,13 +109,7 @@ export class StepperComponent implements AfterContentInit, OnDestroy {
 	 * token with the raw word as fallback — while a literal `#hex` / `rgb()` /
 	 * `oklch()` / `var()` is passed through unchanged.
 	 */
-	protected readonly customAccent = computed(() => {
-		const v = this.variant()?.trim();
-		if (!v) {
-			return null;
-		}
-		return STEPPER_BUILT_IN_VARIANTS.has(v) ? null : resolveHubAccent(v);
-	});
+	protected readonly customAccent = computed(() => stepperAccent(this.variant()));
 
 	/** Optional custom label for the back button. */
 	readonly backLabel = input<string | null>(null);
@@ -357,84 +333,23 @@ export class StepperComponent implements AfterContentInit, OnDestroy {
 	 * @param index Step index of the tab that received the event.
 	 */
 	protected onRailKeydown(event: KeyboardEvent, index: number): void {
-		let target: number;
-		switch (event.key) {
-			case 'ArrowRight':
-			case 'ArrowDown':
-				target = this.#stepEnabledIndex(index, 1);
-				break;
-			case 'ArrowLeft':
-			case 'ArrowUp':
-				target = this.#stepEnabledIndex(index, -1);
-				break;
-			case 'Home':
-				target = this.#firstEnabledIndex();
-				break;
-			case 'End':
-				target = this.#lastEnabledIndex();
-				break;
-			case 'Enter':
-			case ' ':
-				event.preventDefault();
-				if (this.canActivate(index)) {
-					this.goTo(index);
-				}
-				return;
-			default:
-				return;
+		if (event.key === 'Enter' || event.key === ' ') {
+			event.preventDefault();
+			if (this.canActivate(index)) {
+				this.goTo(index);
+			}
+			return;
+		}
+		const steps = this.steps().map((step) => ({ disabled: step.disabled() }));
+		const target = railTarget(steps, event.key, index);
+		if (target === null) {
+			return;
 		}
 		if (target < 0) {
 			return;
 		}
 		event.preventDefault();
 		this.#focusTab(target);
-	}
-
-	/**
-	 * Returns the next enabled step index from `index` in `direction`,
-	 * wrapping around the rail.
-	 *
-	 * @param index Starting step index.
-	 * @param direction `1` to search forward, `-1` to search backward.
-	 * @returns The nearest enabled index, or `-1` when there are no steps.
-	 */
-	#stepEnabledIndex(index: number, direction: 1 | -1): number {
-		const steps = this.steps();
-		const count = steps.length;
-		if (!count) {
-			return -1;
-		}
-		for (let step = 1; step <= count; step += 1) {
-			const candidate = (((index + direction * step) % count) + count) % count;
-			if (!steps[candidate].disabled()) {
-				return candidate;
-			}
-		}
-		return index;
-	}
-
-	/**
-	 * Returns the index of the first enabled step.
-	 *
-	 * @returns First enabled index, or `-1` when every step is disabled.
-	 */
-	#firstEnabledIndex(): number {
-		return this.steps().findIndex((step) => !step.disabled());
-	}
-
-	/**
-	 * Returns the index of the last enabled step.
-	 *
-	 * @returns Last enabled index, or `-1` when every step is disabled.
-	 */
-	#lastEnabledIndex(): number {
-		const steps = this.steps();
-		for (let i = steps.length - 1; i >= 0; i -= 1) {
-			if (!steps[i].disabled()) {
-				return i;
-			}
-		}
-		return -1;
 	}
 
 	/**
@@ -617,13 +532,7 @@ export class StepperComponent implements AfterContentInit, OnDestroy {
 		if (!this.canNavigateTo(index)) {
 			return false;
 		}
-		const current = this.currentIndex();
-		for (let i = current; i < index; i += 1) {
-			if (!this.isInOrder(i)) {
-				return false;
-			}
-		}
-		return true;
+		return isPathInOrder(this.currentIndex(), index, (step) => this.isInOrder(step));
 	}
 
 	/**
