@@ -125,7 +125,7 @@ class Bed {
 	inject(token: any, options?: { optional?: boolean }): any {
 		const own = ([...this.providers].reverse().flat(Infinity) as any[]).find((one: any) => one?.provide === token) as
 			Provided | undefined;
-		if (own) return this.#provide(own);
+		if (own) return this.provided(own);
 		const known = standInOf(token);
 		if (known) {
 			if (known.info.kind !== 'service') throw new Error(`${known.info.name} cannot be injected`);
@@ -148,7 +148,7 @@ class Bed {
 		throw new Error(`The bench does not know how to inject ${token?.name ?? token}`);
 	}
 
-	#provide(own: Provided): any {
+	provided(own: Provided): any {
 		if ('useValue' in own) return own.useValue;
 		if (own.useExisting) return this.inject(own.useExisting);
 		if (!this.created.has(own.provide))
@@ -216,14 +216,8 @@ function wrap(tree: ReactNode, providers: any[]): ReactNode {
 		if (one?.[PROVIDER]) return one[PROVIDER](inside);
 		const as = providedAs.get(one?.provide);
 		if (!as && !isContext(one?.provide)) return inside;
-		const value =
-			'useValue' in one
-				? one.useValue
-				: one.useFactory
-					? one.useFactory()
-					: one.useClass
-						? new one.useClass()
-						: undefined;
+		/* The one the test injects too, so what it spies on is what the page uses. */
+		const value = 'useValue' in one || one.useFactory || one.useClass ? bed.provided(one) : undefined;
 		if (value === undefined) return inside;
 		if (as) return as(value, inside);
 		{

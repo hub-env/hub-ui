@@ -28,6 +28,8 @@ const ANGULAR = {
 	'@angular/platform-browser/animations': 'browser.ts',
 	'@angular/platform-browser/animations/async': 'browser.ts',
 	'@angular/common': 'common.ts',
+	'@angular/common/http': 'http.ts',
+	'@angular/common/http/testing': 'http.ts',
 	'@angular/common/testing': 'router.ts',
 	'@angular/forms': 'forms.ts',
 	'@angular/router': 'router.ts',
