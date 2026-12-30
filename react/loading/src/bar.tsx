@@ -4,6 +4,7 @@ import {
 	useContext,
 	useEffect,
 	useMemo,
+	useState,
 	useSyncExternalStore,
 	type CSSProperties,
 	type HTMLAttributes,
@@ -17,7 +18,7 @@ import type {
 	HubLoadingBarMode,
 	HubLoadingBarPlacement
 } from '../../../projects/loading/src/lib/models/loading-bar.types';
-import { LoadingBarContext } from './bar-service';
+import { LoadingBarContext, LoadingBarState } from './bar-service';
 
 export { HUB_LOADING_BAR_DEFAULT_CONFIG, hubLoadingBarTrickle };
 
@@ -27,22 +28,34 @@ export const HUB_LOADING_BAR_CONFIG = createContext<HubLoadingBarConfig>(HUB_LOA
 export interface HubLoadingBarProviderProps extends Partial<HubLoadingBarConfig> {
 	/** Your application. */
 	children?: ReactNode;
+	/**
+	 * Gives what is inside a bar of its own, with its own count of callers, instead of the one of the
+	 * page. It starts from the defaults of the closest provider. @default false
+	 */
+	isolated?: boolean;
 }
 
 /**
- * Sets the defaults of the loading bar: its pace, accent and label. There is one bar per page, so
- * put it once, around the application: the pace also applies to what starts it from outside React.
+ * Sets the defaults of the loading bar: its pace, accent and label. The page has one bar, so put it
+ * once, around the application: the pace also applies to what starts it from outside React. A part
+ * of the page that reports its own work asks for an `isolated` one.
  */
-export function HubLoadingBarProvider({ children, ...overrides }: HubLoadingBarProviderProps) {
-	const state = useContext(LoadingBarContext);
-	const config = { ...HUB_LOADING_BAR_DEFAULT_CONFIG, ...overrides };
+export function HubLoadingBarProvider({ children, isolated = false, ...overrides }: HubLoadingBarProviderProps) {
+	const inherited = useContext(HUB_LOADING_BAR_CONFIG);
+	const shared = useContext(LoadingBarContext);
+	const [own] = useState(() => new LoadingBarState());
+	const state = isolated ? own : shared;
+	const config = { ...(isolated ? inherited : HUB_LOADING_BAR_DEFAULT_CONFIG), ...overrides };
+	/* Nothing can stop the timers of a bar once its provider is gone. */
+	useEffect(() => () => own.engine.dispose(), [own]);
 	/* Written while rendering too: a child may start the bar in an effect, which runs before ours. */
 	useMemo(() => (state.config = config), [state, config]);
 	useEffect(() => {
 		state.config = config;
 		return () => void (state.config = HUB_LOADING_BAR_DEFAULT_CONFIG);
 	}, [state, config]);
-	return <HUB_LOADING_BAR_CONFIG.Provider value={config}>{children}</HUB_LOADING_BAR_CONFIG.Provider>;
+	const provided = <HUB_LOADING_BAR_CONFIG.Provider value={config}>{children}</HUB_LOADING_BAR_CONFIG.Provider>;
+	return <LoadingBarContext.Provider value={state}>{provided}</LoadingBarContext.Provider>;
 }
 
 export interface HubLoadingBarProps extends Omit<HTMLAttributes<HTMLElement>, 'color' | 'children'> {

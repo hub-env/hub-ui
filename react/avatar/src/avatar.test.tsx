@@ -90,6 +90,15 @@ describe('HubAvatarComponent', () => {
 		});
 	});
 
+	it('gives the key of its image to React without a warning', () => {
+		const error = vi.spyOn(console, 'error');
+
+		render(<HubAvatar src="https://mocked.url/foo.jpg" />);
+
+		expect(error).not.toHaveBeenCalled();
+		error.mockRestore();
+	});
+
 	describe('image alt', () => {
 		const src = 'https://images.example/john-doe.png';
 

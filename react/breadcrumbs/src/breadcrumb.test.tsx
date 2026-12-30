@@ -62,6 +62,12 @@ describe('HubBreadcrumbComponent', () => {
 		expect(labels()).toEqual(['Home', 'Products', 'Detail']);
 	});
 
+	it('keeps a space around the label of a link, which sets it apart from the divider', async () => {
+		await routed(['Home', 'Detail']);
+
+		expect(host.querySelector('a')!.textContent).toBe(' Home ');
+	});
+
 	describe('manual items', () => {
 		it('falls back to the router trail when [items] is null', async () => {
 			await routed(['Home', 'Products'], { items: null });

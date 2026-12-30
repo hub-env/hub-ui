@@ -185,6 +185,7 @@ export function useHubSortable<T = any>(
 	const sortable = useRef<Sortable | null>(null);
 	const keyboard = useRef<SortableKeyboardController | null>(null);
 	const applied = useRef(options);
+	const painted = useRef(items);
 
 	useHubLayoutEffect(() => {
 		latest.current = { items, options, globals };
@@ -361,7 +362,9 @@ export function useHubSortable<T = any>(
 	useHubLayoutEffect(() => {
 		const instance = sortable.current;
 		const before = applied.current;
+		const list = painted.current;
 		applied.current = options;
+		painted.current = items;
 		if (!instance) return;
 
 		if (before.options !== options.options) {
@@ -374,7 +377,12 @@ export function useHubSortable<T = any>(
 			const key = name as keyof HubSortableOptions;
 			if (before[key] !== options[key]) instance.option(name, options[key] as never);
 		}
-		keyboard.current?.refresh();
+		/* As with the inputs of Angular, only a new value recomputes the Tab stops: a paint of the list does not. */
+		const changed = Object.keys({ ...before, ...options }).some((name) => {
+			const key = name as keyof HubSortableOptions;
+			return !/^on[A-Z]/.test(name) && before[key] !== options[key];
+		});
+		if (changed || list !== items) keyboard.current?.refresh();
 	});
 
 	return useMemo(

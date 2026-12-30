@@ -406,7 +406,13 @@ Acepta como prop cualquier clave de `HubLoadingConfig`. `HUB_LOADING_CONFIG` es 
 
 ### `HubLoadingBarProvider`
 
-Acepta como prop cualquier clave de `HubLoadingBarConfig`. Hay una barra por página, así que se pone una vez, alrededor de la aplicación.
+Acepta como prop cualquier clave de `HubLoadingBarConfig`. La página tiene una barra, así que se pone una vez, alrededor de la aplicación. Con `isolated`, lo que queda dentro tiene una barra propia, con su propia cuenta de llamadas y los valores del proveedor más cercano:
+
+```tsx
+<HubLoadingBarProvider isolated>
+	<ImportPanel />
+</HubLoadingBarProvider>
+```
 
 ### `HubLoadingBarConfig`
 

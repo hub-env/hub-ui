@@ -406,7 +406,13 @@ Takes any key of `HubLoadingConfig` as a prop. `HUB_LOADING_CONFIG` is the conte
 
 ### `HubLoadingBarProvider`
 
-Takes any key of `HubLoadingBarConfig` as a prop. There is one bar per page, so put it once, around the application.
+Takes any key of `HubLoadingBarConfig` as a prop. The page has one bar, so put it once, around the application. With `isolated`, what is inside gets a bar of its own, with its own count of callers and the defaults of the closest provider:
+
+```tsx
+<HubLoadingBarProvider isolated>
+	<ImportPanel />
+</HubLoadingBarProvider>
+```
 
 ### `HubLoadingBarConfig`
 

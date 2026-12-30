@@ -235,6 +235,8 @@ export const HostedActionSheet = forwardRef<
 	Pick<HubActionSheetComponentProps, 'options' | 'sheetRef'> & { host: HTMLElement }
 >(function HostedActionSheet({ host, options, sheetRef }, ref) {
 	const root = useRef<HTMLElement | null>(host);
+	/* Ahead of the focus below: an element that is not fixed yet would take the page down to it. */
+	useHubLayoutEffect(() => host.classList.add('hub-action-sheet'), [host]);
 	const { classes, accent, body } = useSheet(root, options, sheetRef, ref);
 
 	/* One by one, so the class that the closing animation adds is left alone. */

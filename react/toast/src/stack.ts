@@ -1,6 +1,15 @@
 import { createContext } from 'react';
 import { endHubToastLifecycle } from '../../../projects/toast/src/lib/services/toast-stack';
-import type { HubToastData } from './types';
+import type { HubToastData, HubToastEvent } from './types';
+
+const told = new WeakSet<HubToastEvent>();
+
+/** Tells that a toast is on the page, only the first time it is asked to. */
+export function tellShown(onShown: HubToastEvent): void {
+	if (told.has(onShown)) return;
+	told.add(onShown);
+	onShown.next();
+}
 
 /** The open toasts of a page, and the corners that already have a container in it. */
 export class ToastStack {

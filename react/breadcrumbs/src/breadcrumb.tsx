@@ -146,6 +146,9 @@ function Crumb({
 			</span>
 		);
 
+	/* The stylesheet counts on a space around the label of a link: it sets it apart from the divider. */
+	const spaced = ` ${item.label} `;
+
 	if (!row.isLast && item.href)
 		return (
 			<a
@@ -156,14 +159,14 @@ function Crumb({
 				rel={row.rel ?? undefined}
 				download={item.download}
 			>
-				{item.label}
+				{spaced}
 			</a>
 		);
 
 	if (!row.isLast && item.url)
 		return (
 			<Link href={item.url} className="hub-breadcrumb__link" {...{ ref }}>
-				{item.label}
+				{spaced}
 			</Link>
 		);
 

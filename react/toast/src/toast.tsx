@@ -9,6 +9,7 @@ import {
 import { HubHost, hubClassNames, resolveHubAccent, useHubEvent, useHubLayoutEffect } from 'react-hub-ui-utils';
 import { HubToastCountdown } from '../../../projects/toast/src/lib/components/toast/toast-countdown';
 import { hubToastCustomType, isUrgentHubToast } from '../../../projects/toast/src/lib/components/toast/toast-type';
+import { tellShown } from './stack';
 import type { HubToastData } from './types';
 
 export interface HubToastProps extends Omit<HTMLAttributes<HTMLElement>, 'children'> {
@@ -40,13 +41,7 @@ export const HubToast = forwardRef<HTMLElement, HubToastProps>(function HubToast
 		return () => countdown.stop();
 	}, [countdown, config, toastId, restartToken]);
 
-	/* A second run of the effect, as StrictMode makes, must not report the toast twice. */
-	const [shown] = useState(() => new WeakSet<object>());
-	useEffect(() => {
-		if (shown.has(onShown$)) return;
-		shown.add(onShown$);
-		onShown$.next();
-	}, [shown, onShown$]);
+	useEffect(() => tellShown(onShown$), [onShown$]);
 
 	const tap = (event: ReactMouseEvent<HTMLElement>) => {
 		onClick?.(event);

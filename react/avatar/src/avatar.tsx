@@ -258,8 +258,12 @@ export const HubAvatar = forwardRef<HubAvatarHandle, HubAvatarProps>(function Hu
 		event.preventDefault();
 		select();
 	};
-	const image = (url: string, extra: { key: string; className: string; style?: CSSProperties; onError: () => void }) => (
+	const image = (
+		url: string,
+		{ key, ...extra }: { key: string; className: string; style?: CSSProperties; onError: () => void }
+	) => (
 		<img
+			key={key}
 			{...extra}
 			src={url}
 			alt={alt ?? name ?? ''}
