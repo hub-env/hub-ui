@@ -107,6 +107,40 @@ function rootNode(root) {
 	return selectorParser.pseudo({ value: ':is', nodes: list });
 }
 
+const isHostContext = (node) => node.type === 'pseudo' && node.value === ':host-context';
+
+/**
+ * Writes `:host-context(x)` the way Angular does: the host itself when it matches, or the host inside
+ * something that does. With two of them, `a` and `b` may be the same element or one inside the other.
+ */
+function withoutHostContext(one, root) {
+	const at = one.nodes.findIndex(isHostContext);
+	if (at < 0) return [one.toString()];
+	const isEnd = (node) => !node || node.type === 'combinator';
+	let [start, end] = [at, at];
+	while (!isEnd(one.nodes[start - 1])) start--;
+	while (!isEnd(one.nodes[end])) end++;
+	const part = one.nodes.slice(start, end);
+	const contexts = part.filter(isHostContext).map((node) => node.nodes[0].toString().trim());
+	const own = part
+		.filter((node) => !isHostContext(node))
+		.map((node) => (node.value === ':host' ? (node.nodes?.[0]?.toString() ?? '') : node.toString()))
+		.join('')
+		.trim();
+	const text = (nodes) => nodes.map(String).join('');
+	const combined = contexts
+		.slice(1)
+		.reduce((all, next) => all.flatMap((one) => [next + one, `${next} ${one}`, `${one} ${next}`]), [contexts[0]]);
+	return combined.flatMap((context) => {
+		/* A tag has to come first in its part, so what the host itself matches is written after it. */
+		const outer = context.split(' ');
+		const same = `${outer.slice(0, -1).join(' ')} ${rootNode(root)}${outer.at(-1)}${own}`.trim();
+		return [same, `${context} ${rootNode(root)}${own}`].map(
+			(host) => text(one.nodes.slice(0, start)) + host + text(one.nodes.slice(end))
+		);
+	});
+}
+
 /** Turns the selectors Angular understands into plain ones. */
 function toPlain(css, root, from, global, never = [], notFor = {}) {
 	const sheet = postcss.parse(css, { from });
@@ -165,22 +199,22 @@ function toPlain(css, root, from, global, never = [], notFor = {}) {
 	sheet.walkRules((rule) => {
 		if (rule.parent.type === 'atrule' && /keyframes$/.test(rule.parent.name)) return;
 		if (!/:host|::ng-deep/.test(rule.selector)) return;
+		if (rule.selector.includes(':host-context'))
+			rule.selector = selectorParser()
+				.astSync(rule.selector)
+				.nodes.flatMap((one) => withoutHostContext(one, root))
+				.map((one) => one.trim())
+				.join(',\n');
 		rule.selector = selectorParser((list) => {
 			list.walkPseudos((p) => {
 				if (p.value === '::ng-deep') {
 					const next = p.next();
 					if (next?.type === 'combinator' && next.value.trim() === '') next.remove();
 					p.remove();
-				} else if (p.value === ':host' || p.value === ':host-context') {
-					const inner = p.nodes?.[0]?.clone();
-					const own = rootNode(root);
-					if (p.value === ':host') {
-						if (p.nodes?.length > 1) problems.push(`${rule.selector}: several selectors in :host()`);
-						const extra = inner?.nodes ?? [];
-						p.replaceWith(own, ...extra.map((n) => n.clone()));
-					} else {
-						p.replaceWith(...inner.nodes.map((n) => n.clone()), selectorParser.combinator({ value: ' ' }), own);
-					}
+				} else if (p.value === ':host') {
+					if (p.nodes?.length > 1) problems.push(`${rule.selector}: several selectors in :host()`);
+					const extra = p.nodes?.[0]?.clone().nodes ?? [];
+					p.replaceWith(rootNode(root), ...extra.map((n) => n.clone()));
 				}
 			});
 		}).processSync(rule.selector, { lossless: true });
