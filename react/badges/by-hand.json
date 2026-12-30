@@ -1,0 +1,5 @@
+[
+	"hub-chip-set stylesheet emits no rule that escapes into the application cascade",
+	"hub-chip-set stylesheet declares its gap token on the host at zero specificity",
+	"hub-chip-set stylesheet lays the projected chips out without reaching into them"
+]
