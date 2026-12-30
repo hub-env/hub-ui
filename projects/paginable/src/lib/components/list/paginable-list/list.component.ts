@@ -32,7 +32,6 @@ import {
 } from '@angular/forms';
 import {
 	generateUniqueId,
-	getValue,
 	HUB_TRANSLATION_PREFIX,
 	resolveHubAccent,
 	TranslatePipe,
@@ -60,61 +59,60 @@ import { HubPaginableDefaultsService } from '../../../services/paginable-default
 import { HubPaginableService } from '../../../services/paginable.service';
 import { HubPaginableStateOutlet } from '../../state-outlet/paginable-state-outlet.component';
 import {
-	computeTargetIndex,
 	containsNode,
 	ListDragContainerRef,
 	moveControlInFormArray,
 	moveItemInArray,
-	resolveDropPosition,
 	toAbsoluteIndex,
 	transferArrayItem,
 	transferControlBetweenFormArrays
 } from '../../../utils/list-drag.utils';
 import { createPointerDragSession, PointerDragSession } from '../../../utils/list-pointer-drag';
 import { HubPaginatorComponent } from '../../paginator/paginator.component';
+import { actionClasses } from '../../../utils/action-classes';
+import {
+	findListDropTarget,
+	isEventForListRow,
+	isListGrabKey,
+	listDropEvent,
+	listDropPosition,
+	listKeyboardDelta,
+	ListKeyboardDrag,
+	listKeyboardSortEvent,
+	listPlaceholderGap,
+	mayStartListDrag,
+	planListDrop,
+	refusesListDrop,
+	styleListGhost
+} from '../list-drag-logic';
+import { ListRowSlide } from '../list-motion';
+import {
+	applySelection,
+	asSelectionList,
+	collectSelectedValues,
+	DEFAULT_LIST_OPTIONS,
+	drawsNestedRows,
+	isPartiallySelectedRow,
+	listClickEvent,
+	listRowClass,
+	ListRows,
+	listTrackKey,
+	matchesListSearch,
+	pageCount,
+	perPageSteps,
+	resolveRowValue,
+	selectionLabel,
+	selectionMode,
+	setSubtree,
+	sliceRange
+} from '../list-tree';
 
-/**
- * Internal state held while reordering an item by keyboard.
- */
-interface KeyboardDragState {
-	/** Container the grabbed item lives in. */
-	container: ListDragContainerRef;
-	/** Current absolute index of the grabbed item. */
-	index: number;
-	/** Absolute index the item had when it was grabbed. */
-	originalIndex: number;
-	/** The grabbed item. */
-	item: any;
-}
-
-/** The options every list starts from, folded back in on every `options` assignment. */
-/** Id of the row slide animation, so a new measure cancels only its own. */
-const ROW_SLIDE = 'hub-list-row-slide';
-
-/** Whether the user asked the system for less motion. */
-function prefersReducedMotion(): boolean {
-	return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-/** Reads a CSS time (`200ms`, `0.2s`) as milliseconds, or the fallback when it is not one. */
-function toMilliseconds(value: string, fallback: number): number {
-	const time = value.trim();
-	const amount = parseFloat(time);
-	if (Number.isNaN(amount)) {
-		return fallback;
-	}
-	return time.endsWith('ms') ? amount : time.endsWith('s') ? amount * 1000 : fallback;
-}
-
-const DEFAULT_LIST_OPTIONS: PaginableTableOptions = {
-	display: 'list',
-	rtl: false,
-	cursor: 'default',
-	hoverableRows: false,
-	striped: null,
-	variant: null,
-	searchable: false,
-	collapsed: true
+/** The rows of the list, as the form holds them. */
+const FORM_ROWS: ListRows<AbstractControl> = {
+	data: (row) => row.get('data')?.value,
+	selected: (row) => !!row.get('selected')?.value,
+	select: (row, selected) => row.get('selected')?.setValue(selected, { emitEvent: false }),
+	children: (row) => (row.get('children') as FormArray | null)?.controls ?? []
 };
 
 /**
@@ -246,15 +244,7 @@ export class HubListComponent<T = any> implements OnChanges {
 	readonly bindChildren = input<string>('children');
 
 	readonly selectable = input<SelectionTypes | boolean | null, SelectionTypes | boolean | null>(null, {
-		transform: (value) => {
-			if (value === true) {
-				return SelectionTypes.Single;
-			}
-			if (value === false || value == null) {
-				return null;
-			}
-			return value;
-		}
+		transform: selectionMode
 	});
 
 	readonly paginate = input<boolean>(this.#defaults.paginate ?? false);
@@ -271,10 +261,7 @@ export class HubListComponent<T = any> implements OnChanges {
 	 * paginated. A control has to be able to say what it is currently set to.
 	 */
 	protected readonly resolvedPerPageOptions = computed<number[]>(() => {
-		const current = this.perPage();
-		const offered = this.perPageOptions() ?? [];
-		if (!current || offered.includes(current)) return [...offered];
-		return [...offered, current].sort((a, b) => a - b);
+		return perPageSteps(this.perPage(), this.perPageOptions() ?? []);
 	});
 	readonly totalItems = model<number>(0);
 
@@ -322,13 +309,7 @@ export class HubListComponent<T = any> implements OnChanges {
 	readonly sorted = output<ListSortEvent<T>>();
 
 	readonly numberOfPages = computed(() => {
-		const perPage = this.perPage();
-		const totalItems = this.totalItems() || this.#filteredItems().length;
-
-		if (perPage && totalItems) {
-			return Math.ceil(totalItems / perPage);
-		}
-		return 1;
+		return pageCount(this.totalItems() || this.#filteredItems().length, this.perPage());
 	});
 
 	readonly multipleSelectable = computed(() => this.selectable() === SelectionTypes.Multiple);
@@ -529,12 +510,7 @@ export class HubListComponent<T = any> implements OnChanges {
 		// a read into a silent edit, and publishing it through the CVA told the consumer
 		// the user had cleared something they never touched. Angular's own `<select>` takes
 		// the same position: an option disappearing does not clear the model.
-		this.applySelectionFromValue(this.form.controls, this.#asArray(chosen));
-	}
-
-	/** The selection as a list, whichever shape the mode publishes it in. */
-	#asArray(value: any): Array<any> {
-		return Array.isArray(value) ? value : value == null ? [] : [value];
+		this.applySelectionFromValue(this.form.controls, asSelectionList(chosen));
 	}
 
 	/**
@@ -607,15 +583,13 @@ export class HubListComponent<T = any> implements OnChanges {
 	 */
 	#dragStartLi: HTMLElement | null = null;
 	/** Active keyboard reorder state, or `null`. */
-	#keyboardDrag: KeyboardDragState | null = null;
+	#keyboardDrag: ListKeyboardDrag<ListDragContainerRef> | null = null;
 	/** Screen-reader announcement (translation key + params) for keyboard reordering. */
 	readonly #announcement = signal<{ key: string; params?: Record<string, unknown> } | null>(null);
 	/** Read-only announcement signal for the template `aria-live` region. */
 	readonly announcement = this.#announcement.asReadonly();
-	/** Where each row sat at the last render, relative to its own collection, for the drag slide. */
-	readonly #rowBoxes = new WeakMap<HTMLElement, { x: number; y: number }>();
-	/** Whether the previous render belonged to a drag; the first render of a drag only measures. */
-	#slidesNext = false;
+	/** Slides the rows a drag rearranges. */
+	readonly #slide = new ListRowSlide();
 
 	constructor() {
 		this.dragService.register({
@@ -637,51 +611,11 @@ export class HubListComponent<T = any> implements OnChanges {
 				this.dragService.target();
 				this.dragService.active();
 				this.announcement();
-				untracked(() => this.#slideRows());
+				untracked(() =>
+					this.#slide.run(this.#host.nativeElement, this.dragService.isDragging() || this.#keyboardDrag !== null)
+				);
 			}
 		});
-	}
-
-	/**
-	 * Slides the rows a drag has just rearranged from where they were to where they are, so the
-	 * opening slot pushes its neighbours instead of making them jump. Only renders that belong to a
-	 * drag animate: paging, filtering or a data refresh keep moving rows instantly. With reduced
-	 * motion the rows are still measured but never animated.
-	 */
-	#slideRows(): void {
-		const dragging = this.dragService.isDragging() || this.#keyboardDrag !== null;
-		const host = this.#host.nativeElement as HTMLElement;
-		const slides = this.#slidesNext && typeof host.animate === 'function' && !prefersReducedMotion();
-		this.#slidesNext = dragging;
-
-		const style = getComputedStyle(host);
-		const duration = toMilliseconds(style.getPropertyValue('--hub-list-drag-duration'), 200);
-		const easing = style.getPropertyValue('--hub-list-drag-easing').trim() || 'cubic-bezier(0.2, 0, 0, 1)';
-
-		for (const row of Array.from(host.querySelectorAll<HTMLElement>('.hub-list__item'))) {
-			const collection = row.parentElement;
-			if (!collection) {
-				continue;
-			}
-			// A slide still running would skew the measure; the new one starts from the old box.
-			row.getAnimations?.().forEach((animation) => animation.id === ROW_SLIDE && animation.cancel());
-
-			const rowBox = row.getBoundingClientRect();
-			const collectionBox = collection.getBoundingClientRect();
-			const box = { x: rowBox.left - collectionBox.left, y: rowBox.top - collectionBox.top };
-			const previous = this.#rowBoxes.get(row);
-			this.#rowBoxes.set(row, box);
-
-			const [dx, dy] = previous ? [previous.x - box.x, previous.y - box.y] : [0, 0];
-			if (!slides || (Math.abs(dx) < 1 && Math.abs(dy) < 1)) {
-				continue;
-			}
-			row.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], {
-				duration,
-				easing,
-				id: ROW_SLIDE
-			});
-		}
 	}
 
 	// NOTE: Batch actions
@@ -758,11 +692,7 @@ export class HubListComponent<T = any> implements OnChanges {
 	 * @returns List of CSS class names to bind in template.
 	 */
 	getBatchActionClassList(action: PaginableActionButton): Array<string> {
-		const normalized = this.normalizeClassList(action.classlist);
-		if (!normalized.some((item) => item.startsWith('hub-list__'))) {
-			return ['hub-list__batch-action-btn--default', ...normalized];
-		}
-		return normalized;
+		return actionClasses(action.classlist, 'hub-list__', 'hub-list__batch-action-btn--default');
 	}
 
 	/**
@@ -818,7 +748,7 @@ export class HubListComponent<T = any> implements OnChanges {
 			return kept;
 		}
 
-		const { start, end } = this.getSliceRange(kept.length);
+		const { start, end } = sliceRange(kept.length, this.page(), this.perPage());
 		return kept.slice(start, end);
 	}
 
@@ -839,36 +769,19 @@ export class HubListComponent<T = any> implements OnChanges {
 			return kept;
 		}
 
-		const { start, end } = this.getSliceRange(kept.length);
+		const { start, end } = sliceRange(kept.length, this.page(), this.perPage());
 		return kept.slice(start, end);
 	}
 
-	/**
-	 * Whether an item survives the current search.
-	 *
-	 * A group survives when any of its descendants does: hiding a building because its name
-	 * does not contain the term would hide the room that does.
-	 */
+	/** Whether an item survives the current search. */
 	#matches(item: any): boolean {
-		const term = (this.searchTerm() ?? '').trim().toLowerCase();
-
-		if (!term || !this.options().searchable) {
-			return true;
-		}
-
-		const searchFn = this.searchFn();
-
-		if (searchFn) {
-			return searchFn(item as T, term) || (item?.[this.bindChildren()] ?? []).some((child: any) => this.#matches(child));
-		}
-
-		const label = this.bindLabel() ? getValue(item, this.bindLabel()) : item;
-		const haystack = (label ?? item) == null ? '' : String(label ?? JSON.stringify(item));
-
-		return (
-			haystack.toLowerCase().includes(term) ||
-			(item?.[this.bindChildren()] ?? []).some((child: any) => this.#matches(child))
-		);
+		return matchesListSearch(item, {
+			term: this.searchTerm(),
+			searchable: this.options().searchable,
+			searchFn: this.searchFn() as ((item: any, term: string) => boolean) | null,
+			bindLabel: this.bindLabel(),
+			bindChildren: this.bindChildren()
+		});
 	}
 
 	/**
@@ -887,23 +800,10 @@ export class HubListComponent<T = any> implements OnChanges {
 		const children = (group.get('children') as FormArray | null)?.controls ?? [];
 
 		if (children.length) {
-			this.#setSubtree(children, !!group.get('selected')?.value);
+			setSubtree(FORM_ROWS, children, !!group.get('selected')?.value);
 		}
 
 		this.onSelectionChange();
-	}
-
-	/** Tick or untick every row under this one, however deep. */
-	#setSubtree(controls: ReadonlyArray<AbstractControl>, selected: boolean): void {
-		for (const control of controls) {
-			control.get('selected')?.setValue(selected, { emitEvent: false });
-
-			const children = (control.get('children') as FormArray | null)?.controls ?? [];
-
-			if (children.length) {
-				this.#setSubtree(children, selected);
-			}
-		}
 	}
 
 	/**
@@ -913,28 +813,7 @@ export class HubListComponent<T = any> implements OnChanges {
 	 * room chosen looks exactly like a building with none.
 	 */
 	isPartiallySelected(group: AbstractControl): boolean {
-		const children = (group.get('children') as FormArray | null)?.controls ?? [];
-
-		if (!children.length) {
-			return false;
-		}
-
-		const leaves = this.#leavesOf(children);
-		const chosen = leaves.filter((leaf) => !!leaf.get('selected')?.value).length;
-
-		return chosen > 0 && chosen < leaves.length;
-	}
-
-	/** Every row under this one that has no children of its own. */
-	#leavesOf(controls: ReadonlyArray<AbstractControl>): AbstractControl[] {
-		const leaves: AbstractControl[] = [];
-
-		for (const control of controls) {
-			const children = (control.get('children') as FormArray | null)?.controls ?? [];
-			children.length ? leaves.push(...this.#leavesOf(children)) : leaves.push(control);
-		}
-
-		return leaves;
+		return isPartiallySelectedRow(FORM_ROWS, group);
 	}
 
 	/**
@@ -967,7 +846,7 @@ export class HubListComponent<T = any> implements OnChanges {
 			return;
 		}
 
-		const value = this.resolveValue(group.get('data')?.value);
+		const value = resolveRowValue(group.get('data')?.value, this.bindValue());
 
 		this.applySelectionFromValue(this.form.controls, [value]);
 		this.onSelectionChange();
@@ -982,8 +861,7 @@ export class HubListComponent<T = any> implements OnChanges {
 	 * @param data - The row's underlying item.
 	 */
 	resolveSelectionLabel(data: any): string | null {
-		const label = getValue(data, this.bindLabel());
-		return label == null ? null : String(label);
+		return selectionLabel(data, this.bindLabel());
 	}
 
 	/**
@@ -1065,19 +943,13 @@ export class HubListComponent<T = any> implements OnChanges {
 		// so a consumer reading `event.item.<field>` by the types got `undefined`: no error,
 		// no warning, every guard silently false. The wrapper's other halves already have
 		// fields of their own on the event, so nothing is lost by handing over the row.
-		const bindLabel = this.bindLabel();
-		clickFn({
-			depth,
-			index,
-			selected,
-			collapsed,
-			// The label, as `bindLabel` names it. It read the wrapper before, so it was
-			// `undefined` for every consumer who had not set `bindLabel` to `'data'`.
-			value: bindLabel ? getValue(data, bindLabel) : data,
-			item: data as T,
-			children: (children ?? []).map((child: any) => child?.data),
-			mouseEvent: event
-		});
+		clickFn(
+			listClickEvent<T>(
+				{ data, selected, collapsed, children: children ?? [] },
+				{ depth, index, mouseEvent: event },
+				this.bindLabel()
+			)
+		);
 	}
 
 	onPageClicked(page: number) {
@@ -1113,21 +985,13 @@ export class HubListComponent<T = any> implements OnChanges {
 		return (this.renderedItems() ?? []).filter((item: any) => this.#matches(item));
 	}
 
-	private getSliceRange(total: number): { start: number; end: number } {
-		const perPage = Math.max(1, this.perPage() || total || 1);
-		const page = Math.max(1, this.page() || 1);
-		const start = (page - 1) * perPage;
-		const end = start + perPage;
-		return { start, end };
-	}
-
 	/**
 	 * Returns the absolute index of the first item rendered on the current root page.
 	 *
 	 * @returns The slice start offset (0 when pagination is disabled).
 	 */
 	getRootSliceStart(): number {
-		return this.paginate() ? this.getSliceRange(this.renderedItems().length).start : 0;
+		return this.paginate() ? sliceRange(this.renderedItems().length, this.page(), this.perPage()).start : 0;
 	}
 
 	/**
@@ -1138,23 +1002,7 @@ export class HubListComponent<T = any> implements OnChanges {
 	 * @returns Tracking key used by Angular control flow.
 	 */
 	protected getTrackKey(item: any, index: number): string | number {
-		if (!item) {
-			return index;
-		}
-
-		const bindValue = this.bindValue();
-		if (bindValue) {
-			const resolved = getValue(item, bindValue);
-			if (resolved != null) {
-				return resolved;
-			}
-		}
-
-		if (item.id != null) {
-			return item.id;
-		}
-
-		return index;
+		return listTrackKey(item, index, this.bindValue());
 	}
 
 	// NOTE: Drag & drop
@@ -1210,8 +1058,7 @@ export class HubListComponent<T = any> implements OnChanges {
 	 * @returns `true` when the nested `<ul>` is rendered.
 	 */
 	protected drawsChildren(item: any): boolean {
-		const children = item?.[this.bindChildren()];
-		return Array.isArray(children) && (children.length > 0 || this.sortable());
+		return drawsNestedRows(item?.[this.bindChildren()], this.sortable());
 	}
 
 	/**
@@ -1257,10 +1104,7 @@ export class HubListComponent<T = any> implements OnChanges {
 		if (!target || (target.container as ListDragContainerRef).form !== controlsForm) {
 			return null;
 		}
-		if (target.atEnd) {
-			return target.container.items.length;
-		}
-		return target.position === 'after' ? target.index + 1 : target.index;
+		return listPlaceholderGap(target);
 	}
 
 	/**
@@ -1289,52 +1133,6 @@ export class HubListComponent<T = any> implements OnChanges {
 		}
 		const endIndex = isRoot ? this.getRootSliceStart() + visibleCount : visibleCount;
 		return gap === endIndex;
-	}
-
-	/**
-	 * Determines whether a drag may start from the given pointer/drag event, honouring drag
-	 * handles declared in the item template.
-	 *
-	 * @param event The triggering event.
-	 * @param li The row element.
-	 * @returns `true` when the gesture may start a drag.
-	 */
-	#canStartDrag(event: Event, li: HTMLElement): boolean {
-		const handles = Array.from(li.querySelectorAll('.hub-list__drag-handle')).filter(
-			(handle) => handle.closest('.hub-list__item') === li
-		);
-		if (!handles.length) {
-			return true;
-		}
-		const targetHandle = (event.target as HTMLElement).closest('.hub-list__drag-handle');
-		return !!targetHandle && targetHandle.closest('.hub-list__item') === li;
-	}
-
-	/**
-	 * Returns whether an event originated on an interactive control (checkbox, button, link…).
-	 *
-	 * @param event The triggering event.
-	 * @returns `true` when the target is interactive.
-	 */
-	#isInteractiveTarget(event: Event): boolean {
-		return !!(event.target as HTMLElement).closest('input, button, a, select, textarea');
-	}
-
-	/**
-	 * Returns whether an event belongs to the given row rather than to one of its descendant
-	 * rows in a nested list. Drag/pointer/keyboard events bubble through ancestor `<li>`s, and
-	 * each `<li>` carries the same handlers; this keeps only the innermost row acting.
-	 *
-	 * @param event The triggering event.
-	 * @param li The row element the handler is bound to.
-	 * @returns `true` when the event's closest item is exactly this row.
-	 */
-	#isEventForRow(event: Event, li: HTMLElement): boolean {
-		const target = event.target as HTMLElement;
-		// A hover over a nested collection's own box (its gaps, or the drop placeholder, which lets
-		// pointer events through) has the parent row as its closest item; it belongs to that
-		// collection, so the parent row must not take it.
-		return target.closest('.hub-list__item') === li && target.closest('.hub-list__items') === li.parentElement;
 	}
 
 	/**
@@ -1375,14 +1173,7 @@ export class HubListComponent<T = any> implements OnChanges {
 	 * @returns `true` while a drag is under way and the collection must not take it.
 	 */
 	protected refusesDrop(container: ListDragContainerRef): boolean {
-		const active = this.dragService.active();
-		if (!active) {
-			return true;
-		}
-		return (
-			containsNode(active.item, container.parentItem, this.bindChildren()) ||
-			!this.canDropInto()(active.item, container.parentItem, container.depth)
-		);
+		return refusesListDrop(this.dragService.active(), container, this.bindChildren(), this.canDropInto());
 	}
 
 	/**
@@ -1396,7 +1187,7 @@ export class HubListComponent<T = any> implements OnChanges {
 	onDragStart(event: DragEvent, container: ListDragContainerRef, absoluteIndex: number, item: any): void {
 		const li = event.currentTarget as HTMLElement;
 		// In nested lists the event bubbles through ancestor items; only the source item acts.
-		if (!this.#isEventForRow(event, li)) {
+		if (!isEventForListRow(event, li)) {
 			return;
 		}
 		// `dragstart.target` is the draggable `<li>`, never the pressed descendant, so the
@@ -1429,7 +1220,7 @@ export class HubListComponent<T = any> implements OnChanges {
 		const li = event.currentTarget as HTMLElement;
 		// In nested lists the event bubbles through ancestor items; only the innermost hovered
 		// item must compute the target (otherwise an ancestor would clobber it).
-		if (!this.#isEventForRow(event, li)) {
+		if (!isEventForListRow(event, li)) {
 			return;
 		}
 		if (!this.dragService.canDrop(this._listId) || this.#forbidsDrop(container)) {
@@ -1444,9 +1235,8 @@ export class HubListComponent<T = any> implements OnChanges {
 		if (event.dataTransfer) {
 			event.dataTransfer.dropEffect = 'move';
 		}
-		const rect = li.getBoundingClientRect();
 		const isCards = container.depth === 0 && this.isCardsDisplay();
-		const position = resolveDropPosition(event.clientX, event.clientY, rect, isCards ? 'grid' : 'vertical', this.isRtl());
+		const position = listDropPosition(li, event.clientX, event.clientY, isCards, this.isRtl());
 		this.dragService.setTarget({ ownerId: this._listId, container, index: absoluteIndex, position, atEnd: false });
 	}
 
@@ -1532,17 +1322,16 @@ export class HubListComponent<T = any> implements OnChanges {
 		const li = event.currentTarget as HTMLElement;
 		// In nested lists the event bubbles through ancestor items; only the innermost pressed
 		// item arms, so an ancestor never overwrites `#dragStartLi`.
-		if (!this.#isEventForRow(event, li)) {
+		if (!isEventForListRow(event, li)) {
 			return;
 		}
 		if (!this.sortable() || this.isRowDisabled(item)) {
 			this.#dragStartLi = null;
 			return;
 		}
-		const onHandle = !!(event.target as HTMLElement).closest('.hub-list__drag-handle');
 		// `pointerdown` sees the real pressed element, so the handle/interactive gate is resolved
 		// here and remembered for the upcoming native `dragstart` (whose target is the `<li>`).
-		const allowed = (!this.#isInteractiveTarget(event) || onHandle) && this.#canStartDrag(event, li);
+		const allowed = mayStartListDrag(event.target as Element, li);
 		this.#dragStartLi = allowed ? li : null;
 		if (event.pointerType === 'mouse') {
 			// Desktop pointers use the native HTML5 drag-and-drop path.
@@ -1627,13 +1416,7 @@ export class HubListComponent<T = any> implements OnChanges {
 		} else {
 			ghost = li.cloneNode(true) as HTMLElement;
 		}
-		// The ghost is mounted on <body>, outside this component's emulated encapsulation,
-		// so the design tokens are read from the source row and applied inline.
-		const styles = getComputedStyle(li);
-		ghost.style.opacity = styles.getPropertyValue('--hub-list-ghost-opacity').trim() || '0.85';
-		ghost.style.boxShadow =
-			styles.getPropertyValue('--hub-list-ghost-shadow').trim() || '0 0.5rem 1rem rgba(0, 0, 0, 0.15)';
-		return ghost;
+		return styleListGhost(ghost, li);
 	}
 
 	/**
@@ -1678,22 +1461,13 @@ export class HubListComponent<T = any> implements OnChanges {
 	 * @returns The resolved target, or `null`.
 	 */
 	resolveTarget(element: HTMLElement, clientX: number, clientY: number): DragTarget | null {
-		const ul = element.closest('.hub-list__items') as HTMLElement | null;
-		const containerKey = ul?.getAttribute('data-hub-container-key');
-		const container = containerKey ? this.#containers.get(containerKey) : null;
-		if (!ul || !container || this.#forbidsDrop(container)) {
-			return null;
-		}
-		const li = element.closest('.hub-list__item') as HTMLElement | null;
-		if (!li || li.closest('.hub-list__items') !== ul || li.classList.contains('hub-list__item--empty')) {
-			return { ownerId: this._listId, container, index: container.items.length, position: 'after', atEnd: true };
-		}
-		const indexAttr = li.getAttribute('data-hub-index');
-		const index = indexAttr != null ? Number(indexAttr) : container.items.length;
-		const rect = li.getBoundingClientRect();
-		const isCards = container.depth === 0 && this.isCardsDisplay();
-		const position = resolveDropPosition(clientX, clientY, rect, isCards ? 'grid' : 'vertical', this.isRtl());
-		return { ownerId: this._listId, container, index, position, atEnd: false };
+		return findListDropTarget(element, clientX, clientY, {
+			ownerId: this._listId,
+			containers: this.#containers,
+			isCards: (container) => container.depth === 0 && this.isCardsDisplay(),
+			rtl: this.isRtl(),
+			refuses: (container) => this.#forbidsDrop(container as ListDragContainerRef)
+		});
 	}
 
 	/**
@@ -1715,15 +1489,12 @@ export class HubListComponent<T = any> implements OnChanges {
 			return;
 		}
 		const sameContainer = source.form === dest.form;
-		const fromIndex = active.sourceIndex;
-		const item = source.items[fromIndex];
-		if (item === undefined) {
+		const plan = planListDrop(active, target, sameContainer);
+		if (!plan) {
 			this.dragService.end();
 			return;
 		}
-		const toIndex = target.atEnd
-			? dest.items.length
-			: computeTargetIndex(target.index, target.position === 'after', sameContainer, fromIndex);
+		const { fromIndex, toIndex } = plan;
 
 		if (sameContainer) {
 			moveItemInArray(dest.items, fromIndex, toIndex);
@@ -1733,19 +1504,7 @@ export class HubListComponent<T = any> implements OnChanges {
 			transferControlBetweenFormArrays(source.form, dest.form, fromIndex, toIndex);
 		}
 
-		const currentIndex = dest.items.indexOf(item);
-		const event: ListSortEvent<T> = {
-			previousIndex: fromIndex,
-			currentIndex: currentIndex < 0 ? toIndex : currentIndex,
-			item,
-			items: [...dest.items],
-			isTransfer: !sameContainer,
-			previousGroup: active.sourceGroup,
-			group: this.dragGroup(),
-			previousItems: sameContainer ? undefined : [...source.items],
-			depth: dest.depth,
-			parentItem: dest.parentItem
-		};
+		const event = listDropEvent<T>(plan, sameContainer, active.sourceGroup, this.dragGroup());
 
 		this.#refreshSelf();
 		if (!sameContainer) {
@@ -1768,13 +1527,13 @@ export class HubListComponent<T = any> implements OnChanges {
 			return;
 		}
 		// In nested lists the keydown bubbles through ancestor items; only the focused item acts.
-		if (!this.#isEventForRow(event, event.currentTarget as HTMLElement)) {
+		if (!isEventForListRow(event, event.currentTarget as HTMLElement)) {
 			return;
 		}
 		const grab = this.#keyboardDrag;
 		const key = event.key;
 
-		if (key === ' ' || key === 'Spacebar' || key === 'Enter') {
+		if (isListGrabKey(key)) {
 			event.preventDefault();
 			if (!grab) {
 				this.#keyboardDrag = { container, index: absoluteIndex, originalIndex: absoluteIndex, item };
@@ -1798,13 +1557,8 @@ export class HubListComponent<T = any> implements OnChanges {
 			return;
 		}
 
-		const isCards = container.depth === 0 && this.isCardsDisplay();
-		let delta = 0;
-		if (key === 'ArrowUp' || (isCards && key === 'ArrowLeft')) {
-			delta = -1;
-		} else if (key === 'ArrowDown' || (isCards && key === 'ArrowRight')) {
-			delta = 1;
-		} else {
+		const delta = listKeyboardDelta(key, container.depth === 0 && this.isCardsDisplay());
+		if (!delta) {
 			return;
 		}
 
@@ -1826,19 +1580,8 @@ export class HubListComponent<T = any> implements OnChanges {
 	 *
 	 * @param grab The keyboard drag state.
 	 */
-	#emitKeyboardSorted(grab: KeyboardDragState): void {
-		const currentIndex = grab.container.items.indexOf(grab.item);
-		this.sorted.emit({
-			previousIndex: grab.originalIndex,
-			currentIndex: currentIndex < 0 ? grab.index : currentIndex,
-			item: grab.item,
-			items: [...grab.container.items],
-			isTransfer: false,
-			previousGroup: this.dragGroup(),
-			group: this.dragGroup(),
-			depth: grab.container.depth,
-			parentItem: grab.container.parentItem
-		});
+	#emitKeyboardSorted(grab: ListKeyboardDrag): void {
+		this.sorted.emit(listKeyboardSortEvent<T>(grab, this.dragGroup()));
 	}
 
 	/**
@@ -1846,7 +1589,7 @@ export class HubListComponent<T = any> implements OnChanges {
 	 *
 	 * @param grab The keyboard drag state.
 	 */
-	#cancelKeyboardDrag(grab: KeyboardDragState): void {
+	#cancelKeyboardDrag(grab: ListKeyboardDrag<ListDragContainerRef>): void {
 		if (grab.index !== grab.originalIndex) {
 			moveItemInArray(grab.container.items, grab.index, grab.originalIndex);
 			moveControlInFormArray(grab.container.form, grab.index, grab.originalIndex);
@@ -1876,57 +1619,11 @@ export class HubListComponent<T = any> implements OnChanges {
 	}
 
 	private collectSelectedValues(controls: ReadonlyArray<AbstractControl>): Array<any> {
-		const selectedValues: Array<any> = [];
-
-		for (const control of controls) {
-			const group = control as any;
-			const isSelected = !!group.get('selected')?.value;
-			const data = group.get('data')?.value;
-			const children = (group.get('children') as FormArray | null)?.controls ?? [];
-
-			// A group's own tick is the state of its children, not a value of its own: a
-			// building is a heading and nobody books it. Only leaves travel.
-			if (isSelected && !children.length) {
-				selectedValues.push(this.resolveValue(data));
-			}
-
-			if (children.length) {
-				selectedValues.push(...this.collectSelectedValues(children));
-			}
-		}
-
-		return selectedValues;
+		return collectSelectedValues(FORM_ROWS, controls, this.bindValue());
 	}
 
 	private applySelectionFromValue(controls: ReadonlyArray<AbstractControl>, selectedValues: ReadonlyArray<any>): void {
-		for (const control of controls) {
-			const group = control as any;
-			const data = group.get('data')?.value;
-			const value = this.resolveValue(data);
-			const selected = selectedValues.some((selectedValue) => this.isEqual(selectedValue, value));
-
-			group.get('selected')?.setValue(selected, { emitEvent: false });
-
-			const children = (group.get('children') as FormArray | null)?.controls ?? [];
-			if (children.length) {
-				this.applySelectionFromValue(children, selectedValues);
-			}
-		}
-	}
-
-	private resolveValue(data: any): any {
-		const bindValue = this.bindValue();
-		return bindValue ? getValue(data, bindValue) : data;
-	}
-
-	private isEqual(a: any, b: any): boolean {
-		if (a === b) {
-			return true;
-		}
-		if (typeof a === 'object' && typeof b === 'object' && a !== null && b !== null) {
-			return JSON.stringify(a) === JSON.stringify(b);
-		}
-		return false;
+		applySelection(FORM_ROWS, controls, selectedValues, this.bindValue());
 	}
 
 	/**
@@ -1937,24 +1634,7 @@ export class HubListComponent<T = any> implements OnChanges {
 	 * @memberof HubListComponent
 	 */
 	_getRowClass(item: T): string {
-		const rowClass = this.rowClass();
-		if (typeof rowClass === 'function') {
-			return rowClass(item);
-		} else if (typeof rowClass === 'string') {
-			return rowClass;
-		}
-		return '';
-	}
-
-	/**
-	 * Converts a class list input into a flat, deduplicated string array.
-	 *
-	 * @param classList Action `classlist` value.
-	 * @returns Normalized class name array.
-	 */
-	private normalizeClassList(classList: string | Array<string> | undefined): Array<string> {
-		const tokens = Array.isArray(classList) ? classList : typeof classList === 'string' ? classList.split(/\s+/) : [];
-		return [...new Set(tokens.map((item) => item.trim()).filter(Boolean))];
+		return listRowClass(this.rowClass(), item);
 	}
 }
 

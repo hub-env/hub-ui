@@ -2,7 +2,7 @@
 export type HubTableLayoutBreakpoint = 'sm' | 'md' | 'lg' | 'xl' | 'xxl';
 
 /**
- * When a layout of `<hub-table>` (`list`, `grid`, `actionsMenu`) applies: `false` never, `true`
+ * When a layout of the table (`list`, `grid`, `actionsMenu`) applies: `false` never, `true`
  * always, a breakpoint name or any CSS length while the table's own box is narrower than it.
  */
 export type HubTableLayoutTrigger = boolean | HubTableLayoutBreakpoint | (string & {});

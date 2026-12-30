@@ -10,18 +10,15 @@ import {
 } from '@angular/forms';
 import { TranslatePipe, UcfirstPipe } from 'ng-hub-ui-utils';
 import {
-	BooleanMatchModes,
-	DateMatchModes,
 	MatchModes,
 	MenuFilterOperators,
 	MenuFilterRule,
 	MenuFilterValue,
-	NullMatchModes,
-	NumberMatchModes,
-	StringMatchModes
+	NullMatchModes
 } from '../../interfaces/column-filter-event';
 import { PaginableTableHeader } from '../../interfaces/paginable-table-header';
 import { HubDropdownComponent } from '../dropdown/dropdown.component';
+import { appliedMenuFilter, emptyMenuFilter, matchesWithoutValue, menuFilterMatchModes } from './menu-filter.logic';
 
 @Component({
 	selector: 'hub-menu-filter',
@@ -56,36 +53,10 @@ export class MenuFilterComponent implements ControlValueAccessor {
 	 * Derived rather than assigned from the input's setter: the setter also had to write
 	 * `defaultValue`, so the two could only ever be right in the order they were written.
 	 */
-	readonly matchModes = computed<Array<MatchModes>>(() => {
-		let matchModes;
-		switch (this.header()?.filter?.type) {
-			case 'number':
-				matchModes = NumberMatchModes;
-				break;
-			case 'date':
-			case 'date-range':
-				matchModes = DateMatchModes;
-				break;
-			case 'boolean':
-				matchModes = BooleanMatchModes;
-				break;
-			default:
-				matchModes = StringMatchModes;
-				break;
-		}
-		return [...Object.values(matchModes as any), ...Object.values(NullMatchModes)] as MatchModes[];
-	});
+	readonly matchModes = computed<Array<MatchModes>>(() => menuFilterMatchModes(this.header()?.filter?.type));
 
 	/** The one empty rule the filter falls back to when the form writes nothing. */
-	readonly defaultValue = computed<MenuFilterValue>(() => ({
-		operator: MenuFilterOperators.And,
-		rules: [
-			{
-				value: null,
-				matchMode: this.matchModes()[0]
-			}
-		]
-	}));
+	readonly defaultValue = computed<MenuFilterValue>(() => emptyMenuFilter(this.matchModes()));
 
 	form = this.#fb.group({
 		operator: [MenuFilterOperators.And],
@@ -155,20 +126,8 @@ export class MenuFilterComponent implements ControlValueAccessor {
 	 * Filters rules based on certain conditions and then calls onChange with the filtered rules or null.
 	 */
 	apply() {
-		let { operator, rules } = this.form.value as MenuFilterValue;
-		rules = rules?.filter(
-			(rule) =>
-				[NullMatchModes.IsNotNull, NullMatchModes.IsNull].includes(rule.matchMode as any) ||
-				(rule.value !== undefined && rule.value !== null)
-		);
-		this.onChange(
-			rules.length
-				? {
-						operator,
-						rules
-					}
-				: null
-		);
+		const { operator, rules } = this.form.value as MenuFilterValue;
+		this.onChange(appliedMenuFilter(operator, rules));
 		this.#parent.closeDropdown();
 	}
 
@@ -180,7 +139,7 @@ export class MenuFilterComponent implements ControlValueAccessor {
 	 */
 	enableOrDisableValueControl(group: FormGroup) {
 		const { matchMode } = group.value;
-		if (Object.values(NullMatchModes).includes(matchMode)) {
+		if (matchesWithoutValue(matchMode)) {
 			group.get('value')?.disable();
 		} else {
 			group.get('value')?.enable();

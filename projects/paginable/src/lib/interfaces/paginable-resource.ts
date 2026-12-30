@@ -1,14 +1,11 @@
 import { PaginationState } from './pagination-state';
 
 /**
- * A signal-based resource, described by its shape rather than imported.
+ * A resource with its data, loading state and failure, described by its shape rather than imported.
  *
- * `resource()` landed in Angular 19 and `httpResource()` in 20, while this package still
- * declares `@angular/core >= 18`: importing `ResourceRef` would raise that floor for every
- * consumer, which is a breaking change in exchange for a convenience. Structural typing costs
- * nothing — Angular's own `ResourceRef`, an `httpResource()` and any hand-rolled object with
- * the same three signals all satisfy it — and it is the route the actions adapter between
- * paginable and buttons already takes.
+ * Structural typing costs nothing: the resource object of a framework and any hand-rolled object
+ * with these three readers satisfy it, so this package does not have to depend on a version that
+ * ships one. It is the route the actions adapter between paginable and buttons already takes.
  *
  * @template T The type of the records the resource yields.
  */

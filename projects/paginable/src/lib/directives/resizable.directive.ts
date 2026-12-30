@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Directive, ElementRef, Inject, Output } from '@angular/core';
-import { Observable, fromEvent } from 'rxjs';
-import { distinctUntilChanged, map, switchMap, takeUntil, tap } from 'rxjs/operators';
+import { Observable } from 'rxjs';
+import { listenColumnResize } from './column-resize-drag';
 
 @Directive({
 	selector: '[resizable]'
@@ -14,16 +14,8 @@ export class HubResizableDirective {
 		@Inject(DOCUMENT) private readonly documentRef: any /* Document */,
 		@Inject(ElementRef) private readonly elementRef: ElementRef<HTMLElement>
 	) {
-		this.resizable = fromEvent<MouseEvent>(this.elementRef.nativeElement, 'mousedown').pipe(
-			tap((e) => e.preventDefault()),
-			switchMap(() => {
-				const { width, right } = this.elementRef.nativeElement.closest('th')!.getBoundingClientRect();
-				return fromEvent<MouseEvent>(this.documentRef, 'mousemove').pipe(
-					map(({ clientX }) => width + clientX - right),
-					distinctUntilChanged(),
-					takeUntil(fromEvent(this.documentRef, 'mouseup'))
-				);
-			})
+		this.resizable = new Observable<number>((subscriber) =>
+			listenColumnResize(this.elementRef.nativeElement, this.documentRef, (width) => subscriber.next(width))
 		);
 	}
 }

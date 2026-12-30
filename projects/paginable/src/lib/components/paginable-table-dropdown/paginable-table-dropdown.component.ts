@@ -14,11 +14,13 @@ import {
 import { Observable, isObservable, of } from 'rxjs';
 import { resolveHubAccent, UnwrapAsyncPipe } from 'ng-hub-ui-utils';
 import { TableRowEvent } from '../../interfaces';
-import { TableRow } from '../../interfaces/table-row';
 import { PaginableActionButton } from '../../interfaces/paginable-action-button';
 import { PaginableTableDropdown } from '../../interfaces/paginable-table-dropdown';
 import { HubPaginableIconComponent } from '../icon/icon.component';
 import { HubTableTooltipDirective } from '../../table-tooltip';
+import { actionClasses } from '../../utils/action-classes';
+import { rowFlag } from '../../utils/row-flag';
+import { tableDropdownOptions } from './table-dropdown.logic';
 
 /**
  * Component for displaying a dropdown menu within a paginable table row.
@@ -76,15 +78,7 @@ export class HubPaginableTableDropdownComponent<T = any> {
 	readonly options = input<PaginableTableDropdown, PaginableTableDropdown>(
 		{ buttons: [] },
 		{
-			transform: (value: PaginableTableDropdown): PaginableTableDropdown => ({
-				position: 'end',
-				fill: 'clear',
-				// `neutral` and not `muted`: the design system has no `--hub-sys-color-muted`, so that
-				// name resolved to an invalid declaration the browser dropped, leaving the trigger to
-				// inherit the table's ink. `neutral` is the same grey and it is what the row actions use.
-				color: 'neutral',
-				...value
-			})
+			transform: (value: PaginableTableDropdown): PaginableTableDropdown => tableDropdownOptions(value)
 		}
 	);
 
@@ -208,14 +202,8 @@ export class HubPaginableTableDropdownComponent<T = any> {
 		flag: PaginableActionButton<T>['hidden'] | PaginableActionButton<T>['disabled'],
 		row?: TableRowEvent<T>
 	): Observable<boolean> {
-		if (typeof flag === 'function') {
-			if (!row) {
-				return of(false);
-			}
-			const result = (flag as (row: TableRow<T>) => boolean | Observable<boolean>)(row);
-			return isObservable(result) ? result : of(!!result);
-		}
-		return of(!!flag);
+		const answer = rowFlag(flag, row);
+		return isObservable(answer) ? (answer as Observable<boolean>) : of(!!answer);
 	}
 
 	/**
@@ -254,21 +242,6 @@ export class HubPaginableTableDropdownComponent<T = any> {
 	 * @returns List of CSS class names to bind in template.
 	 */
 	getDropdownItemClassList(action: PaginableActionButton<T>): Array<string> {
-		const normalized = this.normalizeClassList(action.classlist);
-		if (!normalized.some((item) => item.startsWith('hub-table-dropdown__'))) {
-			return ['hub-table-dropdown__item--default', ...normalized];
-		}
-		return normalized;
-	}
-
-	/**
-	 * Converts a class list input into a flat, deduplicated string array.
-	 *
-	 * @param classList Action `classlist` value.
-	 * @returns Normalized class name array.
-	 */
-	private normalizeClassList(classList: string | Array<string> | undefined): Array<string> {
-		const tokens = Array.isArray(classList) ? classList : typeof classList === 'string' ? classList.split(/\s+/) : [];
-		return [...new Set(tokens.map((item) => item.trim()).filter(Boolean))];
+		return actionClasses(action.classlist, 'hub-table-dropdown__', 'hub-table-dropdown__item--default');
 	}
 }

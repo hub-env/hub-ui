@@ -3,14 +3,17 @@ import { Observable, Subscription, combineLatest, isObservable, map, of } from '
 import { TableRowEvent } from '../interfaces';
 import { PaginableActionButton } from '../interfaces/paginable-action-button';
 import { PaginableTableDropdown } from '../interfaces/paginable-table-dropdown';
-import { TableRow } from '../interfaces/table-row';
 import { HUB_PAGINABLE_ACTIONS } from './actions.token';
+import { HubPaginableAction, HubPaginableActionsHandle, HubPaginableMenuPlacement } from './actions.types';
 import {
-	HubPaginableAction,
-	HubPaginableActionItem,
-	HubPaginableActionsHandle,
-	HubPaginableMenuPlacement
-} from './actions.types';
+	actionsConfig,
+	buttonSources,
+	describeButton,
+	describeButtonAction,
+	describeMenu,
+	menuItems,
+	menuSources
+} from './actions.logic';
 
 /** What a header declares in its `buttons`: single actions, menus, or both. */
 type DeclaredAction = PaginableActionButton | PaginableTableDropdown;
@@ -114,113 +117,44 @@ export class HubPaginableActionsDirective<T = any> implements OnDestroy {
 		}
 
 		this.watching = combineLatest(declared.map((action) => this.describeAction(action, row))).subscribe((described) =>
-			this.push(described.filter(isDrawn))
+			this.push(described)
 		);
 	}
 
 	/** One declaration, resolved for this row, or `null` when it is hidden here. */
 	private describeAction(action: DeclaredAction, row: TableRowEvent<T> | undefined): Observable<HubPaginableAction | null> {
-		const items = (action as PaginableTableDropdown).buttons ?? [];
+		const items = menuItems(action);
 
-		return items.length
-			? this.describeMenu(action as PaginableTableDropdown, items, row)
-			: combineLatest({
-					item: this.describeButton(action as PaginableActionButton, row),
-					holdLabel: this.text((action as PaginableActionButton).holdLabel)
-				}).pipe(
-					map(({ item, holdLabel }) =>
-						item
-							? {
-									kind: 'button' as const,
-									...item,
-									holdToConfirm: (action as PaginableActionButton).holdToConfirm,
-									holdLabel
-								}
-							: null
-					)
-				);
-	}
+		if (!items.length) {
+			const button = action as PaginableActionButton;
+			return combineLatest([this.describeItem(button, row), this.answer(button.holdLabel)]).pipe(
+				map(([item, holdLabel]) => describeButtonAction(button, item, holdLabel as string | undefined))
+			);
+		}
 
-	private describeMenu(
-		menu: PaginableTableDropdown,
-		items: ReadonlyArray<PaginableActionButton>,
-		row: TableRowEvent<T> | undefined
-	): Observable<HubPaginableAction | null> {
-		return combineLatest({
-			hidden: this.flag(menu.hidden, row),
-			disabled: this.flag(menu.disabled, row).pipe(map((own) => own || this.disabled())),
-			label: this.text(menu.title),
-			tooltip: this.text(menu.tooltip),
-			items: combineLatest(items.map((item) => this.describeButton(item, row)))
-		}).pipe(
-			map(({ hidden, disabled, label, tooltip, items: described }) =>
-				hidden
-					? null
-					: {
-							kind: 'menu' as const,
-							icon: menu.icon,
-							label,
-							tooltip: tooltip ?? label,
-							color: menu.color,
-							placement: opensTowards(menu.position),
-							disabled,
-							items: described.filter(isDrawn)
-						}
-			)
-		);
+		const menu = action as PaginableTableDropdown;
+		return combineLatest([
+			combineLatest(menuSources(menu, row).map((source) => this.answer(source))),
+			combineLatest(items.map((item) => this.describeItem(item as PaginableActionButton, row)))
+		]).pipe(map(([own, described]) => describeMenu(menu, own, described, this.disabled())));
 	}
 
 	/** One action, resolved, or `null` when this row does not offer it. */
-	private describeButton(
-		action: PaginableActionButton,
-		row: TableRowEvent<T> | undefined
-	): Observable<HubPaginableActionItem | null> {
-		const invoke = this.invoke();
-		const refused = this.disabled();
+	private describeItem(action: PaginableActionButton, row: TableRowEvent<T> | undefined) {
+		const context = { row, invoke: this.invoke(), disabled: this.disabled() };
 
-		return combineLatest({
-			hidden: this.flag(action.hidden, row),
-			disabled: this.flag(action.disabled, row).pipe(map((own) => own || refused)),
-			label: this.text(action.label),
-			title: this.text(action.title),
-			tooltip: this.text(action.tooltip)
-		}).pipe(
-			map(({ hidden, disabled, label, title, tooltip }) =>
-				hidden
-					? null
-					: {
-							icon: typeof action.icon === 'string' ? action.icon : undefined,
-							label: label ?? title,
-							tooltip: tooltip ?? title ?? label,
-							variant: action.variant,
-							color: action.color,
-							disabled,
-							onSelect: () => {
-								if (disabled) {
-									return;
-								}
-								if (invoke) {
-									invoke(action);
-									return;
-								}
-								if (row) {
-									(action.handler as ((event: TableRowEvent<T>) => void) | undefined)?.(row);
-								}
-							}
-						}
-			)
+		return combineLatest(buttonSources(action, row).map((source) => this.answer(source))).pipe(
+			map((values) => describeButton(action, values, context))
 		);
 	}
 
 	/** Creates the actions on the first description and updates them thereafter. */
-	private push(actions: HubPaginableAction[]): void {
-		// One action has nothing to fold into: a ⋮ that opens a single entry only adds a click.
-		const config = {
-			actions,
-			collapsed: this.collapsed() && actions.length > 1,
+	private push(described: ReadonlyArray<HubPaginableAction | null>): void {
+		const config = actionsConfig(described, {
+			collapsed: this.collapsed(),
 			moreLabel: this.moreLabel(),
 			placement: this.placement()
-		};
+		});
 
 		if (this.handle) {
 			this.handle.update(config);
@@ -230,41 +164,8 @@ export class HubPaginableActionsDirective<T = any> implements OnDestroy {
 		this.handle = this.adapter!.create(this.vcr, config);
 	}
 
-	/** A boolean-or-predicate flag, always as an Observable. */
-	private flag(
-		value: PaginableActionButton['hidden'] | PaginableActionButton['disabled'],
-		row: TableRowEvent<T> | undefined
-	): Observable<boolean> {
-		if (typeof value === 'function') {
-			if (!row) {
-				return of(false);
-			}
-			const answer = (value as (row: TableRow<T>) => boolean | Observable<boolean>)(row);
-			return isObservable(answer) ? answer : of(!!answer);
-		}
-		return of(!!value);
+	/** A flag or a text a consumer may have declared as a value or as a stream, always as a stream. */
+	private answer(value: unknown): Observable<any> {
+		return isObservable(value) ? value : of(value);
 	}
-
-	/** Text a consumer may have declared as a string or as a stream. */
-	private text(value: string | Observable<string> | undefined): Observable<string | undefined> {
-		if (isObservable(value)) {
-			return value;
-		}
-		return of(value);
-	}
-}
-
-/** Narrows away the actions this row does not offer. */
-function isDrawn<TAction>(action: TAction | null): action is TAction {
-	return action !== null;
-}
-
-/**
- * The table says which edge a menu hangs from; the adapter vocabulary says which corner.
- *
- * Both spellings of each side are accepted because both have been in the public type
- * since before this, and a consumer writing `left` did not write a bug.
- */
-function opensTowards(position: PaginableTableDropdown['position']): 'bottom-start' | 'bottom-end' {
-	return position === 'start' || position === 'left' ? 'bottom-start' : 'bottom-end';
 }
