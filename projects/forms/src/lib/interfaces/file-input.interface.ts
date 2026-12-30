@@ -98,7 +98,7 @@ export interface HubFileConstraints {
 /**
  * Localizable, overridable labels for `<hub-file-input>`.
  *
- * Set them globally through {@link provideHubForms}; they cover both visible text and the
+ * The application can set them for every field; they cover both visible text and the
  * accessible names of the internal buttons.
  */
 export interface HubFileInputLabels {

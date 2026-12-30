@@ -23,7 +23,7 @@ export interface MaterialSymbolsPackOptions {
  *
  * @example
  * ```ts
- * provideHubIcons({ defaultPack: 'ms', packs: { ms: materialSymbolsPack({ variant: 'rounded' }) } });
+ * const icons: HubIconsConfig = { defaultPack: 'ms', packs: { ms: materialSymbolsPack({ variant: 'rounded' }) } };
  * // <hub-icon name="home" pack="ms" /> → <i class="material-symbols-rounded">home</i>
  * ```
  */

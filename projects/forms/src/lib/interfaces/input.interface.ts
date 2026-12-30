@@ -27,7 +27,7 @@ export type HubPasswordStrengthScore = 0 | 1 | 2 | 3 | 4;
 /**
  * Localizable, overridable labels and hooks for the password format of `<hub-input>`.
  *
- * Set them globally through {@link provideHubForms}; they cover the accessible names of the
+ * The application can set them for every field; they cover the accessible names of the
  * reveal toggle, the Caps Lock hint and the strength-meter level names.
  */
 export interface HubPasswordLabels {
@@ -68,8 +68,7 @@ export type HubColorSwatchInput = string | HubColorSwatch;
 /**
  * Application-wide settings of the `color` format of `<hub-input>`.
  *
- * Set them through {@link provideHubForms}; a field's own `swatches` and `customColorLabel` inputs
- * still win.
+ * The application sets them once, and a field's own `swatches` and `customColorLabel` still win.
  */
 export interface HubColorConfig {
 	/**
@@ -103,17 +102,13 @@ function freezePalette(swatches: HubColorSwatch[]): ReadonlyArray<Readonly<HubCo
 }
 
 /**
- * Ready-made colour lists for the `swatches` input of `<hub-input type="color">`, or for the
- * application palette in `provideHubForms({ color: { swatches } })`.
+ * Ready-made colour lists for the `swatches` of `<hub-input type="color">`, or for `color.swatches`
+ * in the settings of the application.
  *
  * Every value is a lowercase sRGB hex, so the stored value opens in the native picker unchanged and
  * the grid can work out which ink reads on it. Every swatch carries an English name for screen
- * readers; map the list to relabel it in another language.
- *
- * @example
- * ```html
- * <hub-input formControlName="status" type="color" [swatches]="palettes.status" [allowCustomColor]="false" />
- * ```
+ * readers; map the list to relabel it in another language. With `allowCustomColor` off, a field
+ * takes only the colours of its list.
  */
 export const HUB_COLOR_PALETTES: Readonly<Record<HubColorPaletteName, ReadonlyArray<Readonly<HubColorSwatch>>>> = Object.freeze(
 	{
@@ -216,8 +211,7 @@ export const HUB_COLOR_PALETTES: Readonly<Record<HubColorPaletteName, ReadonlyAr
 
 /**
  * Built-in colour settings. No application palette: a colour field without `swatches` of its own
- * stays the native picker, as it always was. Set one with
- * `provideHubForms({ color: { swatches: HUB_COLOR_PALETTES.tailwind } })`.
+ * stays the native picker, as it always was. `HUB_COLOR_PALETTES.tailwind` is one that can be set.
  */
 export const defaultHubColorConfig: HubColorConfig = {
 	swatches: [],

@@ -97,7 +97,7 @@ export interface HubDatepickerLabels {
 	endTime: string;
 }
 
-/** Global datepicker defaults, set via {@link provideHubForms}. */
+/** Defaults the application sets for every datepicker. */
 export interface HubDatepickerConfig {
 	/** First weekday (0 = Sunday, 1 = Monday…). */
 	firstDayOfWeek: number;

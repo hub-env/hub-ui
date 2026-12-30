@@ -28,7 +28,7 @@ export interface SolarPackOptions {
  *
  * @example
  * ```ts
- * provideHubIcons({ defaultPack: 'solar', packs: { solar: solarPack({ variant: 'bold' }) } });
+ * const icons: HubIconsConfig = { defaultPack: 'solar', packs: { solar: solarPack({ variant: 'bold' }) } };
  * // <hub-icon name="home" pack="solar" /> → solar-bold solar-home
  * ```
  */

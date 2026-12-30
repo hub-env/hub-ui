@@ -19,7 +19,7 @@ export interface HubCalendarConfig {
 	headingLevel?: HubCalendarHeadingLevel;
 }
 
-/** Configuration used when {@link provideHubCalendar} is not called. */
+/** Configuration used when the application sets none. */
 export const defaultHubCalendarConfig: HubCalendarConfig = {
 	formats: defaultHubCalendarFormats
 };

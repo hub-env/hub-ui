@@ -11,7 +11,7 @@ import { classPack } from './class-pack';
  *
  * @example
  * ```ts
- * provideHubIcons({ defaultPack: 'bi', packs: { bi: bootstrapPack() } });
+ * const icons: HubIconsConfig = { defaultPack: 'bi', packs: { bi: bootstrapPack() } };
  * // <hub-icon name="house" pack="bi" />      → bi bi-house
  * // <hub-icon name="house-fill" pack="bi" /> → bi bi-house-fill
  * ```

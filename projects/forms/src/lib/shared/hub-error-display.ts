@@ -15,8 +15,8 @@ function formatBound(value: unknown): string {
 /**
  * Default, human-readable messages for the most common Angular validation errors.
  *
- * Consumers can override this per field (via the `invalidFeedbackTemplateFn` input) or globally
- * (via {@link provideHubForms}). The function receives the error `key` and its `value` (the payload
+ * Consumers can override this per field, with `invalidFeedbackTemplateFn`, or for the whole
+ * application. The function receives the error `key` and its `value` (the payload
  * Angular stores for that error) and returns the message string (HTML allowed).
  *
  * @param key - The validation error key (e.g. `required`, `min`, `minlength`, `equal`).

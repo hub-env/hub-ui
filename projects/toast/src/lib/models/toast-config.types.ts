@@ -17,7 +17,7 @@ export type HubToastPosition =
 
 /**
  * Per-toast configuration. All fields are optional — missing fields
- * fall back to the global defaults set via `provideToast()`.
+ * fall back to the defaults of the application.
  */
 export interface HubToastConfig {
 	/** Duration in ms before auto-dismiss. 0 = persistent. @default 5000 */

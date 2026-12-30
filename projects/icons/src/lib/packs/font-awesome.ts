@@ -30,7 +30,7 @@ export interface FaPackOptions {
  *
  * @example
  * ```ts
- * provideHubIcons({ defaultPack: 'fa', packs: { fa: faPack({ defaultVariant: 'regular' }) } });
+ * const icons: HubIconsConfig = { defaultPack: 'fa', packs: { fa: faPack({ defaultVariant: 'regular' }) } };
  * // <hub-icon name="house" />            → fa-regular fa-house
  * // <hub-icon name="github" variant="brands" /> → fa-brands fa-github
  * ```

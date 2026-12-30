@@ -1,6 +1,5 @@
 /**
- * Stepper i18n configuration accepted by `provideHubStepper()` and by the deprecated
- * `StepperModule.forRoot()`.
+ * Language and texts of the steppers of an application.
  */
 export interface StepperConfig {
 	/**
