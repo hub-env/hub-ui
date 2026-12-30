@@ -127,7 +127,7 @@ const [page, setPage] = useState<number | null>(1);
 ## Form-controls synergy (optional, agnostic)
 
 The table draws its search box and its rows-per-page selector as native controls. There is no dependency on a forms
-library. Give it the adapter of `react-hub-ui-forms` and they become Hub fields:
+library. Give it the adapter of `react-hub-ui-forms` and they become `HubInput` and `HubSelect`, with no other change:
 
 ```tsx
 import { HubPaginableFormControlsProvider } from 'react-hub-ui-paginable';
@@ -138,13 +138,15 @@ import { hubFormControlAdapter } from 'react-hub-ui-forms';
 </HubPaginableFormControlsProvider>;
 ```
 
-Put the provider around one table to limit it to that table. `useHubPaginableControl` draws one control through the
-adapter in force.
+Put the provider around one table to limit it to that table, and take it away to go back to the native controls. The
+adapter travels in the `HUB_PAGINABLE_FORM_CONTROLS` context. `useHubPaginableControl` draws one control of your own
+through the adapter in force.
 
 ## Row-actions synergy (optional, agnostic)
 
-The table draws the buttons and menus of a row itself. The adapter of `react-hub-ui-buttons` draws them with its own
-components, which place the menu, close it on an outside click or Escape and follow the scroll:
+The table draws the buttons and menus of a row itself. That built-in menu places its panel by hand, so it does not turn
+round when it does not fit. The adapter of `react-hub-ui-buttons` draws them with its own components, which place the
+menu, close it on an outside click or Escape and follow the scroll:
 
 ```tsx
 import { HubPaginableActionsProvider } from 'react-hub-ui-paginable';
@@ -155,10 +157,18 @@ import { hubActionsAdapter } from 'react-hub-ui-buttons';
 </HubPaginableActionsProvider>;
 ```
 
-The declaration of the actions does not change. The adapter receives them resolved for the row: hidden ones are left
-out and the values that arrive later are plain. On a narrow table it is also asked to fold the actions of a row behind
-one trigger (`actionsMenu`, off by default, same values as `list`), and the batch actions behind another one. A row
-with a single action keeps it in view. `useHubPaginableActions` draws a list of actions through the adapter.
+The declaration of the actions does not change: `variant`, `color`, `icon`, `hidden`, `disabled` and `tooltip` stay the
+API. The adapter receives them resolved for the row: hidden ones are left out, the conditions are booleans and the texts
+that arrive later are plain. Put the provider around one table to limit it to that table; the adapter travels in the
+`HUB_PAGINABLE_ACTIONS` context.
+
+On a narrow table the adapter is also asked to fold the actions of a row behind one trigger (`collapsed` in the
+description, named by `moreLabel`), and the batch actions behind another one. Switch it on with `actionsMenu`, off by
+default and with the same values as `list`, measured on the table's own box. A row with a single action keeps it in
+view.
+
+`useHubPaginableActions` draws a list of actions through the adapter. Without an adapter the table keeps its built-in
+markup.
 
 ---
 
@@ -317,22 +327,22 @@ const headers: PaginableTableHeader[] = [
 
 ### Header Properties Reference
 
-| Property               | Type                                                     | Description                                   | Default    |
-| ---------------------- | -------------------------------------------------------- | --------------------------------------------- | ---------- |
-| `property`             | `string`                                                 | **Required.** Data property of the column.    |            |
-| `title`                | `string`, stream or promise                              | Column title.                                 | `property` |
-| `icon`                 | `string \| Icon`                                         | Icon of the header.                           |            |
-| `align`                | `'start' \| 'end' \| 'center'`                           | Alignment.                                    | `'start'`  |
-| `sortable`             | `boolean`                                                | Sorting on this column.                       | `false`    |
-| `wrapping`             | `'wrap' \| 'nowrap'`                                     | Text wrapping.                                | `'wrap'`   |
-| `sticky`               | `'start' \| 'end'`                                       | Pinned column.                                |            |
-| `buttons`              | `Array<PaginableActionButton \| PaginableTableDropdown>` | Row actions.                                  |            |
-| `filter`               | input, dropdown or boolean filter                        | Column filter.                                |            |
-| `onlyButtons`          | `boolean`                                                | Column with buttons only.                     | `false`    |
-| `hidden`               | `boolean \| function`                                    | Column visibility.                            | `false`    |
-| `width`                | `number \| string`                                       | Pixels or any CSS length.                     |            |
-| `minWidth`, `maxWidth` | `number`                                                 | Bounds of a resize, in pixels.                | `48`, none |
-| `resizable`            | `boolean`                                                | Overrides `resizableColumns` for this column. |            |
+| Property               | Type                                                     | Description                                      | Default    | Example                                                             |
+| ---------------------- | -------------------------------------------------------- | ------------------------------------------------ | ---------- | ------------------------------------------------------------------- |
+| `property`             | `string`                                                 | **Required.** Data property shown in the column. |            | `'name'`, `'user.email'`                                            |
+| `title`                | `string`, promise or stream                              | Column title.                                    | `property` | `'User Name'`                                                       |
+| `icon`                 | `string \| Icon`                                         | Icon of the header.                              |            | `{ type: 'material', value: 'person' }`                             |
+| `align`                | `'start' \| 'end' \| 'center'`                           | Text alignment.                                  | `'start'`  | `'center'`                                                          |
+| `sortable`             | `boolean`                                                | Sorting by this column.                          | `false`    | `true`                                                              |
+| `wrapping`             | `'wrap' \| 'nowrap'`                                     | Text wrapping.                                   | `'wrap'`   | `'nowrap'` for identifiers                                          |
+| `sticky`               | `'start' \| 'end'`                                       | Column pinned while the table scrolls sideways.  |            | `'end'` for actions                                                 |
+| `buttons`              | `Array<PaginableActionButton \| PaginableTableDropdown>` | Row actions.                                     |            | See [Action Buttons](#action-buttons)                               |
+| `filter`               | `InputFilter \| DropdownFilter \| BooleanFilter`         | Column filter.                                   |            | See [Column Filters](#column-filters)                               |
+| `onlyButtons`          | `boolean`                                                | Layout for a column with buttons only.           | `false`    | `true` for actions                                                  |
+| `hidden`               | `boolean \| function`                                    | Column visibility.                               | `false`    | See [Column Visibility](#column-visibility-control-hidden-property) |
+| `width`                | `number \| string`                                       | Pixels or any CSS length.                        |            | `220`, `'30%'`                                                      |
+| `minWidth`, `maxWidth` | `number`                                                 | Bounds of a resize, in pixels.                   | `48`, none | `120`                                                               |
+| `resizable`            | `boolean`                                                | Overrides `resizableColumns` for this column.    |            | `false`                                                             |
 
 ### Column Visibility Control (`hidden` Property)
 
@@ -344,8 +354,14 @@ const headers: PaginableTableHeader[] = [
 
 #### 2. Dynamic Function-Based Visibility
 
+A function that answers with a boolean covers roles, screen sizes and any other condition:
+
 ```ts
-{ property: 'salary', title: 'Salary', hidden: () => role !== 'admin' }
+const headers: PaginableTableHeader[] = [
+	{ property: 'name', title: 'Name' },
+	{ property: 'salary', title: 'Salary', hidden: () => role !== 'admin' },
+	{ property: 'phone', title: 'Phone', hidden: () => window.innerWidth < 768 }
+];
 ```
 
 #### 3. Asynchronous Promise-Based Visibility
@@ -415,6 +431,14 @@ Button-only columns and the selection column have none; `resizable` on a header 
 const [headers, setHeaders] = useState<Array<PaginableTableHeader | string>>(initial);
 
 <HubTable headers={headers} onHeadersChange={setHeaders} data={rows} resizableColumns onColumnResize={save} />;
+```
+
+```ts
+const initial: PaginableTableHeader[] = [
+	{ property: 'name', title: 'Name', width: 220, minWidth: 120, maxWidth: 400 },
+	{ property: 'email', title: 'Email', width: '30%' },
+	{ property: 'role', title: 'Role' } // takes what is left
+];
 ```
 
 - **Widths live on the column definition.** A finished resize writes the pixel width into the headers. With `headers`
@@ -488,7 +512,7 @@ Material and Bootstrap icons.
 
 ### Row Menus (`PaginableTableDropdown`)
 
-A row menu is configuration in `header.buttons` or `batchActions`.
+A row menu is configuration: it is declared in `header.buttons` or in `batchActions` and the table draws it.
 
 ```ts
 {
@@ -497,100 +521,279 @@ A row menu is configuration in `header.buttons` or `batchActions`.
 }
 ```
 
-`HubPaginableTableDropdown` draws one on its own, and `HubDropdown` is a button that opens a menu over the page. With
-an actions adapter the table draws its menus with it instead.
+The shape it takes is this one:
+
+```ts
+interface PaginableTableDropdown {
+	title?: string | Promise<string> | HubSubscribable<string>;
+	tooltip?: string | Promise<string> | HubSubscribable<string>;
+	icon?: string;
+	color?: string;
+	buttons: ReadonlyArray<PaginableActionButton>;
+	position?: 'left' | 'right' | 'start' | 'end' | null;
+	fill?: 'clear' | 'outline' | null;
+	hidden?: boolean | ((row: TableRow) => boolean); // the menu does not exist for this row
+	disabled?: boolean | ((row: TableRow) => boolean); // it exists and cannot be opened now
+}
+```
+
+`HubPaginableTableDropdown` draws one on its own. With an actions adapter the table draws its menus with the dropdown of
+that library instead.
+
+`HubDropdown` is a button that opens a menu on top of the page. When the button shows only an icon, name it with
+`toggleLabel`:
+
+```tsx
+<HubDropdown
+	toggleLabel="Filter by city"
+	button={<HubPaginableIcon config="fa-solid fa-filter" />}
+	content={cities.map((city) => (
+		<li key={city}>
+			<button type="button" onClick={() => choose(city)}>
+				{city}
+			</button>
+		</li>
+	))}
+/>
+```
 
 #### Appearance (`variant` / `color`)
 
-`variant`: `'default' | 'solid' | 'soft' | 'outline' | 'ghost'`. `color`: a semantic role (`primary`, `success`,
-`danger`...) or any string. `default` takes no colour.
+`variant` is `'default'`, `'solid'`, `'soft'`, `'outline'` or `'ghost'`. `color` is a semantic role (`primary`,
+`secondary`, `success`, `warning`, `danger`, `info`, `neutral`) or any other string. The tints ship with the table and
+match those of `HubButton`, so both read the same side by side:
+
+```ts
+buttons: [
+	{ icon: 'icon--ph--eye', tooltip: 'View', handler: view },
+	{ icon: 'icon--ph--pencil', variant: 'soft', color: 'primary', handler: edit },
+	{ icon: 'icon--ph--trash', variant: 'soft', color: 'danger', handler: remove },
+	{ icon: 'icon--ph--dots-three-vertical', variant: 'ghost', handler: more }
+];
+```
+
+`default` takes no colour: it is the plain bordered button. A variant that names no colour is `neutral`.
 
 ### Range Input Component (`HubPaginableTableRangeInput`)
 
-Two fields for a number or date range.
+Two fields for a number or date range. `label` goes before «From» and «To» in the accessible name of each field; the
+table passes the title of the column.
 
 ```tsx
-<HubPaginableTableRangeInput type="date" label="Created" value={range} onValueChange={setRange} />
+<HubPaginableTableRangeInput type="number" label="Price" value={range} onValueChange={setRange} />
 ```
 
 ### Menu Filters (automatic in `mode: 'menu'`)
 
-A column with `filter.mode: 'menu'` gets a button in its header that opens a panel with rules.
+A column with `filter.mode: 'menu'` gets a button in its header that opens a panel with rules. There is no component to
+draw: the table builds the panel from the column and from `filters`.
+
+```tsx
+import { HubTable, MenuFilterOperators, StringMatchModes, type PaginableTableHeader } from 'react-hub-ui-paginable';
+
+const headers: PaginableTableHeader[] = [{ property: 'name', title: 'Name', filter: { type: 'text', mode: 'menu' } }];
+
+<HubTable
+	headers={headers}
+	data={users}
+	defaultFilters={{
+		name: {
+			operator: MenuFilterOperators.And,
+			rules: [{ value: 'john', matchMode: StringMatchModes.Contains }]
+		}
+	}}
+/>;
+```
+
+`NullMatchModes.IsNull` and `NullMatchModes.IsNotNull` need no value.
 
 ### Action Buttons
 
-```ts
-{
-	icon: 'fa-edit',
-	title: 'Edit',
-	handler: (row) => edit(row.data),
-	hidden: (row) => !row.data.canEdit,
-	disabled: (row) => row.data.locked
-}
+```tsx
+const headers: PaginableTableHeader[] = [
+	{
+		property: 'actions',
+		title: 'Actions',
+		onlyButtons: true,
+		sticky: 'end',
+		buttons: [
+			{
+				icon: 'fa-edit',
+				title: 'Edit',
+				color: 'primary',
+				handler: (row: TableRowEvent<User>) => editUser(row.data),
+				hidden: (row) => !row.data.canEdit,
+				disabled: (row) => row.data.status === 'cancelled',
+				tooltip: 'A cancelled record cannot be edited'
+			},
+			{
+				title: 'More actions',
+				buttons: [
+					{ label: 'Archive', handler: (row: TableRowEvent<User>) => archiveUser(row.data) },
+					{ label: 'Delete', handler: (row: TableRowEvent<User>) => deleteUser(row.data) }
+				]
+			}
+		]
+	}
+];
 ```
 
-Fields: `title`, `label`, `icon`, `handler`, `hidden`, `disabled`, `variant`, `color`, `classlist`, `tooltip`,
-`holdToConfirm` and `holdLabel`. The last two need an actions adapter. `disabled` applies to row actions only; a batch
-action is refused when nothing is selected.
+| Field              | Type                                         | What it does                                                                                            |
+| ------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `title`, `label`   | text, promise or stream                      | Text of the button. `label` wins over `title`.                                                          |
+| `tooltip`          | text, promise or stream                      | Text on hover, and the accessible name of a button with an icon only.                                   |
+| `icon`             | `string \| Icon`                             | Icon of the button.                                                                                     |
+| `handler`          | `(event: TableRowEvent<T>) => void`          | Runs on click. A batch action receives the list of selected records.                                    |
+| `hidden`           | `boolean \| (row) => boolean`                | The action does not exist for this row.                                                                 |
+| `disabled`         | `boolean \| (row) => boolean`                | It exists and cannot be used now. Row actions only: a batch action is refused when nothing is selected. |
+| `variant`, `color` | see [Appearance](#appearance-variant--color) | Looks.                                                                                                  |
+| `classlist`        | `string \| string[]`                         | Classes of your own.                                                                                    |
+| `holdToConfirm`    | `boolean`                                    | Press and hold before the handler runs. It needs an actions adapter that supports it.                   |
+| `holdLabel`        | text, promise or stream                      | Instruction announced with a button of that kind.                                                       |
 
 #### Action Buttons with Reactive Translations
 
-`title`, `label`, `tooltip` and `holdLabel` accept a promise or a stream.
+Build the columns with the texts of your translation library and they follow the language:
 
-```ts
-{ title: translate('edit'), handler: edit }
+```tsx
+const { translate } = useHubTranslation();
+
+const headers = useMemo<PaginableTableHeader[]>(
+	() => [
+		{
+			property: 'actions',
+			title: translate('TABLE.ACTIONS'),
+			onlyButtons: true,
+			buttons: [
+				{
+					icon: 'fa-edit',
+					label: translate('BUTTONS.EDIT'),
+					tooltip: translate('TOOLTIPS.EDIT'),
+					handler: (row: TableRowEvent<User>) => edit(row.data)
+				}
+			]
+		}
+	],
+	[translate]
+);
 ```
 
-`useHubTableTooltip` and `HubTableTooltipProvider` set who draws the labels of the row controls. Without a provider
-they are native `title` attributes.
+`title`, `label`, `tooltip` and `holdLabel` also accept a promise or anything with `subscribe`, for the texts that
+arrive later.
+
+`HubTableTooltipProvider` sets who draws the labels of the row controls, and `useHubTableTooltip` gives one of them to a
+control of your own. Without a provider they are native `title` attributes.
+
+```tsx
+import { HubTableTooltipProvider } from 'react-hub-ui-paginable';
+import { hubTooltipAdapter } from 'react-hub-ui-utils';
+
+<HubTableTooltipProvider adapter={hubTooltipAdapter}>
+	<App />
+</HubTableTooltipProvider>;
+```
 
 ### Column Filters
 
 #### Text Filter
 
 ```ts
-filter: { type: 'text', placeholder: 'Name...' }
+{
+	property: 'name',
+	title: 'Name',
+	filter: {
+		type: 'text',
+		mode: 'row',
+		placeholder: 'Search by name...'
+	}
+}
 ```
 
 #### Dropdown Filter
 
 ```ts
-filter: { type: 'dropdown', options: categories$, bindLabel: 'name', bindValue: 'id' }
+{
+	property: 'category',
+	title: 'Category',
+	filter: {
+		type: 'dropdown',
+		mode: 'menu',
+		options: categories,
+		bindLabel: 'name',
+		bindValue: 'id',
+		placeholder: 'Select a category...'
+	}
+}
 ```
 
-`options` is an array, a promise or a stream.
+`options` is an array, a promise or a stream, of plain values or of records. With records, `bindLabel` and `bindValue`
+say which properties are the text and the value.
 
 #### Boolean Filter
 
 ```ts
-filter: { type: 'boolean', trueLabel: 'Verified', falseLabel: 'Not verified' }
+{
+	property: 'verified',
+	title: 'Verified',
+	filter: {
+		type: 'boolean',
+		mode: 'row',
+		trueLabel: 'Verified',
+		falseLabel: 'Not verified'
+	}
+}
 ```
 
 #### Date Range Filter
 
 ```ts
-filter: {
-	type: 'date-range';
+{
+	property: 'createdAt',
+	title: 'Created',
+	filter: {
+		type: 'date-range',
+		mode: 'menu'
+	}
 }
 ```
 
 #### Number Range Filter
 
 ```ts
-filter: {
-	type: 'number-range';
+{
+	property: 'price',
+	title: 'Price',
+	filter: {
+		type: 'number-range',
+		mode: 'row'
+	}
 }
 ```
 
 ### Filter Modes
 
-`mode: 'row'` (default) draws the field under the header. `mode: 'menu'` draws it in a panel. `key` renames the entry in
-`filters`.
+- **`row`** (default): the field is drawn under the header, in a row of its own.
+- **`menu`**: the field is drawn in a panel that a button of the header opens.
+
+`key` renames the entry of the column in `filters`.
 
 ### Menu Filter Value Shape
 
+With `mode: 'menu'`, `filters` holds a `MenuFilterValue`: an operator and its rules. With `mode: 'row'` it holds the
+plain value of the field (text, number, boolean or date).
+
 ```ts
-{ operator: 'and', rules: [{ matchMode: 'contains', value: 'ada' }] }
+interface MenuFilterValue {
+	operator: MenuFilterOperators; // 'and' | 'or'
+	rules: Array<{ value: string | null; matchMode: MatchModes }>;
+}
+
+const filters = {
+	name: {
+		operator: MenuFilterOperators.And,
+		rules: [{ value: 'john', matchMode: StringMatchModes.Contains }]
+	}
+};
 ```
 
 The operators and match modes are exported as `MenuFilterOperators`, `StringMatchModes`, `NumberMatchModes`,
@@ -598,7 +801,17 @@ The operators and match modes are exported as `MenuFilterOperators`, `StringMatc
 
 ### Available Filter Types
 
-`MenuFilterInputType` lists them: `text`, `number`, `date`, `boolean`, `dropdown`, `date-range` and `number-range`.
+| Type           | Description              | Controls                              |
+| -------------- | ------------------------ | ------------------------------------- |
+| `text`         | Text search              | One text field                        |
+| `number`       | Number                   | One number field                      |
+| `number-range` | Range of numbers         | Two number fields, lowest and highest |
+| `date`         | One date                 | Date field                            |
+| `date-range`   | Range of dates           | Two date fields, from and to          |
+| `boolean`      | True or false            | Selector with your own labels         |
+| `dropdown`     | One of a list of options | Selector                              |
+
+`MenuFilterInputType` lists them.
 
 ## 🪄 API Reference
 
@@ -608,46 +821,95 @@ The operators and match modes are exported as `MenuFilterOperators`, `StringMatc
 
 Controlled values have a `default…` twin for the uncontrolled use.
 
-| Prop                                                       | Type                                                   | Default             |
-| ---------------------------------------------------------- | ------------------------------------------------------ | ------------------- |
-| `headers` / `defaultHeaders`                               | `Array<PaginableTableHeader \| string>`                | `[]`                |
-| `data`                                                     | `T[] \| PaginationState`                               |                     |
-| `resource`                                                 | `{ value(), isLoading(), error() }`, wins over `data`  |                     |
-| `page` / `defaultPage`                                     | `number \| null`                                       | `null`              |
-| `perPage` / `defaultPerPage`                               | `number \| null`                                       | `10`                |
-| `totalItems` / `defaultTotalItems`                         | `number \| null`                                       | `null`              |
-| `perPageOptions`                                           | `number[]`                                             | `[10, 20, 50, 100]` |
-| `paginate`                                                 | `boolean`                                              | `true`              |
-| `paginationPosition`                                       | `'top' \| 'bottom' \| 'both'`                          | `'bottom'`          |
-| `paginationInfo`                                           | `boolean`                                              | `true`              |
-| `searchable`                                               | `boolean`                                              | `true`              |
-| `searchTerm` / `defaultSearchTerm`                         | `string`                                               | `''`                |
-| `searchFn`                                                 | `(item, term) => boolean`                              |                     |
-| `debounce`                                                 | `number` (ms)                                          | `0`                 |
-| `filters` / `defaultFilters`                               | `Record<string, unknown> \| null`                      | `{}`                |
-| `ordination` / `defaultOrdination`                         | `{ property, direction }`                              |                     |
-| `selectable`                                               | `SelectionTypes \| boolean \| null`                    | `null`              |
-| `multiple`, `selectWhileSelecting`                         | `boolean`                                              | `false`             |
-| `value` / `defaultValue`                                   | one value or a list                                    |                     |
-| `bindValue`                                                | `string`                                               |                     |
-| `compareFn`                                                | `(a, b) => boolean`                                    |                     |
-| `name`, `disabled`                                         | form name; disables select-all                         |                     |
-| `batchActions`                                             | actions on the selection                               | `[]`                |
-| `clickFn`                                                  | `(event) => void`                                      |                     |
-| `rowClass`                                                 | `string \| (item) => string`                           |                     |
-| `loading` / `defaultLoading`, `error` / `defaultError`     | state                                                  |                     |
-| `loadingComponent`, `errorComponent`, `noResultsComponent` | components of the states                               |                     |
-| `resizableColumns`                                         | `boolean`                                              | `false`             |
-| `stickyActions`, `stickyHeader`, `flush`, `flushFields`    | `boolean`                                              | `false`             |
-| `responsive`                                               | breakpoint                                             |                     |
-| `list`, `grid`, `actionsMenu`                              | `boolean \| breakpoint \| CSS length`                  | `false`             |
-| `toolbar`                                                  | `ReactNode`                                            |                     |
-| `options`                                                  | `{ striped, hoverableRows, variant, rtl, scrollable }` | `{}`                |
+| Prop                                                       | Type                                                         | Default             | Description                                                                                                                                                                                    |
+| ---------------------------------------------------------- | ------------------------------------------------------------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `headers` / `defaultHeaders`                               | `Array<PaginableTableHeader \| string>`                      | `[]`                | Columns, as names or definitions.                                                                                                                                                              |
+| `data`                                                     | `T[] \| PaginationState`                                     |                     | The records. A plain array is paged in the browser; a `PaginationState` is one page from the server.                                                                                           |
+| `resource`                                                 | `HubPaginableResource<T>`                                    | `null`              | A request whole, as `{ value(), isLoading(), error() }`: it feeds the rows, the loading state and the error state. It wins over `data`, and turning the page never asks for it again.          |
+| `id`                                                       | `string`                                                     | generated           | Identifier of the table, which its rows-per-page controls are named after.                                                                                                                     |
+| `page` / `defaultPage`                                     | `number \| null`                                             | `null`              | Page shown, from 1. In the browser it starts at `1` by itself.                                                                                                                                 |
+| `perPage` / `defaultPerPage`                               | `number \| null`                                             | `10`                | Rows per page.                                                                                                                                                                                 |
+| `perPageOptions`                                           | `number[]`                                                   | `[10, 20, 50, 100]` | Sizes the person can choose.                                                                                                                                                                   |
+| `totalItems` / `defaultTotalItems`                         | `number \| null`                                             | `null`              | Total of records in every page. Setting it means `data` is one page and is drawn as it is.                                                                                                     |
+| `paginate`                                                 | `boolean`                                                    | `true`              | Draws the pagination bar. With a plain array and no `totalItems`, the table also searches, filters, sorts and pages it. `false` draws the whole array.                                         |
+| `paginationPosition`                                       | `'top' \| 'bottom' \| 'both'`                                | `'bottom'`          | Where the bar goes.                                                                                                                                                                            |
+| `paginationInfo`                                           | `boolean`                                                    | `true`              | Shows how many records are on screen out of the total.                                                                                                                                         |
+| `searchable`                                               | `boolean`                                                    | `true`              | Shows the search box.                                                                                                                                                                          |
+| `searchTerm` / `defaultSearchTerm`                         | `string`                                                     | `''`                | Term the table is searched by.                                                                                                                                                                 |
+| `searchFn`                                                 | `(item, term) => boolean`                                    |                     | Decides whether a record matches, instead of looking in every column. Only in the browser; the term arrives trimmed and in lower case.                                                         |
+| `debounce`                                                 | `number`                                                     | `0`                 | Milliseconds without typing before the search and the filters are published.                                                                                                                   |
+| `filters` / `defaultFilters`                               | `Record<string, {}> \| null`                                 | `{}`                | Values of the column filters.                                                                                                                                                                  |
+| `ordination` / `defaultOrdination`                         | `{ property, direction }`                                    |                     | Column and direction the rows are sorted by.                                                                                                                                                   |
+| `selectable`                                               | `SelectionTypes \| boolean \| null`                          | `null`              | `'single'` or `true` picks one row with a radio, `'multiple'` picks several with checkboxes, `false` or `null` turns it off.                                                                   |
+| `multiple`                                                 | `boolean`                                                    | `false`             | Lets several rows be selected when `selectable` is on.                                                                                                                                         |
+| `selectWhileSelecting`                                     | `boolean`                                                    | `false`             | While something is selected, a click on a row marks it instead of running `clickFn`. It is a pointer shortcut: with the keyboard a row is marked with its own checkbox.                        |
+| `value` / `defaultValue`                                   | `any`                                                        |                     | The selection: one value, or a list when several rows can be picked.                                                                                                                           |
+| `bindValue`                                                | `string`                                                     |                     | Property that is the value of a record in the selection. Without it, the record itself.                                                                                                        |
+| `compareFn`                                                | `(a, b) => boolean`                                          |                     | Whether two values of the selection are the same record.                                                                                                                                       |
+| `name`, `disabled`                                         | `string`, `boolean`                                          |                     | Name the selection is sent with in a form, and whether the control that selects every row is off.                                                                                              |
+| `batchActions`                                             | `Array<PaginableTableDropdown \| PaginableActionButton>`     | `[]`                | Actions on the selected records.                                                                                                                                                               |
+| `clickFn`                                                  | `(event: TableRowEvent<T>) => void`                          |                     | Runs when a row is clicked, or activated with Enter or Space.                                                                                                                                  |
+| `rowClass`                                                 | `string \| ((item: T) => string)`                            |                     | Class of the rows. See [Dynamic Row Styling](#dynamic-row-styling-rowclass).                                                                                                                   |
+| `loading` / `defaultLoading`                               | `boolean`                                                    | `false`             | Shows the loading state.                                                                                                                                                                       |
+| `error` / `defaultError`                                   | `unknown`                                                    | `null`              | Any truthy value shows the error state.                                                                                                                                                        |
+| `loadingComponent`, `errorComponent`, `noResultsComponent` | `PaginableStateDefault`                                      | `null`              | Components of the three states of this table. They win over those of the application.                                                                                                          |
+| `resizableColumns`                                         | `boolean`                                                    | `false`             | Gives every data column a resize handle. See [Resizable Columns](#-resizable-columns).                                                                                                         |
+| `stickyActions`                                            | `boolean`                                                    | `false`             | Keeps the column that unfolds the rows pinned while the table scrolls.                                                                                                                         |
+| `stickyHeader`                                             | `boolean`                                                    | `false`             | Pins the header while the body scrolls, inside any scrolling container. Its offset is `--hub-table-head-sticky-top`.                                                                           |
+| `flush`                                                    | `boolean`                                                    | `false`             | Drops the outer border, the radius, the rule of the header and the cell padding, and keeps the line between rows. For a table inside a dialog that already has a frame.                        |
+| `flushFields`                                              | `boolean`                                                    | `false`             | Drops the frame of the fields inside the cells. A field that fails validation is ringed in red and shows its message in a tooltip, so the row keeps its height. It needs `react-hub-ui-forms`. |
+| `responsive`                                               | `TableBreakpoint \| null`                                    | `null`              | Breakpoint under which the table scrolls sideways.                                                                                                                                             |
+| `list`                                                     | `boolean \| 'sm' \| 'md' \| 'lg' \| 'xl' \| 'xxl' \| string` | `false`             | When the records are drawn as a list of cards. See [Layouts](#-layouts).                                                                                                                       |
+| `grid`                                                     | `boolean \| 'sm' \| 'md' \| 'lg' \| 'xl' \| 'xxl' \| string` | `false`             | The same for a grid of cards. With both active the narrower one wins, and a tie goes to the list.                                                                                              |
+| `actionsMenu`                                              | `boolean \| 'sm' \| 'md' \| 'lg' \| 'xl' \| 'xxl' \| string` | `false`             | The same for folding the actions of a row behind one menu, and the batch actions behind another. It needs an actions adapter.                                                                  |
+| `toolbar`                                                  | `ReactNode`                                                  |                     | Content for the row of the search box while the records are drawn as cards.                                                                                                                    |
+| `options`                                                  | `PaginableTableOptions`                                      | `{}`                | Looks and behaviour: `striped`, `hoverableRows`, `cursor`, `variant`, `rtl` and `scrollable`. A list also reads `display`, `searchable` and `collapsed`.                                       |
+| `render…`                                                  | functions                                                    |                     | Your own content. See [Templates](#-templates).                                                                                                                                                |
 
 #### Events
 
-`onHeadersChange`, `onColumnResize`, `onPageChange`, `onPerPageChange`, `onTotalItemsChange`, `onSearchTermChange`,
-`onFiltersChange`, `onOrdinationChange`, `onValueChange`, `onLoadingChange` and `onErrorChange`.
+| Prop                 | Type                                          | When it is called with                          |
+| -------------------- | --------------------------------------------- | ----------------------------------------------- |
+| `onHeadersChange`    | `(headers) => void`                           | The columns after a resize, with the new width. |
+| `onColumnResize`     | `(event: PaginableColumnResizeEvent) => void` | Once per finished resize.                       |
+| `onPageChange`       | `(page) => void`                              | Each new page.                                  |
+| `onPerPageChange`    | `(perPage) => void`                           | Each new page size.                             |
+| `onTotalItemsChange` | `(totalItems) => void`                        | The total that a page of records declares.      |
+| `onSearchTermChange` | `(term) => void`                              | The term, once the person stops typing.         |
+| `onFiltersChange`    | `(filters) => void`                           | The values of the filters.                      |
+| `onOrdinationChange` | `(ordination) => void`                        | The new order.                                  |
+| `onValueChange`      | `(value) => void`                             | The selection.                                  |
+| `onLoadingChange`    | `(loading) => void`                           | The loading state of `resource`.                |
+| `onErrorChange`      | `(error) => void`                             | The failure of `resource`.                      |
+
+The selection is a value like that of any other field: controlled, uncontrolled, or sent in a form with `name`.
+
+```tsx
+<HubTable data={users} headers={headers} selectable multiple value={selected} onValueChange={setSelected} />
+
+<form onSubmit={save}>
+	<HubTable data={users} headers={headers} selectable multiple bindValue="id" name="users" />
+</form>
+```
+
+`onColumnResize` receives a `PaginableColumnResizeEvent`, and `clickFn` a `TableRowEvent`:
+
+```ts
+interface PaginableColumnResizeEvent {
+	property: string; // resized column
+	width: number; // new width in pixels
+	previousWidth: number; // width before the gesture
+	header: PaginableTableHeader; // the column with its new width
+}
+
+type TableRowEvent<T> = TableRow<T> & { event: MouseEvent };
+
+interface TableRow<T> {
+	data: T; // the record
+	selected: boolean;
+	collapsed: boolean;
+}
+```
 
 #### Ref
 
@@ -665,35 +927,92 @@ table.current?.clearFilters();
 
 #### Props
 
-| Prop                                                                                                  | Type                     |
-| ----------------------------------------------------------------------------------------------------- | ------------------------ |
-| `items`, `resource`                                                                                   | records, or a request    |
-| `bindValue`, `bindLabel`, `bindChildren`                                                              | property names           |
-| `selectable`, `value` / `defaultValue`, `name`, `disabled`                                            | selection                |
-| `searchTerm` / `defaultSearchTerm`, `searchFn`                                                        | search                   |
-| `paginate`, `page`, `perPage`, `perPageOptions`, `totalItems` (and `default…`)                        | pagination               |
-| `sortable`, `dragGroup`, `sortDisabled`, `canDropInto`, `keyboardSortable`, `connected`               | drag and drop, connector |
-| `options`, `batchActions`, `clickFn`, `rowClass`, `flush`                                             | looks and actions        |
-| `loading`, `error` and their `default…`, `loadingComponent`, `errorComponent`, `noResultsComponent`   | states                   |
-| `renderItem`, `renderNoResults`, `renderLoading`, `renderError`, `renderPlaceholder`, `renderPreview` | content                  |
+| Prop                                                                                                  | Type                                                     | Default        | Description                                                                                                                                                                                      |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `items`                                                                                               | `T[] \| null`                                            | `[]`           | The records, nested or not.                                                                                                                                                                      |
+| `resource`                                                                                            | `HubPaginableResource<T>`                                | `null`         | A request whole, with an array or a `PaginationState`. It wins over `items`.                                                                                                                     |
+| `bindValue`                                                                                           | `string`                                                 |                | Property that is the value of an item in the selection.                                                                                                                                          |
+| `bindLabel`                                                                                           | `string`                                                 | `'label'`      | Property shown as the text of an item.                                                                                                                                                           |
+| `bindChildren`                                                                                        | `string`                                                 | `'children'`   | Property with the items inside one.                                                                                                                                                              |
+| `selectable`                                                                                          | `SelectionTypes \| boolean \| null`                      | `null`         | The same as in the table.                                                                                                                                                                        |
+| `value` / `defaultValue`, `name`, `disabled`                                                          |                                                          |                | The selection, the name it is sent with in a form and whether it is off.                                                                                                                         |
+| `searchTerm` / `defaultSearchTerm`                                                                    | `string`                                                 | `''`           | Term the list is filtered by while `options.searchable` is on.                                                                                                                                   |
+| `searchFn`                                                                                            | `(item, term) => boolean`                                |                | How an item matches. By default it looks in `bindLabel`. A group stays while anything inside it matches.                                                                                         |
+| `paginate`                                                                                            | `boolean`                                                | `false`        | Draws the paginator under the list.                                                                                                                                                              |
+| `page` / `defaultPage`                                                                                | `number`                                                 | `1`            | Page shown.                                                                                                                                                                                      |
+| `perPage` / `defaultPerPage`                                                                          | `number`                                                 | `10`           | Items per page.                                                                                                                                                                                  |
+| `perPageOptions`                                                                                      | `number[]`                                               | `[10, 20, 50]` | Sizes the person can choose.                                                                                                                                                                     |
+| `totalItems` / `defaultTotalItems`                                                                    | `number`                                                 | `0`            | Total in every page. At `0` the list counts what it holds.                                                                                                                                       |
+| `loading`, `error` and their `default…`                                                               | `boolean`, `unknown`                                     |                | The loading and error states.                                                                                                                                                                    |
+| `loadingComponent`, `errorComponent`, `noResultsComponent`                                            | `PaginableStateDefault`                                  | `null`         | Components of the three states of this list.                                                                                                                                                     |
+| `sortable`                                                                                            | `boolean`                                                | `false`        | Reordering by dragging, with the mouse or with touch.                                                                                                                                            |
+| `dragGroup`                                                                                           | `string \| null`                                         | `null`         | Lists with the same group can exchange items. `null` only reorders inside the list.                                                                                                              |
+| `sortDisabled`                                                                                        | `(item) => boolean`                                      | `() => false`  | Whether an item cannot be dragged.                                                                                                                                                               |
+| `canDropInto`                                                                                         | `(item, parentItem, depth) => boolean`                   | `() => true`   | Whether an item may land in a collection, given the item that owns it (`null` at the root) and its depth. A collection that refuses shows no placeholder.                                        |
+| `keyboardSortable`                                                                                    | `boolean`                                                | `false`        | Reordering with the keyboard: Space or Enter picks up and drops, the arrows move and Escape cancels.                                                                                             |
+| `batchActions`                                                                                        | `Array<PaginableTableDropdown \| PaginableActionButton>` | `[]`           | Actions on the selected items.                                                                                                                                                                   |
+| `clickFn`                                                                                             | `(event: ListClickEvent<T>) => void`                     |                | Runs when an item is clicked.                                                                                                                                                                    |
+| `rowClass`                                                                                            | `string \| ((item: T) => string)`                        |                | Class of the items.                                                                                                                                                                              |
+| `connected`                                                                                           | `boolean`                                                | `false`        | Draws a line between consecutive items. See [Connected list](#-connected-list-connected).                                                                                                        |
+| `flush`                                                                                               | `boolean`                                                | `false`        | Drops the border, the radius and the background of each item and draws a line between them, themed with `--hub-list-divider-width` and `--hub-list-divider-color`. It also applies to the cards. |
+| `options`                                                                                             | `PaginableTableOptions`                                  | `{}`           | Looks and behaviour. `display` is `'list'` or `'cards'`, and only affects the first level.                                                                                                       |
+| `renderItem`, `renderNoResults`, `renderLoading`, `renderError`, `renderPlaceholder`, `renderPreview` | functions                                                |                | Content of the item, of the three states, of the gap where a dragged item will land and of the image that follows the pointer.                                                                   |
 
 `useHubListDragHandle` gives the class of a drag handle.
 
+To draw every list of a part of the page without frames from a stylesheet, include the `hub-list-flush` mixin. The
+component uses that same mixin, so both ways look the same.
+
+```scss
+@use 'react-hub-ui-paginable/styles/mixins/list-theme' as *;
+
+.booking-dialog hub-list {
+	@include hub-list-flush($divider-color: var(--hub-sys-color-border-subtle));
+}
+```
+
 #### Events
 
-`onValueChange`, `onSearchTermChange`, `onPageChange`, `onPerPageChange`, `onTotalItemsChange`, `onLoadingChange`,
-`onErrorChange` and `onSorted`.
+| Prop                 | Type                                | When it is called with                                                                     |
+| -------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------ |
+| `onSorted`           | `(event: ListSortEvent<T>) => void` | A finished reorder or a move between lists. Only the list that receives the item calls it. |
+| `onValueChange`      | `(value) => void`                   | The selection.                                                                             |
+| `onSearchTermChange` | `(term) => void`                    | The search term.                                                                           |
+| `onPageChange`       | `(page) => void`                    | Each new page.                                                                             |
+| `onPerPageChange`    | `(perPage) => void`                 | Each new page size.                                                                        |
+| `onTotalItemsChange` | `(totalItems) => void`              | The new total.                                                                             |
+| `onLoadingChange`    | `(loading) => void`                 | The loading state of `resource`.                                                           |
+| `onErrorChange`      | `(error) => void`                   | The failure of `resource`.                                                                 |
+
+`clickFn` receives a `ListClickEvent`:
+
+```ts
+interface ListClickEvent<T> {
+	item: T; // the item, as you passed it
+	value: any; // its text, the property of `bindLabel`
+	children: T[]; // the items inside it
+	depth?: number;
+	index?: number;
+	selected: boolean;
+	collapsed: boolean;
+	mouseEvent: MouseEvent;
+}
+```
+
+`onSorted` receives a `ListSortEvent` with `item`, `previousIndex`, `currentIndex`, `items` (the order that results),
+`isTransfer`, `group`, `previousGroup`, `previousItems` (only when it comes from another list), `depth` and
+`parentItem`.
 
 ### Paginator Component (`HubPaginator`)
 
 #### Props
 
-| Prop                                   | Type                                                                 |
-| -------------------------------------- | -------------------------------------------------------------------- |
-| `page` / `defaultPage`, `onPageChange` | current page                                                         |
-| `numberOfPages`                        | `number \| null`; without it only previous and next are offered      |
-| `rtl`                                  | `boolean`                                                            |
-| `placement`                            | `'top' \| 'bottom' \| null`, names the navigation when there are two |
+| Prop                   | Type                        | Default | Description                                                                                                                                        |
+| ---------------------- | --------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `page` / `defaultPage` | `number`                    | `1`     | Page shown. `onPageChange` receives each new one.                                                                                                  |
+| `numberOfPages`        | `number \| null`            | `null`  | How many pages there are. Without it the control for the last page goes away and it is always possible to go on.                                   |
+| `rtl`                  | `boolean`                   | `false` | Mirrors the actions for a right-to-left reading order. The icons keep their direction.                                                             |
+| `placement`            | `'top' \| 'bottom' \| null` | `null`  | Where it sits when there are two for the same records. It goes into the accessible name of the navigation, so a screen reader can tell them apart. |
 
 ## 🎠 Templates
 
@@ -701,53 +1020,118 @@ React takes functions as props, by the property of the column where the column m
 
 ### 🔠 renderHeader
 
+Replaces the content of a header. The context is `{ header, property }`.
+
 ```tsx
-renderHeader={{ name: ({ header }) => <strong>{header.title as string}</strong> }}
+renderHeader={{
+	name: () => <strong>Full name</strong>,
+	birthday: ({ header }) => (
+		<>
+			<HubPaginableIcon config="fa-solid fa-cake-candles" /> {header.title as string}
+		</>
+	)
+}}
 ```
 
 ### 📄 renderCell
 
-```tsx
-renderCell={{ name: ({ item, property }) => <a href={`/users/${item.id}`}>{property}</a> }}
-```
+Replaces the content of a cell. The context carries `item` (the record), `row` (the `TableRow`, with its selection and
+folding state), `header` (the column) and `property` (the value of the column in the record).
 
-The context is `{ header, item, row, property }`.
+```tsx
+renderCell={{
+	name: ({ item, property }) => <a href={`/users/${item.id}`}>{property}</a>,
+	age: ({ property }) => <span className={property >= 18 ? 'is-adult' : undefined}>{property} years</span>,
+	adult: ({ property }) => <HubPaginableIcon config={{ type: 'material', value: property ? 'check' : 'close' }} />
+}}
+```
 
 ### 🃏 renderCard
 
+Draws each record while the table is a list or a grid (see [Layouts](#-layouts)). Without it the cards show the
+automatic `title: value` lines.
+
 ```tsx
-renderCard={({ data, index }) => <span>{index}: {data.name}</span>}
+renderCard={({ data, index }) => <span>{index + 1}. {data.name}</span>}
 ```
 
 ### 🚫 renderNoResults
 
+What is shown when there are no records. The context is `{ filters, colspan }`.
+
 ```tsx
-renderNoResults={({ filters }) => <p>Nothing found</p>}
+renderNoResults={({ filters }) => (
+	<p>{Object.keys(filters ?? {}).length ? 'Nothing matches these filters.' : 'There is nothing here yet.'}</p>
+)}
 ```
 
 ### ⏳ renderLoading
 
+What is shown while `loading` is on.
+
 ```tsx
-renderLoading={() => <Spinner />}
+renderLoading={() => (
+	<div role="status">
+		<Spinner /> Loading data...
+	</div>
+)}
 ```
 
 ### ❌ renderError
 
+What is shown while `error` holds something. The context is `{ error, colspan }`.
+
 ```tsx
-renderError={({ error }) => <p>{String(error)}</p>}
+renderError={({ error }) => <p role="alert">The data could not be loaded: {String(error)}</p>}
 ```
 
 ### 📂 renderRow
 
+Draws a whole row, as `tr` elements. The context is `{ row, index }`, where `row` is the `TableRow`: `selected`,
+`collapsed` and the record under `data`.
+
 ```tsx
-renderRow={({ row, index }) => <tr><td>{index}: {row.data.name}</td></tr>}
+renderRow={({ row, index }) => (
+	<tr>
+		<td>{index + 1}</td>
+		<td>{row.data.name}</td>
+	</tr>
+)}
 ```
 
-`renderExpandingRow={({ row, colspan }) => ...}` draws `tr` elements under an unfolded record and adds the column that
-unfolds them.
+It replaces the built-in row, which is the one that draws the unfolded content.
 
-State content can also be a component, per table (`loadingComponent`) or for the application (`states` in the
-provider configuration). `HubPaginableStateOutlet` picks between the render prop and those components.
+`renderExpandingRow={({ row, colspan }) => ...}` draws `tr` elements under an unfolded record and adds the column that
+unfolds them:
+
+```tsx
+renderExpandingRow={({ row, colspan }) => (
+	<tr>
+		<td colSpan={colspan}>{row.data.notes}</td>
+	</tr>
+)}
+```
+
+The content of the states can also be a component, for one table (`loadingComponent`) or for the whole application, with
+`states` in the provider. A `PaginableStateDefault` is a component, a function that imports it, or either of them with
+the props it receives:
+
+```tsx
+<HubPaginableProvider
+	config={{
+		states: {
+			loading: MySpinner,
+			error: () => import('./my-error').then((module) => module.MyError),
+			noResults: { component: MyEmptyState, inputs: ({ filters }) => ({ filtered: !!filters }) }
+		}
+	}}
+>
+	<App />
+</HubPaginableProvider>
+```
+
+A function that imports a component is told apart from a component by its name, which must not start with a capital
+letter. `HubPaginableStateOutlet` picks between the render prop and those components.
 
 ## 🧩 Styling
 
@@ -768,38 +1152,56 @@ The SCSS theming mixins come from `react-hub-ui-paginable/styles`.
 ```scss
 .hub-table {
 	--hub-table-border-radius: 0.5rem;
+	--hub-table-cell-vertical-align: middle;
 	--hub-table-hover-bg: rgba(13, 110, 253, 0.08);
+}
+
+.hub-list {
+	--hub-list-item-border-radius: 0.5rem;
+	--hub-list-item-hover-bg: rgba(13, 110, 253, 0.08);
 }
 
 .hub-paginator {
 	--hub-paginator-link-active-bg: #0d6efd;
+	--hub-paginator-link-active-color: #fff;
 }
 ```
 
 ### 🖼 The glyphs are variables too
 
 Sort arrows, expanders, chevrons, the magnifier and the paginator arrows are inline SVG in CSS variables, painted as
-masks. The families are `--hub-table-icon-*`, `--hub-list-icon-*`, `--hub-paginator-icon-*`, `--hub-filter-icon-*` and
-`--hub-table-dropdown-icon-*`.
+masks, so their ink is a colour you set. Replace one by giving its variable another value. The component that draws a
+glyph owns its variable: changing the chevron of the list leaves that of the table as it was.
 
 ```scss
 hub-list {
+	--hub-list-icon-chevron-down: url('data:image/svg+xml,…');
 	--hub-list-icon-color: #6c757d;
 }
 ```
 
+The families are `--hub-table-icon-*`, `--hub-list-icon-*`, `--hub-paginator-icon-*`, `--hub-filter-icon-*` and
+`--hub-table-dropdown-icon-*`.
+
 ### 🔗 Connected list (`connected`)
 
-`connected` draws a line between consecutive items. Theme it with `--hub-list-connector-color`, `-width`, `-style` and
-`-offset`.
+`connected` draws a vertical line between consecutive items, like a timeline. It only applies to the list display; the
+cards have none. Theme it with `--hub-list-connector-color`, `-width`, `-style` and `-offset`.
+
+```tsx
+<HubPaginableList items={steps} bindLabel="title" connected />
+```
 
 ### Where a token goes
 
-On the element, a container or `:root`. The library declares no defaults of its own.
+Anywhere that reaches the component: the element, a container or `:root` for the whole application. The library declares
+no defaults of its own. Each one travels as the fallback of the `var()` that reads it, so what you declare wins without
+`!important`.
 
 ```scss
 :root {
 	--hub-table-border-radius: 0.5rem;
+	--hub-table-bottom-bar-padding-inline: 1rem;
 }
 ```
 
@@ -812,24 +1214,42 @@ On the element, a container or `:root`. The library declares no defaults of its 
 
 #### `hub-table-theme(…)`
 
-Parameters: `$accent`, `$bg`, `$color`, `$border-color`, `$hover-bg`, `$hover-color`, `$selected-bg`,
-`$selected-color`, `$striped-bg`, `$striped-color`, `$border-width`, `$border-radius`, `$cell-padding-x`,
-`$cell-padding-y` and the footer parameters (`$footer-gap`, `$footer-justify`, `$footer-align`, `$footer-wrap`,
-`$footer-padding-block`, `$footer-padding-inline`, `$footer-spacing`). Every one is optional.
+- **Colour:** `$accent`, `$bg`, `$color`, `$border-color`, `$hover-bg`, `$hover-color`, `$selected-bg`,
+  `$selected-color`, `$striped-bg`, `$striped-color`.
+- **Border:** `$border-width`, `$border-radius`.
+- **Density:** `$cell-padding-x`, `$cell-padding-y`.
+- **Bottom bar:** `$footer-gap`, `$footer-justify`, `$footer-align`, `$footer-wrap`, `$footer-padding-block`,
+  `$footer-padding-inline`, `$footer-spacing`.
 
 ```scss
 .invoices-table {
-	@include hub-table-theme($accent: var(--hub-sys-color-success), $border-radius: 0.5rem);
+	@include hub-table-theme(
+		$accent: var(--hub-sys-color-success),
+		$border-radius: 0.5rem,
+		$cell-padding-y: 0.375rem,
+		$footer-justify: end
+	);
 }
 ```
 
 #### `hub-list-theme(…)`
 
-Colour, border, density, cards layout and footer parameters, all optional.
+- **Colour:** `$accent`, `$bg`, `$item-bg`, `$item-color`, `$item-border-color`, `$hover-bg`, `$selected-bg`,
+  `$selected-color`.
+- **Border:** `$border-radius`, `$item-border-radius`.
+- **Density:** `$item-padding-x`, `$item-padding-y`, `$gap`.
+- **Cards:** `$cards-bg`, `$cards-border-color`, `$cards-border-radius`, `$cards-padding-x`, `$cards-padding-y`,
+  `$cards-min-column-width`, `$cards-gap`.
+- **Bottom bar:** `$footer-gap`, `$footer-justify`, `$footer-align`, `$footer-wrap`.
 
 ```scss
 .team-list {
-	@include hub-list-theme($accent: var(--hub-sys-color-success), $gap: 0.5rem);
+	@include hub-list-theme(
+		$accent: var(--hub-sys-color-success),
+		$item-border-radius: 0.75rem,
+		$gap: 0.5rem,
+		$cards-min-column-width: 16rem
+	);
 }
 ```
 
@@ -851,18 +1271,30 @@ A string applies to every row; a function receives the record.
 
 #### Using the `RowClass` Enum
 
-The values are styled by the library.
+Its values are styled by the library, so there is no CSS to write:
 
-```ts
-import { RowClass } from 'react-hub-ui-paginable';
+```tsx
+import { HubTable, RowClass } from 'react-hub-ui-paginable';
 
-const rowClass = (user: User) => (user.active ? RowClass.SUCCESS : RowClass.DANGER);
+const classes: Record<User['status'], RowClass> = {
+	active: RowClass.SUCCESS,
+	inactive: RowClass.DANGER,
+	pending: RowClass.WARNING
+};
+
+<HubTable headers={headers} data={users} rowClass={(user) => classes[user.status]} />;
 ```
 
 #### List Example: Styling Folders and Files
 
 ```tsx
-<HubPaginableList items={files} bindLabel="name" rowClass={(file) => `item-${file.type}`} />
+<HubPaginableList items={files} bindLabel="name" rowClass={(file) => `list-item-${file.type}`} />
+```
+
+```scss
+.hub-list__item.list-item-folder .hub-list__label {
+	font-weight: bold;
+}
 ```
 
 ## ⚡ Performance Tips
@@ -879,8 +1311,23 @@ Memoize `headers` and `data`. A new set of records folds the rows again.
 
 ### Optimize Large Datasets
 
-Page, filter and search on the server: pass `totalItems` or a `PaginationState` and load on `onPageChange`,
-`onFiltersChange` and `onSearchTermChange`.
+Page, filter and search on the server, and use `debounce` so that not every key is a request:
+
+```tsx
+const [page, setPage] = useState<number | null>(1);
+const [filters, setFilters] = useState<Record<string, {}> | null>({});
+const [search, setSearch] = useState('');
+const [state, setState] = useState({ rows: [] as User[], total: 0, loading: true });
+
+useEffect(() => {
+	const request = new AbortController();
+	setState((current) => ({ ...current, loading: true }));
+	getUsers({ page, filters, search }, request.signal).then(({ data, total }) =>
+		setState({ rows: data, total, loading: false })
+	);
+	return () => request.abort();
+}, [page, filters, search]);
+```
 
 ### Memory Management
 
@@ -911,10 +1358,30 @@ panels translucent. The table and list surfaces are not touched.
 
 ## ♿ Accessibility
 
-- Keyboard support with Tab, arrows, Enter and Space.
-- ARIA labels, translated, on the built-in controls.
-- To name the table, wrap it in a labelled region.
-- Controls built by a form-controls adapter get an accessible name even if the adapter ignores the label it receives.
+- **Keyboard:** Tab, arrows, Enter and Space reach and use every control.
+- **Screen readers:** the search box, the clear button, the sorting and the pagination carry translated ARIA labels.
+- **Focus:** visible, and in the order of the page.
+- **The name of the table:** there is no prop for it. Wrap the table in a labelled region, or put before it a heading
+  that the region points at.
+
+Controls built by a form-controls adapter are named too. The table asks for a real `<label>` out of sight, with `label`
+and `labelType: 'visually-hidden'` in the `HubPaginableControlConfig`. A label element survives a translation of the
+page and answers to voice control. An adapter that ignores it does not leave the control without a name: the table looks
+at what it got back and sets `ariaLabel` itself.
+
+```ts
+const myAdapter: HubPaginableFormControlsAdapter = {
+	create(container, config: HubPaginableControlConfig) {
+		const field = createMyField(container, {
+			label: config.label,
+			labelHidden: config.labelType === 'visually-hidden',
+			value: config.value,
+			onChange: config.onValueChange
+		});
+		return { setValue: (value) => field.update(value), destroy: () => field.remove() };
+	}
+};
+```
 
 ## 🧪 Testing Guide
 
@@ -922,14 +1389,64 @@ panels translucent. The table and list surfaces are not touched.
 
 ```tsx
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HubPaginableProvider, HubTable } from 'react-hub-ui-paginable';
+
+const show = (table: React.ReactElement) => render(<HubPaginableProvider>{table}</HubPaginableProvider>);
 
 it('shows the records', () => {
-	render(<HubTable headers={['name']} data={[{ name: 'Ada' }]} />);
+	show(<HubTable headers={['name']} data={[{ name: 'Ada' }]} />);
 	expect(screen.getByText('Ada')).toBeInTheDocument();
+});
+
+it('selects a row', async () => {
+	const onValueChange = vi.fn();
+	show(<HubTable headers={['name']} data={[{ name: 'Ada' }]} selectable multiple onValueChange={onValueChange} />);
+	await userEvent.click(screen.getByRole('checkbox', { name: 'Select row' }));
+	expect(onValueChange).toHaveBeenCalledWith([{ name: 'Ada' }]);
 });
 ```
 
-Search and filters are published after `debounce`, with a timer; use fake timers to advance it.
+#### Testing Search Functionality
+
+The search and the filters are published after `debounce`, with a timer. Wait for the result, or move fake timers
+forward.
+
+```tsx
+it('searches', async () => {
+	show(<HubTable headers={['name']} data={[{ name: 'Ada' }, { name: 'Alan' }]} />);
+	await userEvent.type(screen.getByRole('textbox', { name: 'Search' }), 'ada');
+	await waitFor(() => expect(screen.queryByText('Alan')).not.toBeInTheDocument());
+});
+```
+
+#### Testing Pagination
+
+The accessible names come from the dictionary in use. In English the button is «Next».
+
+```tsx
+it('goes to the next page', async () => {
+	const onPageChange = vi.fn();
+	show(<HubTable headers={['name']} data={rows} totalItems={100} defaultPage={1} onPageChange={onPageChange} />);
+	await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+	expect(onPageChange).toHaveBeenCalledWith(2);
+});
+```
+
+#### Testing Custom Templates
+
+```tsx
+it('draws its own cell', () => {
+	show(
+		<HubTable
+			headers={['name']}
+			data={[{ name: 'Ada' }]}
+			renderCell={{ name: ({ property }) => <strong>{property}</strong> }}
+		/>
+	);
+	expect(screen.getByText('Ada').tagName).toBe('STRONG');
+});
+```
 
 ## 📚 Migration Guide
 
@@ -942,35 +1459,119 @@ Version `19` is the first one for React. Breaking changes ship in minor versions
 
 **Can I use the table without a provider?** Yes, but the built-in texts need `HubPaginableProvider`.
 
+**How do I turn the search off?** With `searchable={false}`. It is on by default.
+
+**Can I use both local and remote pagination?** Yes, and there is no switch for it. A plain array is paged in the
+browser. With `totalItems`, or with a `PaginationState` in `data`, the table draws the page it receives.
+
+**How do I add buttons to the rows?** With `buttons` in a column. See [Action Buttons](#action-buttons).
+
 ### Filtering
+
+**How do I write my own filter?** With `renderFilter`. See [Custom filters](#-custom-filters-renderfilter).
+
+**Can I filter by a range of dates?** Yes:
+
+```ts
+{ property: 'createdAt', title: 'Created', filter: { type: 'date-range', mode: 'menu' } }
+```
 
 **Do filters work on the server?** Yes: listen to `onFiltersChange`.
 
 ### Styling and Customization
 
-**How do I change colours?** With CSS variables or the mixins.
+**How do I change the colours?** With CSS variables or with the mixins:
+
+```scss
+.hub-table {
+	--hub-table-bg: #f8f9fa;
+	--hub-table-color: #212529;
+	--hub-table-border-color: #dee2e6;
+}
+```
+
+**Can the columns be resized?** Yes, with `resizableColumns`. See [Resizable Columns](#-resizable-columns).
 
 ### Performance
 
-**Is there virtual scrolling?** No. Use pagination.
+**How do I handle a lot of records?** Page on the server and set a `debounce`. There is no virtual scrolling.
+
+**The table is slow with many columns. What can I do?** Show only the ones the person chooses:
+
+```tsx
+const visible = useMemo(() => headers.filter(({ property }) => chosen.includes(property)), [headers, chosen]);
+```
 
 ### Integration
+
+**Does it work with a store?** Yes. Read the values from it and write them back in the callbacks:
+
+```tsx
+const users = useSelector(selectUsers);
+const loading = useSelector(selectUsersLoading);
+
+<HubTable headers={headers} data={users} loading={loading} onPageChange={(page) => dispatch(loadUsers({ page }))} />;
+```
+
+**Can I use the selection in a form?** Yes: `name` sends it with a native form, and `value` with `onValueChange` joins it
+to any forms library.
 
 **Does it work with server rendering?** Yes. `window` and `document` are not read while painting.
 
 ### Troubleshooting
 
-See [Troubleshooting](#-troubleshooting).
+**Why is my cell not drawn?** The key in `renderCell` has to be the `property` of the column, and the column has to be
+visible.
+
+**Why does the search find nothing?** It looks in the columns of `headers`. For anything else, give it a `searchFn`.
+With `totalItems` the search belongs to the server: listen to `onSearchTermChange`.
+
+There is more in [Troubleshooting](#-troubleshooting).
 
 ## 🔍 Custom filters (`renderFilter`)
 
-The function receives `{ header, value, onValueChange }`. The table publishes the value after `debounce`. It is used by
-`mode: 'row'` filters; menu filters use the built-in panel.
+Each function draws the filter of a column, by its `property`. It receives `{ header, value, onValueChange }`, and the
+table publishes the value after `debounce`. It is used by the filters with `mode: 'row'`; those with `mode: 'menu'` use
+the built-in panel.
 
 ```tsx
 <HubTable
-	headers={[{ property: 'adult', filter: { type: 'boolean' } }]}
+	headers={[
+		{ property: 'birthday', filter: { type: 'date' } },
+		{ property: 'age', filter: { type: 'number-range' } },
+		{ property: 'adult', filter: { type: 'boolean' } }
+	]}
+	data={people}
 	renderFilter={{
+		birthday: ({ value, onValueChange }) => (
+			<input
+				type="date"
+				className="hub-table__filter-control"
+				value={value ?? ''}
+				onChange={(event) => onValueChange(event.target.value || null)}
+			/>
+		),
+		age: ({ value, onValueChange }) => {
+			const [from, to] = (value as [string, string] | null) ?? ['', ''];
+			return (
+				<>
+					<input
+						type="number"
+						className="hub-table__filter-control"
+						placeholder="Min."
+						value={from ?? ''}
+						onChange={(event) => onValueChange([event.target.value, to])}
+					/>
+					<input
+						type="number"
+						className="hub-table__filter-control"
+						placeholder="Max."
+						value={to ?? ''}
+						onChange={(event) => onValueChange([from, event.target.value])}
+					/>
+				</>
+			);
+		},
 		adult: ({ value, onValueChange }) => (
 			<select
 				className="hub-table__filter-control hub-table__filter-control--select"
@@ -990,13 +1591,15 @@ The function receives `{ header, value, onValueChange }`. The table publishes th
 
 #### 1. Client-side (automatic): pass a plain array
 
-With `paginate` on and no `totalItems`, the table searches, filters, sorts and pages in memory.
+With `paginate` on and no `totalItems`, the table searches, filters, sorts and pages in memory, and counts the total by
+itself.
 
 ```tsx
 <HubTable data={allRows} headers={headers} defaultPage={1} defaultPerPage={20} />
 ```
 
-`paginate={false}` draws the whole array.
+The search box, the sortable headers and every column filter, those of `row` and those of `menu`, work this way. When the
+result changes, the page goes back to one that exists. `paginate={false}` draws the whole array.
 
 #### 2. Grouped form (`PaginationState<T>`): server-side
 
@@ -1064,8 +1667,28 @@ i18n.on('languageChanged', () => store.setTranslations(i18n.getResourceBundle(i1
 
 ### Custom Translation Keys
 
-The keys live under `HUBUI.PAGINABLE`, falling back to the same key without prefix. Use the exported `enLocale` as the
-list of keys (`SEARCH`, `FILTERS`, `ROWS_PER_PAGE`, `SHOWING_X_OF_Y_ROWS`, `NO_RESULTS_FOUND`...).
+The keys live under `HUBUI.PAGINABLE`, and the same key without that prefix is tried next:
+
+```json
+{
+	"HUBUI": {
+		"PAGINABLE": {
+			"SEARCH": "search",
+			"SEARCH_PLACEHOLDER": "Search...",
+			"LOADING": "loading",
+			"ROWS_PER_PAGE": "rows per page",
+			"SHOWING_X_OF_Y_ROWS": "Showing {{ amount }} of {{ total }} rows",
+			"NO_RESULTS_FOUND": "No results found",
+			"FIRST": "first",
+			"PREVIOUS": "previous",
+			"NEXT": "next",
+			"LAST": "last"
+		}
+	}
+}
+```
+
+Those are some of them. The exported `enLocale` has them all.
 
 ### Manual Translation Updates
 
