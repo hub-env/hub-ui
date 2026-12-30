@@ -35,6 +35,33 @@ import { CalendarDay, CalendarMonth, CalendarWeek } from '../../models/calendar-
 import { CalendarEvent, CalendarEventPlacement } from '../../models/calendar-event';
 import { HubCalendarDateFormat, resolveCalendarHour12 } from '../../models/calendar-format';
 import { CalendarConfig, CalendarViewType, DEFAULT_CALENDAR_CONFIG } from '../../models/calendar-view';
+import {
+	buildDay,
+	buildMonthWeeks,
+	buildWeekDays,
+	buildYearMonthGrids,
+	buildYearMonths,
+	gridKeyTarget,
+	isOutsideRange,
+	isPeriodEmpty,
+	placeTimedEvents,
+	shiftPeriod,
+	visibleRange,
+	yearSpanOf
+} from './calendar-dates';
+import {
+	calendarFormatter,
+	calendarTranslation,
+	createCalendarText,
+	cssHeightOf,
+	customAccentOf,
+	eventClassOf,
+	intlFormatter,
+	MONTH_CELL_EVENT_LIMIT,
+	narrowWeekdayNamesOf,
+	rotate,
+	shortClockOf
+} from './calendar-text';
 import { HUB_CALENDAR_CONFIG, HubCalendarHeadingLevel } from '../../services/calendar-config';
 
 /**
@@ -70,19 +97,6 @@ import { HUB_CALENDAR_CONFIG, HubCalendarHeadingLevel } from '../../services/cal
  * </hub-calendar>
  * ```
  */
-/** Variants with exact design-system token coverage via the SCSS `@each` loop. */
-const CALENDAR_BUILT_IN_VARIANTS = new Set<string>([
-	'primary',
-	'secondary',
-	'success',
-	'danger',
-	'warning',
-	'info',
-	'neutral',
-	'light',
-	'dark'
-]);
-
 @Component({
 	selector: 'hub-calendar',
 	standalone: true,
@@ -99,27 +113,11 @@ const CALENDAR_BUILT_IN_VARIANTS = new Set<string>([
 	}
 })
 export class HubCalendarComponent<T = any> {
-	/** Milliseconds in one hour, the unit the hour grid measures every band in. */
-	private static readonly MS_PER_HOUR = 60 * 60 * 1000;
-
-	/** Events a month cell draws before it folds the rest into the "+N more" chip. */
-	private static readonly MONTH_CELL_EVENT_LIMIT = 3;
-
 	/**
-	 * The same limit, reachable from the template. The chip and `getHiddenEvents()` have to
-	 * agree on where the cell stops drawing, so both read it from here.
+	 * The same limit the "+N more" chip and `getHiddenEvents()` agree on, reachable from the
+	 * template.
 	 */
-	protected readonly monthCellEventLimit = HubCalendarComponent.MONTH_CELL_EVENT_LIMIT;
-
-	/**
-	 * Duration assumed for a timed event that declares no `end`.
-	 *
-	 * `end` is optional in `CalendarEvent`, and a band of zero height is not a band. One
-	 * hour is what FullCalendar assumes for the same case (`defaultTimedEventDuration`),
-	 * and it is long enough to stay readable at any sane row height instead of relying on
-	 * the CSS floor to rescue every such event.
-	 */
-	private static readonly DEFAULT_TIMED_EVENT_DURATION_MS = HubCalendarComponent.MS_PER_HOUR;
+	protected readonly monthCellEventLimit = MONTH_CELL_EVENT_LIMIT;
 
 	/**
 	 * Translation service injected for i18n support.
@@ -151,6 +149,21 @@ export class HubCalendarComponent<T = any> {
 	 */
 	private readonly globalConfig = inject(HUB_CALENDAR_CONFIG);
 
+	/** Writes every label of the calendar, reading each input when the label is asked for. */
+	private readonly text = createCalendarText<T>({
+		translate: (key) => this.getTranslation(key),
+		compact: () => this.compact(),
+		weekdayFormat: () => this._weekdayFormat(),
+		monthFormat: () => this._monthFormat(),
+		narrowWeekdayNames: () => this.narrowWeekdayNames(),
+		slotLabelFormat: () => this._slotLabelFormat(),
+		hourFormat: () => this._hourFormat(),
+		eventTimeFormat: () => this._eventTimeFormat(),
+		timeDisplayFormat: () => this._timeDisplayFormat(),
+		shortClock: () => this.shortClock(),
+		formatter: (format) => this.buildFormatter(format)
+	});
+
 	// =========================================================================
 	// INPUTS
 	// =========================================================================
@@ -169,10 +182,7 @@ export class HubCalendarComponent<T = any> {
 	 * resolved by the SCSS `@each` loop, so this returns `null` for them and leaves a
 	 * consumer stylesheet free to re-point their accent.
 	 */
-	protected readonly customAccent = computed(() => {
-		const v = this.variant();
-		return v && !CALENDAR_BUILT_IN_VARIANTS.has(v) ? `var(--hub-sys-color-${v})` : null;
-	});
+	protected readonly customAccent = computed(() => customAccentOf(this.variant()));
 
 	/**
 	 * Events to display on the calendar.
@@ -327,17 +337,7 @@ export class HubCalendarComponent<T = any> {
 	 * own fallback (`100%`) applies and an application-wide `--hub-calendar-height` keeps
 	 * working — the input is the per-instance override, not a permanent occupier of the slot.
 	 */
-	protected readonly resolvedHeight = computed<string | null>(() => {
-		const height = this.height();
-		if (height === undefined || height === null || height === '') {
-			return null;
-		}
-		if (typeof height === 'number') {
-			return Number.isFinite(height) ? `${height}px` : null;
-		}
-		const trimmed = height.trim();
-		return /^-?\d+(\.\d+)?$/.test(trimmed) ? `${trimmed}px` : trimmed;
-	});
+	protected readonly resolvedHeight = computed(() => cssHeightOf(this.height()));
 
 	/**
 	 * Draws the calendar as a mini-month: the dense, chrome-less shape a dashboard card wants.
@@ -511,45 +511,9 @@ export class HubCalendarComponent<T = any> {
 	/** Whether every clock this calendar prints is a 12-hour one. */
 	protected readonly hour12 = computed(() => resolveCalendarHour12(this.locale(), this._hourFormat()));
 
-	/**
-	 * Turns a stated format into a function that writes a date.
-	 *
-	 * The three shapes are the datepicker's: a function is used as it is, a string is an Angular
-	 * date pattern, and `Intl` options are composed with the resolved clock — but only when they
-	 * name an hour, so a date-only format is not handed an `hour12` it has no use for. A pattern
-	 * and a function are never composed with anything: the caller said exactly what they wanted.
-	 *
-	 * An unusable language tag falls back to the runtime default rather than throwing mid-render,
-	 * which is what the calendar's formatters have always done.
-	 *
-	 * @param format - The format as the consumer stated it
-	 * @returns A function writing one date
-	 */
+	/** Turns a stated format into a function that writes a date; a string is an Angular date pattern. */
 	private buildFormatter(format: HubCalendarDateFormat): (date: Date) => string {
-		if (typeof format === 'function') {
-			return format;
-		}
-
-		const locale = this.locale();
-
-		if (typeof format === 'string') {
-			return (date: Date) => {
-				try {
-					return formatDate(date, format, locale);
-				} catch {
-					return formatDate(date, format, 'en-US');
-				}
-			};
-		}
-
-		const options: Intl.DateTimeFormatOptions = format.hour !== undefined ? { ...format, hour12: this.hour12() } : format;
-		let formatter: Intl.DateTimeFormat;
-		try {
-			formatter = new Intl.DateTimeFormat(locale, options);
-		} catch {
-			formatter = new Intl.DateTimeFormat(undefined, options);
-		}
-		return (date: Date) => formatter.format(date);
+		return calendarFormatter(format, this.locale(), () => this.hour12(), formatDate);
 	}
 
 	/**
@@ -560,68 +524,30 @@ export class HubCalendarComponent<T = any> {
 	 * still reaches them; `narrow` has no entry there and is derived from the locale, which is
 	 * where the datepicker takes every weekday name from.
 	 */
-	readonly weekdayLabels = computed(() => {
-		const format = this._weekdayFormat();
-		const i18n =
-			format === 'long'
-				? this.getTranslation('weekdaysFull') || CALENDAR_I18N['en']['weekdaysFull']
-				: format === 'narrow'
-					? this.narrowWeekdayNames()
-					: this.getTranslation('weekdays') || CALENDAR_I18N['en']['weekdays'];
-		const start = this.firstDayOfWeek();
-		return [...i18n.slice(start), ...i18n.slice(0, start)];
-	});
+	readonly weekdayLabels = computed<any[]>(() => rotate(this.text.weekdayNames(), this.firstDayOfWeek()));
 
 	/**
-	 * Single-letter weekday names for `weekdayFormat: 'narrow'`, Sunday first like every other
-	 * weekday array here, read from the locale rather than from the dictionary.
+	 * Single-letter weekday names for `weekdayFormat: 'narrow'`, read from the locale rather than
+	 * from the dictionary.
 	 */
-	private readonly narrowWeekdayNames = computed<string[]>(() => {
-		const build = (locale: string | undefined) => new Intl.DateTimeFormat(locale, { weekday: 'narrow' });
-		let formatter: Intl.DateTimeFormat;
-		try {
-			formatter = build(this.locale());
-		} catch {
-			formatter = build(undefined);
-		}
-		// 2026-02-01 is a Sunday, so the seven days that follow it are Sunday through Saturday.
-		return Array.from({ length: 7 }, (_, index) => formatter.format(new Date(2026, 1, 1 + index)));
-	});
+	private readonly narrowWeekdayNames = computed(() => narrowWeekdayNamesOf(this.locale()));
 
 	/** Single-letter weekday headings of the mini-months, rotated to the first day of the week. */
-	protected readonly weekdayInitials = computed(() => {
-		const names = this.narrowWeekdayNames();
-		const start = this.firstDayOfWeek();
-		return [...names.slice(start), ...names.slice(0, start)];
-	});
+	protected readonly weekdayInitials = computed(() => rotate(this.narrowWeekdayNames(), this.firstDayOfWeek()));
 
 	/**
 	 * Full weekday names for accessible column-header labels.
 	 * Rotated to the configured first day of the week, mirroring `weekdayLabels`.
 	 */
-	readonly weekdayFullLabels = computed(() => {
-		const i18n = this.getTranslation('weekdaysFull') || CALENDAR_I18N['en']['weekdaysFull'];
-		const start = this.firstDayOfWeek();
-		return [...i18n.slice(start), ...i18n.slice(0, start)];
-	});
+	readonly weekdayFullLabels = computed<any[]>(() =>
+		rotate(this.getTranslation('weekdaysFull') || CALENDAR_I18N['en']['weekdaysFull'], this.firstDayOfWeek())
+	);
 
 	/**
 	 * Current month name for header display.
 	 * Localized based on locale setting.
 	 */
-	readonly currentMonthName = computed(() => this.monthName(this.selectedDate().getMonth(), this._monthFormat()));
-
-	/**
-	 * A month's name from the dictionary, at the requested width.
-	 * @param month - Month index, 0-11
-	 * @param format - `long` for the spelled-out name, `short` for the abbreviation
-	 * @returns The localized month name
-	 */
-	private monthName(month: number, format: 'short' | 'long'): string {
-		const key = format === 'short' ? 'monthsShort' : 'months';
-		const names = this.getTranslation(key) || CALENDAR_I18N['en'][key];
-		return names[month];
-	}
+	readonly currentMonthName = computed(() => this.text.monthName(this.selectedDate().getMonth(), this._monthFormat()));
 
 	/**
 	 * Current year for header display.
@@ -657,66 +583,32 @@ export class HubCalendarComponent<T = any> {
 	 */
 	// The spelled-out month whatever `monthFormat` says: an abbreviation is a way of saving
 	// room on screen, and an accessible name has none to save.
-	readonly monthGridLabel = computed(() => `${this.monthName(this.selectedDate().getMonth(), 'long')} ${this.currentYear()}`);
+	readonly monthGridLabel = computed(
+		() => `${this.text.monthName(this.selectedDate().getMonth(), 'long')} ${this.currentYear()}`
+	);
 
 	/**
 	 * Localized labels for the icon-only previous/next navigation buttons.
 	 */
 	readonly navLabels = computed(() => ({
-		previous: this.label('previous'),
-		next: this.label('next')
+		previous: this.text.label('previous'),
+		next: this.text.label('next')
 	}));
 
 	/**
 	 * Visible text of the "today" shortcut in the header.
 	 */
-	readonly todayLabel = computed(() => this.label('today'));
+	readonly todayLabel = computed(() => this.text.label('today'));
 
 	/**
 	 * Visible text in the left margin of the all-day strip, on the same track as the hours.
 	 * It is the whole explanation the strip needs: an event drawn in the row this labels is
 	 * an all-day event, so the chips themselves carry no badge and no tooltip saying so.
 	 */
-	readonly allDayLabel = computed(() => this.label('allDay'));
+	readonly allDayLabel = computed(() => this.text.label('allDay'));
 
-	/**
-	 * Formats the start hour the month grid prints in front of a timed event. Bound to the
-	 * `locale` input rather than the application `LOCALE_ID`, like every other label, so one
-	 * calendar localized on its own does not mix two languages inside a single chip.
-	 * An unusable language tag falls back to the runtime default instead of throwing mid-render.
-	 */
-	private readonly timeFormatter = computed(() => {
-		const options: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' };
-		try {
-			return new Intl.DateTimeFormat(this.locale(), options);
-		} catch {
-			return new Intl.DateTimeFormat(undefined, options);
-		}
-	});
-
-	/**
-	 * The same clock, written short, for the month grid.
-	 *
-	 * A month cell is a hundred-odd pixels wide and the hour shares it with a dot and a title.
-	 * Spelling `9:00 AM` there leaves the title a couple of characters, so the minutes are
-	 * dropped when they are zero — `9 AM`, `9` — which is what Google Calendar and FullCalendar
-	 * both do in their month grids. On the half hour the minutes come back, because `9` for
-	 * 9:30 would be a lie rather than an abbreviation.
-	 */
-	private readonly shortTimeFormatter = computed(() => {
-		const hour12 = this.hour12();
-		const build = (locale: string | undefined, minute: boolean) => {
-			const options: Intl.DateTimeFormatOptions = minute
-				? { hour: 'numeric', minute: '2-digit', hour12 }
-				: { hour: 'numeric', hour12 };
-			return new Intl.DateTimeFormat(locale, options);
-		};
-		try {
-			return { sharp: build(this.locale(), false), split: build(this.locale(), true) };
-		} catch {
-			return { sharp: build(undefined, false), split: build(undefined, true) };
-		}
-	});
+	/** The clock of the month grid, written short. */
+	private readonly shortClock = computed(() => shortClockOf(this.locale(), this.hour12()));
 
 	/**
 	 * Visible text of each view-switcher button, keyed by the view it selects.
@@ -727,7 +619,7 @@ export class HubCalendarComponent<T = any> {
 	 * buttons in English, with nothing a consumer could pass to reconcile them.
 	 */
 	readonly viewLabels = computed<Record<string, string>>(() =>
-		Object.fromEntries(this.mergedConfig().availableViews.map((view) => [view, this.label(view)]))
+		Object.fromEntries(this.mergedConfig().availableViews.map((view) => [view, this.text.label(view)]))
 	);
 
 	/**
@@ -740,29 +632,33 @@ export class HubCalendarComponent<T = any> {
 	 * header row, where a full word would widen the column past the numbers it labels;
 	 * the full word reaches assistive technology through `weekColumnLabel`.
 	 */
-	protected readonly weekNumberHeader = computed(() => this.label('weekAbbr'));
+	protected readonly weekNumberHeader = computed(() => this.text.label('weekAbbr'));
 
 	/**
 	 * Accessible name of the week-number column header.
 	 */
-	protected readonly weekColumnLabel = computed(() => this.label('week'));
+	protected readonly weekColumnLabel = computed(() => this.text.label('week'));
 
 	/**
 	 * Weeks array for month view.
 	 * Each week contains 7 day objects.
 	 */
-	readonly weeks = computed<CalendarWeek<T>[]>(() => this.generateMonthWeeks());
+	readonly weeks = computed<CalendarWeek<T>[]>(() =>
+		buildMonthWeeks(this.events(), this.selectedDate(), this.firstDayOfWeek(), this.today())
+	);
 
 	/**
 	 * Days array for week view.
 	 * Contains 7 day objects for the current week.
 	 */
-	readonly weekDays = computed<CalendarDay<T>[]>(() => this.generateWeekDays());
+	readonly weekDays = computed<CalendarDay<T>[]>(() =>
+		buildWeekDays(this.events(), this.selectedDate(), this.firstDayOfWeek(), this.today())
+	);
 
 	/**
 	 * Current day object for day view.
 	 */
-	readonly currentDay = computed<CalendarDay<T>>(() => this.generateDayView());
+	readonly currentDay = computed<CalendarDay<T>>(() => buildDay(this.events(), this.selectedDate(), this.today()));
 
 	/**
 	 * Context of the empty-state template: the dates on screen and the view they belong to.
@@ -771,31 +667,7 @@ export class HubCalendarComponent<T = any> {
 	 */
 	protected readonly emptyStateContext = computed<HubCalendarEmptyStateContext>(() => {
 		const view = this.view();
-		let start: Date;
-		let end: Date;
-
-		switch (view) {
-			case CalendarViewType.WEEK: {
-				const days = this.weekDays();
-				[start, end] = [days[0].date, days[days.length - 1].date];
-				break;
-			}
-			case CalendarViewType.DAY:
-				start = end = this.currentDay().date;
-				break;
-			case CalendarViewType.YEAR: {
-				const months = this.months();
-				const last = months[months.length - 1].date;
-				[start, end] = [months[0].date, new Date(last.getFullYear(), last.getMonth() + 1, 0)];
-				break;
-			}
-			default: {
-				const weeks = this.weeks();
-				[start, end] = [weeks[0].days[0].date, weeks[weeks.length - 1].days[6].date];
-			}
-		}
-
-		return { range: { start, end }, view };
+		return { range: visibleRange(view, this.weeks, this.weekDays, this.currentDay, this.months), view };
 	});
 
 	/**
@@ -803,21 +675,12 @@ export class HubCalendarComponent<T = any> {
 	 * compact mini-month, and nothing in the visible period has an event. The year view counts
 	 * the same events its month cards do.
 	 */
-	protected readonly showEmptyState = computed(() => {
-		if (!this.emptyStateTemplate() || this.compact()) {
-			return false;
-		}
-		switch (this.view()) {
-			case CalendarViewType.WEEK:
-				return this.weekDays().every((day) => day.events.length === 0);
-			case CalendarViewType.DAY:
-				return this.currentDay().events.length === 0;
-			case CalendarViewType.YEAR:
-				return this.months().every((month) => month.eventCount === 0);
-			default:
-				return this.weeks().every((week) => week.days.every((day) => day.events.length === 0));
-		}
-	});
+	protected readonly showEmptyState = computed(
+		() =>
+			!!this.emptyStateTemplate() &&
+			!this.compact() &&
+			isPeriodEmpty(this.view(), this.weeks, this.weekDays, this.currentDay, this.months)
+	);
 
 	/**
 	 * Writes a whole date the way the reader's language writes one.
@@ -826,14 +689,9 @@ export class HubCalendarComponent<T = any> {
 	 * label here, and an unusable language tag falls back to the runtime default instead of
 	 * throwing mid-render.
 	 */
-	private readonly fullDateFormatter = computed(() => {
-		const options: Intl.DateTimeFormatOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-		try {
-			return new Intl.DateTimeFormat(this.locale(), options);
-		} catch {
-			return new Intl.DateTimeFormat(undefined, options);
-		}
-	});
+	private readonly fullDateFormatter = computed(() =>
+		intlFormatter(this.locale(), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+	);
 
 	/**
 	 * Heading of the day view.
@@ -851,33 +709,21 @@ export class HubCalendarComponent<T = any> {
 	 * Months array for year view.
 	 * Contains 12 month objects with event counts.
 	 */
-	readonly months = computed<CalendarMonth[]>(() => this.generateYearMonths());
+	readonly months = computed<CalendarMonth[]>(() =>
+		buildYearMonths(
+			this.events(),
+			this.yearSpan(),
+			this.getTranslation('months') || CALENDAR_I18N['en']['months'],
+			this.getTranslation('monthsShort') || CALENDAR_I18N['en']['monthsShort']
+		)
+	);
 
 	/**
 	 * First month and number of months the year view draws, read from `rangeStart` / `rangeEnd`.
 	 * One bound gives a twelve-month window anchored on it, and none gives the calendar year of
 	 * `selectedDate`, so the view needs no setting to behave as a plain year.
 	 */
-	protected readonly yearSpan = computed(() => {
-		const from = this.rangeStart();
-		const to = this.rangeEnd();
-		const monthIndex = (d: Date) => d.getFullYear() * 12 + d.getMonth();
-		let first: number;
-		let count = 12;
-
-		if (from && to) {
-			first = monthIndex(from);
-			count = Math.min(24, Math.max(1, monthIndex(to) - first + 1));
-		} else if (from) {
-			first = monthIndex(from);
-		} else if (to) {
-			first = monthIndex(to) - 11;
-		} else {
-			first = this.selectedDate().getFullYear() * 12;
-		}
-
-		return { start: new Date(Math.floor(first / 12), first % 12, 1), count };
-	});
+	protected readonly yearSpan = computed(() => yearSpanOf(this.rangeStart(), this.rangeEnd(), this.selectedDate()));
 
 	/**
 	 * Mini-months of the `'days'` year layout. `cells` is a flat list for a 7-column grid:
@@ -885,25 +731,7 @@ export class HubCalendarComponent<T = any> {
 	 * never show.
 	 */
 	readonly yearMonthGrids = computed(() =>
-		this.months().map((month) => {
-			const year = month.date.getFullYear();
-			const m = month.date.getMonth();
-			const lead = (month.date.getDay() - this.firstDayOfWeek() + 7) % 7;
-			const total = new Date(year, m + 1, 0).getDate();
-			const cells: (CalendarDay<T> | null)[] = Array.from({ length: lead }, () => null);
-			for (let d = 1; d <= total; d++) {
-				const date = new Date(year, m, d);
-				cells.push({
-					date,
-					events: this.getEventsForDate(date),
-					isToday: this.isSameDay(date, this.today()),
-					isCurrentMonth: true,
-					isWeekend: date.getDay() === 0 || date.getDay() === 6,
-					isSelected: false
-				});
-			}
-			return { month, cells };
-		})
+		buildYearMonthGrids(this.events(), this.months(), this.firstDayOfWeek(), this.today())
 	);
 
 	/**
@@ -940,26 +768,7 @@ export class HubCalendarComponent<T = any> {
 	 * - Year: Goes to previous year
 	 */
 	previous(): void {
-		const current = this.selectedDate();
-		const newDate = new Date(current);
-
-		switch (this.view()) {
-			case CalendarViewType.MONTH:
-				newDate.setMonth(newDate.getMonth() - 1);
-				break;
-			case CalendarViewType.WEEK:
-				newDate.setDate(newDate.getDate() - 7);
-				break;
-			case CalendarViewType.DAY:
-				newDate.setDate(newDate.getDate() - 1);
-				break;
-			case CalendarViewType.YEAR:
-				newDate.setFullYear(newDate.getFullYear() - 1);
-				break;
-		}
-
-		this.selectedDate.set(newDate);
-		this.dateChange.emit(newDate);
+		this.shift(-1);
 	}
 
 	/**
@@ -970,24 +779,12 @@ export class HubCalendarComponent<T = any> {
 	 * - Year: Goes to next year
 	 */
 	next(): void {
-		const current = this.selectedDate();
-		const newDate = new Date(current);
+		this.shift(1);
+	}
 
-		switch (this.view()) {
-			case CalendarViewType.MONTH:
-				newDate.setMonth(newDate.getMonth() + 1);
-				break;
-			case CalendarViewType.WEEK:
-				newDate.setDate(newDate.getDate() + 7);
-				break;
-			case CalendarViewType.DAY:
-				newDate.setDate(newDate.getDate() + 1);
-				break;
-			case CalendarViewType.YEAR:
-				newDate.setFullYear(newDate.getFullYear() + 1);
-				break;
-		}
-
+	/** Moves one period of the current view and reports the new date. */
+	private shift(step: 1 | -1): void {
+		const newDate = shiftPeriod(this.view(), this.selectedDate(), step);
 		this.selectedDate.set(newDate);
 		this.dateChange.emit(newDate);
 	}
@@ -1041,22 +838,17 @@ export class HubCalendarComponent<T = any> {
 	 * @param day - The day the cell stands for
 	 */
 	protected getYearDayLabel(day: CalendarDay<T>): string {
-		const base = this.getDayAriaLabel(day);
-		return day.events.length
-			? `${base}, ${this.getEventCountLabel(day.events.length)}: ${this.getYearDayTitles(day)}`
-			: base;
+		return this.text.getYearDayLabel(day);
 	}
 
 	/** Event titles of a day, joined for the native tooltip. */
 	protected getYearDayTitles(day: CalendarDay<T>): string {
-		return day.events.map((event) => event.title).join(', ');
+		return this.text.getYearDayTitles(day);
 	}
 
 	/** Whether a day lies outside the optional `rangeStart`/`rangeEnd` window, which disables its cell. */
 	protected isOutsideRange(date: Date): boolean {
-		const start = this.rangeStart();
-		const end = this.rangeEnd();
-		return (!!start && date < this.startOfDay(start)) || (!!end && date > this.startOfDay(end));
+		return isOutsideRange(date, this.rangeStart(), this.rangeEnd());
 	}
 
 	/**
@@ -1080,10 +872,7 @@ export class HubCalendarComponent<T = any> {
 	 * @returns Localized full-date string
 	 */
 	getDayAriaLabel(day: CalendarDay<T>): string {
-		const weekdays = this.getTranslation('weekdaysFull') || CALENDAR_I18N['en']['weekdaysFull'];
-		const months = this.getTranslation('months') || CALENDAR_I18N['en']['months'];
-		const date = day.date;
-		return `${weekdays[date.getDay()]}, ${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+		return this.text.getDayAriaLabel(day);
 	}
 
 	/**
@@ -1098,8 +887,7 @@ export class HubCalendarComponent<T = any> {
 	 * @returns Localized full date, with the event count appended in compact
 	 */
 	protected getDayCellLabel(day: CalendarDay<T>): string {
-		const base = this.getDayAriaLabel(day);
-		return this.compact() && day.events.length > 0 ? `${base}, ${this.getEventCountLabel(day.events.length)}` : base;
+		return this.text.getDayCellLabel(day);
 	}
 
 	/**
@@ -1109,8 +897,7 @@ export class HubCalendarComponent<T = any> {
 	 * @returns Month label (e.g. "January 2026, 3 events")
 	 */
 	getMonthAriaLabel(month: Pick<CalendarMonth, 'date' | 'name' | 'eventCount'>): string {
-		const base = `${month.name} ${month.date.getFullYear()}`;
-		return month.eventCount > 0 ? `${base}, ${this.getEventCountLabel(month.eventCount)}` : base;
+		return this.text.getMonthAriaLabel(month);
 	}
 
 	/**
@@ -1121,13 +908,7 @@ export class HubCalendarComponent<T = any> {
 	 * @returns Localized short weekday name (e.g. "Wed")
 	 */
 	getWeekdayLabel(date: Date): string {
-		const format = this._weekdayFormat();
-		if (format === 'narrow') {
-			return this.narrowWeekdayNames()[date.getDay()];
-		}
-		const key = format === 'long' ? 'weekdaysFull' : 'weekdays';
-		const weekdays = this.getTranslation(key) || CALENDAR_I18N['en'][key];
-		return weekdays[date.getDay()];
+		return this.text.getWeekdayLabel(date);
 	}
 
 	/**
@@ -1142,19 +923,7 @@ export class HubCalendarComponent<T = any> {
 	 * @returns The label for that row of the ruler
 	 */
 	getSlotLabel(hour: number): string {
-		// Any date will do: only the hour is read out of it.
-		const slot = new Date(2026, 0, 1, hour);
-		const format = this._slotLabelFormat();
-
-		if (format !== undefined) {
-			return this.buildFormatter(format)(slot);
-		}
-
-		if (this._hourFormat() !== undefined) {
-			return this.buildFormatter({ hour: 'numeric' })(slot);
-		}
-
-		return `${hour}:00`;
+		return this.text.getSlotLabel(hour);
 	}
 
 	/**
@@ -1163,7 +932,7 @@ export class HubCalendarComponent<T = any> {
 	 * @returns The localized month name
 	 */
 	getMonthCardLabel(month: CalendarMonth): string {
-		return this._monthFormat() === 'short' ? month.shortName : month.name;
+		return this.text.getMonthCardLabel(month);
 	}
 
 	/**
@@ -1175,7 +944,7 @@ export class HubCalendarComponent<T = any> {
 	 * @returns Localized accessible name
 	 */
 	getEventAriaLabel(event: CalendarEvent<T>): string {
-		return event.allDay ? `${event.title}, ${this.label('allDay')}` : event.title;
+		return this.text.getEventAriaLabel(event);
 	}
 
 	/**
@@ -1185,7 +954,7 @@ export class HubCalendarComponent<T = any> {
 	 * @returns Localized week label
 	 */
 	getWeekNumberLabel(week: CalendarWeek<T>): string {
-		return this.countLabel('weekNumberLabel', week.weekNumber ?? 0);
+		return this.text.getWeekNumberLabel(week);
 	}
 
 	/**
@@ -1194,7 +963,7 @@ export class HubCalendarComponent<T = any> {
 	 * @returns Localized overflow label
 	 */
 	getMoreEventsLabel(count: number): string {
-		return this.countLabel('moreEvents', count);
+		return this.text.getMoreEventsLabel(count);
 	}
 
 	/**
@@ -1204,7 +973,7 @@ export class HubCalendarComponent<T = any> {
 	 * @returns Localized count label
 	 */
 	getEventCountLabel(count: number): string {
-		return this.countLabel('eventCount', count);
+		return this.text.getEventCountLabel(count);
 	}
 
 	/**
@@ -1213,7 +982,7 @@ export class HubCalendarComponent<T = any> {
 	 * @returns The events past the third, in the caller's own order
 	 */
 	getHiddenEvents(day: CalendarDay<T>): CalendarEvent<T>[] {
-		return day.events.slice(HubCalendarComponent.MONTH_CELL_EVENT_LIMIT);
+		return this.text.getHiddenEvents(day);
 	}
 
 	/**
@@ -1236,8 +1005,7 @@ export class HubCalendarComponent<T = any> {
 	 * @returns The event's row as one line
 	 */
 	getEventTooltip(event: CalendarEvent<T>, date: Date): string {
-		const time = this.getEventTime(event, date);
-		return time ? `${event.title} · ${time}` : event.title;
+		return this.text.getEventTooltip(event, date);
 	}
 
 	/**
@@ -1263,47 +1031,7 @@ export class HubCalendarComponent<T = any> {
 	 * @returns One line per event of the day
 	 */
 	getDayEventsTooltip(day: CalendarDay<T>): string {
-		return this.getDayEventLines(day, '- ').join('\n');
-	}
-
-	/**
-	 * The day as a list of lines, one per event, in the order the day holds them — which puts
-	 * the all-day events first, as the cell draws them.
-	 *
-	 * An all-day event has no hour to file it under, so its line is named instead: the
-	 * localized "all day" label and the title. One such line per event rather than one line
-	 * listing them all, so every line of the list is one event and the eye can count them.
-	 * A timed event goes under a bullet, its clock time and a colon.
-	 *
-	 * The label is the dictionary's existing `allDay` — the same word the week and day views
-	 * print in the margin of their all-day strip. A second key holding the same string in
-	 * every language would be one more thing for a translator to fill and one more thing to
-	 * drift out of step with the strip.
-	 *
-	 * @param day - The day being listed
-	 * @param bullet - Marker in front of a timed line; empty when the list is read aloud
-	 * @returns One line per event
-	 */
-	private getDayEventLines(day: CalendarDay<T>, bullet: string): string[] {
-		return day.events.map((event) =>
-			event.allDay ? `${this.label('allDay')}: ${event.title}` : `${bullet}${this.getClockTime(event)}: ${event.title}`
-		);
-	}
-
-	/**
-	 * An event's clock time, always with its minutes.
-	 *
-	 * The chip abbreviates a whole hour to `9 AM` because a month cell is too narrow to spend
-	 * three characters on `:00`. A tooltip line has all the room it needs, and a list where
-	 * some entries carry minutes and others do not reads as ragged rather than as brief. It
-	 * follows the `locale` input like every other label, so it is 24-hour where the language
-	 * is and 12-hour where it is not.
-	 *
-	 * @param event - The event whose start is being written
-	 * @returns The localized start time, hour and minutes
-	 */
-	private getClockTime(event: CalendarEvent<T>): string {
-		return this.buildFormatter(this._timeDisplayFormat())(new Date(event.start));
+		return this.text.getDayEventsTooltip(day);
 	}
 
 	/**
@@ -1315,10 +1043,7 @@ export class HubCalendarComponent<T = any> {
 	 * @returns Localized count followed by the day's events
 	 */
 	getDayEventsLabel(day: CalendarDay<T>): string {
-		// The same lines, minus the bullet: a hyphen carries a list on screen and is read out
-		// as a stray character or as nothing at all.
-		const lines = this.getDayEventLines(day, '');
-		return `${this.getMoreEventsLabel(this.getHiddenEvents(day).length)}: ${lines.join(', ')}`;
+		return this.text.getDayEventsLabel(day);
 	}
 
 	// =========================================================================
@@ -1379,95 +1104,7 @@ export class HubCalendarComponent<T = any> {
 	 * @returns One placement per drawable event, in start order
 	 */
 	getTimedEventPlacements(day: CalendarDay<T>): CalendarEventPlacement<T>[] {
-		const config = this.mergedConfig();
-		// Hours are counted as fixed-width offsets from local midnight, which is the same
-		// assumption the ruler beside them already makes by drawing one row per hour: on a
-		// day with a clock change the two are wrong together rather than out of step.
-		const midnight = new Date(day.date.getFullYear(), day.date.getMonth(), day.date.getDate()).getTime();
-		const rulerStart = midnight + config.dayStartHour * HubCalendarComponent.MS_PER_HOUR;
-		const rulerEnd = midnight + config.dayEndHour * HubCalendarComponent.MS_PER_HOUR;
-
-		const bands = this.getTimedEvents(day)
-			.map((event) => this.clipToRuler(event, rulerStart, rulerEnd))
-			.filter((band): band is { event: CalendarEvent<T>; start: number; end: number } => band !== null)
-			.sort((a, b) => a.start - b.start || b.end - a.end);
-
-		const placements: CalendarEventPlacement<T>[] = [];
-		let cluster: { band: (typeof bands)[number]; column: number }[] = [];
-		let columnEnds: number[] = [];
-
-		/** Turns the closed cluster into placements, now that its column count is known. */
-		const close = (): void => {
-			const columns = columnEnds.length;
-			for (const { band, column } of cluster) {
-				placements.push({
-					event: band.event,
-					offset: (band.start - rulerStart) / HubCalendarComponent.MS_PER_HOUR,
-					span: (band.end - band.start) / HubCalendarComponent.MS_PER_HOUR,
-					left: (column / columns) * 100,
-					right: ((columns - column - 1) / columns) * 100
-				});
-			}
-			cluster = [];
-			columnEnds = [];
-		};
-
-		for (const band of bands) {
-			// A band starting after every open column has ended shares its width with none
-			// of them: the cluster is finished and its width can be divided.
-			if (columnEnds.length && band.start >= Math.max(...columnEnds)) {
-				close();
-			}
-
-			let column = columnEnds.findIndex((end) => end <= band.start);
-			if (column === -1) {
-				column = columnEnds.length;
-				columnEnds.push(band.end);
-			} else {
-				columnEnds[column] = Math.max(columnEnds[column], band.end);
-			}
-			cluster.push({ band, column });
-		}
-		close();
-
-		return placements;
-	}
-
-	/**
-	 * Cuts an event down to the slice of it the ruler can show.
-	 *
-	 * An event that started yesterday begins its band at the top of the ruler rather than
-	 * above it — the band answers "where is this event today", and today it is already
-	 * running — and the same clipping at the bottom keeps a multi-day event from painting
-	 * over the rows below. An event landing entirely outside `dayStartHour`–`dayEndHour`
-	 * has no band at all: a ruler that stops at 18:00 has nowhere honest to draw 23:00.
-	 * @param event - The event being placed
-	 * @param rulerStart - Timestamp the ruler starts at
-	 * @param rulerEnd - Timestamp the ruler ends at
-	 * @returns The visible slice, or `null` when none of the event falls inside the ruler
-	 */
-	private clipToRuler(
-		event: CalendarEvent<T>,
-		rulerStart: number,
-		rulerEnd: number
-	): { event: CalendarEvent<T>; start: number; end: number } | null {
-		const start = new Date(event.start).getTime();
-		if (!Number.isFinite(start)) {
-			return null;
-		}
-
-		// A missing, unparsable or backwards `end` all mean the same thing here: the event
-		// states no duration, so it gets the default one instead of a band of zero height.
-		const declaredEnd = event.end ? new Date(event.end).getTime() : Number.NaN;
-		const end =
-			Number.isFinite(declaredEnd) && declaredEnd > start
-				? declaredEnd
-				: start + HubCalendarComponent.DEFAULT_TIMED_EVENT_DURATION_MS;
-
-		const from = Math.max(start, rulerStart);
-		const to = Math.min(end, rulerEnd);
-
-		return to > from ? { event, start: from, end: to } : null;
+		return placeTimedEvents(day, this.mergedConfig());
 	}
 
 	/**
@@ -1482,21 +1119,7 @@ export class HubCalendarComponent<T = any> {
 	 * @returns The localized start time, or an empty string when there is none to show
 	 */
 	getEventTime(event: CalendarEvent<T>, date: Date): string {
-		if (event.allDay) {
-			return '';
-		}
-
-		const start = new Date(event.start);
-		if (!this.isSameDay(start, date)) {
-			return '';
-		}
-		const format = this._eventTimeFormat();
-		if (format !== undefined) {
-			return this.buildFormatter(format)(start);
-		}
-
-		const { sharp, split } = this.shortTimeFormatter();
-		return (start.getMinutes() === 0 ? sharp : split).format(start);
+		return this.text.getEventTime(event, date);
 	}
 
 	// =========================================================================
@@ -1525,44 +1148,17 @@ export class HubCalendarComponent<T = any> {
 			return;
 		}
 
-		let target: Date | null = null;
-
-		switch (e.key) {
-			case 'ArrowLeft':
-				target = this.addDays(day.date, -1);
-				break;
-			case 'ArrowRight':
-				target = this.addDays(day.date, 1);
-				break;
-			case 'ArrowUp':
-				target = this.addDays(day.date, -7);
-				break;
-			case 'ArrowDown':
-				target = this.addDays(day.date, 7);
-				break;
-			case 'Home':
-				target = this.startOfWeek(day.date);
-				break;
-			case 'End':
-				target = this.addDays(this.startOfWeek(day.date), 6);
-				break;
-			case 'PageUp':
-				target = this.addMonths(day.date, -1);
-				break;
-			case 'PageDown':
-				target = this.addMonths(day.date, 1);
-				break;
-			case 'Enter':
-			case ' ':
-				e.preventDefault();
-				this.onDayClick(day);
-				return;
-			default:
-				return;
+		if (e.key === 'Enter' || e.key === ' ') {
+			e.preventDefault();
+			this.onDayClick(day);
+			return;
 		}
 
-		e.preventDefault();
-		this.moveFocusTo(target);
+		const target = gridKeyTarget(e.key, day.date, this.firstDayOfWeek());
+		if (target) {
+			e.preventDefault();
+			this.moveFocusTo(target);
+		}
 	}
 
 	/**
@@ -1708,53 +1304,12 @@ export class HubCalendarComponent<T = any> {
 	 * @returns Space-separated class string
 	 */
 	getEventClass(event: CalendarEvent<T>): string {
-		const classes: string[] = [];
-
-		// Apply input eventClass
-		const eventClassInput = this.eventClass();
-		if (typeof eventClassInput === 'function') {
-			classes.push(eventClassInput(event));
-		} else if (eventClassInput) {
-			classes.push(eventClassInput);
-		}
-
-		// Apply event-specific cssClass
-		if (typeof event.cssClass === 'function') {
-			classes.push(event.cssClass(event));
-		} else if (event.cssClass) {
-			classes.push(event.cssClass);
-		}
-
-		return classes.filter(Boolean).join(' ');
+		return eventClassOf(event, this.eventClass());
 	}
 
 	// =========================================================================
 	// PRIVATE METHODS - TRANSLATION
 	// =========================================================================
-
-	/**
-	 * One localized string, falling back to the built-in English entry.
-	 *
-	 * The extra fallback is not redundant with `getTranslation`: a locale registered with only
-	 * some of the keys filled in resolves the rest to `undefined`, and a header button is better
-	 * in English than blank.
-	 * @param key - The translation key (e.g. `'today'`, `'month'`)
-	 * @returns The localized label
-	 */
-	private label(key: string): string {
-		return (this.getTranslation(key) as string) || (CALENDAR_I18N['en'][key] as string);
-	}
-
-	/**
-	 * One localized string carrying a `{count}` placeholder. Keeping the number inside the
-	 * template string is what lets a locale move it, drop the `+` sign or add a word after it.
-	 * @param key - The translation key
-	 * @param count - The number to interpolate
-	 * @returns The localized label with the count substituted
-	 */
-	private countLabel(key: string, count: number): string {
-		return this.label(key).replace(/\{count\}/g, String(count));
-	}
 
 	/**
 	 * Gets a translation for the given key.
@@ -1764,229 +1319,12 @@ export class HubCalendarComponent<T = any> {
 	 */
 	private getTranslation(key: string): any {
 		this.translationSnapshot();
-		if (this.translationSvc) {
-			const translated =
-				this.translationSvc.getTranslation(`HUBUI.CALENDAR.${key}`) ??
-				this.translationSvc.getTranslation(`calendar.${key}`);
-			// Check if translation exists (not just the key returned back)
-			if (translated !== undefined && translated !== `calendar.${key}`) {
-				return translated;
-			}
-		}
-
-		const lang = this.locale();
-		const translations = CALENDAR_I18N[lang] || CALENDAR_I18N['en'];
-		return translations[key];
-	}
-
-	// =========================================================================
-	// PRIVATE METHODS - DATA GENERATION
-	// =========================================================================
-
-	/**
-	 * Generates the weeks array for month view.
-	 * Creates 6 rows of 7 days each, including days from adjacent months.
-	 * @returns Array of CalendarWeek objects
-	 */
-	private generateMonthWeeks(): CalendarWeek<T>[] {
-		const date = this.selectedDate();
-		const year = date.getFullYear();
-		const month = date.getMonth();
-		const firstDay = new Date(year, month, 1);
-		const lastDay = new Date(year, month + 1, 0);
-		const startOffset = (firstDay.getDay() - this.firstDayOfWeek() + 7) % 7;
-		const weeks: CalendarWeek<T>[] = [];
-
-		let currentDate = new Date(firstDay);
-		currentDate.setDate(currentDate.getDate() - startOffset);
-
-		while (currentDate <= lastDay || weeks.length < 6) {
-			const week: CalendarDay<T>[] = [];
-
-			for (let i = 0; i < 7; i++) {
-				const dayDate = new Date(currentDate);
-				week.push({
-					date: dayDate,
-					events: this.getEventsForDate(dayDate),
-					isToday: this.isSameDay(dayDate, this.today()),
-					isCurrentMonth: dayDate.getMonth() === month,
-					isWeekend: dayDate.getDay() === 0 || dayDate.getDay() === 6,
-					isSelected: this.isSameDay(dayDate, this.selectedDate())
-				});
-				currentDate.setDate(currentDate.getDate() + 1);
-			}
-
-			weeks.push({ days: week, weekNumber: this.getWeekNumber(week[0].date) });
-			if (weeks.length >= 6) break;
-		}
-
-		return weeks;
-	}
-
-	/**
-	 * Generates the days array for week view.
-	 * Creates 7 consecutive days starting from the week start day.
-	 * @returns Array of CalendarDay objects
-	 */
-	private generateWeekDays(): CalendarDay<T>[] {
-		const date = this.selectedDate();
-		const start = new Date(date);
-		const dayOffset = (start.getDay() - this.firstDayOfWeek() + 7) % 7;
-		start.setDate(start.getDate() - dayOffset);
-
-		const days: CalendarDay<T>[] = [];
-
-		for (let i = 0; i < 7; i++) {
-			const dayDate = new Date(start);
-			dayDate.setDate(start.getDate() + i);
-			days.push({
-				date: dayDate,
-				events: this.getEventsForDate(dayDate),
-				isToday: this.isSameDay(dayDate, this.today()),
-				isCurrentMonth: true,
-				isWeekend: dayDate.getDay() === 0 || dayDate.getDay() === 6,
-				isSelected: this.isSameDay(dayDate, this.selectedDate())
-			});
-		}
-
-		return days;
-	}
-
-	/**
-	 * Generates the day object for day view.
-	 * @returns CalendarDay object for the selected date
-	 */
-	private generateDayView(): CalendarDay<T> {
-		const date = this.selectedDate();
-		return {
-			date,
-			events: this.getEventsForDate(date),
-			isToday: this.isSameDay(date, this.today()),
-			isCurrentMonth: true,
-			isWeekend: date.getDay() === 0 || date.getDay() === 6,
-			isSelected: true
-		};
-	}
-
-	/**
-	 * Generates the months array for year view.
-	 * Creates 12 `CalendarMonth` objects with event counts.
-	 *
-	 * Every field of the public type is filled, `shortName` included: the type is exported and
-	 * `months` is the signal a consumer reads to build its own year layout, so a field left
-	 * `undefined` there is a promise the library breaks silently. It is also the only reader of
-	 * the `monthsShort` dictionary entry, which ships in both bundled languages and which the
-	 * `CALENDAR_I18N` docs ask a new language to supply.
-	 * @returns Array of month summaries for the visible year
-	 */
-	private generateYearMonths(): CalendarMonth[] {
-		const { start: rangeStart, count } = this.yearSpan();
-		const months = this.getTranslation('months') || CALENDAR_I18N['en']['months'];
-		const monthsShort = this.getTranslation('monthsShort') || CALENDAR_I18N['en']['monthsShort'];
-		const result: CalendarMonth[] = [];
-
-		for (let i = 0; i < count; i++) {
-			const monthDate = new Date(rangeStart.getFullYear(), rangeStart.getMonth() + i, 1);
-			const m = monthDate.getMonth();
-			const monthEnd = new Date(monthDate.getFullYear(), m + 1, 0);
-			const eventCount = this.events().filter((e) => {
-				const eventDate = new Date(e.start);
-				return eventDate >= monthDate && eventDate <= monthEnd;
-			}).length;
-
-			result.push({
-				date: monthDate,
-				name: months[m],
-				shortName: monthsShort[m],
-				eventCount
-			});
-		}
-
-		return result;
+		return calendarTranslation(this.translationSvc, this.locale(), key);
 	}
 
 	// =========================================================================
 	// PRIVATE METHODS - UTILITIES
 	// =========================================================================
-
-	/**
-	 * Gets all events that occur on a specific date.
-	 * Handles both single-day and multi-day events.
-	 * @param date - The date to filter events for
-	 * @returns Array of events occurring on that date
-	 */
-	private getEventsForDate(date: Date): CalendarEvent<T>[] {
-		const onThatDate = this.events().filter((event) => {
-			const eventStart = this.startOfDay(new Date(event.start));
-			const eventEnd = event.end ? this.endOfDay(new Date(event.end)) : eventStart;
-			const checkDate = this.startOfDay(new Date(date));
-			return checkDate >= eventStart && checkDate <= eventEnd;
-		});
-
-		// All-day events lead the cell, as the `allDay` contract promises: partitioning
-		// keeps the caller's order inside each group, so a list already sorted by start
-		// time stays sorted.
-		return [...onThatDate.filter((event) => event.allDay), ...onThatDate.filter((event) => !event.allDay)];
-	}
-
-	/**
-	 * Week number of the week containing the given date, generalized from ISO-8601:
-	 * the week is numbered within the year of its middle day (its start plus three),
-	 * which for a Monday-start week is exactly the Thursday ISO-8601 anchors on. Deriving
-	 * it from the configured first day of the week is what keeps the column from
-	 * disagreeing with the row it labels when a calendar starts on Sunday.
-	 * @param date - Any date inside the week
-	 * @returns The 1-based week number
-	 */
-	private getWeekNumber(date: Date): number {
-		const anchor = this.startOfDay(this.addDays(this.startOfWeek(date), 3));
-		const firstOfYear = this.startOfDay(new Date(anchor.getFullYear(), 0, 1));
-		// Rounding absorbs the hour a daylight-saving shift adds to or removes from the span.
-		const dayOfYear = Math.round((anchor.getTime() - firstOfYear.getTime()) / 86400000) + 1;
-		return Math.floor((dayOfYear - 1) / 7) + 1;
-	}
-
-	/**
-	 * Returns a new date offset by the given number of days.
-	 * @param date - The reference date (not mutated)
-	 * @param days - Number of days to add (may be negative)
-	 * @returns The offset date
-	 */
-	private addDays(date: Date, days: number): Date {
-		const d = new Date(date);
-		d.setDate(d.getDate() + days);
-		return d;
-	}
-
-	/**
-	 * Returns the same day-of-month in another month, clamped to the target
-	 * month's last day (e.g. Jan 31 + 1 month resolves to Feb 28/29).
-	 * @param date - The reference date (not mutated)
-	 * @param months - Number of months to add (may be negative)
-	 * @returns The offset date
-	 */
-	private addMonths(date: Date, months: number): Date {
-		const d = new Date(date);
-		const day = d.getDate();
-		d.setDate(1);
-		d.setMonth(d.getMonth() + months);
-		const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-		d.setDate(Math.min(day, lastDay));
-		return d;
-	}
-
-	/**
-	 * Returns the first day of the week containing the given date,
-	 * honoring the resolved first day of the week.
-	 * @param date - The reference date (not mutated)
-	 * @returns The first day of that week
-	 */
-	private startOfWeek(date: Date): Date {
-		const d = new Date(date);
-		const offset = (d.getDay() - this.firstDayOfWeek() + 7) % 7;
-		d.setDate(d.getDate() - offset);
-		return d;
-	}
 
 	/**
 	 * Moves the keyboard focus — and the selection, which follows it — to the
@@ -2020,38 +1358,5 @@ export class HubCalendarComponent<T = any> {
 			},
 			{ injector: this.injector }
 		);
-	}
-
-	/**
-	 * Checks if two dates are the same day.
-	 * Ignores time portion.
-	 * @param d1 - First date
-	 * @param d2 - Second date
-	 * @returns True if same day
-	 */
-	private isSameDay(d1: Date, d2: Date): boolean {
-		return d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth() && d1.getDate() === d2.getDate();
-	}
-
-	/**
-	 * Gets the start of a day (midnight).
-	 * @param date - The date to normalize
-	 * @returns Date set to 00:00:00.000
-	 */
-	private startOfDay(date: Date): Date {
-		const d = new Date(date);
-		d.setHours(0, 0, 0, 0);
-		return d;
-	}
-
-	/**
-	 * Gets the end of a day (23:59:59.999).
-	 * @param date - The date to normalize
-	 * @returns Date set to 23:59:59.999
-	 */
-	private endOfDay(date: Date): Date {
-		const d = new Date(date);
-		d.setHours(23, 59, 59, 999);
-		return d;
 	}
 }

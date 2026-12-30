@@ -9,8 +9,6 @@
  *
  * @example
  * ```typescript
- * import { CalendarViewType } from 'ng-hub-ui-calendar';
- *
  * // Set calendar to week view
  * this.currentView = CalendarViewType.WEEK;
  * ```
