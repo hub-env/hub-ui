@@ -1,5 +1,5 @@
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
-import { toFileArray } from '../utils/file-value';
+import { minSizeError } from './file-errors';
 
 /**
  * Validates that no file held by the control falls below a minimum size.
@@ -17,19 +17,5 @@ import { toFileArray } from '../utils/file-value';
  * ```
  */
 export function hubMinFileSize(minBytes: number): ValidatorFn {
-	return (control: AbstractControl): ValidationErrors | null => {
-		const offending = toFileArray(control.value).filter((file) => file.size < minBytes);
-
-		if (offending.length === 0) {
-			return null;
-		}
-
-		return {
-			fileMinSize: {
-				min: minBytes,
-				actual: Math.min(...offending.map((file) => file.size)),
-				files: offending.map((file) => file.name)
-			}
-		};
-	};
+	return (control: AbstractControl): ValidationErrors | null => minSizeError(control.value, minBytes);
 }

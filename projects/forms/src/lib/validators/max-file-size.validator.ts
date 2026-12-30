@@ -1,5 +1,5 @@
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
-import { toFileArray } from '../utils/file-value';
+import { maxSizeError } from './file-errors';
 
 /**
  * Validates that no file held by the control exceeds a maximum size.
@@ -16,19 +16,5 @@ import { toFileArray } from '../utils/file-value';
  * ```
  */
 export function hubMaxFileSize(maxBytes: number): ValidatorFn {
-	return (control: AbstractControl): ValidationErrors | null => {
-		const offending = toFileArray(control.value).filter((file) => file.size > maxBytes);
-
-		if (offending.length === 0) {
-			return null;
-		}
-
-		return {
-			fileMaxSize: {
-				max: maxBytes,
-				actual: Math.max(...offending.map((file) => file.size)),
-				files: offending.map((file) => file.name)
-			}
-		};
-	};
+	return (control: AbstractControl): ValidationErrors | null => maxSizeError(control.value, maxBytes);
 }

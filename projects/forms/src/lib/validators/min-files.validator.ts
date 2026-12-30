@@ -1,5 +1,5 @@
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
-import { toFileArray } from '../utils/file-value';
+import { minFilesError } from './file-errors';
 
 /**
  * Validates that the control holds at least `min` files.
@@ -19,9 +19,5 @@ import { toFileArray } from '../utils/file-value';
  * ```
  */
 export function hubMinFiles(min: number): ValidatorFn {
-	return (control: AbstractControl): ValidationErrors | null => {
-		const count = toFileArray(control.value).length;
-
-		return count < min ? { fileMinFiles: { min, actual: count } } : null;
-	};
+	return (control: AbstractControl): ValidationErrors | null => minFilesError(control.value, min);
 }

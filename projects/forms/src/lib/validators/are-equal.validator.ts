@@ -1,5 +1,5 @@
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
-import { areEqual } from '../utils/utils';
+import { equalError } from './equal-error';
 
 /**
  * Cross-field validator that checks whether two controls of a `FormGroup` hold equal values.
@@ -21,17 +21,6 @@ import { areEqual } from '../utils/utils';
  */
 export function hubAreEqual(primaryControlName: string, secondaryControlName: string): ValidatorFn {
 	return (group: AbstractControl): ValidationErrors | null => {
-		const primaryControl = group.get(primaryControlName);
-		const secondaryControl = group.get(secondaryControlName);
-
-		if (!primaryControl?.value || !secondaryControl?.value) {
-			return null;
-		}
-
-		if (!areEqual(primaryControl.value, secondaryControl.value)) {
-			return { equal: true };
-		}
-
-		return null;
+		return equalError(group.get(primaryControlName)?.value, group.get(secondaryControlName)?.value);
 	};
 }

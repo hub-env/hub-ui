@@ -21,19 +21,17 @@ import { HubLabelType, HubLabelTypes } from '../../interfaces/common.interface';
 import { HubSegmentedOptionDirective } from '../../directives/segmented-option.directive';
 import { HubFieldControl } from '../../shared/hub-field-control';
 import { HubTooltipDirective, resolveHubAccent } from 'ng-hub-ui-utils';
+import { placeIndicator, watchBarLayout } from './segmented-indicator';
+import {
+	HubSegmentedOption,
+	HubSegmentedSize,
+	isOptionSelected,
+	optionForKey,
+	rovingOption,
+	toggleOption
+} from './segmented-options';
 
-/** A single choice rendered by {@link HubSegmentedComponent}. */
-export interface HubSegmentedOption {
-	/** Value written to the form control when this option is selected. */
-	value: unknown;
-	/** Visible label for the segment. */
-	label: string;
-	/** When `true`, the segment is rendered but cannot be selected. */
-	disabled?: boolean;
-}
-
-/** Density of the segmented control. */
-export type HubSegmentedSize = 'sm' | 'md' | 'lg';
+export type { HubSegmentedOption, HubSegmentedSize } from './segmented-options';
 
 /**
  * Segmented button bar (`hub-segmented`): a compact group of 2..n options rendered as an inline
@@ -154,27 +152,7 @@ export class HubSegmentedComponent extends HubFieldControl {
 				const bar = this._bar()?.nativeElement;
 				if (!bar) return;
 
-				if (typeof ResizeObserver !== 'undefined') {
-					const observer = new ResizeObserver(() => this.updateIndicator());
-					observer.observe(bar);
-					this._destroyRef.onDestroy(() => observer.disconnect());
-				}
-
-				// A direction flip re-lays the options out without resizing anything, so the
-				// ResizeObserver never fires and the pill stays at the coordinate it was last
-				// measured at — which under RTL can be a whole bar away from the option it marks.
-				//
-				// Watched across the whole subtree rather than on the document root alone: an
-				// application may flip `dir` on a container instead of on `<html>` — an RTL island
-				// inside an LTR page is an ordinary thing to build, and it is the only shape a
-				// docs example can demonstrate. `attributeFilter` keeps the cost to a rejected
-				// check on attribute mutations that are not `dir`.
-				if (typeof MutationObserver !== 'undefined') {
-					const root = bar.ownerDocument.documentElement;
-					const observer = new MutationObserver(() => this.updateIndicator());
-					if (root) observer.observe(root, { attributes: true, attributeFilter: ['dir'], subtree: true });
-					this._destroyRef.onDestroy(() => observer.disconnect());
-				}
+				this._destroyRef.onDestroy(watchBarLayout(bar, () => this.updateIndicator()));
 
 				this.updateIndicator();
 			});
@@ -186,20 +164,12 @@ export class HubSegmentedComponent extends HubFieldControl {
 	 * option, or the first enabled option when nothing is selected yet.
 	 */
 	readonly rovingIndex = computed<number>(() => {
-		const options = this.options();
-		const selected = options.findIndex((option) => this.isSelected(option));
-		if (selected >= 0) return selected;
-		return options.findIndex((option) => !option.disabled);
+		return rovingOption(this.options(), this.value(), this.multiple());
 	});
 
 	/** Whether the given option is currently selected (mode-aware). */
 	isSelected(option: HubSegmentedOption): boolean {
-		if (this.multiple()) {
-			const current = this.value();
-			return Array.isArray(current) && current.some((entry) => this.#isSameValue(entry, option.value));
-		}
-
-		return this.#isSameValue(option.value, this.value());
+		return isOptionSelected(option, this.value(), this.multiple());
 	}
 
 	/**
@@ -209,20 +179,11 @@ export class HubSegmentedComponent extends HubFieldControl {
 	select(option: HubSegmentedOption): void {
 		if (this.disabled() || this.readonly() || option.disabled) return;
 
-		if (this.multiple()) {
-			const current = Array.isArray(this.value()) ? (this.value() as unknown[]) : [];
-			const exists = current.some((entry) => this.#isSameValue(entry, option.value));
-			const next = exists
-				? current.filter((entry) => !this.#isSameValue(entry, option.value))
-				: [...current, option.value];
-			this.value.set(next);
-			this.onChange(next);
-			return;
-		}
+		if (!this.multiple() && this.isSelected(option)) return;
 
-		if (this.#isSameValue(option.value, this.value())) return;
-		this.value.set(option.value);
-		this.onChange(option.value);
+		const next = this.multiple() ? toggleOption(option, this.value()) : option.value;
+		this.value.set(next);
+		this.onChange(next);
 	}
 
 	/**
@@ -234,29 +195,7 @@ export class HubSegmentedComponent extends HubFieldControl {
 	onKeydown(event: KeyboardEvent): void {
 		if (this.disabled()) return;
 		const options = this.options();
-		if (options.length === 0) return;
-
-		const current = this.rovingIndex();
-		let target: number | null = null;
-
-		switch (event.key) {
-			case 'ArrowRight':
-			case 'ArrowDown':
-				target = this.#nextEnabled(current, 1);
-				break;
-			case 'ArrowLeft':
-			case 'ArrowUp':
-				target = this.#nextEnabled(current, -1);
-				break;
-			case 'Home':
-				target = this.#nextEnabled(-1, 1);
-				break;
-			case 'End':
-				target = this.#nextEnabled(options.length, -1);
-				break;
-			default:
-				return;
-		}
+		const target = optionForKey(options, this.rovingIndex(), event.key);
 
 		if (target === null) return;
 		event.preventDefault();
@@ -289,46 +228,8 @@ export class HubSegmentedComponent extends HubFieldControl {
 		const bar = this._bar()?.nativeElement;
 		if (!bar) return;
 
-		const collapse = (): void => {
-			bar.style.setProperty('--hub-segmented-indicator-width', '0px');
-			bar.style.setProperty('--hub-segmented-indicator-height', '0px');
-		};
+		const index = this.multiple() ? -1 : this.options().findIndex((option) => this.isSelected(option));
 
-		if (this.multiple()) {
-			collapse();
-			return;
-		}
-
-		const index = this.options().findIndex((option) => this.isSelected(option));
-		const button = index >= 0 ? this._buttons()[index]?.nativeElement : undefined;
-
-		if (!button) {
-			collapse();
-			return;
-		}
-
-		bar.style.setProperty('--hub-segmented-indicator-x', `${button.offsetLeft}px`);
-		bar.style.setProperty('--hub-segmented-indicator-y', `${button.offsetTop}px`);
-		bar.style.setProperty('--hub-segmented-indicator-width', `${button.offsetWidth}px`);
-		bar.style.setProperty('--hub-segmented-indicator-height', `${button.offsetHeight}px`);
-	}
-
-	/**
-	 * Finds the next enabled option starting from `from`, moving in `step` direction.
-	 * Wraps around the ends and returns `null` when no enabled option exists.
-	 */
-	#nextEnabled(from: number, step: number): number | null {
-		const options = this.options();
-		const count = options.length;
-		for (let offset = 1; offset <= count; offset++) {
-			const index = (((from + step * offset) % count) + count) % count;
-			if (!options[index].disabled) return index;
-		}
-		return null;
-	}
-
-	/** Value equality used across selection — reference / `Object.is` semantics. */
-	#isSameValue(a: unknown, b: unknown): boolean {
-		return Object.is(a, b);
+		placeIndicator(bar, this._buttons()[index]?.nativeElement);
 	}
 }

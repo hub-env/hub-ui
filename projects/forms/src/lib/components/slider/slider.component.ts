@@ -14,9 +14,9 @@ import { FormsModule } from '@angular/forms';
 import { HubLabelType, HubLabelTypes } from '../../interfaces/common.interface';
 import { HubFieldControl } from '../../shared/hub-field-control';
 import { HubTooltipDirective } from 'ng-hub-ui-utils';
+import { HubSliderValue, percentBetween, toSliderValue, withLower, withUpper } from './slider-value';
 
-/** Value of `<hub-slider>`: a number in single mode, a `[lower, upper]` tuple in range mode. */
-export type HubSliderValue = number | [number, number];
+export type { HubSliderValue } from './slider-value';
 
 /**
  * Accessible numeric slider with an optional value bubble. Supports a single thumb or a
@@ -103,12 +103,7 @@ export class HubSliderComponent extends HubFieldControl {
 	protected readonly upperPercent = computed<number>(() => this.#toPercent(this.upper()));
 
 	writeValue(value: HubSliderValue | null): void {
-		if (this.range()) {
-			const tuple = Array.isArray(value) ? value : [this.min(), this.max()];
-			this._value.set([+tuple[0], +tuple[1]]);
-		} else {
-			this._value.set(+((value as number) ?? 0));
-		}
+		this._value.set(toSliderValue(value, this.range(), this.min(), this.max()));
 	}
 
 	/**
@@ -126,8 +121,7 @@ export class HubSliderComponent extends HubFieldControl {
 	 * @param value - The new lower value.
 	 */
 	setLower(value: string | number): void {
-		const next = Math.min(+value, this.upper());
-		this.#emit([next, this.upper()]);
+		this.#emit(withLower(value, this.upper()));
 	}
 
 	/**
@@ -136,8 +130,7 @@ export class HubSliderComponent extends HubFieldControl {
 	 * @param value - The new upper value.
 	 */
 	setUpper(value: string | number): void {
-		const next = Math.max(+value, this.lower());
-		this.#emit([this.lower(), next]);
+		this.#emit(withUpper(value, this.lower()));
 	}
 
 	#emit(value: HubSliderValue): void {
@@ -147,9 +140,6 @@ export class HubSliderComponent extends HubFieldControl {
 	}
 
 	#toPercent(value: number): number {
-		const span = this.max() - this.min();
-		const ratio = span === 0 ? 0 : ((value - this.min()) / span) * 100;
-
-		return Math.min(100, Math.max(0, ratio));
+		return percentBetween(value, this.min(), this.max());
 	}
 }

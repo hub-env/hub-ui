@@ -19,6 +19,8 @@ import { HubAppendDirective } from '../../directives/append.directive';
 import { HubPrependDirective } from '../../directives/prepend.directive';
 import { HubFieldControl } from '../../shared/hub-field-control';
 import { HubTooltipDirective } from 'ng-hub-ui-utils';
+import { toAddonList } from '../../utils/addons';
+import { counterText } from './counter-text';
 
 /**
  * Accessible multi-line text field with optional auto-resize, character counter and automatic
@@ -58,17 +60,12 @@ export class HubTextareaComponent extends HubFieldControl {
 	protected readonly _appendTpl = contentChild(HubAppendDirective, { read: TemplateRef });
 
 	/** Normalized addon lists. */
-	protected readonly _prepend = computed<string[]>(() => this.#toAddonList(this.prepend()));
-	protected readonly _append = computed<string[]>(() => this.#toAddonList(this.append()));
+	protected readonly _prepend = computed<string[]>(() => toAddonList(this.prepend()));
+	protected readonly _append = computed<string[]>(() => toAddonList(this.append()));
 
 	/** Whether anything is attached to each edge, which squares off that side. */
 	protected readonly hasPrepend = computed<boolean>(() => this._prepend().length > 0 || !!this._prependTpl());
 	protected readonly hasAppend = computed<boolean>(() => this._append().length > 0 || !!this._appendTpl());
-
-	/** Drops empty entries so `prepend=""` renders nothing rather than an empty box. */
-	#toAddonList(value: string | string[]): string[] {
-		return Array.isArray(value) ? value.filter((item) => item != null && item !== '') : value ? [value] : [];
-	}
 
 	protected readonly _labelTypes = HubLabelTypes;
 	protected readonly _value = signal<string>('');
@@ -118,10 +115,7 @@ export class HubTextareaComponent extends HubFieldControl {
 
 	/** Current character counter text (e.g. `12 / 280`). */
 	protected readonly counterText = computed<string>(() => {
-		const length = (this._value() ?? '').length;
-		const max = this.maxlength();
-
-		return max != null ? `${length} / ${max}` : `${length}`;
+		return counterText(this._value(), this.maxlength());
 	});
 
 	writeValue(value: string | null): void {

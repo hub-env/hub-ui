@@ -1,6 +1,7 @@
 import { booleanAttribute, DestroyRef, Directive, ElementRef, inject, input, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgControl } from '@angular/forms';
+import { fitHeight } from './fit-height';
 
 /**
  * Auto-resizes a `<textarea>` to fit its content height.
@@ -47,9 +48,7 @@ export class HubAutoresizeDirective implements OnInit {
 	/** Resizes the textarea to fit its content. */
 	resize(): void {
 		if (this.hubAutoresize()) {
-			const el = this.#elementRef.nativeElement;
-			el.style.height = '0';
-			el.style.height = el.scrollHeight + 4 + 'px';
+			fitHeight(this.#elementRef.nativeElement);
 		}
 	}
 }

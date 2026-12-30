@@ -15,9 +15,19 @@ import {
 import { HubLabelType, HubLabelTypes } from '../../interfaces/common.interface';
 import { HubFieldControl } from '../../shared/hub-field-control';
 import { HubTooltipDirective } from 'ng-hub-ui-utils';
+import {
+	cellPrefix,
+	cellsOf,
+	distributeCode,
+	HubOtpMode,
+	OtpStep,
+	pressInCell,
+	sanitizeCode,
+	toCode,
+	typeInCell
+} from './otp-code';
 
-/** Character set accepted by the OTP field. */
-export type HubOtpMode = 'numeric' | 'alphanumeric' | 'alpha';
+export type { HubOtpMode } from './otp-code';
 
 /**
  * Segmented one-time-code input (`hub-otp-input`): a row of single-character cells for
@@ -193,24 +203,11 @@ export class HubOtpInputComponent extends HubFieldControl {
 
 	/** Per-cell characters derived from the current value. */
 	readonly chars = computed<string[]>(() => {
-		const value = this.#value();
-		return Array.from({ length: Math.max(1, this.length()) }, (_, index) => value[index] ?? '');
-	});
-
-	/** Regex matching a single accepted character for the active mode. */
-	readonly #pattern = computed<RegExp>(() => {
-		switch (this.mode()) {
-			case 'alpha':
-				return /[a-zA-Z]/;
-			case 'alphanumeric':
-				return /[a-zA-Z0-9]/;
-			default:
-				return /[0-9]/;
-		}
+		return cellsOf(this.#value(), this.length());
 	});
 
 	/** ARIA label prefix for each cell. */
-	readonly ariaCellLabel = computed<string>(() => (this.mode() === 'numeric' ? 'Digit' : 'Character'));
+	readonly ariaCellLabel = computed<string>(() => cellPrefix(this.mode()));
 
 	/** Whether the cells render as invalid: the control's own state or the forced `invalid` input. */
 	protected get showsInvalid(): boolean {
@@ -229,58 +226,24 @@ export class HubOtpInputComponent extends HubFieldControl {
 	}
 
 	writeValue(value: unknown): void {
-		const raw = typeof value === 'string' ? value : value == null ? '' : String(value);
-		this.#value.set(this.#sanitize(raw).slice(0, this.length()));
+		this.#value.set(toCode(value, this.mode(), this.length()));
 	}
 
 	/** Handles typing into a cell: keep the last valid char, advance focus, and emit. */
 	protected onInput(index: number, event: Event): void {
 		const target = event.target as HTMLInputElement;
-		const typed = this.#sanitize(target.value);
-		const char = typed.slice(-1);
-		const chars = [...this.chars()];
+		const step = typeInCell(this.chars(), index, target.value, this.mode(), this.length());
 
-		// Cells have no maxlength: SMS autofill drops the whole code into one cell and would be truncated.
-		// A filled cell legitimately holds two chars right after typing over it, so only more than that
-		// (or more than one in an empty cell) is a pasted code.
-		if (typed.length > (chars[index] ? 2 : 1)) {
-			this.#distribute(index, typed, chars);
-			target.value = this.chars()[index];
-			return;
-		}
-
-		if (!char) {
-			chars[index] = '';
-			target.value = '';
-			this.#commit(chars.join(''));
-			return;
-		}
-
-		chars[index] = char;
-		target.value = char;
-		this.#commit(chars.join(''));
-		this.#focus(index + 1);
+		target.value = step.chars[index];
+		this.#apply(step);
 	}
 
 	/** Handles navigation / deletion keys. */
 	protected onKeydown(index: number, event: KeyboardEvent): void {
-		const chars = [...this.chars()];
+		const step = pressInCell(this.chars(), index, event.key, this.length());
 
-		if (event.key === 'Backspace') {
-			if (chars[index]) {
-				chars[index] = '';
-				this.#commit(chars.join(''));
-			} else if (index > 0) {
-				chars[index - 1] = '';
-				this.#commit(chars.join(''));
-				this.#focus(index - 1);
-			}
-			event.preventDefault();
-		} else if (event.key === 'ArrowLeft' && index > 0) {
-			this.#focus(index - 1);
-			event.preventDefault();
-		} else if (event.key === 'ArrowRight' && index < this.length() - 1) {
-			this.#focus(index + 1);
+		if (step) {
+			this.#apply(step);
 			event.preventDefault();
 		}
 	}
@@ -288,26 +251,22 @@ export class HubOtpInputComponent extends HubFieldControl {
 	/** Distributes a pasted code across the cells starting at the current one. */
 	protected onPaste(index: number, event: ClipboardEvent): void {
 		event.preventDefault();
-		const pasted = this.#sanitize(event.clipboardData?.getData('text') ?? '');
+		const pasted = sanitizeCode(event.clipboardData?.getData('text') ?? '', this.mode());
 		if (!pasted) {
 			return;
 		}
 
-		this.#distribute(index, pasted, [...this.chars()]);
+		this.#apply(distributeCode(this.chars(), index, pasted, this.length()));
 	}
 
-	/** Writes `code` into `chars` starting at `index`, commits it and focuses the next free cell. */
-	#distribute(index: number, code: string, chars: string[]): void {
-		let cursor = index;
-		for (const char of code) {
-			if (cursor >= this.length()) {
-				break;
-			}
-			chars[cursor] = char;
-			cursor++;
+	/** Commits the cells a step changed and moves the focus where it says. */
+	#apply({ chars, focus }: Partial<OtpStep>): void {
+		if (chars) {
+			this.#commit(chars.join(''));
 		}
-		this.#commit(chars.join(''));
-		this.#focus(Math.min(cursor, this.length() - 1));
+		if (focus !== undefined) {
+			this.#focus(focus);
+		}
 	}
 
 	/** Selects the cell content on focus for quick overwrite. */
@@ -322,12 +281,6 @@ export class HubOtpInputComponent extends HubFieldControl {
 		if (!next || !group.contains(next)) {
 			this.onTouched();
 		}
-	}
-
-	/** Keeps only characters allowed by the active mode. */
-	#sanitize(value: string): string {
-		const pattern = this.#pattern();
-		return [...value].filter((char) => pattern.test(char)).join('');
 	}
 
 	/** Stores, propagates and (when full) signals completion. */

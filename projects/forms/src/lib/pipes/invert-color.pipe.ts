@@ -1,5 +1,5 @@
 import { Pipe, PipeTransform } from '@angular/core';
-import { HubRgb, parseColor, readableOn, toHex } from 'ng-hub-ui-utils';
+import { invertColor } from './invert-color';
 
 /**
  * Inverts a colour, or returns the best contrasting black/white when `bw` is enabled.
@@ -19,26 +19,6 @@ export class HubInvertColorPipe implements PipeTransform {
 	 * input is empty or is not a colour this can resolve.
 	 */
 	transform(color: string, bw: boolean = false, metric: 'lightness' | 'apca' | 'wcag' = 'lightness'): string {
-		const rgb = this.resolve(color);
-		if (!rgb) {
-			return '#000000';
-		}
-
-		if (bw) {
-			return readableOn(rgb, metric);
-		}
-
-		return toHex({ r: 255 - rgb.r, g: 255 - rgb.g, b: 255 - rgb.b, a: rgb.a })!;
-	}
-
-	/**
-	 * Resolves the input, retrying with a `#` prefix so bare hex digits keep working — the
-	 * pipe has accepted `'336699'` since it shipped and consumers rely on it.
-	 */
-	private resolve(color: string): HubRgb | null {
-		if (!color) {
-			return null;
-		}
-		return parseColor(color) ?? parseColor(`#${color}`);
+		return invertColor(color, bw, metric);
 	}
 }

@@ -1,6 +1,5 @@
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
-import { matchesAccept } from '../utils/file-accept';
-import { toFileArray } from '../utils/file-value';
+import { acceptError } from './file-errors';
 
 /**
  * Validates that every file held by the control matches an `accept` specification.
@@ -21,13 +20,5 @@ import { toFileArray } from '../utils/file-value';
  * ```
  */
 export function hubAcceptedFiles(accept: string): ValidatorFn {
-	return (control: AbstractControl): ValidationErrors | null => {
-		const offending = toFileArray(control.value).filter((file) => !matchesAccept(file, accept));
-
-		if (offending.length === 0) {
-			return null;
-		}
-
-		return { fileAccept: { accept, files: offending.map((file) => file.name) } };
-	};
+	return (control: AbstractControl): ValidationErrors | null => acceptError(control.value, accept);
 }

@@ -23,7 +23,8 @@ import { HubValidationErrorDirective } from '../directives/validation-error.dire
 import { HUB_FORMS_CONFIG } from '../services/forms-config';
 import { feedbackAnimationClasses } from './hub-error-display';
 import { HubFormControl } from './hub-form-control';
-import { isDefined, uuid } from '../utils/utils';
+import { hasNativeValidity, nativeErrorsOf } from './native-validity';
+import { uuid } from '../utils/common';
 
 /**
  * Shared base for single-value form fields (input, textarea, slider, select…).
@@ -261,32 +262,8 @@ export abstract class HubFieldControl extends HubFormControl implements ControlV
 			return;
 		}
 
-		let el = target as HTMLInputElement | HTMLTextAreaElement | null;
+		const el = hasNativeValidity(target) ? target : this._elementRef.nativeElement.querySelector(`[id="${this.id}"]`);
 
-		if (!el || !('validity' in el)) {
-			el = this._elementRef.nativeElement.querySelector(`[id="${this.id}"]`) as
-				HTMLInputElement | HTMLTextAreaElement | null;
-		}
-
-		if (!el || !('validity' in el)) {
-			this._nativeErrors.set(null);
-			return;
-		}
-
-		const validity = el.validity;
-		const errors: ValidationErrors = {};
-		const valueLength = (el.value ?? '').length;
-
-		if (validity.valueMissing) errors['required'] = true;
-		if (validity.typeMismatch) errors[el.type || 'type'] = true;
-		if (validity.patternMismatch) errors['pattern'] = true;
-		if (validity.tooShort) errors['minlength'] = { requiredLength: el.minLength, actualLength: valueLength };
-		if (validity.tooLong) errors['maxlength'] = { requiredLength: el.maxLength, actualLength: valueLength };
-		if (validity.rangeUnderflow && 'min' in el) errors['min'] = { min: (el as HTMLInputElement).min, actual: el.value };
-		if (validity.rangeOverflow && 'max' in el) errors['max'] = { max: (el as HTMLInputElement).max, actual: el.value };
-		if (validity.stepMismatch && 'step' in el) errors['step'] = { step: (el as HTMLInputElement).step, actual: el.value };
-		if (validity.badInput) errors['badInput'] = true;
-
-		this._nativeErrors.set(isDefined(errors) && Object.keys(errors).length ? errors : null);
+		this._nativeErrors.set(hasNativeValidity(el) ? nativeErrorsOf(el) : null);
 	}
 }

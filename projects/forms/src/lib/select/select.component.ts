@@ -56,6 +56,7 @@ import {
 	HubSelectTypeToSearchDirective
 } from './select-templates.directive';
 import { HubTooltipDirective } from 'ng-hub-ui-utils';
+import { toAddonList } from '../utils/addons';
 
 /**
  * Accessible select / multiselect / autocomplete built on the select engine, with the
@@ -241,10 +242,10 @@ export class HubSelectComponent extends HubFieldControl {
 	readonly append = input<string | string[]>('');
 
 	/** Normalized list of prepend addons. */
-	protected readonly _prepend = computed<string[]>(() => this.#toAddonList(this.prepend()));
+	protected readonly _prepend = computed<string[]>(() => toAddonList(this.prepend()));
 
 	/** Normalized list of append addons. */
-	protected readonly _append = computed<string[]>(() => this.#toAddonList(this.append()));
+	protected readonly _append = computed<string[]>(() => toAddonList(this.append()));
 
 	/** Whether a leading addon is present. */
 	protected readonly hasPrepend = computed<boolean>(() => this._prepend().length > 0);
@@ -646,21 +647,6 @@ export class HubSelectComponent extends HubFieldControl {
 	 */
 	#selectedItems(): any[] {
 		return this.items().filter((item) => this.isSelected(item));
-	}
-
-	/**
-	 * Normalizes an addon input to a list, dropping empties so `prepend=""` renders nothing
-	 * rather than an empty box.
-	 *
-	 * @param value - A single addon or a run of them.
-	 * @returns The addons to render, in order.
-	 */
-	#toAddonList(value: string | string[]): string[] {
-		if (Array.isArray(value)) {
-			return value.filter((item) => item != null && item !== '');
-		}
-
-		return value ? [value] : [];
 	}
 
 	/**

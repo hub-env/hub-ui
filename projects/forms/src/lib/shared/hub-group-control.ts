@@ -15,10 +15,10 @@ import { AbstractControl, ControlContainer, ValidationErrors } from '@angular/fo
 import { Subject, takeUntil } from 'rxjs';
 import { HubValidationErrorDirective } from '../directives/validation-error.directive';
 import { HUB_FORMS_CONFIG } from '../services/forms-config';
+import { HubGroupErrorTrigger, revealsErrors } from './group-errors';
 import { feedbackAnimationClasses } from './hub-error-display';
 
-/** When a container reveals its group-level validation errors. */
-export type HubGroupErrorTrigger = 'touched' | 'submit' | 'always';
+export type { HubGroupErrorTrigger } from './group-errors';
 
 /**
  * Shared base for form *containers* (`hub-form`, `hub-fieldset`, `hub-legend`).
@@ -94,18 +94,7 @@ export abstract class HubGroupControl implements AfterContentInit, OnDestroy {
 	get isInvalid(): boolean {
 		const control = this._control();
 
-		if (!control || !control.errors) {
-			return false;
-		}
-
-		switch (this.errorTrigger()) {
-			case 'always':
-				return true;
-			case 'submit':
-				return this._submitted();
-			default:
-				return control.touched || this._submitted();
-		}
+		return !!control?.errors && revealsErrors(this.errorTrigger(), control.touched, this._submitted());
 	}
 
 	/** The group's own validation errors (excludes child-control errors). */

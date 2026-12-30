@@ -1,5 +1,5 @@
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
-import { toFileArray } from '../utils/file-value';
+import { maxTotalSizeError } from './file-errors';
 
 /**
  * Validates that the combined size of every file held by the control stays within a budget.
@@ -18,15 +18,5 @@ import { toFileArray } from '../utils/file-value';
  * ```
  */
 export function hubMaxTotalSize(maxBytes: number): ValidatorFn {
-	return (control: AbstractControl): ValidationErrors | null => {
-		const files = toFileArray(control.value);
-
-		if (files.length === 0) {
-			return null;
-		}
-
-		const total = files.reduce((sum, file) => sum + file.size, 0);
-
-		return total > maxBytes ? { fileMaxTotalSize: { max: maxBytes, actual: total } } : null;
-	};
+	return (control: AbstractControl): ValidationErrors | null => maxTotalSizeError(control.value, maxBytes);
 }

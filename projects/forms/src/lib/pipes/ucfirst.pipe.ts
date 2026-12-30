@@ -1,7 +1,5 @@
 import { Pipe, PipeTransform } from '@angular/core';
-
-/** Matches a single letter, including accented and special Latin characters. */
-const LETTERS_REGEXP = /^[a-zA-ZáéíóúüñçÁÉÍÓÚÜÑÇ]$/;
+import { ucfirst } from './ucfirst';
 
 /**
  * Capitalizes the first letter of a string, skipping leading non-letter characters.
@@ -15,19 +13,6 @@ export class HubUcfirstPipe implements PipeTransform {
 	 * @returns The string with its first letter uppercased.
 	 */
 	transform(value: string = ''): string {
-		if (typeof value !== 'string') {
-			return '';
-		}
-
-		const stringArray = value.split('');
-
-		for (let i = 0; i < stringArray.length; i++) {
-			if (LETTERS_REGEXP.test(stringArray[i])) {
-				stringArray[i] = stringArray[i].toUpperCase();
-				break;
-			}
-		}
-
-		return stringArray.join('');
+		return ucfirst(value);
 	}
 }

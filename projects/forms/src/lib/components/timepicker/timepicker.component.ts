@@ -16,6 +16,8 @@ import { HubFieldControl } from '../../shared/hub-field-control';
 import { HubAppendDirective } from '../../directives/append.directive';
 import { HubPrependDirective } from '../../directives/prepend.directive';
 import { HubTooltipDirective } from 'ng-hub-ui-utils';
+import { toAddonList } from '../../utils/addons';
+import { timeOf, typedTime } from './time-text';
 
 /**
  * Time field (`hub-timepicker`): a time of day, as `HH:MM`.
@@ -208,17 +210,12 @@ export class HubTimepickerComponent extends HubFieldControl {
 	/** Projected content attached to the trailing edge (`[hubAppend]`). */
 	protected readonly _appendTpl = contentChild(HubAppendDirective, { read: TemplateRef });
 
-	protected readonly _prependAddons = computed<string[]>(() => this.#toAddonList(this.prepend()));
-	protected readonly _appendAddons = computed<string[]>(() => this.#toAddonList(this.append()));
+	protected readonly _prependAddons = computed<string[]>(() => toAddonList(this.prepend()));
+	protected readonly _appendAddons = computed<string[]>(() => toAddonList(this.append()));
 
 	/** Whether anything is attached to each edge, which squares off that side. */
 	protected readonly hasPrepend = computed<boolean>(() => this._prependAddons().length > 0 || !!this._prependTpl());
 	protected readonly hasAppend = computed<boolean>(() => this._appendAddons().length > 0 || !!this._appendTpl());
-
-	/** Drops empty entries so `prepend=""` renders nothing rather than an empty box. */
-	#toAddonList(value: string | string[]): string[] {
-		return Array.isArray(value) ? value.filter((item) => item != null && item !== '') : value ? [value] : [];
-	}
 
 	/**
 	 * Publishes `HH:MM`, and nothing else.
@@ -231,19 +228,11 @@ export class HubTimepickerComponent extends HubFieldControl {
 	 */
 	/** @inheritDoc */
 	writeValue(value: unknown): void {
-		// Trimmed on the way in as well as out: a control fed "09:00:00" from an API — or a
-		// full ISO instant — must still show the hour rather than nothing at all, because
-		// `<input type="time">` silently ignores a value it cannot parse.
-		const text = typeof value === 'string' ? value : '';
-		const match = text.match(/(\d{2}:\d{2})/);
-
-		this.value.set(match ? match[1] : null);
+		this.value.set(timeOf(value));
 	}
 
 	protected onInput(event: Event): void {
-		const raw = (event.target as HTMLInputElement).value;
-
-		const time = raw ? raw.slice(0, 5) : null;
+		const time = typedTime((event.target as HTMLInputElement).value);
 
 		this.value.set(time);
 		this.onChange(time);

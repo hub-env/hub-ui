@@ -39,6 +39,7 @@ import { applyMask, isMaskActive } from '../../utils/mask';
 import { scorePasswordStrength } from '../../utils/password-strength';
 import { HUB_FORMS_CONFIG } from '../../services/forms-config';
 import { HubTooltipDirective, parseColor, readableOn, toHex } from 'ng-hub-ui-utils';
+import { toAddonList } from '../../utils/addons';
 
 /** Value held by a `<hub-input>` across its supported formats. */
 type HubInputValue = number | string | boolean | File | FileList | null;
@@ -567,10 +568,10 @@ export class HubInputComponent extends HubFieldControl {
 	});
 
 	/** Normalized list of prepend addons. */
-	protected readonly _prepend = computed<string[]>(() => this.#toAddonList(this.prepend()));
+	protected readonly _prepend = computed<string[]>(() => toAddonList(this.prepend()));
 
 	/** Normalized list of append addons. */
-	protected readonly _append = computed<string[]>(() => this.#toAddonList(this.append()));
+	protected readonly _append = computed<string[]>(() => toAddonList(this.append()));
 
 	/** Whether a leading addon is present. */
 	protected readonly hasPrepend = computed<boolean>(() => this._prepend().length > 0);
@@ -1036,19 +1037,5 @@ export class HubInputComponent extends HubFieldControl {
 	 */
 	#colorKey(value: string): string {
 		return toHex(value) ?? value.trim().toLowerCase();
-	}
-
-	/**
-	 * Normalizes an addon input (string or string[]) to a string list.
-	 *
-	 * @param value - The raw addon input.
-	 * @returns The list of addon strings (empty when none).
-	 */
-	#toAddonList(value: string | string[]): string[] {
-		if (Array.isArray(value)) {
-			return value.filter((item) => item != null && item !== '');
-		}
-
-		return value ? [value] : [];
 	}
 }

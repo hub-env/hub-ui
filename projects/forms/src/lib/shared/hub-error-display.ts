@@ -1,4 +1,4 @@
-import type { HubFeedbackAnimation } from '../services/forms-config';
+import type { HubFeedbackAnimation } from '../services/forms-defaults';
 import { formatFileSize } from '../utils/file-size';
 
 /** Writes a bound of the datepicker for a message, with the time only when it carries one. */

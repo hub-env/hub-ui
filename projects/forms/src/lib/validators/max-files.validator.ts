@@ -1,5 +1,5 @@
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
-import { toFileArray } from '../utils/file-value';
+import { maxFilesError } from './file-errors';
 
 /**
  * Validates that the control holds at most `max` files.
@@ -15,9 +15,5 @@ import { toFileArray } from '../utils/file-value';
  * ```
  */
 export function hubMaxFiles(max: number): ValidatorFn {
-	return (control: AbstractControl): ValidationErrors | null => {
-		const count = toFileArray(control.value).length;
-
-		return count > max ? { fileMaxFiles: { max, actual: count } } : null;
-	};
+	return (control: AbstractControl): ValidationErrors | null => maxFilesError(control.value, max);
 }
