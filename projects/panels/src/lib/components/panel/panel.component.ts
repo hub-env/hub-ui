@@ -21,6 +21,7 @@ import { Params, Router } from '@angular/router';
 
 import { HubPanelAppearance, HubPanelVariant } from '../../models/panels.types';
 import { resolveHubAccent } from 'ng-hub-ui-utils';
+import { panelFullRoute, panelQueryString, panelRoute } from '../../utils/panel-route';
 import { HubPanelsComponent } from '../panels/panels.component';
 
 /** Monotonic counter backing the auto-generated accessibility ids. */
@@ -354,39 +355,17 @@ export class HubPanelComponent implements OnDestroy {
 
 	/** Route path plus query string, or `null` when the panel is not routed. */
 	getFullRoute(): string | null {
-		const route = this.getRoute();
-		if (!route) {
-			return null;
-		}
-		const queryString = this.getQueryParamsString();
-		return queryString ? `${route}?${queryString}` : route;
+		return panelFullRoute(this.routerUrl(), this.queryParams());
 	}
 
 	/** Normalised absolute route path, or `null` when the panel is not routed. */
 	getRoute(): string | null {
-		const routerUrl = this.routerUrl();
-		if (!routerUrl) {
-			return null;
-		}
-		let route = routerUrl.join('/').replace(/\/\/+/g, '/');
-		if (route.charAt(0) === '.') {
-			route = route.substring(1);
-		}
-		if (route.charAt(0) !== '/') {
-			route = `/${route}`;
-		}
-		return route;
+		return panelRoute(this.routerUrl());
 	}
 
 	/** `queryParams` serialised as `key=value&…`, or `null` when empty. */
 	getQueryParamsString(): string | null {
-		const params = this.queryParams();
-		if (!params || !Object.keys(params).length) {
-			return null;
-		}
-		return Object.entries(params)
-			.map(([key, value]) => `${key}=${value}`)
-			.join('&');
+		return panelQueryString(this.queryParams());
 	}
 
 	/** Navigates to the panel's route. No-op for non-routed panels. */

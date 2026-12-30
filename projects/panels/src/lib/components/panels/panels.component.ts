@@ -34,8 +34,11 @@ import type {
 	PanelsType
 } from '../../models/panels.types';
 import { HubPanelsConfig } from '../../services/panels-config.service';
-import { contentBoxWidth } from '../../utils/content-box-width';
+import { panelHeaderGroups, fromPanelSelection, toPanelSelection } from '../../utils/panel-selection';
+import { urlMatchesPanel } from '../../utils/panel-route';
 import { readByPath } from '../../utils/read-by-path';
+import { closestEnabledIndex, headerKeyTarget } from '../../utils/roving-index';
+import { headerStackHeight, revealStripTab, scrollStrip, stripScrollEdges } from '../../utils/strip-scroll';
 import { resolveHubAccent } from 'ng-hub-ui-utils';
 import type { HubPanelComponent } from '../panel/panel.component';
 
@@ -295,22 +298,7 @@ export class HubPanelsComponent implements ControlValueAccessor {
 		if (!this.allowsMultipleActive() || this.isAccordionView()) {
 			return [];
 		}
-		const panels = this.panels();
-		if (!panels.length) {
-			return [];
-		}
-		const activeIndices = panels.map((panel, index) => (panel.active() ? index : -1)).filter((index) => index !== -1);
-		if (!activeIndices.length) {
-			return [{ headers: panels }];
-		}
-		return activeIndices.map((activeIndex, groupIndex) => {
-			const startIndex = groupIndex === 0 ? 0 : activeIndex;
-			const endIndex = activeIndices[groupIndex + 1] ?? panels.length;
-			return {
-				activePanel: panels[activeIndex],
-				headers: panels.slice(startIndex, endIndex)
-			};
-		});
+		return panelHeaderGroups(this.panels(), (panel) => panel.active());
 	});
 
 	/** Whether the strip cannot scroll further backward. */
@@ -511,24 +499,15 @@ export class HubPanelsComponent implements ControlValueAccessor {
 		if (this.isAccordionView()) {
 			return;
 		}
-		const [route, queryString] = this.#router.url.split('?');
 		for (const panel of this.panels()) {
-			if (!panel.routerUrl()) {
+			const link = panel.routerUrl();
+			if (!link || !urlMatchesPanel(this.#router.url, panel.pathMatch(), link, panel.queryParams())) {
 				continue;
 			}
-			let matches: boolean;
-			if (panel.pathMatch() === 'full') {
-				const currentUrl = queryString?.trim() ? `${route}?${queryString.trim()}` : route;
-				matches = currentUrl === panel.getFullRoute();
-			} else {
-				matches = route === panel.getRoute();
+			if (!panel.active()) {
+				panel.active.set(true);
 			}
-			if (matches) {
-				if (!panel.active()) {
-					panel.active.set(true);
-				}
-				break;
-			}
+			break;
 		}
 	}
 
@@ -540,13 +519,7 @@ export class HubPanelsComponent implements ControlValueAccessor {
 	 * array is expected; otherwise a single value.
 	 */
 	writeValue(value: unknown): void {
-		if (value == null) {
-			this.#formValue = [];
-		} else if (this.multiple()) {
-			this.#formValue = Array.isArray(value) ? [...value] : [value];
-		} else {
-			this.#formValue = Array.isArray(value) ? value.slice(0, 1) : [value];
-		}
+		this.#formValue = toPanelSelection(value, this.multiple());
 		this.#applyFormValue();
 	}
 
@@ -570,40 +543,15 @@ export class HubPanelsComponent implements ControlValueAccessor {
 		if (!this.isKeysAllowed()) {
 			return;
 		}
-		switch (event.key) {
-			case 'ArrowRight':
-			case 'ArrowDown':
-				if (event.key === 'ArrowDown' && !this.vertical()) {
-					return;
-				}
-				event.preventDefault();
-				this.#focusPanelAt(this.#stepEnabledIndex(index, 1));
-				return;
-			case 'ArrowLeft':
-			case 'ArrowUp':
-				if (event.key === 'ArrowUp' && !this.vertical()) {
-					return;
-				}
-				event.preventDefault();
-				this.#focusPanelAt(this.#stepEnabledIndex(index, -1));
-				return;
-			case 'Home':
-				event.preventDefault();
-				this.#focusPanelAt(this.panels().findIndex((panel) => !panel.disabled()));
-				return;
-			case 'End': {
-				event.preventDefault();
-				const panels = this.panels();
-				this.#focusPanelAt(panels.length - 1 - [...panels].reverse().findIndex((panel) => !panel.disabled()));
-				return;
+		const along = { horizontal: true, vertical: this.vertical() };
+		if (event.key === 'Delete') {
+			const panel = this.panels()[index];
+			if (panel?.removable()) {
+				this.removePanelAndRefocus(panel);
 			}
-			case 'Delete': {
-				const panel = this.panels()[index];
-				if (panel?.removable()) {
-					this.removePanelAndRefocus(panel);
-				}
-			}
+			return;
 		}
+		this.#moveByKey(event, index, along);
 	}
 
 	/**
@@ -614,31 +562,22 @@ export class HubPanelsComponent implements ControlValueAccessor {
 		if (!this.isKeysAllowed()) {
 			return;
 		}
-		const index = this.panels().indexOf(panel);
-		switch (event.key) {
-			case 'ArrowDown':
-				event.preventDefault();
-				this.#focusPanelAt(this.#stepEnabledIndex(index, 1));
-				return;
-			case 'ArrowUp':
-				event.preventDefault();
-				this.#focusPanelAt(this.#stepEnabledIndex(index, -1));
-				return;
-			case 'Home':
-				event.preventDefault();
-				this.#focusPanelAt(this.panels().findIndex((candidate) => !candidate.disabled()));
-				return;
-			case 'End': {
-				event.preventDefault();
-				const panels = this.panels();
-				this.#focusPanelAt(panels.length - 1 - [...panels].reverse().findIndex((candidate) => !candidate.disabled()));
-				return;
+		if (event.key === 'Delete') {
+			if (panel.removable()) {
+				this.removePanelAndRefocus(panel);
 			}
-			case 'Delete': {
-				if (panel.removable()) {
-					this.removePanelAndRefocus(panel);
-				}
-			}
+			return;
+		}
+		this.#moveByKey(event, this.panels().indexOf(panel), { horizontal: false, vertical: true });
+	}
+
+	/** Moves focus to the header the key points at, if it points at one. */
+	#moveByKey(event: KeyboardEvent, index: number, along: { horizontal: boolean; vertical: boolean }): void {
+		const panels = this.panels();
+		const target = headerKeyTarget(event.key, index, panels.length, (at) => !panels[at].disabled(), along);
+		if (target !== null) {
+			event.preventDefault();
+			this.#focusPanelAt(target);
 		}
 	}
 
@@ -651,9 +590,9 @@ export class HubPanelsComponent implements ControlValueAccessor {
 		if (!scroller) {
 			return;
 		}
-		const { scrollLeft, scrollWidth } = scroller;
-		this.backwardIsDisabled.set(scrollLeft <= 0);
-		this.forwardIsDisabled.set(scrollLeft + contentBoxWidth(scroller) + 1 >= scrollWidth);
+		const { atStart, atEnd } = stripScrollEdges(scroller);
+		this.backwardIsDisabled.set(atStart);
+		this.forwardIsDisabled.set(atEnd);
 	}
 
 	/** Re-syncs scroll controls and multiple-block sizing on window resize. */
@@ -682,83 +621,33 @@ export class HubPanelsComponent implements ControlValueAccessor {
 
 	/** Scrolls the panel headers one viewport backward. */
 	protected navBackward(): void {
-		const scroller = this.navScroller()?.nativeElement;
-		if (!scroller) {
-			return;
-		}
-		const step = contentBoxWidth(scroller) - this.#visibleScrollButtonsWidth();
-		scroller.scrollLeft = Math.max(scroller.scrollLeft - step, 0);
+		this.#scrollStrip(-1);
 	}
 
 	/** Scrolls the panel headers one viewport forward. */
 	protected navForward(): void {
+		this.#scrollStrip(1);
+	}
+
+	/** Scrolls the strip one viewport in either direction. */
+	#scrollStrip(direction: 1 | -1): void {
 		const scroller = this.navScroller()?.nativeElement;
-		if (!scroller) {
-			return;
+		if (scroller) {
+			scrollStrip(scroller, [this.prevBtn()?.nativeElement, this.nextBtn()?.nativeElement], direction);
 		}
-		const step = contentBoxWidth(scroller) - this.#visibleScrollButtonsWidth();
-		const lastPosition = scroller.scrollWidth - step;
-		scroller.scrollLeft = Math.min(scroller.scrollLeft + step, lastPosition);
 	}
 
-	/** Width currently taken by the visible scroll buttons. */
-	#visibleScrollButtonsWidth(): number {
-		return [this.prevBtn()?.nativeElement, this.nextBtn()?.nativeElement].reduce(
-			(total, button) => (button ? total + contentBoxWidth(button) : total),
-			0
-		);
-	}
-
-	/**
-	 * Brings a tab inside the strip when the strip is wider than its frame.
-	 *
-	 * Moves only the strip, by the distance that is missing: `scrollIntoView` would also scroll
-	 * the page to a set of tabs the person is not looking at. Working with the difference between
-	 * the two boxes holds in both writing directions.
-	 */
+	/** Brings a tab inside the strip, remembering that the next scroll comes from here. */
 	#revealTab(index: number): void {
-		const scroller = this.navScroller()?.nativeElement;
-		const tab = scroller?.querySelectorAll<HTMLElement>('.hub-panels__nav-item')[index];
-		if (!scroller || !tab || scroller.scrollWidth <= scroller.clientWidth) {
-			return;
-		}
-		const frame = scroller.getBoundingClientRect();
-		const box = tab.getBoundingClientRect();
-		// A tab wider than the frame shows its left edge rather than jumping between both.
-		const missing =
-			box.left < frame.left || box.width > frame.width ? box.left - frame.left : Math.max(0, box.right - frame.right);
-		if (Math.abs(missing) >= 1) {
+		if (revealStripTab(this.navScroller()?.nativeElement, index)) {
 			this.#revealedIndex = index;
-			scroller.scrollLeft += missing;
 		}
 	}
 
 	/** Index of the enabled panel closest to `index`, or `-1` when none exists. */
 	#closestEnabledIndex(index: number): number {
 		const panels = this.panels();
-		for (let step = 1; step <= panels.length; step += 1) {
-			const previous = panels[index - step];
-			if (previous && !previous.disabled()) {
-				return index - step;
-			}
-			const next = panels[index + step];
-			if (next && !next.disabled()) {
-				return index + step;
-			}
-		}
-		return -1;
-	}
-
-	/** Next enabled panel index from `index` in `direction`, wrapping around. */
-	#stepEnabledIndex(index: number, direction: 1 | -1): number {
-		const panels = this.panels();
-		for (let step = 1; step <= panels.length; step += 1) {
-			const candidate = (index + direction * step + panels.length * step) % panels.length;
-			if (!panels[candidate].disabled()) {
-				return candidate;
-			}
-		}
-		return index;
+		return closestEnabledIndex(panels.length, (at) => !panels[at].disabled(), index);
 	}
 
 	/** Moves DOM focus to the panel header at `index` (strip link or accordion button). */
@@ -878,15 +767,14 @@ export class HubPanelsComponent implements ControlValueAccessor {
 			if (!this.vertical() || !this.allowsMultipleActive() || this.isAccordionView()) {
 				continue;
 			}
-			const header = block.querySelector(':scope > .hub-panels__header');
-			if (!(header instanceof HTMLElement)) {
+			const height = headerStackHeight(block);
+			if (height === null) {
 				continue;
 			}
-			const headerStackHeight = Math.ceil(header.getBoundingClientRect().height);
 			this.#renderer.setStyle(
 				block,
 				'--hub-panels-multiple-vertical-panel-min-width',
-				`${headerStackHeight}px`,
+				`${height}px`,
 				RendererStyleFlags2.DashCase
 			);
 		}
@@ -939,11 +827,7 @@ export class HubPanelsComponent implements ControlValueAccessor {
 		if (this.#formValue !== null) {
 			this.#formValue = [...activeValues];
 		}
-		// Deduplicate defensively when several panels share the same value.
-		const uniqueValues = activeValues.filter(
-			(value, index) => activeValues.findIndex((candidate) => compare(candidate, value)) === index
-		);
-		this.#onChange(this.multiple() ? uniqueValues : (uniqueValues[0] ?? null));
+		this.#onChange(fromPanelSelection(activeValues, this.multiple(), compare));
 	}
 
 	/** Form value of a panel with the `bindValue` path applied. */

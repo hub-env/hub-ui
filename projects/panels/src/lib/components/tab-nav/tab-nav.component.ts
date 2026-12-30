@@ -10,6 +10,7 @@ import {
 	ViewEncapsulation
 } from '@angular/core';
 
+import { headerKeyTarget } from '../../utils/roving-index';
 import type { HubTabNavAppearance, HubTabNavItem } from './tab-nav.types';
 
 /**
@@ -119,52 +120,18 @@ export class HubTabNavComponent {
 
 	/** Keyboard navigation for the strip (arrows / Home / End). */
 	protected onKeydown(event: KeyboardEvent, index: number): void {
-		let target: number;
-		switch (event.key) {
-			case 'ArrowRight':
-			case 'ArrowDown':
-				target = this.#stepEnabledIndex(index, 1);
-				break;
-			case 'ArrowLeft':
-			case 'ArrowUp':
-				target = this.#stepEnabledIndex(index, -1);
-				break;
-			case 'Home':
-				target = this.items().findIndex((item) => !item.disabled);
-				break;
-			case 'End': {
-				const items = this.items();
-				target = items.length - 1 - [...items].reverse().findIndex((item) => !item.disabled);
-				break;
-			}
-			default:
-				return;
-		}
-		if (target < 0) {
+		const items = this.items();
+		const enabled = (at: number): boolean => !items[at].disabled;
+		const target = headerKeyTarget(event.key, index, items.length, enabled, { horizontal: true, vertical: true });
+		const item = target === null ? undefined : items[target];
+		if (target === null || target < 0) {
 			return;
 		}
 		event.preventDefault();
-		const item = this.items()[target];
 		if (item && !item.disabled) {
 			this.active.set(item.value);
 			this.#focusAt(target);
 		}
-	}
-
-	/** Next enabled tab index from `index` in `direction`, wrapping around. */
-	#stepEnabledIndex(index: number, direction: 1 | -1): number {
-		const items = this.items();
-		const count = items.length;
-		if (!count) {
-			return -1;
-		}
-		for (let step = 1; step <= count; step += 1) {
-			const candidate = (((index + direction * step) % count) + count) % count;
-			if (!items[candidate].disabled) {
-				return candidate;
-			}
-		}
-		return index;
 	}
 
 	/** Moves DOM focus to the tab button at `index`. */

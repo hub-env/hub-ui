@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { PANELS_DEFAULTS } from '../utils/panels-defaults';
 
 import type { HubPanelsHeadingLevel, HubPanelsTogglePosition, PanelsType } from '../models/panels.types';
 
@@ -15,23 +16,23 @@ import type { HubPanelsHeadingLevel, HubPanelsTogglePosition, PanelsType } from 
 @Injectable({ providedIn: 'root' })
 export class HubPanelsConfig {
 	/** Default navigation style — `'tabs'`, `'pills'` or `'accordion'`. */
-	type: PanelsType = 'tabs';
+	type: PanelsType = PANELS_DEFAULTS.type;
 
 	/** Whether keyboard navigation (arrows / Home / End / Delete) is enabled. */
-	isKeysAllowed = true;
+	isKeysAllowed = PANELS_DEFAULTS.isKeysAllowed;
 
 	/** Accordion view: default side of the header row for the disclosure chevron. */
-	togglePosition: HubPanelsTogglePosition = 'end';
+	togglePosition: HubPanelsTogglePosition = PANELS_DEFAULTS.togglePosition;
 
 	/** Accordion view: level of the row headings. Unset, they are announced as the `h2` they are. */
-	headingLevel?: HubPanelsHeadingLevel;
+	headingLevel?: HubPanelsHeadingLevel = PANELS_DEFAULTS.headingLevel;
 
 	/** Accessible label announced for the panel list. */
-	ariaLabel = 'Tabs';
+	ariaLabel = PANELS_DEFAULTS.ariaLabel;
 
 	/** Accessible label for the backward scroll button (scrollable mode). */
-	scrollBackwardAriaLabel = 'Scroll tabs backward';
+	scrollBackwardAriaLabel = PANELS_DEFAULTS.scrollBackwardAriaLabel;
 
 	/** Accessible label for the forward scroll button (scrollable mode). */
-	scrollForwardAriaLabel = 'Scroll tabs forward';
+	scrollForwardAriaLabel = PANELS_DEFAULTS.scrollForwardAriaLabel;
 }

@@ -1,0 +1,49 @@
+import { contentBoxWidth } from './content-box-width';
+
+/** Which of the two ends a scrollable strip has reached. */
+export function stripScrollEdges(scroller: HTMLElement): { atStart: boolean; atEnd: boolean } {
+	const { scrollLeft, scrollWidth } = scroller;
+	return { atStart: scrollLeft <= 0, atEnd: scrollLeft + contentBoxWidth(scroller) + 1 >= scrollWidth };
+}
+
+/** Scrolls the strip one viewport, less what the visible scroll buttons take from it. */
+export function scrollStrip(scroller: HTMLElement, buttons: Array<HTMLElement | undefined>, direction: 1 | -1): void {
+	const taken = buttons.reduce((total, button) => (button ? total + contentBoxWidth(button) : total), 0);
+	const step = contentBoxWidth(scroller) - taken;
+	scroller.scrollLeft =
+		direction < 0
+			? Math.max(scroller.scrollLeft - step, 0)
+			: Math.min(scroller.scrollLeft + step, scroller.scrollWidth - step);
+}
+
+/**
+ * Brings a tab inside the strip when the strip is wider than its frame.
+ *
+ * Moves only the strip, by the distance that is missing: `scrollIntoView` would also scroll
+ * the page to a set of tabs the person is not looking at. Working with the difference between
+ * the two boxes holds in both writing directions.
+ *
+ * @returns Whether the strip had to move.
+ */
+export function revealStripTab(scroller: HTMLElement | null | undefined, index: number): boolean {
+	const tab = scroller?.querySelectorAll<HTMLElement>('.hub-panels__nav-item')[index];
+	if (!scroller || !tab || scroller.scrollWidth <= scroller.clientWidth) {
+		return false;
+	}
+	const frame = scroller.getBoundingClientRect();
+	const box = tab.getBoundingClientRect();
+	// A tab wider than the frame shows its left edge rather than jumping between both.
+	const missing =
+		box.left < frame.left || box.width > frame.width ? box.left - frame.left : Math.max(0, box.right - frame.right);
+	if (Math.abs(missing) < 1) {
+		return false;
+	}
+	scroller.scrollLeft += missing;
+	return true;
+}
+
+/** Height of the header stack of a vertical block, which is the least width its content needs. */
+export function headerStackHeight(block: HTMLElement): number | null {
+	const header = block.querySelector(':scope > .hub-panels__header');
+	return header instanceof HTMLElement ? Math.ceil(header.getBoundingClientRect().height) : null;
+}

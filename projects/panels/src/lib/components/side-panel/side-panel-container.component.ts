@@ -1,5 +1,7 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, signal } from '@angular/core';
 
+import { observeInlineSize } from './side-panel-core';
+
 /**
  * Layout parent of one or more `<hub-side-panel>` elements.
  *
@@ -51,16 +53,7 @@ export class HubSidePanelContainerComponent {
 		const destroyRef = inject(DestroyRef);
 
 		afterNextRender(() => {
-			if (typeof ResizeObserver === 'undefined') {
-				return;
-			}
-			// `borderBoxSize` is logical, so the value stays the inline size in vertical writing
-			// modes too; `contentRect.width` is only the fallback for engines that lack it.
-			const observer = new ResizeObserver(([entry]) => {
-				this.#inlineSize.set(entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width);
-			});
-			observer.observe(host);
-			destroyRef.onDestroy(() => observer.disconnect());
+			destroyRef.onDestroy(observeInlineSize(host, (size) => this.#inlineSize.set(size)));
 		});
 	}
 }

@@ -4,7 +4,6 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
-	DOCUMENT,
 	effect,
 	ElementRef,
 	inject,
@@ -16,12 +15,8 @@ import {
 } from '@angular/core';
 
 import { HubSidePanelContainerComponent } from './side-panel-container.component';
+import { focusSidePanel, restoreSidePanelFocus, sidePanelMode, sidePanelReturnTarget } from './side-panel-core';
 import type { HubSidePanelMode, HubSidePanelPosition, HubSidePanelRole } from './side-panel.types';
-
-/** Elements that can take keyboard focus, in the order a first-focus search should try them. */
-const TABBABLE =
-	'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), ' +
-	'textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
 
 /**
  * Non-modal panel docked to one inline edge of a `<hub-side-panel-container>`.
@@ -93,7 +88,6 @@ const TABBABLE =
 })
 export class HubSidePanelComponent {
 	readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
-	readonly #document = inject(DOCUMENT);
 	readonly #injector = inject(Injector);
 	readonly #container = inject(HubSidePanelContainerComponent, { optional: true });
 
@@ -136,12 +130,7 @@ export class HubSidePanelComponent {
 	 * itself, the requested mode is used.
 	 */
 	readonly effectiveMode = computed<HubSidePanelMode>(() => {
-		if (this.mode() === 'over') {
-			return 'over';
-		}
-		const inlineSize = this.#container?.inlineSize();
-		const breakpoint = this.breakpoint();
-		return inlineSize != null && breakpoint > 0 && inlineSize < breakpoint ? 'over' : 'side';
+		return sidePanelMode(this.mode(), this.#container?.inlineSize(), this.breakpoint());
 	});
 
 	constructor() {
@@ -192,9 +181,7 @@ export class HubSidePanelComponent {
 
 	/** Remembers where focus was, and moves it inside once the open state has rendered. */
 	#onOpened(): void {
-		const active = this.#document.activeElement as HTMLElement | null;
-		this.#returnFocusTo =
-			active && active !== this.#document.body && !this.#host.nativeElement.contains(active) ? active : null;
+		this.#returnFocusTo = sidePanelReturnTarget(this.#host.nativeElement);
 
 		if (this.autoFocus()) {
 			// After render, not now: the host is still `inert` until the open state reaches the DOM.
@@ -210,10 +197,7 @@ export class HubSidePanelComponent {
 		const target = this.#returnFocusTo;
 		this.#returnFocusTo = null;
 
-		const active = this.#document.activeElement;
-		if (active && this.#host.nativeElement.contains(active) && target?.isConnected) {
-			target.focus();
-		}
+		restoreSidePanelFocus(this.#host.nativeElement, target);
 	}
 
 	/**
@@ -225,8 +209,6 @@ export class HubSidePanelComponent {
 		if (!this.open()) {
 			return;
 		}
-		const host = this.#host.nativeElement;
-		const target = host.querySelector<HTMLElement>('[autofocus]') ?? host.querySelector<HTMLElement>(TABBABLE) ?? host;
-		target.focus({ preventScroll: true });
+		focusSidePanel(this.#host.nativeElement);
 	}
 }
