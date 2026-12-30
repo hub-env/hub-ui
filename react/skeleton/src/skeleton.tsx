@@ -1,4 +1,4 @@
-import { forwardRef, useMemo, useSyncExternalStore, type CSSProperties, type HTMLAttributes } from 'react';
+import { forwardRef, useMemo, useRef, useSyncExternalStore, type CSSProperties, type HTMLAttributes } from 'react';
 import type {
 	HubSkeletonAppearance,
 	HubSkeletonParams,
@@ -49,8 +49,14 @@ const nodeClass = ({ type, props, isSurface }: HubSkeletonRenderNode): string =>
 		.join(' ');
 
 const paint = (nodes: readonly HubSkeletonRenderNode[]) =>
-	nodes.map((node) => (
-		<div key={node.id} className={nodeClass(node)} style={hubSkeletonNodeStyles(node) as CSSProperties} aria-hidden="true">
+	nodes.map((node, index) => (
+		// Repeated nodes can share an id, so the position is part of the key.
+		<div
+			key={`${node.id} ${index}`}
+			className={nodeClass(node)}
+			style={hubSkeletonNodeStyles(node) as CSSProperties}
+			aria-hidden="true"
+		>
 			{node.children.length > 0 && paint(node.children)}
 		</div>
 	));
@@ -76,10 +82,17 @@ export const HubSkeleton = forwardRef<HTMLElement, HubSkeletonProps>(function Hu
 		() => SERVER_WIDTH
 	);
 	const breakpoint = resolveBreakpointFromWidth(width);
-	const nodes = useMemo(
-		() => resolveHubSkeletonView({ preset, template, params, variant }, registry, breakpoint),
-		[preset, template, params, variant, registry, breakpoint]
-	);
+	const drawn = useRef<readonly HubSkeletonRenderNode[]>([]);
+	/* A template that cannot be parsed, such as one repeated zero times, is logged and the last good
+	 * drawing stays: a loading placeholder must not take the whole application down with it. */
+	const nodes = useMemo(() => {
+		try {
+			drawn.current = resolveHubSkeletonView({ preset, template, params, variant }, registry, breakpoint);
+		} catch (error) {
+			console.error(error);
+		}
+		return drawn.current;
+	}, [preset, template, params, variant, registry, breakpoint]);
 	const modifiers = [
 		'hub-skeleton',
 		animated && 'hub-skeleton--animated',
