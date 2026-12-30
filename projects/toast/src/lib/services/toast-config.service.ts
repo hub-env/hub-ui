@@ -1,21 +1,8 @@
 import { inject, Injectable, InjectionToken, Provider } from '@angular/core';
-import type { HubToastConfig, HubToastPosition } from '../models/toast.types';
+import type { HubToastConfig } from '../models/toast.types';
+import { HUB_TOAST_DEFAULT_CONFIG } from './toast-defaults';
 
-/** Default configuration applied to every toast unless overridden. */
-export const HUB_TOAST_DEFAULT_CONFIG: HubToastConfig = {
-	timeOut: 5000,
-	extendedTimeOut: 2500,
-	closeButton: true,
-	closeButtonAriaLabel: 'Close',
-	progressBar: false,
-	tapToDismiss: true,
-	disableTimeOut: false,
-	newestOnTop: true,
-	positionClass: 'toast-top-right' as HubToastPosition,
-	maxOpened: 0,
-	autoDismiss: false,
-	preventDuplicates: false
-};
+export { HUB_TOAST_DEFAULT_CONFIG } from './toast-defaults';
 
 /** Injection token for the global toast configuration. */
 export const HUB_TOAST_CONFIG = new InjectionToken<Partial<HubToastConfig>>('HUB_TOAST_CONFIG');

@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, OnDestroy, output, signal } from '@angular/core';
 import { HubToastData, HubToastType } from '../../models/toast.types';
 import { resolveHubAccent } from 'ng-hub-ui-utils';
-
-/** Built-in type names that have exact DS token coverage via `@each`. */
-const BUILT_IN_TYPES = new Set<string>(['success', 'error', 'warning', 'info']);
+import { HubToastCountdown } from './toast-countdown';
+import { hubToastCustomType, isUrgentHubToast } from './toast-type';
 
 /**
  * Renders a single toast notification.
@@ -50,33 +49,24 @@ export class HubToastComponent implements OnDestroy {
 	 * `color-mix` derives the rest of the family either way.
 	 */
 	readonly accentToken = computed<string | null>(() => {
-		const type = this.data().type?.trim();
-		if (!type || BUILT_IN_TYPES.has(type)) return null;
-		return resolveHubAccent(type);
+		const type = hubToastCustomType(this.data().type);
+		return type ? resolveHubAccent(type) : null;
 	});
 
 	/** Urgent severities interrupt the screen reader; the rest queue politely. */
-	protected readonly _isUrgent = computed(() => {
-		const type = this.data().type?.trim();
-		return type === 'error' || type === 'warning';
-	});
+	protected readonly _isUrgent = computed(() => isUrgentHubToast(this.data().type));
 
-	private _timerId: ReturnType<typeof setTimeout> | null = null;
-	private _intervalId: ReturnType<typeof setInterval> | null = null;
+	private readonly _countdown = new HubToastCountdown(
+		(percentage) => this.progress.set(percentage),
+		() => this._dismiss()
+	);
 
 	constructor() {
 		effect(() => {
 			const data = this.data();
 			// Read as a dependency: resetTimeout() bumps it to start the countdown over.
 			data.restartToken();
-			const cfg = data.config;
-			this._clearTimers();
-			if (cfg.disableTimeOut === true || cfg.disableTimeOut === 'timeOut') {
-				return;
-			}
-			if (cfg.timeOut > 0) {
-				this._startTimer(cfg.timeOut);
-			}
+			this._countdown.restart(data.config);
 		});
 
 		effect(() => {
@@ -86,18 +76,12 @@ export class HubToastComponent implements OnDestroy {
 
 	/** Called by `(mouseenter)` binding in the template. */
 	onMouseEnter(): void {
-		const cfg = this.data().config;
-		if (cfg.disableTimeOut !== 'extendedTimeOut') {
-			this._clearTimers();
-		}
+		this._countdown.pause(this.data().config);
 	}
 
 	/** Called by `(mouseleave)` binding in the template. */
 	onMouseLeave(): void {
-		const cfg = this.data().config;
-		if (cfg.extendedTimeOut > 0 && cfg.disableTimeOut !== 'extendedTimeOut') {
-			this._startTimer(cfg.extendedTimeOut);
-		}
+		this._countdown.resume(this.data().config);
 	}
 
 	/** Called by the host `(click)` binding. */
@@ -116,39 +100,11 @@ export class HubToastComponent implements OnDestroy {
 	}
 
 	ngOnDestroy(): void {
-		this._clearTimers();
-	}
-
-	private _startTimer(duration: number): void {
-		const cfg = this.data().config;
-		const start = Date.now();
-
-		if (cfg.progressBar) {
-			this._intervalId = setInterval(() => {
-				const elapsed = Date.now() - start;
-				this.progress.set(Math.max(0, 100 - (elapsed / duration) * 100));
-			}, 50);
-		}
-
-		this._timerId = setTimeout(() => {
-			this._dismiss();
-		}, duration);
+		this._countdown.stop();
 	}
 
 	private _dismiss(): void {
-		this._clearTimers();
+		this._countdown.stop();
 		this.closed.emit(this.data().toastId);
-	}
-
-	private _clearTimers(): void {
-		if (this._timerId !== null) {
-			clearTimeout(this._timerId);
-			this._timerId = null;
-		}
-		if (this._intervalId !== null) {
-			clearInterval(this._intervalId);
-			this._intervalId = null;
-		}
-		this.progress.set(100);
 	}
 }

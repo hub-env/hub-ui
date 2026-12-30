@@ -3,6 +3,7 @@ import { EMPTY, of, Subject } from 'rxjs';
 import type { HubToastContainerComponent } from '../components/toast-container/toast-container.component';
 import type { HubToastConfig, HubToastData, HubToastRef, HubToastType } from '../models/toast.types';
 import { HubToastConfigService } from './toast-config.service';
+import { admitHubToast, endHubToastLifecycle, findHubToast, insertHubToast } from './toast-stack';
 
 /** Monotonically increasing id counter. */
 let nextId = 0;
@@ -103,20 +104,12 @@ export class HubToastService {
 	): HubToastRef {
 		const resolved = this._config.resolve(config);
 
-		if (resolved.preventDuplicates) {
-			const duplicate = this.toasts().some((t) => t.message === message && t.type === type);
-			if (duplicate) {
-				return this._refForExisting(message, type);
-			}
+		const admission = admitHubToast(this.toasts(), message, type, resolved);
+		if (!admission.open) {
+			return admission.existing ? this._refForExisting(message, type) : this._droppedRef();
 		}
-
-		if (resolved.maxOpened > 0 && this.toasts().length >= resolved.maxOpened) {
-			if (resolved.autoDismiss) {
-				const oldest = resolved.newestOnTop ? this.toasts()[this.toasts().length - 1] : this.toasts()[0];
-				this._removeById(oldest.toastId);
-			} else {
-				return this._droppedRef();
-			}
+		if (admission.evict) {
+			this._removeById(admission.evict.toastId);
 		}
 
 		const data: HubToastData = {
@@ -131,11 +124,7 @@ export class HubToastService {
 			restartToken: signal(0)
 		};
 
-		if (resolved.newestOnTop) {
-			this.toasts.update((list) => [data, ...list]);
-		} else {
-			this.toasts.update((list) => [...list, data]);
-		}
+		this.toasts.update((list) => insertHubToast(list, data, resolved.newestOnTop));
 
 		this._ensureContainerMounted(resolved.positionClass);
 		this._syncContainers();
@@ -152,7 +141,7 @@ export class HubToastService {
 
 	/** Removes all active toasts immediately, in every position. */
 	clear(): void {
-		this.toasts().forEach((t) => this._endLifecycle(t));
+		this.toasts().forEach((t) => endHubToastLifecycle(t));
 		this.toasts.set([]);
 		this._syncContainers();
 	}
@@ -162,27 +151,14 @@ export class HubToastService {
 	private _removeById(toastId: number): void {
 		const toast = this.toasts().find((t) => t.toastId === toastId);
 		if (toast) {
-			this._endLifecycle(toast);
+			endHubToastLifecycle(toast);
 			this.toasts.update((list) => list.filter((t) => t.toastId !== toastId));
 			this._syncContainers();
 		}
 	}
 
-	/**
-	 * Closes the lifecycle of a toast that is leaving: `onHidden$` fires and every
-	 * subject completes. A gone toast can never emit again, so leaving `onShown$`
-	 * or `onTap$` open would keep a consumer's subscription — and the toast behind
-	 * it — alive for the rest of the session, with no teardown signal to react to.
-	 */
-	private _endLifecycle(toast: HubToastData): void {
-		toast.onHidden$.next();
-		toast.onHidden$.complete();
-		toast.onShown$.complete();
-		toast.onTap$.complete();
-	}
-
 	private _refForExisting(message: string, type: string): HubToastRef {
-		const existing = this.toasts().find((t) => t.message === message && t.type === type);
+		const existing = findHubToast(this.toasts(), message, type);
 		return existing ? this._buildRef(existing) : this._droppedRef();
 	}
 

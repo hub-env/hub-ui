@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import type { HubToastData, HubToastPosition } from '../../models/toast.types';
 import { HubToastService } from '../../services/toast.service';
+import { hubToastStackOrder } from '../../services/toast-stack';
 import { HubToastComponent } from '../toast/toast.component';
 
 /**
@@ -33,17 +34,8 @@ export class HubToastContainerComponent {
 		this.toastService.toasts().filter((toast) => toast.config.positionClass === this.position())
 	);
 
-	/**
-	 * Paint order keyed by toast id: the more recently opened, the higher.
-	 *
-	 * With `newestOnTop` the newest toast is rendered FIRST, and a first sibling paints
-	 * beneath the ones that follow it — so a toast sliding in would appear under the
-	 * shadows of the toasts already there. Recency, not DOM order, decides who is on top.
-	 */
-	private readonly _stackOrder = computed(() => {
-		const oldestFirst = [...this.toasts()].sort((a, b) => a.toastId - b.toastId);
-		return new Map(oldestFirst.map((toast, index) => [toast.toastId, index + 1]));
-	});
+	/** Paint order keyed by toast id: the more recently opened, the higher. */
+	private readonly _stackOrder = computed(() => hubToastStackOrder(this.toasts()));
 
 	/** Stacking level of one toast, read from {@link _stackOrder}. */
 	protected stackOrder(toast: HubToastData): number {
