@@ -13,13 +13,12 @@
 		"moduleResolution": "bundler",
 		"lib": ["ES2022", "DOM", "DOM.Iterable"],
 		"jsx": "react-jsx",
-		"types": ["node"],
+		"types": ["node", "vitest/globals"],
 		"noEmit": true,
 		"paths": {
-			"ng-hub-ui-utils": ["./utils/src/index.ts"],
-			"react-hub-ui-utils": ["./utils/src/index.ts"],
-			"react-hub-ui-badges": ["./badges/src/index.ts"]
+			"ng-hub-ui-*": ["./*/src/index.ts"],
+			"react-hub-ui-*": ["./*/src/index.ts"]
 		}
 	},
-	"include": ["*/src/**/*.ts", "*/src/**/*.tsx", "react-version.test.tsx"]
+	"include": ["*/src/**/*.ts", "*/src/**/*.tsx", "bench/*", "*/bench.tsx", "react-version.test.tsx"]
 }

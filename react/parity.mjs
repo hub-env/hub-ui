@@ -27,9 +27,13 @@ export const SUBJECTS = [
 	'template-syntax'
 ];
 
+/** Without a prototype: a package may export something called `toString`, which every object has. */
+const named = (list) => Object.assign(Object.create(null), list);
+
 export function parityOf(lib) {
 	const file = path.join(import.meta.dirname, lib, 'parity.json');
-	return { exceptions: {}, tests: {}, ...(fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}) };
+	const { exceptions, tests } = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+	return { exceptions: named(exceptions), tests: named(tests) };
 }
 
 /** What is wrong with an exception, or null. `exists` tells whether the match it names is there. */

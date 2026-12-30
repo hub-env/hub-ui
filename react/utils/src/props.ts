@@ -5,14 +5,39 @@ export function hubClassNames(...names: Array<string | false | null | undefined>
 	return names.filter(Boolean).join(' ') || undefined;
 }
 
-/** A ref that hands its element to several others. */
-export function hubMergeRefs<T>(...refs: Array<Ref<T> | ForwardedRef<T> | undefined>): RefCallback<T> {
-	return (element) => {
-		for (const ref of refs) {
-			if (typeof ref === 'function') ref(element);
-			else if (ref) (ref as { current: T | null }).current = element;
-		}
-	};
+type AnyRef<T> = Ref<T> | ForwardedRef<T> | undefined;
+
+const joined = new WeakMap<object, WeakMap<object, RefCallback<any>>>();
+
+/**
+ * A ref that hands its element to several others.
+ *
+ * The same refs always give the same function. A new one on each render would make React let go of
+ * the element and take it again, and a tooltip on screen would close.
+ */
+export function hubMergeRefs<T>(...refs: AnyRef<T>[]): RefCallback<T> {
+	const present = refs.filter((ref) => ref !== null && ref !== undefined);
+	if (!present.length) return () => undefined;
+	return present.slice(1).reduce<AnyRef<T>>((first, second) => joinTwo(first!, second!), present[0]) as RefCallback<T>;
+}
+
+function joinTwo<T>(first: NonNullable<AnyRef<T>>, second: NonNullable<AnyRef<T>>): RefCallback<T> {
+	const known = joined.get(first as object) ?? new WeakMap<object, RefCallback<any>>();
+	joined.set(first as object, known);
+	let both = known.get(second as object);
+	if (!both) {
+		both = (element: T | null) => {
+			fill(first, element);
+			fill(second, element);
+		};
+		known.set(second as object, both);
+	}
+	return both;
+}
+
+function fill<T>(ref: NonNullable<AnyRef<T>>, element: T | null): void {
+	if (typeof ref === 'function') ref(element);
+	else (ref as { current: T | null }).current = element;
 }
 
 type Props = Record<string, any>;

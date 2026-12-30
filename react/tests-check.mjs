@@ -1,7 +1,8 @@
 /**
  * Proves that every test of an Angular library has its twin in React: a test of the same package with
- * the same full title that passes on React 19 and on React 18. The files both versions share
- * (`shared.mjs`) run as they are and count by themselves.
+ * the same full title that passes on React 19 and on React 18. It is either the Angular test itself,
+ * run on the React components by the bench of `bench/`, or one the package has written. The files both
+ * versions share (`shared.mjs`) run as they are and count by themselves.
  *
  * It reads the reports of the three runs, which are left in `dist/check/tests`:
  *   npx ng test <lib> --no-watch --reporters=json --output-file=<that folder>/angular-<lib>.json
@@ -22,13 +23,16 @@ const files = shared();
 
 export function check(lib, runs = { 19: read('react-19'), 18: read('react-18') }) {
 	const { tests: exceptions } = parityOf(lib);
-	const own = `/${path.basename(here)}/${lib}/`;
+	const written = `/${path.basename(here)}/${lib}/`;
+	const isOwn = ({ name }) =>
+		name.includes(written) ||
+		(name.includes(`/projects/${lib}/`) && !files[lib].specs.includes(name.split('/projects/')[1]));
 	const passed = Object.fromEntries(
 		Object.entries(runs).map(([version, results]) => [
 			version,
 			new Set(
 				results
-					.filter((r) => r.name.includes(own))
+					.filter(isOwn)
 					.flatMap((r) => r.assertionResults.filter((a) => a.status === 'passed').map((a) => a.fullName))
 			)
 		])
@@ -65,8 +69,8 @@ export function check(lib, runs = { 19: read('react-19'), 18: read('react-18') }
 	for (const title of Object.keys(exceptions))
 		if (!used.has(title)) missing.push(`${title}: exception for a test Angular does not have`);
 	for (const [version, results] of Object.entries(runs))
-		for (const r of results.filter((x) => x.name.includes(own) && x.status !== 'passed'))
-			missing.push(`${r.name.split(own)[1]}: it fails on React ${version}`);
+		for (const r of results.filter((x) => isOwn(x) && x.status !== 'passed'))
+			missing.push(`${r.name.split(`/${lib}/`).slice(1).join(`/${lib}/`)}: it fails on React ${version}`);
 	return { ...count, exceptions: Object.keys(exceptions).length, missing };
 }
 

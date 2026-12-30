@@ -144,7 +144,9 @@ export function useHubOverflowTooltip<T extends HTMLElement = HTMLElement>(
 		watcher.current?.observe();
 	}, [measure]);
 
-	useEffect(() => handle.current?.update(label), [label, host, adapter, placement, showDelay]);
+	useEffect(() => {
+		handle.current?.update(label);
+	}, [label, host, adapter, placement, showDelay]);
 
 	return useMemo(() => ({ ref: setHost }), []);
 }

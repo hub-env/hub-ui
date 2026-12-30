@@ -192,6 +192,8 @@ export function useHubTranslation(): HubTranslation & {
 	const translations = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
 	return useMemo(() => {
 		const { defaultTranslations, translationObserver, initialize, getTranslation, setTranslations } = store;
+		/* The same label is asked for on every render, and reading it means walking its path again. */
+		const known = new Map<string, { params: unknown; value: any }>();
 		return {
 			defaultTranslations,
 			translations,
@@ -199,7 +201,13 @@ export function useHubTranslation(): HubTranslation & {
 			initialize,
 			getTranslation,
 			setTranslations,
-			translate: (key, params) => hubTranslate(store, key, params, prefix)
+			translate: (key, params) => {
+				const last = known.get(key);
+				if (last && equals(last.params, params)) return last.value;
+				const value = hubTranslate(store, key, params, prefix);
+				known.set(key, { params, value });
+				return value;
+			}
 		};
 	}, [store, translations, prefix]);
 }
