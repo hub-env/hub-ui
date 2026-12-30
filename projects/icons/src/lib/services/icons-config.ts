@@ -1,8 +1,8 @@
 import { EnvironmentProviders, InjectionToken, makeEnvironmentProviders } from '@angular/core';
+import { defaultHubIconsConfig } from '../models/default-icons-config';
 import { HubIconsConfig } from '../models/icons-config';
 
-/** Default configuration: no packs registered, no default pack. */
-export const defaultHubIconsConfig: HubIconsConfig = { packs: {} };
+export { defaultHubIconsConfig };
 
 /**
  * Injection token holding the active {@link HubIconsConfig}. Defaults to

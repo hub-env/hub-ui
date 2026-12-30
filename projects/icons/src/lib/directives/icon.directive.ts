@@ -1,9 +1,6 @@
 import { Directive, effect, ElementRef, ErrorHandler, inject, input } from '@angular/core';
-import { HubIconClassesSpec } from '../models/icon-render-spec';
 import { HubIconRegistry } from '../services/icon-registry.service';
-
-/** Namespace every SVG node has to be created in to render at all. */
-const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+import { paintIcon } from './icon-painter';
 
 /**
  * Decorates a host element (`<i>`, `<span>`…) so it renders an icon from any
@@ -67,88 +64,17 @@ export class HubIconDirective {
 
 	constructor() {
 		effect(() => {
-			const reference = this.name() || this.hubIcon();
-			const el = this.#host.nativeElement;
-
-			// Remove classes we added last time, leaving the host's own intact.
-			if (this.#applied.length) {
-				el.classList.remove(...this.#applied);
-				this.#applied = [];
-			}
-
-			if (!reference) {
-				el.textContent = '';
-				return;
-			}
-
-			let spec;
-
-			// The failure goes to the application's `ErrorHandler`, not to the console: an
-			// unresolvable icon is the consuming application's bug and belongs wherever that
-			// application already routes its errors, which a library cannot decide for it.
-			try {
-				spec = this.#registry.resolve(reference, this.pack(), this.variant());
-			} catch (error) {
-				this.#errorHandler.handleError(error);
-				el.textContent = '';
-				return;
-			}
-
-			this.#applyCssVars(el, reference);
-
-			switch (spec.kind) {
-				case 'classes': {
-					const classes = (spec as HubIconClassesSpec).classes.split(/\s+/).filter(Boolean);
-					if (classes.length) {
-						el.classList.add(...classes);
-						this.#applied = classes;
-					}
-					el.textContent = (spec as HubIconClassesSpec).text ?? '';
-					break;
-				}
-				case 'svg':
-					el.innerHTML = spec.svg;
-					break;
-				case 'use': {
-					// Built as nodes rather than interpolated into markup: `href` is
-					// composed from the icon name, which a consumer may well take from
-					// its own data, and a quote in that string would otherwise escape
-					// the attribute and land arbitrary markup in the host.
-					const doc = el.ownerDocument;
-					const svg = doc.createElementNS(SVG_NAMESPACE, 'svg');
-					svg.setAttribute('class', 'hub-icon__svg');
-					svg.setAttribute('focusable', 'false');
-					svg.setAttribute('aria-hidden', 'true');
-					const use = doc.createElementNS(SVG_NAMESPACE, 'use');
-					use.setAttribute('href', spec.href);
-					svg.appendChild(use);
-					el.textContent = '';
-					el.appendChild(svg);
-					break;
-				}
-				case 'img': {
-					const img = el.ownerDocument.createElement('img');
-					img.setAttribute('class', 'hub-icon__img');
-					img.setAttribute('src', spec.src);
-					img.setAttribute('alt', spec.alt ?? '');
-					el.textContent = '';
-					el.appendChild(img);
-					break;
-				}
-			}
+			this.#applied = paintIcon(this.#host.nativeElement, {
+				source: this.#registry,
+				reference: this.name() || this.hubIcon(),
+				pack: this.pack(),
+				variant: this.variant(),
+				applied: this.#applied,
+				// The failure goes to the application's `ErrorHandler`, not to the console: an
+				// unresolvable icon is the consuming application's bug and belongs wherever that
+				// application already routes its errors, which a library cannot decide for it.
+				onError: (error) => this.#errorHandler.handleError(error)
+			});
 		});
-	}
-
-	/** Applies the active pack's optional CSS-variable bridge to the host. */
-	#applyCssVars(el: HTMLElement, reference: string): void {
-		const vars = this.#registry.cssVars(this.pack(), reference);
-
-		if (!vars) {
-			return;
-		}
-
-		for (const [key, value] of Object.entries(vars)) {
-			el.style.setProperty(key, value);
-		}
 	}
 }
