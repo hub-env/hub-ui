@@ -1,0 +1,6 @@
+[
+	"HubSpreadsheetComponent the cursor never spills out of its cell lays the editor over the cell borders, so the mark is the same thickness all round",
+	"HubSpreadsheetComponent column kinds and their editors shows that mark only on the cell in hand or under the pointer",
+	"HubSpreadsheetComponent the clipboard a block longer than the sheet asks for the rows it runs past and is pasted whole once they arrive",
+	"HubSpreadsheetComponent an editor supplied by the host, closed like the sheet’s own is not handed the focus back to the cell by the clicks that opened it"
+]

@@ -1,5 +1,69 @@
 {
 	"angular": "22.16.1",
-	"exceptions": {},
-	"tests": {}
+	"exceptions": {
+		"HubSpreadsheetCellDirective": {
+			"kind": "covered-by",
+			"by": "HubSpreadsheet.renderCell"
+		},
+		"HubSpreadsheetEditorDirective": {
+			"kind": "covered-by",
+			"by": "HubSpreadsheet.renderEditor"
+		},
+		"HubSpreadsheetHeaderDirective": {
+			"kind": "covered-by",
+			"by": "HubSpreadsheet.renderHeader"
+		}
+	},
+	"tests": {
+		"HubSpreadsheetFieldComponent in a reactive form shows the rows a FormControl holds, and what is written into it later": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "It checks the field that binds the sheet to an Angular FormControl, which lives in the signals entry point."
+		},
+		"HubSpreadsheetFieldComponent in a reactive form writes an edit back into the FormControl, with no code of the host": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "It checks the field that binds the sheet to an Angular FormControl, which lives in the signals entry point."
+		},
+		"HubSpreadsheetFieldComponent in a reactive form turns read-only while the FormControl is disabled": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "It checks the field that binds the sheet to an Angular FormControl, which lives in the signals entry point."
+		},
+		"spreadsheetFieldErrors reports nothing when every line is valid": {
+			"kind": "angular-only",
+			"about": "signals",
+			"why": "It reads the errors of an Angular Signal Forms tree, which only exists in the signals entry point."
+		},
+		"spreadsheetFieldErrors names the offending cell by row key and column alias": {
+			"kind": "angular-only",
+			"about": "signals",
+			"why": "It reads the errors of an Angular Signal Forms tree, which only exists in the signals entry point."
+		},
+		"spreadsheetFieldErrors survives a column whose alias names no field": {
+			"kind": "angular-only",
+			"about": "signals",
+			"why": "It reads the errors of an Angular Signal Forms tree, which only exists in the signals entry point."
+		},
+		"spreadsheetFieldErrors says nothing about untouched cells while the default is in force": {
+			"kind": "angular-only",
+			"about": "signals",
+			"why": "It reads the errors of an Angular Signal Forms tree, which only exists in the signals entry point."
+		},
+		"spreadsheetFieldErrors reports a cell once it has been touched": {
+			"kind": "angular-only",
+			"about": "signals",
+			"why": "It reads the errors of an Angular Signal Forms tree, which only exists in the signals entry point."
+		},
+		"spreadsheetFieldErrors touches only the cell it was asked about": {
+			"kind": "angular-only",
+			"about": "signals",
+			"why": "It reads the errors of an Angular Signal Forms tree, which only exists in the signals entry point."
+		},
+		"spreadsheetFieldErrors shrugs off a touch on a column that names no field, or a row that is not there": {
+			"kind": "angular-only",
+			"about": "signals",
+			"why": "It reads the errors of an Angular Signal Forms tree, which only exists in the signals entry point."
+		}
+	}
 }
