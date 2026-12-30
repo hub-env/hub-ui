@@ -1,36 +1,7 @@
 import { Directive, TemplateRef, inject, input } from '@angular/core';
-import { HubSpreadsheetCell, HubSpreadsheetColumn, HubSpreadsheetValue } from '../../models/spreadsheet.types';
+import type { HubSpreadsheetEditorContext } from './sheet-contexts';
 
-/** What an editor template is handed when it opens. */
-export interface HubSpreadsheetEditorContext<TRow> {
-	/** The value the cell holds, ready to be edited. */
-	readonly $implicit: HubSpreadsheetValue;
-	/** The cell as its column reported it. */
-	readonly cell: HubSpreadsheetCell;
-	/**
-	 * The character that opened the cell, when it was opened by typing into it.
-	 *
-	 * That keystroke is the reader's first, and an editor that ignores it makes them type it
-	 * again. A picker should put it in its search box; a field, in its value.
-	 */
-	readonly seed: string | undefined;
-	/** The row it belongs to. */
-	readonly row: TRow;
-	/** The column it belongs to. */
-	readonly column: HubSpreadsheetColumn<TRow>;
-	/** Accepts a new value and closes the editor, moving the cursor down as Enter would. */
-	readonly commit: (value: HubSpreadsheetValue) => void;
-	/** Closes the editor and keeps what the cell held. */
-	readonly cancel: () => void;
-	/**
-	 * Holds a value without closing the editor.
-	 *
-	 * For an editor with something to confirm rather than something to pick: `Tab` and leaving the
-	 * cell commit the last value held, and `Escape` throws it away. A picker that commits the moment
-	 * the reader chooses has no use for it.
-	 */
-	readonly draft: (value: HubSpreadsheetValue) => void;
-}
+export type { HubSpreadsheetEditorContext };
 
 /**
  * Replaces the editor of one column with a template of your own.

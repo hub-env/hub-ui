@@ -27,82 +27,33 @@ import {
 	HubGridRange,
 	HubGridSpan,
 	HubGridWindow,
-	addGridRange,
-	anchorOf,
 	buildSpanMap,
-	clampGridRange,
-	clampGridSelection,
-	coversRange,
-	gridCellTabIndex,
-	gridRangeBetween,
-	gridRangeCells,
-	gridSelectionCells,
-	gridSelectionTable,
 	gridWindow,
-	growWindowToSpans,
-	isCovered,
-	isWithinGridRange,
-	isWithinGridSelection,
-	moveGridFocus,
-	resolveGridEdge,
-	resolveGridIntent,
-	spanAt
-} from 'ng-hub-ui-utils';
-import {
-	createPointerDragSession,
 	HUB_FIELD_FEEDBACK,
 	HUB_TRANSLATION_PREFIX,
 	HubTooltipDirective,
 	HubTranslatePipe,
-	HubTranslationService,
-	interpolateString,
-	PointerDragSession
+	HubTranslationService
 } from 'ng-hub-ui-utils';
-import { locale as englishLabels } from '../../assets/i18n/en';
-import { appendColumn, appendLabel, displayValue, isTruthy, parseForColumn, splitAppend } from '../../columns/cell-values';
 import { HubSpreadsheetEditorContext, HubSpreadsheetEditorDirective } from './spreadsheet-editor.directive';
 import { HubSpreadsheetCellContext, HubSpreadsheetCellDirective } from './spreadsheet-cell.directive';
 import { HubSpreadsheetHeaderContext, HubSpreadsheetHeaderDirective } from './spreadsheet-header.directive';
-import { moveColumn, moveRow, resolveColumnWidth } from '../../columns/column-sizing';
-import { fillValues } from '../../fill/fill-series';
-import { frozenOffsets, isFrozenEdge } from './frozen-panes';
-import { revealPicker } from './reveal-picker';
-import { HubFormulaNames, normalizeFormulaNames } from '../../formulas/formula-names';
-import { evaluateSheet } from '../../formulas/formula-sheet';
-import { isFormula } from '../../formulas/formula-parser';
-import { FORMULA_ERRORS, formulaErrorText } from '../../formulas/formula-errors';
-import { HubFormulaSuggestion, applySuggestion, formulaFragment, suggestFormula } from '../../formulas/formula-suggest';
+import { HubFormulaNames } from '../../formulas/formula-names';
+import { HubFormulaSuggestion } from '../../formulas/formula-suggest';
 import { HubFormulaToken, tokenizeFormula } from '../../formulas/formula-tokens';
-import { columnLabel, formatCoordinate } from '../../formulas/formula-coordinates';
+import { columnLabel } from '../../formulas/formula-coordinates';
 import { HubSpreadsheetControlDirective } from '../../editors/editor-adapter.directive';
 import { HUB_SPREADSHEET_CONTROLS } from '../../editors/editor-adapter.token';
 import { HubSpreadsheetControlConfig } from '../../editors/editor-adapter.types';
-import {
-	HubClipboardCell,
-	numberText,
-	parseClipboardTable,
-	parseDecimal,
-	serialiseClipboardTable
-} from '../../clipboard/clipboard-table';
-import { HubSpreadsheetMergeRequest, mergeRequestFor, spansWithin } from '../../models/spreadsheet-spans';
+import { HubSpreadsheetMergeRequest } from '../../models/spreadsheet-spans';
 import {
 	HubSpreadsheetDeleteRequest,
 	HubSpreadsheetInsertRequest,
-	HubSpreadsheetStructureOptions,
-	isStructureAllowed,
-	nextColumnKey,
-	resolveInsertIndex
+	HubSpreadsheetStructureOptions
 } from '../../models/spreadsheet-structure';
-import { collapsedMembers, HubOutlineGroup, outlineGroups } from '../../models/outline-groups';
-import {
-	filteredOutRows,
-	HubSpreadsheetFilter,
-	HubSpreadsheetFilters,
-	isFilterActive,
-	toggleFilterValue,
-	withFilter
-} from '../../models/row-filters';
-import { HubSpreadsheetRowBand, rowBands } from '../../models/row-grouping';
+import { HubOutlineGroup } from '../../models/outline-groups';
+import { HubSpreadsheetFilter, HubSpreadsheetFilters } from '../../models/row-filters';
+import { HubSpreadsheetRowBand } from '../../models/row-grouping';
 import {
 	HubSpreadsheetCell,
 	HubSpreadsheetCellRef,
@@ -112,19 +63,92 @@ import {
 	HubSpreadsheetExpansionContext,
 	HubSpreadsheetOption,
 	HubSpreadsheetPaste,
-	HubSpreadsheetValue,
-	HubSpreadsheetValueKind
+	HubSpreadsheetValue
 } from '../../models/spreadsheet.types';
-
-/**
- * The height a row is assumed to have on the very first frame of a virtualised sheet, in pixels.
- *
- * Only ever used once: there is nothing to measure until something is drawn, and what is drawn
- * depends on the height. A rough number breaks that circle, and the measurement that follows
- * replaces it on the next frame. Being wrong costs a few rows too many or too few for one frame;
- * waiting for certainty costs drawing every row there is.
- */
-const FIRST_PASS_ROW_HEIGHT = 32;
+import {
+	keysOf,
+	boundsOf,
+	rowWindowOf,
+	columnWindowOf,
+	columnGroupsOf,
+	hiddenColumnsOf,
+	rowGroupsOf,
+	hiddenRowsOf,
+	groupColumnOf,
+	summedColumnsOf,
+	bandsByRowOf,
+	bandLabelSpanOf,
+	filteringOf,
+	filteredOutOf,
+	shownRowsOf,
+	groupedOf,
+	lastDrawnRowOf,
+	drawnColumnsOf,
+	drawnRowsOf,
+	drawnCellCountOf
+} from './sheet-layout-view';
+import {
+	cellKeyOf,
+	isFrozenColumnOf,
+	isFrozenRowOf,
+	columnOffsetOf,
+	rowOffsetOf,
+	isColumnEdgeOf,
+	isRowEdgeOf,
+	isHiddenCellOf,
+	rowSpanOf,
+	colSpanOf,
+	reachesEndOf,
+	isExpandedOf,
+	cornerOf,
+	isActiveOf,
+	isSelectedOf,
+	isPointedOf,
+	tabIndexOf,
+	displayOf,
+	isFormulaCellOf,
+	hasFormulaErrorOf,
+	canEditOf,
+	cellOpensOf,
+	affordanceOf,
+	listedAtEndOf,
+	showsAffordanceOf,
+	leavesCaretLaneOf,
+	opensAppendListOf,
+	appendOf,
+	keyShortcutsOf,
+	hasFillHandleOf,
+	isFillPreviewOf,
+	hostedControlOf,
+	isChosenOf,
+	isOnOf,
+	checkAllStateOf,
+	headerContextOf,
+	cellContextOf,
+	editorContextOf,
+	expansionContextOf
+} from './sheet-cell-view';
+import {
+	isMoveSourceOf,
+	moveShiftOf,
+	bandLabelOf,
+	bandSumOf,
+	isColumnFilteredOf,
+	filterOf,
+	filterKindOf,
+	filterChoicesOf,
+	isValueKeptOf,
+	boundTextOf,
+	menuEntriesOf,
+	editingFieldOf,
+	suggestionsOf,
+	suggestionIndexOf,
+	writingFormulaOf
+} from './sheet-panel-view';
+import { formulaNamesOf, gridOf, appendGridOf, rangeOf, selectionOf, pointedRangeOf } from './sheet-grid-view';
+import { SheetEngine } from './sheet-engine';
+import { liveRecord } from './sheet-record';
+import { SheetBindings, SheetColumnParts, SheetHost, SheetState, SheetView } from './sheet-types';
 
 /**
  * An editable sheet of cells: typed into, moved through with the keyboard, and pasted into from
@@ -192,18 +216,143 @@ export class HubSpreadsheetComponent<TRow> {
 	readonly #injector = inject(Injector);
 	readonly #destroyRef = inject(DestroyRef);
 
+	/** The settings, the state and what is worked out from them, each read only when asked for. */
+	readonly #values: SheetView<TRow> = liveRecord<SheetView<TRow>>({
+		rows: () => this.rows(),
+		columns: () => this.columns(),
+		rowKey: () => this.rowKey(),
+		states: () => this.states(),
+		errors: () => this.errors(),
+		invalidDrafts: () => this.invalidDrafts(),
+		decimalMark: () => this.decimalMark(),
+		pageSize: () => this.pageSize(),
+		readonly: () => this.readonly(),
+		frozenColumns: () => this.frozenColumns(),
+		frozenRows: () => this.frozenRows(),
+		spans: () => this.spans(),
+		structure: () => this.structure(),
+		retiredColumnKeys: () => this.retiredColumnKeys(),
+		direction: () => this.direction(),
+		disjointSelection: () => this.disjointSelection(),
+		fillHandle: () => this.fillHandle(),
+		canUndo: () => this.canUndo(),
+		canRedo: () => this.canRedo(),
+		reorderableColumns: () => this.reorderableColumns(),
+		reorderableRows: () => this.reorderableRows(),
+		columnWidths: () => this.columnWidths(),
+		minColumnWidth: () => this.minColumnWidth(),
+		contextMenu: () => this.contextMenu(),
+		mergeable: () => this.mergeable(),
+		formulas: () => this.formulas(),
+		names: () => this.names(),
+		virtual: () => this.virtual(),
+		rowHeight: () => this.rowHeight(),
+		editOn: () => this.editOn(),
+		expandedRow: () => this.expandedRow(),
+		expandToggle: () => this.expandToggle(),
+		collapsedColumns: () => this.collapsedColumns(),
+		rowLevel: () => this.rowLevel(),
+		collapsedRows: () => this.collapsedRows(),
+		filters: () => this.filters(),
+		groupBy: () => this.groupBy(),
+		hasExpansion: () => !!this.expansion(),
+		hasControls: () => !!this.#controls,
+		active: () => this.active(),
+		anchor: () => this.anchor(),
+		extraRanges: () => this.extraRanges(),
+		pointAnchor: () => this.pointAnchor(),
+		pointTarget: () => this.pointTarget(),
+		editing: () => this.editing(),
+		draft: () => this.draft(),
+		seed: () => this.seed(),
+		invalid: () => this.invalid(),
+		announcement: () => this.announcement(),
+		fillSource: () => this.fillSource(),
+		fillTarget: () => this.fillTarget(),
+		move: () => this.move(),
+		hoveredRow: () => this.hoveredRow(),
+		hoveredColumn: () => this.hoveredColumn(),
+		menuAt: () => this.menuAt(),
+		filterOpen: () => this.filterOpen(),
+		columnOffsets: () => this.columnOffsets(),
+		rowOffsets: () => this.rowOffsets(),
+		resolvedDirection: () => this.resolvedDirection(),
+		appendOpen: () => this.appendOpen(),
+		suggestionAt: () => this.suggestionAt(),
+		suggestionsAt: () => this.suggestionsAt(),
+		coordColumns: () => this.coordColumns(),
+		coordRows: () => this.coordRows(),
+		expansionToggles: () => this.expansionToggles(),
+		rowHandles: () => this.rowHandles(),
+		columnHandles: () => this.columnHandles(),
+		columnToggles: () => this.columnToggles(),
+		rowGroupToggles: () => this.rowGroupToggles(),
+		scrollTop: () => this.scrollTop(),
+		viewportHeight: () => this.viewportHeight(),
+		measuredRowHeight: () => this.measuredRowHeight(),
+		scrollLeft: () => this.scrollLeft(),
+		viewportWidth: () => this.viewportWidth(),
+		measuredColumnWidths: () => this.measuredColumnWidths(),
+		keptRows: () => this.#keptRows(),
+		pendingFocus: () => this.#pendingFocus(),
+		keys: () => this.keys(),
+		bounds: () => this.bounds(),
+		spanMap: () => this.spanMap(),
+		grid: () => this.grid(),
+		appendGrid: () => this.appendGrid(),
+		range: () => this.range(),
+		selection: () => this.selection(),
+		disjoint: () => this.disjoint(),
+		filtering: () => this.filtering(),
+		filteredOut: () => this.filteredOut(),
+		shownRows: () => this.shownRows(),
+		columnGroups: () => this.columnGroups(),
+		rowGroups: () => this.rowGroups(),
+		hiddenColumns: () => this.hiddenColumns(),
+		hiddenRows: () => this.hiddenRows(),
+		groupColumn: () => this.groupColumn(),
+		summedColumns: () => this.summedColumns(),
+		bandsByRow: () => this.bandsByRow(),
+		rowWindow: () => this.rowWindow(),
+		columnWindow: () => this.columnWindow(),
+		drawnRows: () => this.drawnRows(),
+		drawnColumns: () => this.drawnColumns(),
+		lastDrawnRow: () => this.lastDrawnRow(),
+		canMoveRows: () => this.canMoveRows(),
+		menuEntries: () => this.menuEntries(),
+		editingField: () => this.editingField(),
+		suggestions: () => this.suggestions(),
+		suggesting: () => this.suggesting(),
+		suggestionIndex: () => this.suggestionIndex(),
+		writingFormula: () => this.writingFormula(),
+		pointing: () => this.pointing(),
+		pointedRange: () => this.pointedRange(),
+		rtl: () => this.rtl()
+	});
+
+	/** The templates the owner supplied, as the shared code asks for them. */
+	readonly #parts: SheetColumnParts<TRow> = {
+		hasEditor: (key) => this.customEditors().some((editor) => editor.column() === key),
+		hasCell: (key) => this.customCells().some((template) => template.column() === key),
+		cellAction: (key) =>
+			this.customCells()
+				.find((template) => template.column() === key)
+				?.action()
+	};
+
+	/** Everything the sheet does, over the signals and the DOM of this component. */
+	readonly #sheet: SheetEngine<TRow>;
+
 	constructor() {
+		this.#sheet = new SheetEngine(this.#engineHost());
+
 		// A sheet removed mid-drag would leave its floating copy on the page.
-		this.#destroyRef.onDestroy(() => this.#moveSession?.destroy());
+		this.#destroyRef.onDestroy(() => this.#sheet.move.destroy());
 
 		// Whether a supplied editor had a list open when Escape went down, read on the way in: by the
 		// time the key bubbles back, the list it has just closed may already say it is closed.
 		const host = this.#host.nativeElement;
-		const notePopup = (event: KeyboardEvent) => {
-			const editor = event.target instanceof Element ? event.target.closest('.hub-spreadsheet__custom-editor') : null;
-
-			this.#popupWasOpen = event.key === 'Escape' && !!editor?.querySelector('[aria-expanded="true"]');
-		};
+		const notePopup = (event: KeyboardEvent) => this.#sheet.editing.notePopup(event);
 
 		host.addEventListener('keydown', notePopup, true);
 		this.#destroyRef.onDestroy(() => host.removeEventListener('keydown', notePopup, true));
@@ -217,7 +366,7 @@ export class HubSpreadsheetComponent<TRow> {
 				// capture phase, because the thing that scrolls the page is rarely the window.
 				const replace = () => {
 					if (this.editing()) {
-						this.placeSuggestions();
+						this.#sheet.formula.placeSuggestions();
 					}
 				};
 				const options: AddEventListenerOptions = { capture: true, passive: true };
@@ -236,26 +385,78 @@ export class HubSpreadsheetComponent<TRow> {
 		// Whatever the sheet itself writes stays on screen while a filter is on, so a row never
 		// vanishes from under the cell the reader has just changed. Listening to its own outputs
 		// catches every path that writes — typing, a paste, a fill, a clear — in one place.
-		const keepRows = (rows: readonly TRow[]) => this.keepRows(rows.map((row) => this.rowKey()(row)));
+		const keepRows = (rows: readonly TRow[]) => this.#sheet.sync.keepRows(rows.map((row) => this.rowKey()(row)));
 
 		this.commit.subscribe((change) => keepRows([change.row]));
 		this.pasted.subscribe((paste) => keepRows(paste.cells.map((cell) => cell.row)));
 		this.filled.subscribe((fill) => keepRows(fill.cells.map((cell) => cell.row)));
 		this.cleared.subscribe((cells) => keepRows(cells.map((cell) => cell.row)));
-		this.insertRequested.subscribe(() => {
-			if (this.filtering()) {
-				this.#keysBeforeInsert = new Set(this.keys());
-			}
-		});
+		this.insertRequested.subscribe(() => this.#sheet.sync.noteInsertRequest());
 	}
 
-	/** Keeps rows on screen through the filters in force, by key; nothing to do while none is. */
-	private keepRows(keys: readonly string[]): void {
-		const kept = this.#keptRows();
+	/** What the shared code is handed: the signals to read and write, the outputs and the DOM. */
+	#engineHost(): SheetHost<TRow> {
+		const state: { readonly [K in keyof SheetState]: { set(value: SheetState[K]): void } } = {
+			active: this.active,
+			anchor: this.anchor,
+			extraRanges: this.extraRanges,
+			pointAnchor: this.pointAnchor,
+			pointTarget: this.pointTarget,
+			editing: this.editing,
+			draft: this.draft,
+			seed: this.seed,
+			invalid: this.invalid,
+			announcement: this.announcement,
+			fillSource: this.fillSource,
+			fillTarget: this.fillTarget,
+			move: this.move,
+			hoveredRow: this.hoveredRow,
+			hoveredColumn: this.hoveredColumn,
+			menuAt: this.menuAt,
+			filterOpen: this.filterOpen,
+			columnOffsets: this.columnOffsets,
+			rowOffsets: this.rowOffsets,
+			resolvedDirection: this.resolvedDirection,
+			appendOpen: this.appendOpen,
+			suggestionAt: this.suggestionAt,
+			suggestionsAt: this.suggestionsAt,
+			coordColumns: this.coordColumns,
+			coordRows: this.coordRows,
+			expansionToggles: this.expansionToggles,
+			rowHandles: this.rowHandles,
+			columnHandles: this.columnHandles,
+			columnToggles: this.columnToggles,
+			rowGroupToggles: this.rowGroupToggles,
+			scrollTop: this.scrollTop,
+			viewportHeight: this.viewportHeight,
+			measuredRowHeight: this.measuredRowHeight,
+			scrollLeft: this.scrollLeft,
+			viewportWidth: this.viewportWidth,
+			measuredColumnWidths: this.measuredColumnWidths,
+			keptRows: this.#keptRows,
+			pendingFocus: this.#pendingFocus
+		};
+		const bindings: { readonly [K in keyof SheetBindings<TRow>]: { set(value: SheetBindings<TRow>[K]): void } } = {
+			invalidDrafts: this.invalidDrafts,
+			columnWidths: this.columnWidths,
+			expandedRow: this.expandedRow,
+			collapsedColumns: this.collapsedColumns,
+			collapsedRows: this.collapsedRows,
+			filters: this.filters
+		};
 
-		if (this.filtering() && keys.some((key) => !kept.has(key))) {
-			this.#keptRows.set(new Set([...kept, ...keys]));
-		}
+		return {
+			view: () => this.#values,
+			remember: (changes) => writeSignals(state, changes),
+			publish: (changes) => writeSignals(bindings, changes),
+			emit: this,
+			parts: this.#parts,
+			element: () => this.#host.nativeElement,
+			viewport: () => this.viewport()?.nativeElement ?? null,
+			tokens: () => this.tokens()?.nativeElement ?? null,
+			afterRender: (callback) => afterNextRender(callback, { injector: this.#injector }),
+			translate: (key) => this.#translations?.getTranslation(key)
+		};
 	}
 
 	/** The `dir` to put on the host: nothing when the page is left to decide, which is `'auto'`. */
@@ -270,14 +471,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 */
 	private readonly resolvedDirection = signal<'ltr' | 'rtl'>('ltr');
 
-	private readonly readDirection = afterRenderEffect({
-		read: () => {
-			const preference = this.direction();
-			const computed = getComputedStyle(this.#host.nativeElement).direction === 'rtl' ? 'rtl' : 'ltr';
-
-			this.resolvedDirection.set(preference === 'auto' ? computed : preference);
-		}
-	});
+	private readonly readDirection = afterRenderEffect({ read: () => this.#sheet.measure.direction() });
 
 	/** Whether the sheet runs right to left, which is what the menu and the list have to know. */
 	protected readonly rtl = computed(() => this.resolvedDirection() === 'rtl');
@@ -690,28 +884,17 @@ export class HubSpreadsheetComponent<TRow> {
 	private readonly seed = signal<string | undefined>(undefined);
 	/** The editor holds text that does not read as a value, so it stays open and marked. */
 	protected readonly invalid = signal(false);
-	/** What a supplied editor handed over through `draft`, for `Tab` or leaving to commit. */
-	#held: { readonly value: HubSpreadsheetValue } | null = null;
-	/** Whether the Escape now travelling found a list open inside a supplied editor. */
-	#popupWasOpen = false;
 	/** A cell the host asked the cursor onto, kept until its row is in the sheet. */
 	readonly #pendingFocus = signal<{ readonly rowKey: string; readonly column?: string; readonly edit?: boolean } | null>(
 		null
 	);
-	/** The last keyboard move: the order it was reported against, and the order it asked for. */
-	#pendingMove: { readonly against: readonly string[]; readonly order: string[] } | null = null;
 	/** What the live region last said, for what is otherwise only seen, such as a row moved. */
 	protected readonly announcement = signal('');
 	readonly #translations = inject(HubTranslationService, { optional: true });
-	private dragging = false;
-	/** Whether the pointer visited another cell during this press, which makes it a drag. */
-	private dragMoved = false;
 	/** The selection a fill drag started from; null when no fill is in progress. */
 	protected readonly fillSource = signal<HubGridRange | null>(null);
 	/** What the fill would cover if released now. */
 	protected readonly fillTarget = signal<HubGridRange | null>(null);
-	/** The column being widened, with where the pointer started and how wide it then was. */
-	private resizing: { col: number; startX: number; startWidth: number } | null = null;
 	/**
 	 * The row or column being dragged to another place: where it came from, where it would land if
 	 * dropped now, how big it is (the room the others make for it) and how far it has travelled to
@@ -729,7 +912,6 @@ export class HubSpreadsheetComponent<TRow> {
 	protected readonly hoveredColumn = signal<number | null>(null);
 	/** Whether a button is held over the sheet: selecting, filling or resizing hides the grips. */
 	protected readonly pressing = signal(false);
-	#moveSession: PointerDragSession | null = null;
 	/** Where the structural menu sits, in pixels from the sheet's own corner; null when closed. */
 	protected readonly menuAt = signal<{ x: number; y: number } | null>(null);
 	/** The column whose filter is open, and where its panel sits from the sheet's corner; null when closed. */
@@ -743,10 +925,7 @@ export class HubSpreadsheetComponent<TRow> {
 	/** The merges, indexed once per change rather than scanned on every keystroke. */
 	protected readonly spanMap = computed(() => buildSpanMap(this.spans()));
 
-	protected readonly bounds = computed(() => ({
-		rows: this.rows().length,
-		cols: this.columns().length
-	}));
+	protected readonly bounds = computed(() => boundsOf(this.#values));
 
 	/**
 	 * What the viewport has told us about itself: how far it has scrolled and how tall it is.
@@ -775,7 +954,7 @@ export class HubSpreadsheetComponent<TRow> {
 		}
 
 		const doc = editor.ownerDocument;
-		const onFocusOut = (event: FocusEvent) => this.onSuppliedEditorFocusOut(event, editor);
+		const onFocusOut = (event: FocusEvent) => this.#sheet.editing.onSuppliedEditorFocusOut(event, editor);
 
 		doc.addEventListener('focusout', onFocusOut);
 		onCleanup(() => doc.removeEventListener('focusout', onFocusOut));
@@ -792,30 +971,7 @@ export class HubSpreadsheetComponent<TRow> {
 	private readonly measuredColumnWidths = signal<number[]>([]);
 
 	/** The rows to draw: the frozen ones, then the window, or all of them when not virtualising. */
-	protected readonly rowWindow = computed<HubGridWindow>(() => {
-		const total = this.rows().length;
-		const frozen = Math.min(this.frozenRows(), total);
-
-		if (!this.virtual() || this.hiddenRows().size || this.groupColumn() >= 0) {
-			return { start: frozen, end: total - 1, before: 0, after: 0 };
-		}
-
-		// Nothing measured and nothing declared, which is only ever the first frame: a rough height
-		// rather than the whole sheet. Drawing it whole once is exactly the cost virtualising is
-		// here to avoid — ten thousand rows took a minute and a half of it — and the measurement
-		// that follows lands on the real height before anybody sees the difference.
-		const size = this.rowHeight() || this.measuredRowHeight() || FIRST_PASS_ROW_HEIGHT;
-
-		const window = gridWindow({
-			offset: this.scrollTop(),
-			viewport: this.viewportHeight(),
-			sizes: size,
-			count: total,
-			pinned: frozen
-		});
-
-		return growWindowToSpans(window, this.spans(), 'row', size, { count: total, pinned: frozen });
-	});
+	protected readonly rowWindow = computed<HubGridWindow>(() => rowWindowOf(this.#values));
 
 	/**
 	 * The columns to draw, the same way as the rows.
@@ -826,123 +982,34 @@ export class HubSpreadsheetComponent<TRow> {
 	 * enough to fall back to drawing the lot: a window is only as honest as the sizes it is built
 	 * from.
 	 */
-	protected readonly columnWindow = computed<HubGridWindow>(() => {
-		const total = this.columns().length;
-		const frozen = Math.min(this.frozenColumns(), total);
-		const everything: HubGridWindow = { start: frozen, end: total - 1, before: 0, after: 0 };
-
-		if (!this.virtual() || this.hiddenColumns().size) {
-			return everything;
-		}
-
-		const widths = this.measuredColumnWidths();
-
-		if (widths.length !== total || widths.some((width) => !(width > 0))) {
-			return everything;
-		}
-
-		const window = gridWindow({
-			offset: this.scrollLeft(),
-			viewport: this.viewportWidth(),
-			sizes: widths,
-			pinned: frozen
-		});
-
-		return growWindowToSpans(window, this.spans(), 'col', widths, { pinned: frozen });
-	});
+	protected readonly columnWindow = computed<HubGridWindow>(() => columnWindowOf(this.#values));
 
 	/** The outline the columns' levels make: one group per run, at each level. */
-	protected readonly columnGroups = computed<readonly HubOutlineGroup[]>(() =>
-		outlineGroups(
-			this.columns().map((column) => column.level ?? 0),
-			(index) => this.columns()[index]?.key ?? String(index)
-		)
-	);
+	protected readonly columnGroups = computed<readonly HubOutlineGroup[]>(() => columnGroupsOf(this.#values));
 
 	/** The columns a folded group takes out, by index. */
-	protected readonly hiddenColumns = computed<ReadonlySet<number>>(
-		() =>
-			new Set(
-				collapsedMembers(
-					this.columns().map((column) => column.level ?? 0),
-					this.columnGroups(),
-					this.collapsedColumns()
-				)
-			)
-	);
+	protected readonly hiddenColumns = computed<ReadonlySet<number>>(() => hiddenColumnsOf(this.#values));
 
 	/** The outline the rows' levels make: one group per run, at each level. */
-	protected readonly rowGroups = computed<readonly HubOutlineGroup[]>(() =>
-		outlineGroups(
-			this.rows().map((row) => this.rowLevel()(row) ?? 0),
-			(index) => this.keys()[index]
-		)
-	);
+	protected readonly rowGroups = computed<readonly HubOutlineGroup[]>(() => rowGroupsOf(this.#values));
 
 	/** The rows a folded group or a filter takes out, by index. */
-	protected readonly hiddenRows = computed<ReadonlySet<number>>(() => {
-		const folded = collapsedMembers(
-			this.rows().map((row) => this.rowLevel()(row) ?? 0),
-			this.rowGroups(),
-			this.collapsedRows()
-		);
-		const filtered = this.filteredOut();
-
-		return new Set(filtered.size ? [...folded, ...filtered] : folded);
-	});
+	protected readonly hiddenRows = computed<ReadonlySet<number>>(() => hiddenRowsOf(this.#values));
 
 	/** The index of the column the rows are grouped by, or -1 when there is none or the key names no column. */
-	protected readonly groupColumn = computed(() => {
-		const key = this.groupBy();
-
-		return key === null ? -1 : this.columns().findIndex((column) => column.key === key);
-	});
+	protected readonly groupColumn = computed(() => groupColumnOf(this.#values));
 
 	/** The figure columns a band sums, in order, leaving out the one the rows are grouped by. */
-	private readonly summedColumns = computed<readonly number[]>(() => {
-		const grouped = this.groupColumn();
-		const hidden = this.hiddenColumns();
-
-		return this.columns()
-			.map((column, index) => ({ column, index }))
-			.filter(
-				({ column, index }) =>
-					(column.kind === 'number' || column.kind === 'currency') && index !== grouped && !hidden.has(index)
-			)
-			.map(({ index }) => index);
-	});
+	private readonly summedColumns = computed<readonly number[]>(() => summedColumnsOf(this.#values));
 
 	/** The bands to draw, keyed by the row each one sits above. */
-	protected readonly bandsByRow = computed<ReadonlyMap<number, HubSpreadsheetRowBand>>(() => {
-		const groupCol = this.groupColumn();
-
-		if (groupCol < 0) {
-			return new Map();
-		}
-
-		const hidden = this.hiddenRows();
-		const shown = this.keys()
-			.map((_, index) => index)
-			.filter((index) => !hidden.has(index));
-		const frozen = Math.min(this.frozenRows(), this.rows().length);
-
-		return new Map(
-			rowBands(shown, this.grid(), groupCol, this.summedColumns())
-				.filter((band) => band.first >= frozen)
-				.map((band) => [band.first, band])
-		);
-	});
+	protected readonly bandsByRow = computed<ReadonlyMap<number, HubSpreadsheetRowBand>>(() => bandsByRowOf(this.#values));
 
 	/**
 	 * How many drawn columns a band's label takes: everything before the first figure column, so the
 	 * value has room to read and the sums land under the columns they add up.
 	 */
-	protected readonly bandLabelSpan = computed(() => {
-		const sums = new Set(this.summedColumns());
-		const first = this.drawnColumns().findIndex((index) => sums.has(index));
-
-		return first > 0 ? first : 1;
-	});
+	protected readonly bandLabelSpan = computed(() => bandLabelSpanOf(this.#values));
 
 	/** The drawn columns after a band's label, each of which holds a sum or nothing. */
 	protected readonly bandColumns = computed(() => this.drawnColumns().slice(this.bandLabelSpan()));
@@ -955,9 +1022,7 @@ export class HubSpreadsheetComponent<TRow> {
 	protected readonly canMoveRows = computed(() => this.reorderableRows() && !this.filtering());
 
 	/** Whether any filterable column has a filter that asks for something. */
-	protected readonly filtering = computed(() =>
-		this.columns().some((column) => column.filterable && isFilterActive(this.filters()[column.key]))
-	);
+	protected readonly filtering = computed(() => filteringOf(this.#values));
 
 	/**
 	 * Rows a filter leaves on screen even though they no longer match, until the filters change.
@@ -972,20 +1037,8 @@ export class HubSpreadsheetComponent<TRow> {
 		computation: () => new Set<string>()
 	});
 
-	/** The row keys from before the sheet asked for new rows, to tell the new ones when they land. */
-	#keysBeforeInsert: ReadonlySet<string> | null = null;
-
 	/** The rows the filters take off the screen, by their place in the data. */
-	protected readonly filteredOut = computed<ReadonlySet<number>>(() => {
-		if (!this.filtering()) {
-			return new Set<number>();
-		}
-
-		const kept = this.#keptRows();
-		const keys = this.keys();
-
-		return new Set(filteredOutRows(this.grid(), this.columns(), this.filters(), (row) => kept.has(keys[row])));
-	});
+	protected readonly filteredOut = computed<ReadonlySet<number>>(() => filteredOutOf(this.#values));
 
 	/**
 	 * The rows a filter leaves on screen, in order.
@@ -993,75 +1046,19 @@ export class HubSpreadsheetComponent<TRow> {
 	 * The space the keyboard, a paste and a fill count in while a filter is on: the row below is the
 	 * next one shown, never one the reader cannot see.
 	 */
-	private readonly shownRows = computed<readonly number[]>(() => {
-		const hidden = this.filteredOut();
-
-		return this.keys()
-			.map((_, index) => index)
-			.filter((index) => !hidden.has(index));
-	});
+	private readonly shownRows = computed<readonly number[]>(() => shownRowsOf(this.#values));
 
 	/** The columns that belong to a group, so the run can be tinted while it is out. */
-	protected readonly groupedColumns = computed<ReadonlySet<number>>(() => {
-		const grouped = new Set<number>();
-
-		for (const group of this.columnGroups()) {
-			for (let index = group.start; index <= group.end; index++) {
-				grouped.add(index);
-			}
-		}
-
-		return grouped;
-	});
+	protected readonly groupedColumns = computed<ReadonlySet<number>>(() => groupedOf(this.columnGroups()));
 
 	/** The rows that belong to a group. */
-	protected readonly groupedRows = computed<ReadonlySet<number>>(() => {
-		const grouped = new Set<number>();
-
-		for (const group of this.rowGroups()) {
-			for (let index = group.start; index <= group.end; index++) {
-				grouped.add(index);
-			}
-		}
-
-		return grouped;
-	});
+	protected readonly groupedRows = computed<ReadonlySet<number>>(() => groupedOf(this.rowGroups()));
 
 	/** The last row of the sheet that is not folded away, or -1 when there is none. */
-	private readonly lastDrawnRow = computed(() => {
-		const hidden = this.hiddenRows();
-
-		for (let row = this.rows().length - 1; row >= 0; row--) {
-			if (!hidden.has(row)) {
-				return row;
-			}
-		}
-
-		return -1;
-	});
+	private readonly lastDrawnRow = computed(() => lastDrawnRowOf(this.#values));
 
 	/** The column indices in the document: frozen ones first, folded ones out. */
-	protected readonly drawnColumns = computed<number[]>(() => {
-		const total = this.columns().length;
-		const frozen = Math.min(this.frozenColumns(), total);
-		const window = this.columnWindow();
-		const hidden = this.hiddenColumns();
-		const drawn: number[] = [];
-
-		for (let index = 0; index < frozen; index++) {
-			if (!hidden.has(index)) {
-				drawn.push(index);
-			}
-		}
-
-		for (let index = window.start; index <= window.end; index++) {
-			if (!hidden.has(index)) {
-				drawn.push(index);
-			}
-		}
-
-		return drawn;
-	});
+	protected readonly drawnColumns = computed<number[]>(() => drawnColumnsOf(this.#values));
 
 	/**
 	 * How many cells a row of the sheet actually holds, spacers included.
@@ -1070,86 +1067,22 @@ export class HubSpreadsheetComponent<TRow> {
 	 * windowed — it counts the columns the sheet has, not the ones in the document — and a colspan
 	 * that overshoots stretches the table wider than its own header.
 	 */
-	protected readonly drawnCellCount = computed(() => {
-		const window = this.columnWindow();
-
-		return this.drawnColumns().length + (window.before > 0 ? 1 : 0) + (window.after > 0 ? 1 : 0);
-	});
+	protected readonly drawnCellCount = computed(() => drawnCellCountOf(this.#values));
 
 	/** The row indices in the document: frozen ones first, folded ones out. */
-	protected readonly drawnRows = computed<number[]>(() => {
-		const total = this.rows().length;
-		const frozen = Math.min(this.frozenRows(), total);
-		const window = this.rowWindow();
-		const hidden = this.hiddenRows();
-		const drawn: number[] = [];
-
-		for (let index = 0; index < frozen; index++) {
-			if (!hidden.has(index)) {
-				drawn.push(index);
-			}
-		}
-
-		for (let index = window.start; index <= window.end; index++) {
-			if (!hidden.has(index)) {
-				drawn.push(index);
-			}
-		}
-
-		return drawn;
-	});
+	protected readonly drawnRows = computed<number[]>(() => drawnRowsOf(this.#values));
 
 	/** The names a formula can use; the rejected ones are reported where a developer will see them. */
-	private readonly formulaNames = computed(() => {
-		const { valid, invalid } = normalizeFormulaNames(this.names());
-
-		if (invalid.length && isDevMode()) {
-			console.warn(
-				`hub-spreadsheet: ignored invalid or duplicated formula names: ${invalid.join(', ')}. A name starts with a letter or underscore, ` +
-					'uses only letters, digits and underscores, and is neither a function nor a cell address such as A1.'
-			);
-		}
-
-		return valid;
-	});
+	private readonly formulaNames = computed(() =>
+		formulaNamesOf(this.names(), (message) => {
+			if (isDevMode()) {
+				console.warn(message);
+			}
+		})
+	);
 
 	/** Every cell, worked out once per change of rows or columns rather than on every paint. */
-	protected readonly grid = computed<HubSpreadsheetCell[][]>(() => {
-		const columns = this.columns();
-		const cells = this.rows().map((row) => columns.map((column) => column.cell(row)));
-
-		if (!this.formulas()) {
-			return cells;
-		}
-
-		const places = new Map(columns.map((column, index) => [column.key, index]));
-		const sheet = evaluateSheet({
-			rows: this.rows(),
-			columns,
-			names: this.formulaNames(),
-			raw: (rowIndex, column) => cells[rowIndex]?.[places.get(column.key) ?? -1]?.value ?? null
-		});
-
-		return cells.map((line, rowIndex) =>
-			line.map((cell, colIndex) => {
-				const column = columns[colIndex];
-
-				// Either the row holds a formula, or the column carries one for every row.
-				if (!isFormula(cell.value) && !column.formula) {
-					return cell;
-				}
-
-				const result = sheet[rowIndex]?.[column.key];
-
-				// The value stays the formula: it is what the editor opens on and what the
-				// clipboard carries. What changes is what the cell shows.
-				return {
-					...cell,
-					text: result?.failure ? formulaErrorText(result.failure) : displayValue(result?.value ?? null, column)
-				};
-			})
-		);
-	});
+	protected readonly grid = computed<HubSpreadsheetCell[][]>(() => gridOf(this.#values, () => this.formulaNames()));
 
 	/**
 	 * The appended value of every cell whose column has one, null elsewhere.
@@ -1157,21 +1090,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * Kept apart from `grid` so the cell shape owners return stays untouched. An appended value is
 	 * editable on its own terms: a locked quantity can still take a unit, and the reverse.
 	 */
-	private readonly appendGrid = computed(() => {
-		const columns = this.columns();
-
-		return this.rows().map((row) =>
-			columns.map((column) => {
-				if (!column.append) {
-					return null;
-				}
-
-				const { value, editable } = column.append.cell(row);
-
-				return { value, label: appendLabel(value, column.append), editable: !!editable && !this.readonly() };
-			})
-		);
-	});
+	private readonly appendGrid = computed(() => appendGridOf(this.#values));
 
 	/** The cell whose appended list is open, if any. */
 	private readonly appendOpen = signal<HubGridCoords | null>(null);
@@ -1203,19 +1122,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * language is not what is being typed there. While the list was drawn inside the field's own
 	 * branch that was true by construction; lifted to the host it has to be said.
 	 */
-	private readonly editingField = computed(() => {
-		const active = this.active();
-
-		if (!active || !this.editing()) {
-			return false;
-		}
-
-		return (
-			!this.editorFor(active.col) &&
-			!this.hostedControl(active.row, active.col) &&
-			this.columns()[active.col]?.kind !== 'select'
-		);
-	});
+	private readonly editingField = computed(() => editingFieldOf(this.#values, this.#parts));
 
 	/**
 	 * What to offer while a formula is being written, or nothing when one is not.
@@ -1223,18 +1130,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * A formula names columns by an alias the sheet never shows — the header carries a title meant
 	 * for people — so without this, writing one means knowing something that is not on screen.
 	 */
-	protected readonly suggestions = computed<readonly HubFormulaSuggestion[]>(() => {
-		if (!this.formulas() || !this.editingField()) {
-			return [];
-		}
-
-		const columns = this.columns();
-
-		return suggestFormula(this.draft(), {
-			aliases: columns.map((column) => column.key),
-			titles: Object.fromEntries(columns.map((column) => [column.key, column.header]))
-		});
-	});
+	protected readonly suggestions = computed<readonly HubFormulaSuggestion[]>(() => suggestionsOf(this.#values));
 
 	/** Whether the sheet is showing the list of what can go into a formula. */
 	protected readonly suggesting = computed(() => this.suggestions().length > 0);
@@ -1248,18 +1144,10 @@ export class HubSpreadsheetComponent<TRow> {
 	 * closed a bracket, is a list to look at rather than a completion to accept, and Enter there
 	 * means commit.
 	 */
-	protected readonly suggestionIndex = computed(() => {
-		const moved = this.suggestionAt();
-
-		if (moved >= 0 && moved < this.suggestions().length) {
-			return moved;
-		}
-
-		return formulaFragment(this.draft()).text && this.suggestions().length ? 0 : -1;
-	});
+	protected readonly suggestionIndex = computed(() => suggestionIndexOf(this.#values));
 
 	/** Whether a formula is being written, which is when the aliases are worth showing. */
-	protected readonly writingFormula = computed(() => this.formulas() && this.editing() && isFormula(this.draft()));
+	protected readonly writingFormula = computed(() => writingFormulaOf(this.#values));
 
 	/**
 	 * The draft split into the pieces a formula is made of, so they can be drawn apart.
@@ -1277,12 +1165,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * to know it did — so it is told, on every scroll and on every keystroke that moves the caret.
 	 */
 	protected syncTokens(event: Event): void {
-		const overlay = this.tokens()?.nativeElement;
-		const field = event.target as HTMLElement | null;
-
-		if (overlay && field) {
-			overlay.scrollLeft = field.scrollLeft;
-		}
+		this.#sheet.formula.syncTokens(event);
 	}
 
 	/**
@@ -1300,53 +1183,7 @@ export class HubSpreadsheetComponent<TRow> {
 		readonly { readonly top: number; readonly height: number; readonly number: number }[]
 	>([]);
 
-	private readonly measureCoords = afterRenderEffect({
-		read: () => {
-			if (!this.writingFormula()) {
-				if (this.coordColumns().length) {
-					this.coordColumns.set([]);
-				}
-
-				if (this.coordRows().length) {
-					this.coordRows.set([]);
-				}
-
-				return;
-			}
-
-			const host = this.#host.nativeElement;
-			const frame = host.getBoundingClientRect();
-			const rtl = this.rtl();
-			const columns = this.columns();
-			const drawn = this.drawnRows();
-
-			this.coordColumns.set(
-				[...host.querySelectorAll<HTMLElement>('.hub-spreadsheet__header[data-header]')].map((cell) => {
-					const box = cell.getBoundingClientRect();
-					const index = Number(cell.dataset['header']);
-
-					return {
-						start: Math.round(rtl ? frame.right - box.right : box.left - frame.left),
-						width: Math.round(box.width),
-						letter: columnLabel(index),
-						alias: columns[index]?.key ?? ''
-					};
-				})
-			);
-
-			this.coordRows.set(
-				[...host.querySelectorAll<HTMLElement>('.hub-spreadsheet__row')].map((row, position) => {
-					const box = row.getBoundingClientRect();
-
-					return {
-						top: Math.round(box.top - frame.top),
-						height: Math.round(box.height),
-						number: (drawn[position] ?? position) + 1
-					};
-				})
-			);
-		}
-	});
+	private readonly measureCoords = afterRenderEffect({ read: () => this.#sheet.measure.coords() });
 
 	/**
 	 * PROTOTYPE — where each row's floating toggle goes, measured the way the coordinates are.
@@ -1359,44 +1196,11 @@ export class HubSpreadsheetComponent<TRow> {
 		readonly { readonly top: number; readonly height: number; readonly key: string; readonly open: boolean }[]
 	>([]);
 
-	private readonly measureExpansionToggles = afterRenderEffect({
-		read: () => {
-			// Follow the sheet: reading the scroll puts the layer back on every scroll, the way the
-			// frame itself moves.
-			this.scrollTop();
-			this.scrollLeft();
-
-			if (!this.expandToggle() || !this.expansion()) {
-				if (this.expansionToggles().length) {
-					this.expansionToggles.set([]);
-				}
-
-				return;
-			}
-
-			const host = this.#host.nativeElement;
-			const frame = host.getBoundingClientRect();
-			const drawn = this.drawnRows();
-
-			this.expansionToggles.set(
-				[...host.querySelectorAll<HTMLElement>('.hub-spreadsheet__row')].map((row, position) => {
-					const box = row.getBoundingClientRect();
-					const index = drawn[position] ?? position;
-
-					return {
-						top: Math.round(box.top - frame.top),
-						height: Math.round(box.height),
-						key: this.keys()[index],
-						open: this.isExpanded(index)
-					};
-				})
-			);
-		}
-	});
+	private readonly measureExpansionToggles = afterRenderEffect({ read: () => this.#sheet.measure.expansionToggles() });
 
 	/** Opens the row the toggle belongs to, or closes it when it was already the open one. */
 	protected toggleByKey(key: string): void {
-		this.expandedRow.set(this.expandedRow() === key ? null : key);
+		this.#sheet.pointer.toggleByKey(key);
 	}
 
 	/**
@@ -1412,74 +1216,16 @@ export class HubSpreadsheetComponent<TRow> {
 		readonly { readonly start: number; readonly width: number; readonly col: number }[]
 	>([]);
 
-	private readonly measureMoveHandles = afterRenderEffect({
-		read: () => {
-			this.scrollTop();
-			this.scrollLeft();
-			this.columnWidths();
-			this.columns();
-
-			const host = this.#host.nativeElement;
-			const frame = host.getBoundingClientRect();
-
-			if (!this.canMoveRows()) {
-				if (this.rowHandles().length) {
-					this.rowHandles.set([]);
-				}
-			} else {
-				const drawn = this.drawnRows();
-				// The empty-state line is drawn as a row too, and there is nothing in it to move.
-				const rows = host.querySelectorAll<HTMLElement>('.hub-spreadsheet__row:not(.hub-spreadsheet__row--empty)');
-
-				this.rowHandles.set(
-					[...rows].map((row, position) => {
-						const box = row.getBoundingClientRect();
-
-						return {
-							top: Math.round(box.top - frame.top),
-							height: Math.round(box.height),
-							row: drawn[position] ?? position
-						};
-					})
-				);
-			}
-
-			if (!this.reorderableColumns()) {
-				if (this.columnHandles().length) {
-					this.columnHandles.set([]);
-				}
-			} else {
-				const rtl = this.rtl();
-
-				this.columnHandles.set(
-					[...host.querySelectorAll<HTMLElement>('.hub-spreadsheet__header[data-header]')].map((cell) => {
-						const box = cell.getBoundingClientRect();
-
-						return {
-							start: Math.round(rtl ? frame.right - box.right : box.left - frame.left),
-							width: Math.round(box.width),
-							col: Number(cell.dataset['header'])
-						};
-					})
-				);
-			}
-		}
-	});
+	private readonly measureMoveHandles = afterRenderEffect({ read: () => this.#sheet.measure.moveHandles() });
 
 	/** Forgets which row and column were under the pointer once it leaves the sheet. */
 	protected clearHover(): void {
-		this.hoveredRow.set(null);
-		this.hoveredColumn.set(null);
+		this.#sheet.pointer.clearHover();
 	}
 
 	/** Starts a column drag from a header, unless the press landed on something clickable the host drew in it. */
 	protected startHeaderMove(event: PointerEvent, col: number): void {
-		// Something clickable in a header template keeps its press: a button is not a handle.
-		if ((event.target as Element | null)?.closest?.('button, a, input, select, textarea, [role="button"]')) {
-			return;
-		}
-
-		this.startMove(event, 'column', col);
+		this.#sheet.move.startHeaderMove(event, col);
 	}
 
 	/**
@@ -1491,47 +1237,12 @@ export class HubSpreadsheetComponent<TRow> {
 	 * copy would land and lets the rest make room for it.
 	 */
 	protected startMove(event: PointerEvent, axis: 'row' | 'column', index: number): void {
-		const allowed = axis === 'row' ? this.canMoveRows() : this.reorderableColumns();
-
-		if (event.button !== 0 || !allowed) {
-			return;
-		}
-
-		const source = this.moveElement(axis, index);
-
-		if (!source) {
-			return;
-		}
-
-		event.preventDefault();
-		event.stopPropagation();
-		this.#moveSession?.destroy();
-
-		const box = source.getBoundingClientRect();
-		const size = axis === 'row' ? box.height : box.width;
-
-		this.#moveSession = createPointerDragSession({
-			startEvent: event,
-			sourceEl: source,
-			ghostFactory: () => this.moveGhost(axis, index),
-			onStart: () => this.move.set({ axis, from: index, to: index, size, travel: 0 }),
-			onMove: (x, y) => this.trackMove(x, y),
-			onDrop: () => this.commitMove(),
-			onCancel: () => undefined,
-			onEnd: () => {
-				this.#moveSession = null;
-				this.move.set(null);
-				// The row that was under the pointer is now a different one; the next hover says which.
-				this.clearHover();
-			}
-		});
+		this.#sheet.move.startMove(event, axis, index);
 	}
 
 	/** Whether a row or column is the one being dragged. */
 	protected isMoveSource(axis: 'row' | 'column', index: number): boolean {
-		const move = this.move();
-
-		return move?.axis === axis && move.from === index;
+		return isMoveSourceOf(this.#values, axis, index);
 	}
 
 	/**
@@ -1539,152 +1250,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * when the dragged one has passed it going forwards, forward when it has passed going back.
 	 */
 	protected moveShift(axis: 'row' | 'column', index: number): 'back' | 'forward' | null {
-		const move = this.move();
-
-		if (move?.axis !== axis || index === move.from) {
-			return null;
-		}
-
-		if (move.from < move.to && index > move.from && index <= move.to) {
-			return 'back';
-		}
-
-		if (move.to < move.from && index >= move.to && index < move.from) {
-			return 'forward';
-		}
-
-		return null;
-	}
-
-	/** The element a move drags: the row itself, or the header of the column. */
-	private moveElement(axis: 'row' | 'column', index: number): HTMLElement | null {
-		const selector = axis === 'row' ? `.hub-spreadsheet__row[aria-rowindex="${index + 1}"]` : `[data-header="${index}"]`;
-
-		return this.#host.nativeElement.querySelector<HTMLElement>(selector);
-	}
-
-	/**
-	 * Works out where the dragged row or column would land under the pointer.
-	 *
-	 * Read off the layout offsets rather than the boxes on screen: the rows that step aside are
-	 * translated, and measuring them where they are drawn would move the target as they move.
-	 */
-	private trackMove(x: number, y: number): void {
-		const move = this.move();
-		const table = this.#host.nativeElement.querySelector<HTMLElement>('.hub-spreadsheet__table');
-
-		if (!move || !table) {
-			return;
-		}
-
-		const frame = table.getBoundingClientRect();
-		const rtl = this.rtl();
-		const items =
-			move.axis === 'row'
-				? [...table.querySelectorAll<HTMLElement>('.hub-spreadsheet__row[aria-rowindex]')].map((row) => ({
-						index: Number(row.getAttribute('aria-rowindex')) - 1,
-						start: row.offsetTop,
-						size: row.offsetHeight
-					}))
-				: [...table.querySelectorAll<HTMLElement>('.hub-spreadsheet__header[data-header]')].map((cell) => ({
-						index: Number(cell.dataset['header']),
-						start: rtl ? table.offsetWidth - cell.offsetLeft - cell.offsetWidth : cell.offsetLeft,
-						size: cell.offsetWidth
-					}));
-		const pointer = move.axis === 'row' ? y - frame.top : rtl ? frame.right - x : x - frame.left;
-		let to = move.from;
-
-		for (const item of items) {
-			const middle = item.start + item.size / 2;
-
-			if (item.index < move.from && pointer < middle) {
-				to = Math.min(to, item.index);
-			} else if (item.index > move.from && pointer > middle) {
-				to = Math.max(to, item.index);
-			}
-		}
-
-		// How far the dragged one travels to reach its slot: the size of everything it passed.
-		const passed = items.filter((item) =>
-			to > move.from ? item.index > move.from && item.index <= to : item.index >= to && item.index < move.from
-		);
-		const travel = passed.reduce((sum, item) => sum + item.size, 0) * (to < move.from ? -1 : 1);
-
-		if (to !== move.to || travel !== move.travel) {
-			this.move.set({ ...move, to, travel });
-		}
-	}
-
-	/** Reports where a dragged row or column was dropped, if it moved at all. */
-	private commitMove(): void {
-		const move = this.move();
-
-		if (!move || move.from === move.to) {
-			return;
-		}
-
-		const { from, to } = move;
-
-		if (move.axis === 'row') {
-			const keys = this.keys();
-
-			this.rowMoved.emit({ from, to, key: keys[from], keys: moveRow(keys, from, to) });
-		} else {
-			const keys = this.columns().map((column) => column.key);
-
-			this.columnMoved.emit({ from, to, key: keys[from], keys: moveColumn(keys, from, to) });
-		}
-	}
-
-	/**
-	 * The copy that follows the pointer: the row, or the column's header and its drawn cells, in a
-	 * table of their own. Cloned nodes keep the sheet's style scoping, so they look like the sheet;
-	 * what is inherited from the host — font and surface — is copied across by hand.
-	 */
-	private moveGhost(axis: 'row' | 'column', index: number): HTMLElement {
-		const host = this.#host.nativeElement;
-		const source = host.querySelector<HTMLElement>('.hub-spreadsheet__table')!;
-		const table = source.cloneNode(false) as HTMLElement;
-		const style = getComputedStyle(host);
-
-		table.removeAttribute('role');
-		table.setAttribute('aria-hidden', 'true');
-		table.style.tableLayout = 'fixed';
-		table.style.font = style.font;
-		table.style.color = style.color;
-		table.style.background = surfaceOf(host);
-		table.style.opacity = '0.92';
-		table.style.boxShadow = '0 0.5rem 1.25rem rgb(0 0 0 / 18%)';
-
-		const clone = (cell: HTMLElement): HTMLElement => {
-			const copy = cell.cloneNode(true) as HTMLElement;
-
-			copy.style.inlineSize = `${cell.offsetWidth}px`;
-			copy.style.position = 'static';
-
-			return copy;
-		};
-
-		if (axis === 'row') {
-			const row = this.moveElement('row', index)!;
-			const copy = row.cloneNode(false) as HTMLElement;
-
-			row.querySelectorAll<HTMLElement>(':scope > td').forEach((cell) => copy.appendChild(clone(cell)));
-			table.appendChild(copy);
-		} else {
-			const header = document.createElement('tr');
-
-			header.appendChild(clone(this.moveElement('column', index)!));
-			table.appendChild(header);
-			host.querySelectorAll<HTMLElement>(`[data-cell$="-${index}"]`).forEach((cell) => {
-				const row = document.createElement('tr');
-
-				row.appendChild(clone(cell));
-				table.appendChild(row);
-			});
-		}
-
-		return table;
+		return moveShiftOf(this.#values, axis, index);
 	}
 
 	/**
@@ -1697,100 +1263,11 @@ export class HubSpreadsheetComponent<TRow> {
 		readonly { readonly id: string; readonly toggle: number; readonly open: boolean }[]
 	>([]);
 
-	private readonly measureColumnToggles = afterRenderEffect({
-		read: () => {
-			this.scrollTop();
-			this.scrollLeft();
-
-			const groups = this.columnGroups();
-
-			if (!groups.length) {
-				if (this.columnToggles().length) {
-					this.columnToggles.set([]);
-				}
-
-				return;
-			}
-
-			const host = this.#host.nativeElement;
-			const frame = host.getBoundingClientRect();
-			const rtl = this.rtl();
-			const folded = new Set(this.collapsedColumns());
-			const headers = [...host.querySelectorAll<HTMLElement>('.hub-spreadsheet__header[data-header]')];
-
-			const boxAt = (index: number) => {
-				const cell = headers.find((one) => Number(one.dataset['header']) === index);
-
-				return cell ? cell.getBoundingClientRect() : null;
-			};
-			const leadingAt = (index: number): number | null => {
-				const box = boxAt(index);
-
-				return box ? Math.round(rtl ? frame.right - box.right : box.left - frame.left) : null;
-			};
-			const trailingAt = (index: number): number | null => {
-				if (index < 0) {
-					return 0;
-				}
-
-				const box = boxAt(index);
-
-				return box ? Math.round(rtl ? frame.right - box.left : box.right - frame.left) : null;
-			};
-
-			// A folded run is not drawn, so its edge is the one it left behind: the leading edge of
-			// the column that follows it, or the trailing edge of the one before when it was last.
-			const drawn = this.drawnColumns();
-			const boundaryOf = (group: HubOutlineGroup): number | null => {
-				const after = drawn.find((index) => index > group.end);
-
-				if (after !== undefined) {
-					return leadingAt(after);
-				}
-
-				const before = [...drawn].reverse().find((index) => index < group.start);
-
-				return before !== undefined ? trailingAt(before) : 0;
-			};
-
-			this.columnToggles.set(
-				groups
-					.map((group) => {
-						const open = !folded.has(group.id);
-						const toggle = open ? trailingAt(group.end) : boundaryOf(group);
-
-						return toggle === null ? null : { id: group.id, toggle, open };
-					})
-					.filter((one): one is { id: string; toggle: number; open: boolean } => one !== null)
-			);
-		}
-	});
+	private readonly measureColumnToggles = afterRenderEffect({ read: () => this.#sheet.measure.columnToggles() });
 
 	/** Folds a column group away, or brings it back when it was folded. */
 	protected toggleColumnGroup(id: string): void {
-		this.animateFold(() =>
-			this.collapsedColumns.update((collapsed) =>
-				collapsed.includes(id) ? collapsed.filter((one) => one !== id) : [...collapsed, id]
-			)
-		);
-	}
-
-	/**
-	 * Runs a fold with the browser's own transition around it.
-	 *
-	 * The sheet draws one state or the other and nothing between: a folded group is simply not in
-	 * the document, so there is no width to animate. What it asks the browser for instead is a cross
-	 * -fade between the two states, through the View Transition API where it exists — and does the
-	 * fold with no transition where it does not, rather than leaving it undone.
-	 */
-	private animateFold(update: () => void): void {
-		const doc = document as Document & { startViewTransition?: (callback: () => void) => unknown };
-
-		if (typeof doc.startViewTransition === 'function') {
-			doc.startViewTransition(update);
-		} else {
-			update();
-		}
+		this.#sheet.pointer.toggleColumnGroup(id);
 	}
 
 	/**
@@ -1803,77 +1280,11 @@ export class HubSpreadsheetComponent<TRow> {
 		readonly { readonly id: string; readonly toggle: number; readonly open: boolean }[]
 	>([]);
 
-	private readonly measureRowGroupToggles = afterRenderEffect({
-		read: () => {
-			this.scrollTop();
-			this.scrollLeft();
-
-			const groups = this.rowGroups();
-
-			if (!groups.length) {
-				if (this.rowGroupToggles().length) {
-					this.rowGroupToggles.set([]);
-				}
-
-				return;
-			}
-
-			const host = this.#host.nativeElement;
-			const frame = host.getBoundingClientRect();
-			const rows = [...host.querySelectorAll<HTMLElement>('.hub-spreadsheet__row')];
-			const drawn = this.drawnRows();
-			const folded = new Set(this.collapsedRows());
-
-			const boxAt = (index: number) => {
-				const position = drawn.indexOf(index);
-				const row = position === -1 ? null : rows[position];
-
-				return row ? row.getBoundingClientRect() : null;
-			};
-
-			// A folded run is not drawn, so its edge is the one it left behind: the top of the row
-			// that follows it, or the bottom of the one before when it was last.
-			const boundaryOf = (group: HubOutlineGroup): number => {
-				const after = drawn.find((index) => index > group.end);
-				const box = after !== undefined ? boxAt(after) : null;
-
-				if (box) {
-					return Math.round(box.top - frame.top);
-				}
-
-				const before = [...drawn].reverse().find((index) => index < group.start);
-				const last = before !== undefined ? boxAt(before) : null;
-
-				return last ? Math.round(last.bottom - frame.top) : 0;
-			};
-
-			this.rowGroupToggles.set(
-				groups
-					.map((group) => {
-						const open = !folded.has(group.id);
-
-						if (open) {
-							const box = boxAt(group.end);
-
-							return box === null
-								? null
-								: { id: group.id, toggle: Math.round(box.top - frame.top + box.height / 2), open };
-						}
-
-						return { id: group.id, toggle: boundaryOf(group), open };
-					})
-					.filter((one): one is { id: string; toggle: number; open: boolean } => one !== null)
-			);
-		}
-	});
+	private readonly measureRowGroupToggles = afterRenderEffect({ read: () => this.#sheet.measure.rowGroupToggles() });
 
 	/** Folds a row group away, or brings it back when it was folded. */
 	protected toggleRowGroup(id: string): void {
-		this.animateFold(() =>
-			this.collapsedRows.update((collapsed) =>
-				collapsed.includes(id) ? collapsed.filter((one) => one !== id) : [...collapsed, id]
-			)
-		);
+		this.#sheet.pointer.toggleRowGroup(id);
 	}
 
 	/**
@@ -1886,7 +1297,7 @@ export class HubSpreadsheetComponent<TRow> {
 	private readonly placeSuggestionsOnRender = afterRenderEffect({
 		read: () => {
 			if (this.writingFormula() && this.suggesting()) {
-				this.placeSuggestions();
+				this.#sheet.formula.placeSuggestions();
 			}
 		}
 	});
@@ -1903,133 +1314,17 @@ export class HubSpreadsheetComponent<TRow> {
 	 * what the column is called, and a click there has nothing to write into.
 	 */
 	protected insertAlias(alias: string): void {
-		if (this.writingFormula()) {
-			this.useSuggestion({ label: alias, kind: 'column', insert: `[${alias}]` });
-		}
+		this.#sheet.formula.insertAlias(alias);
 	}
 
 	/** Puts a suggestion into the draft and leaves the caret where the next thing is typed. */
 	protected useSuggestion(suggestion: HubFormulaSuggestion): void {
-		const editor = this.editorField();
-		const caret = editor?.selectionStart ?? this.draft().length;
-		const applied = applySuggestion(this.draft(), suggestion, caret);
-
-		this.writeDraft(applied.draft, applied.caret);
-	}
-
-	/** The field a formula is being written in, when there is one. */
-	private editorField(): HTMLInputElement | null {
-		return this.#host.nativeElement.querySelector<HTMLInputElement>('input.hub-spreadsheet__editor');
-	}
-
-	/**
-	 * Puts text into the draft at the caret and leaves it there, ready for what is typed next.
-	 *
-	 * The caret matters as much as the text: dropped after an inserted reference it is ready for
-	 * the operator or the next argument, and left where it was the reader has to move it by hand
-	 * every single time.
-	 */
-	private writeDraft(text: string, caret: number): void {
-		const editor = this.editorField();
-
-		this.draft.set(text);
-		this.suggestionAt.set(-1);
-
-		if (editor) {
-			editor.value = text;
-			editor.focus();
-			editor.setSelectionRange(caret, caret);
-		}
+		this.#sheet.formula.useSuggestion(suggestion);
 	}
 
 	/** Starts pointing at cells to put their reference into the formula being written. */
 	protected beginPointing(row: number, col: number): void {
-		this.pointAnchor.set({ row, col });
-		this.pointTarget.set({ row, col });
-	}
-
-	/** Gives up on a pointing gesture without writing anything. */
-	private cancelPointing(): void {
-		this.pointAnchor.set(null);
-		this.pointTarget.set(null);
-	}
-
-	/**
-	 * Writes the pointed rectangle into the formula as a reference and ends the gesture.
-	 *
-	 * A single cell goes in as `B3`; more than one as `B3:D7`, the way a spreadsheet names a
-	 * rectangle. Coordinates rather than aliases, because that is what pointing at cells means:
-	 * an alias names a whole column, and there is no alias for one cell or for a patch of them.
-	 */
-	private commitPointing(): void {
-		const anchor = this.pointAnchor();
-		const target = this.pointTarget();
-
-		this.cancelPointing();
-
-		if (!anchor || !target) {
-			return;
-		}
-
-		const range = gridRangeBetween(anchor, target);
-		const near = formatCoordinate({ row: range.top, col: range.left });
-		const far = formatCoordinate({ row: range.bottom, col: range.right });
-		const reference = near === far ? near : `${near}:${far}`;
-		const editor = this.editorField();
-		const caret = editor?.selectionStart ?? this.draft().length;
-
-		this.writeDraft(this.draft().slice(0, caret) + reference + this.draft().slice(caret), caret + reference.length);
-	}
-
-	/**
-	 * Works out where the list of suggestions belongs, against the cell being edited.
-	 *
-	 * The list is `fixed`, so these are window coordinates read straight off the cell's own
-	 * rectangle — which is also the only honest way to place it with frozen panes and
-	 * virtualisation, where the drawn position and the scroll offset are not the same number. It
-	 * hangs just under the cell, pulled in only as far as keeps it on screen, and it flips above
-	 * the cell when the window has no room below — so the last row of a sheet that reaches the
-	 * foot of the page can still be written in.
-	 */
-	private placeSuggestions(): void {
-		const active = this.active();
-
-		if (!active) {
-			this.suggestionsAt.set(null);
-
-			return;
-		}
-
-		const cell = this.#host.nativeElement
-			.querySelector<HTMLElement>(`[data-cell="${active.row}-${active.col}"]`)
-			?.getBoundingClientRect();
-
-		// A sheet that has not been laid out — a hidden panel, a closed tab, a test with no layout —
-		// has nothing to measure. The list keeps where it was rather than jumping to a corner, and
-		// the next placement gets it right.
-		if (!cell || (cell.width === 0 && cell.height === 0)) {
-			return;
-		}
-
-		// The width the list asks for, and how far it can go before running off the window's edge.
-		// Measured from the edge the sheet starts at — the left when it reads left to right, the
-		// right when it does not — because the list is placed by its inline start, whichever that is.
-		const wanted = 224;
-		const width = Math.min(wanted, window.innerWidth);
-		const fromStart = this.rtl() ? window.innerWidth - cell.right : cell.left;
-		const x = Math.max(0, Math.min(fromStart, window.innerWidth - width));
-
-		// Below is the default; above only when below is the shorter side, so the list does not
-		// cover the rows the reader is writing between.
-		const roomBelow = window.innerHeight - cell.bottom;
-		const above = roomBelow < wanted && cell.top > roomBelow;
-
-		this.suggestionsAt.set({
-			x,
-			top: above ? null : cell.bottom,
-			bottom: above ? window.innerHeight - cell.top : null,
-			maxWidth: Math.max(width, window.innerWidth - x)
-		});
+		this.#sheet.formula.beginPointing(row, col);
 	}
 
 	/**
@@ -2040,43 +1335,17 @@ export class HubSpreadsheetComponent<TRow> {
 	 * leading `=` is just the character somebody typed, and marking it would be a lie.
 	 */
 	protected isFormulaCell(row: number, col: number): boolean {
-		if (!this.formulas()) {
-			return false;
-		}
-
-		const cell = this.grid()[row]?.[col];
-
-		return !!cell && (isFormula(cell.value) || !!this.columns()[col]?.formula);
+		return isFormulaCellOf(this.#values, row, col);
 	}
 
 	/** Whether a cell is showing a formula that could not be worked out. */
 	protected hasFormulaError(row: number, col: number): boolean {
-		const cell = this.grid()[row]?.[col];
-
-		const fromColumn = !!this.columns()[col]?.formula;
-
-		return !!cell && (isFormula(cell.value) || fromColumn) && FORMULA_ERRORS.includes(cell.text ?? '');
+		return hasFormulaErrorOf(this.#values, row, col);
 	}
 
-	protected readonly keys = computed(() => {
-		const keyOf = this.rowKey();
+	protected readonly keys = computed(() => keysOf(this.#values));
 
-		return this.rows().map((row) => keyOf(row));
-	});
-
-	protected readonly range = computed<HubGridRange | null>(() => {
-		const active = this.active();
-
-		if (!active) {
-			return null;
-		}
-
-		const base = clampGridRange(gridRangeBetween(this.anchor() ?? active, active), this.bounds());
-
-		// A range that clips a merge cannot be copied, filled or cleared coherently, so it grows
-		// until every block it touches is inside it — which is what Excel does too.
-		return base ? clampGridRange(coversRange(this.spanMap(), base), this.bounds()) : null;
-	});
+	protected readonly range = computed<HubGridRange | null>(() => rangeOf(this.#values));
 
 	/**
 	 * Every rectangle the reader has picked: the ones held with `Ctrl`, and the live one last.
@@ -2085,12 +1354,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * under a live selection, and a stale rectangle would be cleared or copied against cells that
 	 * are not there any more.
 	 */
-	protected readonly selection = computed<readonly HubGridRange[]>(() => {
-		const live = this.range();
-		const kept = clampGridSelection(this.extraRanges(), this.bounds());
-
-		return live ? addGridRange(kept, live) : kept;
-	});
+	protected readonly selection = computed<readonly HubGridRange[]>(() => selectionOf(this.#values));
 
 	/** Whether the reader has picked more than one rectangle. */
 	protected readonly disjoint = computed(() => this.selection().length > 1);
@@ -2103,16 +1367,7 @@ export class HubSpreadsheetComponent<TRow> {
 	private readonly reconcile = effect(() => {
 		const { rows, cols } = this.bounds();
 
-		untracked(() => {
-			const active = this.active();
-
-			if (active && (active.row >= rows || active.col >= cols)) {
-				this.active.set(null);
-				this.anchor.set(null);
-				this.extraRanges.set([]);
-				this.editing.set(false);
-			}
-		});
+		untracked(() => this.#sheet.sync.reconcile(rows, cols));
 	});
 
 	/**
@@ -2125,27 +1380,7 @@ export class HubSpreadsheetComponent<TRow> {
 		const keys = this.keys();
 		const columns = this.columns();
 
-		untracked(() => {
-			const entries = Object.entries(this.invalidDrafts());
-
-			// The usual case, and the one a reload of ten thousand rows must not pay for.
-			if (!entries.length) {
-				return;
-			}
-
-			const rows = new Set(keys);
-			const aliases = new Set(columns.map((column) => column.key));
-			// Split at the last tab: an alias is an identifier, while a row key may be any text.
-			const kept = entries.filter(([key]) => {
-				const tab = key.lastIndexOf('\t');
-
-				return rows.has(key.slice(0, tab)) && aliases.has(key.slice(tab + 1));
-			});
-
-			if (kept.length < entries.length) {
-				this.invalidDrafts.set(Object.fromEntries(kept));
-			}
-		});
+		untracked(() => this.#sheet.sync.pruneDrafts(keys, columns));
 	});
 
 	/**
@@ -2155,15 +1390,7 @@ export class HubSpreadsheetComponent<TRow> {
 	private readonly keepInsertedRows = effect(() => {
 		const keys = this.keys();
 
-		untracked(() => {
-			const before = this.#keysBeforeInsert;
-			const added = before ? keys.filter((key) => !before.has(key)) : [];
-
-			if (added.length) {
-				this.#keysBeforeInsert = null;
-				this.keepRows(added);
-			}
-		});
+		untracked(() => this.#sheet.sync.keepInsertedRows(keys));
 	});
 
 	/**
@@ -2174,21 +1401,7 @@ export class HubSpreadsheetComponent<TRow> {
 	private readonly leaveFilteredRow = effect(() => {
 		const hidden = this.filteredOut();
 
-		untracked(() => {
-			const active = this.active();
-
-			if (!active || !hidden.has(active.row)) {
-				return;
-			}
-
-			const shown = this.shownRows();
-			const row = shown.find((index) => index > active.row) ?? shown.at(-1);
-
-			this.editing.set(false);
-			this.anchor.set(null);
-			this.extraRanges.set([]);
-			this.active.set(row === undefined ? null : { row, col: active.col });
-		});
+		untracked(() => this.#sheet.sync.leaveFilteredRow(hidden));
 	});
 
 	/**
@@ -2205,24 +1418,7 @@ export class HubSpreadsheetComponent<TRow> {
 			return;
 		}
 
-		untracked(() => {
-			this.#pendingFocus.set(null);
-
-			const col =
-				pending.column === undefined
-					? this.grid()[row].findIndex((cell) => cell.editable)
-					: this.columns().findIndex((column) => column.key === pending.column);
-
-			if (col >= 0) {
-				this.leaveEdit();
-				this.moveTo({ row, col }, false);
-
-				// A yes/no cell has no field: opening it would turn it over.
-				if (pending.edit && this.columns()[col].kind !== 'boolean') {
-					this.startEdit(undefined);
-				}
-			}
-		});
+		untracked(() => this.#sheet.sync.applyFocus(pending, row));
 	});
 
 	/**
@@ -2238,52 +1434,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * data arrives later is measured when its first row finally exists, which is the common case
 	 * and the one a single measurement at birth gets wrong.
 	 */
-	private readonly measureViewport = afterRenderEffect({
-		read: () => {
-			if (!this.virtual()) {
-				return;
-			}
-
-			this.drawnRows();
-			this.onViewportScroll();
-		}
-	});
-
-	/**
-	 * The width of every column, read off the headers by the index they carry.
-	 *
-	 * By index and not by position, because a windowed header holds the frozen columns and then
-	 * the ones in view — so the third header in the document is rarely the third column. A width
-	 * that is not on screen keeps whatever was measured last, which is what makes windowing the
-	 * columns possible at all: they are measured once, while the sheet is still drawing them all.
-	 */
-	private readColumnWidths(): number[] {
-		const total = this.columns().length;
-		const known = [...this.measuredColumnWidths()];
-
-		known.length = total;
-
-		for (const header of this.#host.nativeElement.querySelectorAll<HTMLElement>('.hub-spreadsheet__header')) {
-			const index = Number(header.getAttribute('data-header'));
-			const width = header.getBoundingClientRect().width;
-
-			if (Number.isInteger(index) && index >= 0 && index < total && width > 0) {
-				known[index] = width;
-			}
-		}
-
-		const measured = Array.from(known, (width) => width ?? 0);
-		const previous = this.measuredColumnWidths();
-
-		// Only when something actually moved. A fresh array is a fresh reference, and a reference
-		// set after every render is a render after every render: the measurement feeds the window,
-		// the window is drawn, and the drawing measures again for ever.
-		if (measured.length !== previous.length || measured.some((width, index) => width !== previous[index])) {
-			this.measuredColumnWidths.set(measured);
-		}
-
-		return measured;
-	}
+	private readonly measureViewport = afterRenderEffect({ read: () => this.#sheet.measure.virtualViewport() });
 
 	/**
 	 * Measures the frozen tracks after every render and turns the sizes into offsets.
@@ -2291,35 +1442,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * Reading layout has to happen in the read phase or it forces a synchronous reflow in the
 	 * middle of writing one, which is the classic way a grid loses frames while scrolling.
 	 */
-	private readonly measureFrozen = afterRenderEffect({
-		read: () => {
-			const columns = this.frozenColumns();
-			const rows = this.frozenRows();
-			const widths = this.readColumnWidths();
-
-			if (columns <= 0 && rows <= 0) {
-				this.columnOffsets.set([]);
-				this.rowOffsets.set([]);
-				return;
-			}
-
-			const host = this.#host.nativeElement;
-			const bodyRows = [...host.querySelectorAll<HTMLElement>('.hub-spreadsheet__row')];
-
-			this.columnOffsets.set(frozenOffsets(widths, columns));
-
-			// Frozen rows start below the header, which is itself pinned at the top.
-			const headerHeight =
-				host.querySelector<HTMLElement>('.hub-spreadsheet__header')?.getBoundingClientRect().height ?? 0;
-
-			this.rowOffsets.set(
-				frozenOffsets(
-					bodyRows.map((row) => row.getBoundingClientRect().height),
-					rows
-				).map((offset) => offset + Math.round(headerHeight))
-			);
-		}
-	});
+	private readonly measureFrozen = afterRenderEffect({ read: () => this.#sheet.measure.frozen() });
 
 	/**
 	 * Whether a column is pinned.
@@ -2330,49 +1453,45 @@ export class HubSpreadsheetComponent<TRow> {
 	 * measurement, and permanently unpinned anywhere the render hooks do not run.
 	 */
 	protected isFrozenColumn(col: number): boolean {
-		return col < Math.min(this.frozenColumns(), this.bounds().cols);
+		return isFrozenColumnOf(this.#values, col);
 	}
 
 	/** Whether a row is pinned. Same reasoning as {@link isFrozenColumn}. */
 	protected isFrozenRow(row: number): boolean {
-		return row < Math.min(this.frozenRows(), this.bounds().rows);
+		return isFrozenRowOf(this.#values, row);
 	}
 
 	/** Where a frozen column sits, once measured; null until then, and the stylesheet pins it at zero. */
 	protected columnOffsetOf(col: number): number | null {
-		return this.isFrozenColumn(col) ? (this.columnOffsets()[col] ?? null) : null;
+		return columnOffsetOf(this.#values, col);
 	}
 
 	/** Where a frozen row sits, once measured. */
 	protected rowOffsetOf(row: number): number | null {
-		return this.isFrozenRow(row) ? (this.rowOffsets()[row] ?? null) : null;
+		return rowOffsetOf(this.#values, row);
 	}
 
 	protected isColumnEdge(col: number): boolean {
-		return isFrozenEdge(col, Math.min(this.frozenColumns(), this.bounds().cols));
+		return isColumnEdgeOf(this.#values, col);
 	}
 
 	protected isRowEdge(row: number): boolean {
-		return isFrozenEdge(row, Math.min(this.frozenRows(), this.bounds().rows));
+		return isRowEdgeOf(this.#values, row);
 	}
 
 	/** Whether a cell is swallowed by a merge, and therefore not rendered. */
 	protected isHidden(row: number, col: number): boolean {
-		return isCovered(this.spanMap(), { row, col });
+		return isHiddenCellOf(this.#values, row, col);
 	}
 
 	/** How many rows a cell occupies; null leaves the attribute off. */
 	protected rowSpanOf(row: number, col: number): number | null {
-		const span = spanAt(this.spanMap(), { row, col });
-
-		return span && span.rowSpan > 1 ? span.rowSpan : null;
+		return rowSpanOf(this.#values, row, col);
 	}
 
 	/** How many columns a cell occupies; null leaves the attribute off. */
 	protected colSpanOf(row: number, col: number): number | null {
-		const span = spanAt(this.spanMap(), { row, col });
-
-		return span && span.colSpan > 1 ? span.colSpan : null;
+		return colSpanOf(this.#values, row, col);
 	}
 
 	/**
@@ -2383,9 +1502,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * block is covered it is the cell before it, and that is the one that would lose its border.
 	 */
 	protected reachesEnd(row: number, col: number): boolean {
-		const span = spanAt(this.spanMap(), { row, col });
-
-		return col + (span?.colSpan ?? 1) - 1 >= this.bounds().cols - 1;
+		return reachesEndOf(this.#values, row, col);
 	}
 
 	/**
@@ -2397,27 +1514,15 @@ export class HubSpreadsheetComponent<TRow> {
 	 * drawn and the trailing one the column that reaches the end of the sheet.
 	 */
 	protected cornerOf(row: number, col: number): 'start' | 'end' | 'both' | null {
-		const span = spanAt(this.spanMap(), { row, col });
-		const last = this.lastDrawnRow();
-
-		if (last < 0 || row + (span?.rowSpan ?? 1) - 1 !== last || this.isExpanded(last)) {
-			return null;
-		}
-
-		const start = col === this.drawnColumns()[0];
-		const end = this.reachesEnd(row, col);
-
-		return start && end ? 'both' : start ? 'start' : end ? 'end' : null;
+		return cornerOf(this.#values, row, col);
 	}
 
 	protected isActive(row: number, col: number): boolean {
-		const active = this.active();
-
-		return !!active && active.row === row && active.col === col;
+		return isActiveOf(this.#values, row, col);
 	}
 
 	protected isSelected(row: number, col: number): boolean {
-		return isWithinGridSelection({ row, col }, this.selection());
+		return isSelectedOf(this.#values, row, col);
 	}
 
 	/** Whether a press is being dragged out to point a reference into the formula being written. */
@@ -2429,28 +1534,18 @@ export class HubSpreadsheetComponent<TRow> {
 	 * Drawn on the cells rather than kept out of sight, because the whole point of pointing is to
 	 * see what is about to go into the formula before letting go of it.
 	 */
-	protected readonly pointedRange = computed<HubGridRange | null>(() => {
-		const anchor = this.pointAnchor();
-		const target = this.pointTarget();
-
-		return anchor && target ? gridRangeBetween(anchor, target) : null;
-	});
+	protected readonly pointedRange = computed<HubGridRange | null>(() => pointedRangeOf(this.#values));
 
 	protected isPointed(row: number, col: number): boolean {
-		const range = this.pointedRange();
-
-		return !!range && isWithinGridRange({ row, col }, range);
+		return isPointedOf(this.#values, row, col);
 	}
 
 	protected tabIndexOf(row: number, col: number): number {
-		// With no cursor the tab stop is the first cell, which a filter may have hidden.
-		const fallback = this.filteredOut().size ? { row: this.shownRows()[0] ?? 0, col: 0 } : null;
-
-		return gridCellTabIndex({ row, col }, this.active() ?? fallback, 'roving');
+		return tabIndexOf(this.#values, row, col);
 	}
 
 	protected stateOf(row: number, col: number): HubSpreadsheetCellState | undefined {
-		return this.states()[this.cellKey(row, col)];
+		return this.states()[cellKeyOf(this.#values, row, col)];
 	}
 
 	/**
@@ -2458,20 +1553,15 @@ export class HubSpreadsheetComponent<TRow> {
 	 * which is the more urgent of the two, and otherwise the host's.
 	 */
 	protected errorOf(row: number, col: number): string | undefined {
-		const key = this.cellKey(row, col);
+		const key = cellKeyOf(this.#values, row, col);
 		const text = this.invalidDrafts()[key];
 
-		return text === undefined ? this.errors()[key] : this.say('INVALID_DRAFT', { text });
+		return text === undefined ? this.errors()[key] : this.#sheet.cursor.say('INVALID_DRAFT', { text });
 	}
 
 	/** The text a cell was left holding that is not a value for its column, if any. */
 	protected invalidDraftOf(row: number, col: number): string | undefined {
-		return this.invalidDrafts()[this.cellKey(row, col)];
-	}
-
-	/** How a cell is addressed in the `states` and `errors` maps. */
-	private cellKey(row: number, col: number): string {
-		return `${this.keys()[row]}\t${this.columns()[col].key}`;
+		return this.invalidDrafts()[cellKeyOf(this.#values, row, col)];
 	}
 
 	/**
@@ -2479,11 +1569,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * the value — an option's label, a mark for a yes, the value itself for everything else.
 	 */
 	protected displayOf(cell: HubSpreadsheetCell, column: HubSpreadsheetColumn<TRow>): string {
-		if (cell.text !== undefined && cell.text !== null) {
-			return cell.text;
-		}
-
-		return displayValue(cell.value, column);
+		return displayOf(cell, column);
 	}
 
 	/**
@@ -2495,28 +1581,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * them.
 	 */
 	protected hostedControl(row: number, col: number): HubSpreadsheetControlConfig | null {
-		const column = this.columns()[col];
-
-		if (!this.#controls || this.editorFor(col) || !(column.kind === 'select' || column.options?.length)) {
-			return null;
-		}
-
-		return {
-			kind: 'select',
-			value: this.grid()[row][col].value,
-			options: column.options?.map((option) => ({ ...option })),
-			label: column.header,
-			labelType: 'visually-hidden',
-			ariaLabel: column.header,
-			placeholder: column.placeholder,
-			// A cell is a search box's whole reason for being wired, it empties with `Delete`, and
-			// the gesture that opened it has been spent by the time it exists.
-			searchable: true,
-			clearable: false,
-			autoOpen: true,
-			searchTerm: this.seed(),
-			onValueChange: (value) => this.commitFromEditor(value as HubSpreadsheetValue)
-		};
+		return hostedControlOf(this.#values, this.#parts, row, col, (value) => this.commitFromEditor(value));
 	}
 
 	/**
@@ -2527,12 +1592,12 @@ export class HubSpreadsheetComponent<TRow> {
 	 * ordinary open still shows what the cell holds.
 	 */
 	protected isChosen(option: HubSpreadsheetOption, column: HubSpreadsheetColumn<TRow>): boolean {
-		return parseForColumn(this.draft(), column, this.decimalMark()) === option.value;
+		return isChosenOf(this.#values, option, column);
 	}
 
 	/** Whether a boolean cell is on, which is what draws its checkbox. */
 	protected isOn(cell: HubSpreadsheetCell): boolean {
-		return isTruthy(cell.value);
+		return isOnOf(cell);
 	}
 
 	/**
@@ -2545,12 +1610,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * column whose every cell opens onto something, which has no caret to make room for.
 	 */
 	protected listedAtEnd(column: HubSpreadsheetColumn<TRow>, col: number): boolean {
-		return (
-			column.align === 'end' &&
-			!this.readonly() &&
-			this.affordanceOf(column, col) !== null &&
-			typeof this.cellTemplateFor(col)?.action() !== 'string'
-		);
+		return listedAtEndOf(this.#values, this.#parts, column, col);
 	}
 
 	/**
@@ -2562,7 +1622,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * the end-aligned case where the sheet draws the value itself, which already has one.
 	 */
 	protected leavesCaretLane(row: number, col: number): boolean {
-		return !!this.cellTemplateFor(col) && this.showsAffordance(row, col);
+		return leavesCaretLaneOf(this.#values, this.#parts, row, col);
 	}
 
 	/**
@@ -2573,7 +1633,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * for. The keyboard and a double click still open the editor.
 	 */
 	protected showsAffordance(row: number, col: number): boolean {
-		return this.canEdit(row, col) && !this.cellOpens(row, col) && this.affordanceOf(this.columns()[col], col) !== null;
+		return showsAffordanceOf(this.#values, this.#parts, row, col);
 	}
 
 	/**
@@ -2584,13 +1644,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * about to be opened.
 	 */
 	protected affordanceOf(column: HubSpreadsheetColumn<TRow>, col: number): 'list' | 'date' | null {
-		if (column.kind === 'date') {
-			return 'date';
-		}
-
-		// A column with a supplied editor counts as a list: that hook exists for pickers, and the
-		// sheet cannot see inside the template to know which kind it is.
-		return column.kind === 'select' || column.options?.length || this.editorFor(col) ? 'list' : null;
+		return affordanceOf(this.#values, this.#parts, column, col);
 	}
 
 	/** The template this column's editor should use, if the host supplied one. */
@@ -2616,39 +1670,22 @@ export class HubSpreadsheetComponent<TRow> {
 
 	/** The context a header template is rendered with. */
 	protected headerContext(col: number): HubSpreadsheetHeaderContext<TRow> {
-		const column = this.columns()[col];
-
-		return { $implicit: column, index: col, key: column.key, header: column.header };
+		return headerContextOf(this.#values, col);
 	}
 
 	/** The context a cell template is rendered with. */
 	protected cellContext(row: number, col: number): HubSpreadsheetCellContext<TRow> {
-		const cell = this.grid()[row][col];
-
-		return {
-			$implicit: cell.value,
-			cell,
-			row: this.rows()[row],
-			column: this.columns()[col],
-			active: this.isActive(row, col),
-			open: () => this.openCell(row, col)
-		};
+		return cellContextOf(this.#values, row, col, () => this.openCell(row, col));
 	}
 
 	/** Whether a row is the one open. */
 	protected isExpanded(row: number): boolean {
-		return this.expandedRow() !== null && this.expandedRow() === this.keys()[row];
+		return isExpandedOf(this.#values, row);
 	}
 
 	/** The context a row's expansion template is rendered with. */
 	protected expansionContext(row: number): HubSpreadsheetExpansionContext<TRow> {
-		return {
-			$implicit: this.rows()[row],
-			row: this.rows()[row],
-			index: row,
-			key: this.keys()[row],
-			close: () => this.closeExpansion()
-		};
+		return expansionContextOf(this.#values, row, () => this.closeExpansion());
 	}
 
 	/** Opens a row, or closes it when it was already the open one. */
@@ -2670,37 +1707,21 @@ export class HubSpreadsheetComponent<TRow> {
 	 * got.
 	 */
 	protected cellOpens(row: number, col: number): boolean {
-		const action = this.cellTemplateFor(col)?.action();
-
-		return typeof action === 'function' ? action(this.rows()[row]) : !!action;
+		return cellOpensOf(this.#values, this.#parts, row, col);
 	}
 
 	/** Reports that the reader asked to open what a cell points at. */
 	protected openCell(row: number, col: number): void {
-		this.opened.emit({
-			coords: { row, col },
-			row: this.rows()[row],
-			column: this.columns()[col],
-			cell: this.grid()[row][col]
-		});
+		this.#sheet.cursor.openCell(row, col);
 	}
 
 	/** The context a custom editor template is rendered with. */
 	protected editorContext(row: number, col: number): HubSpreadsheetEditorContext<TRow> {
-		const cell = this.grid()[row][col];
-
-		return {
-			$implicit: cell.value,
-			seed: this.seed(),
-			cell,
-			row: this.rows()[row],
-			column: this.columns()[col],
-			commit: (value: HubSpreadsheetValue) => this.commitFromEditor(value),
-			cancel: () => this.cancelEdit(),
-			draft: (value: HubSpreadsheetValue) => {
-				this.#held = { value };
-			}
-		};
+		return editorContextOf(this.#values, row, col, {
+			commit: (value) => this.commitFromEditor(value),
+			cancel: () => this.#sheet.editing.cancelEdit(),
+			draft: (value) => this.#sheet.editing.hold(value)
+		});
 	}
 
 	/**
@@ -2713,26 +1734,7 @@ export class HubSpreadsheetComponent<TRow> {
 		value: HubSpreadsheetValue,
 		step: { row: number; col: number } | null = { row: 1, col: 0 }
 	): void {
-		const active = this.active();
-
-		if (!active) {
-			return;
-		}
-
-		const column = this.columns()[active.col];
-		const cell = this.grid()[active.row][active.col];
-
-		this.editing.set(false);
-		this.invalid.set(false);
-		this.forgetDrafts([active]);
-
-		if (value !== cell.value) {
-			this.commit.emit({ coords: active, row: this.rows()[active.row], column, cell, value });
-		}
-
-		if (step) {
-			this.moveTo(this.stepFrom(active, step), false);
-		}
+		this.#sheet.editing.commitFromEditor(value, step);
 	}
 
 	/**
@@ -2742,64 +1744,26 @@ export class HubSpreadsheetComponent<TRow> {
 	 * keyboard reaches it the same way, since a printable character on such a column toggles too.
 	 */
 	protected toggleBoolean(row: number, col: number): void {
-		if (!this.canEdit(row, col)) {
-			return;
-		}
-
-		const cell = this.grid()[row][col];
-		const column = this.columns()[col];
-
-		this.commit.emit({
-			coords: { row, col },
-			row: this.rows()[row],
-			column,
-			cell,
-			value: isTruthy(cell.value) ? 0 : 1
-		});
+		this.#sheet.editing.toggleBoolean(row, col);
 	}
 
 	/** How a yes/no column's header box stands: every row ticked, none of them, or a mix. */
 	protected checkAllState(col: number): 'on' | 'off' | 'mixed' {
-		// Under a filter the box speaks for the rows on screen, which are the ones it would turn over.
-		const grid = this.grid();
-		const rows = this.shownBetween(0, grid.length - 1);
-		const on = rows.filter((row) => isTruthy(grid[row][col]?.value)).length;
-
-		return on === 0 ? 'off' : on === rows.length ? 'on' : 'mixed';
+		return checkAllStateOf(this.#values, col);
 	}
 
 	/** The accessible name of a yes/no column's header box, in the reader's language. */
 	protected checkAllLabel(column: HubSpreadsheetColumn<TRow>): string {
-		return this.say('CHECK_ALL', { column: column.header });
+		return this.#sheet.cursor.say('CHECK_ALL', { column: column.header });
 	}
 
 	/** Ticks every row of a yes/no column, or clears them all when every row is ticked already. */
 	protected checkAll(col: number): void {
-		if (this.readonly()) {
-			return;
-		}
-
-		const value = this.checkAllState(col) === 'on' ? 0 : 1;
-		const cells: HubSpreadsheetCommit<TRow>[] = [];
-		const rows = this.grid().length;
-		let skipped = 0;
-
-		for (const row of this.shownBetween(0, rows - 1)) {
-			skipped += this.collectFill(cells, row, col, value) ? 0 : 1;
-		}
-
-		this.filled.emit({ cells, range: { top: 0, bottom: rows - 1, left: col, right: col }, skipped, rejected: 0 });
+		this.#sheet.fill.checkAll(col);
 	}
 
 	protected canEdit(row: number, col: number): boolean {
-		// A column with a formula of its own has nothing to type into: the cell shows what the
-		// column works out, and letting a reader replace it would lose the formula for that row
-		// alone, which is the sort of thing nobody notices until the totals stop adding up.
-		if (this.formulas() && this.columns()[col]?.formula) {
-			return false;
-		}
-
-		return !this.readonly() && !!this.grid()[row]?.[col]?.editable;
+		return canEditOf(this.#values, row, col);
 	}
 
 	/**
@@ -2809,16 +1773,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * in every row and has nothing to type over, and its mark says so by not taking the pointer.
 	 */
 	protected editFormula(row: number, col: number, event: Event): void {
-		// The mark sits inside the cell, so the press must not reach the cell and be taken for a pick.
-		event.preventDefault();
-		event.stopPropagation();
-
-		if (!this.canEdit(row, col)) {
-			return;
-		}
-
-		this.moveTo({ row, col }, false);
-		this.startEdit(undefined);
+		this.#sheet.editing.editFormula(row, col, event);
 	}
 
 	/**
@@ -2833,8 +1788,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * @param column The column alias; the row's first cell the reader can type into when left out.
 	 */
 	focusCell(rowKey: string, column?: string): void {
-		this.keepRows([rowKey]);
-		this.#pendingFocus.set({ rowKey, column });
+		this.#sheet.sync.focusCell(rowKey, column);
 	}
 
 	/**
@@ -2848,201 +1802,15 @@ export class HubSpreadsheetComponent<TRow> {
 	 * @param column The column alias; the row's first cell the reader can type into when left out.
 	 */
 	editCell(rowKey: string, column?: string): void {
-		this.keepRows([rowKey]);
-		this.#pendingFocus.set({ rowKey, column, edit: true });
+		this.#sheet.sync.editCell(rowKey, column);
 	}
 
 	protected onKeydown(event: KeyboardEvent): void {
-		const active = this.active();
-
-		if (!active) {
-			return;
-		}
-
-		// A key typed into something the host drew inside the sheet is that thing's. Read as the
-		// grid's, every character would be cancelled and every arrow would move the cursor, not the caret.
-		const owner = this.keyOwner(event);
-
-		if (owner === 'editor') {
-			this.onSuppliedEditorKeydown(event);
-
-			return;
-		}
-
-		if (owner === 'host') {
-			return;
-		}
-
-		if (this.editing()) {
-			this.catchUp(event);
-
-			return;
-		}
-
-		if (this.canMoveRows() && isRowMoveKey(event)) {
-			event.preventDefault();
-			this.moveRowBy(active, event.key === 'ArrowUp' ? -1 : 1);
-
-			return;
-		}
-
-		if (this.fillHandle() && !this.readonly() && isFillDownKey(event)) {
-			event.preventDefault();
-			this.fillDown();
-
-			return;
-		}
-
-		// Enter belongs to the editor, so a cell that can be typed into and also opens onto something
-		// takes Alt+Enter for the second, the key a spreadsheet uses to follow a cell's link.
-		if (isOpenKey(event) && this.cellOpens(active.row, active.col)) {
-			event.preventDefault();
-			this.openCell(active.row, active.col);
-
-			return;
-		}
-
-		if (
-			event.altKey &&
-			!event.shiftKey &&
-			!event.ctrlKey &&
-			!event.metaKey &&
-			event.key === 'ArrowDown' &&
-			this.opensAppendList(active.col) &&
-			this.appendOf(active.row, active.col)?.editable
-		) {
-			event.preventDefault();
-			this.openAppend(active.row, active.col);
-
-			return;
-		}
-
-		const intent = resolveGridIntent(event, {
-			pageSize: this.pageSize(),
-			editable: !this.readonly()
-		});
-
-		if (!intent) {
-			return;
-		}
-
-		// Copy and cut ride the browser's own events, which carry the clipboard. Paste needs the
-		// focus moved to something editable first, or the event is never dispatched at all.
-		if (intent.kind === 'copy' || intent.kind === 'cut') {
-			return;
-		}
-
-		if (intent.kind === 'paste') {
-			this.focusSink();
-			return;
-		}
-
-		event.preventDefault();
-
-		switch (intent.kind) {
-			case 'move':
-				this.moveTo(this.stepFrom(active, intent.delta), intent.extend);
-				break;
-			case 'edge':
-				this.moveTo(
-					this.inShownRows(active, (at, bounds) => resolveGridEdge(at, intent.edge, bounds)),
-					intent.extend
-				);
-				break;
-			case 'edit':
-				// A cell that opens onto something, with no field to write in, answers Enter with
-				// that rather than with an editor it does not have. Typing a character is left
-				// alone: such a cell holds no value to write over.
-				if (!intent.seed && !this.canEdit(active.row, active.col) && this.cellOpens(active.row, active.col)) {
-					this.openCell(active.row, active.col);
-					break;
-				}
-
-				this.startEdit(intent.seed);
-				break;
-			case 'clear': {
-				// One cell empties into its editor, as in any spreadsheet, so the reader can type the
-				// new value straight away. A block still goes to the host through `cleared`. A list
-				// and a yes/no cell have no blank text to open onto.
-				const [range, ...rest] = this.selection();
-				const single = !rest.length && range?.top === range?.bottom && range?.left === range?.right;
-				const kind = this.columns()[active.col].kind;
-
-				if (single && this.canEdit(active.row, active.col) && kind !== 'select' && kind !== 'boolean') {
-					this.startEdit('');
-				} else {
-					this.announceCleared();
-				}
-
-				break;
-			}
-			case 'cancel':
-				this.anchor.set(null);
-				this.announceSelection();
-				break;
-			case 'select-all':
-				this.selectRange({ top: 0, bottom: this.bounds().rows - 1, left: 0, right: this.bounds().cols - 1 });
-				break;
-			case 'select-row':
-				this.selectRange({ top: active.row, bottom: active.row, left: 0, right: this.bounds().cols - 1 });
-				break;
-			case 'select-col':
-				this.selectRange({ top: 0, bottom: this.bounds().rows - 1, left: active.col, right: active.col });
-				break;
-			case 'undo':
-				if (this.canUndo()) {
-					this.undoRequested.emit();
-				}
-
-				break;
-			case 'redo':
-				if (this.canRedo()) {
-					this.redoRequested.emit();
-				}
-
-				break;
-		}
+		this.#sheet.keyboard.onKeydown(event);
 	}
 
 	protected onMouseDown(event: MouseEvent, row: number, col: number): void {
-		if (event.button !== 0) {
-			return;
-		}
-
-		// While a formula is being written, a press on another cell points at it instead of
-		// committing the text: that is how a reference gets into a formula without typing its
-		// address. The press is swallowed so the field keeps the focus and the caret it was about
-		// to lose — which is also what lets the reader drag out a rectangle.
-		if (this.editing() && this.writingFormula() && !this.isActive(row, col)) {
-			event.preventDefault();
-			this.beginPointing(row, col);
-
-			return;
-		}
-
-		if (this.editing() && this.isActive(row, col)) {
-			return;
-		}
-
-		this.leaveEdit();
-
-		this.dragging = true;
-		this.dragMoved = false;
-
-		// `Ctrl` (or `Cmd`) puts the rectangle that was being drawn away and starts another, so the
-		// reader can pick blocks that have nothing to do with each other. Shift still extends the
-		// live one, and holding both extends it without losing the rest.
-		const adding = this.disjointSelection() && (event.ctrlKey || event.metaKey);
-
-		if (adding && !event.shiftKey) {
-			const live = this.range();
-
-			if (live) {
-				this.extraRanges.update((ranges) => addGridRange(ranges, live));
-			}
-		}
-
-		this.moveTo({ row, col }, event.shiftKey, adding);
+		this.#sheet.pointer.onMouseDown(event, row, col);
 	}
 
 	/**
@@ -3053,43 +1821,11 @@ export class HubSpreadsheetComponent<TRow> {
 	 * both gestures start the same way.
 	 */
 	protected onMouseUp(event: MouseEvent, row: number, col: number): void {
-		if (
-			event.button !== 0 ||
-			event.shiftKey ||
-			this.dragMoved ||
-			this.editing() ||
-			this.editOn() !== 'click' ||
-			!this.isActive(row, col)
-		) {
-			return;
-		}
-
-		this.startEdit(undefined);
+		this.#sheet.pointer.onMouseUp(event, row, col);
 	}
 
 	protected onMouseEnter(row: number, col: number): void {
-		this.hoveredRow.set(row);
-		this.hoveredColumn.set(col);
-
-		// Pointing grows its own rectangle, and the reader's selection is left exactly where it was.
-		if (this.pointing()) {
-			this.pointTarget.set({ row, col });
-
-			return;
-		}
-
-		if (this.dragging && !this.isActive(row, col)) {
-			this.dragMoved = true;
-		}
-
-		if (this.fillSource()) {
-			this.trackFill(row, col);
-			return;
-		}
-
-		if (this.dragging && !this.isActive(row, col)) {
-			this.moveTo({ row, col }, true);
-		}
+		this.#sheet.pointer.onMouseEnter(row, col);
 	}
 
 	/** The width a column has been dragged to, or null while it sizes itself to its content. */
@@ -3098,126 +1834,54 @@ export class HubSpreadsheetComponent<TRow> {
 	}
 
 	protected onResizeStart(event: MouseEvent, col: number): void {
-		if (event.button !== 0) {
-			return;
-		}
-
-		// The grip lives inside the header; without this the header would also start a reorder.
-		event.preventDefault();
-		event.stopPropagation();
-
-		const header = this.#host.nativeElement.querySelector<HTMLElement>(`[data-header="${col}"]`);
-
-		this.resizing = {
-			col,
-			startX: event.clientX,
-			startWidth: header?.getBoundingClientRect().width ?? Number.NaN
-		};
+		this.#sheet.pointer.onResizeStart(event, col);
 	}
 
 	/** Runs for every pointer move while something is being dragged, and only then. */
 	protected onPointerMove(event: MouseEvent): void {
-		const resizing = this.resizing;
-
-		if (!resizing) {
-			return;
-		}
-
-		const width = resolveColumnWidth(resizing.startWidth, event.clientX - resizing.startX, this.minColumnWidth());
-
-		if (width === null) {
-			return;
-		}
-
-		const key = this.columns()[resizing.col]?.key;
-
-		if (key) {
-			this.columnWidths.update((widths) => ({ ...widths, [key]: width }));
-		}
+		this.#sheet.pointer.onPointerMove(event);
 	}
 
 	protected endDrag(): void {
-		const pointing = this.pointing();
-
-		this.dragging = false;
-		this.resizing = null;
-
-		// A pointing gesture is not a drag: releasing it writes the reference rather than finishing
-		// a column move or a fill, neither of which was ever started.
-		if (pointing) {
-			this.commitPointing();
-
-			return;
-		}
-
-		if (this.fillSource()) {
-			this.commitFill();
-		}
+		this.#sheet.pointer.endDrag();
 	}
 
 	protected onContextMenu(event: MouseEvent, row: number, col: number): void {
-		if (!this.contextMenu()) {
-			return;
-		}
-
-		// A right-click on a cell outside the selection moves the cursor there first, as a
-		// spreadsheet does: acting on cells the reader cannot see selected is how rows get
-		// deleted that should not have been.
-		if (!this.isSelected(row, col)) {
-			this.moveTo({ row, col }, false);
-		}
-
-		if (!this.menuEntries().length) {
-			return;
-		}
-
-		event.preventDefault();
-
-		const host = this.#host.nativeElement.getBoundingClientRect();
-
-		// Placed by its inline start, so measured from the edge the sheet starts at.
-		const x = this.rtl() ? host.right - event.clientX : event.clientX - host.left;
-
-		this.menuAt.set({ x, y: event.clientY - host.top });
+		this.#sheet.pointer.onContextMenu(event, row, col);
 	}
 
 	protected closeMenu(): void {
-		this.menuAt.set(null);
+		this.#sheet.menu.closeMenu();
 	}
 
 	/** What a band says about its group: the value as the cells show it, or the empty-cell word. */
 	protected bandLabel(band: HubSpreadsheetRowBand): string {
-		const col = this.groupColumn();
-		const shown = this.displayOf(this.grid()[band.first][col], this.columns()[col]);
-
-		return shown === '' ? this.say('FILTER_BLANK', {}) : shown;
+		return bandLabelOf(this.#values, band, () => this.#sheet.cursor.say('FILTER_BLANK', {}));
 	}
 
 	/** A band's sum for one column, written the way the column writes a figure; empty when it has none. */
 	protected bandSum(band: HubSpreadsheetRowBand, col: number): string {
-		const sum = band.sums.get(col);
-
-		return sum === undefined ? '' : displayValue(sum, this.columns()[col]);
+		return bandSumOf(this.#values, band, col);
 	}
 
 	/** Whether a column has a filter in force, which its header button shows. */
 	protected isColumnFiltered(column: HubSpreadsheetColumn<TRow>): boolean {
-		return isFilterActive(this.filters()[column.key]);
+		return isColumnFilteredOf(this.#values, column);
 	}
 
 	/** The accessible name of a column's filter button, saying whether it is filtering. */
 	protected filterLabel(column: HubSpreadsheetColumn<TRow>, filtered: boolean): string {
-		return this.say(filtered ? 'FILTER_COLUMN_ACTIVE' : 'FILTER_COLUMN', { column: column.header });
+		return this.#sheet.cursor.say(filtered ? 'FILTER_COLUMN_ACTIVE' : 'FILTER_COLUMN', { column: column.header });
 	}
 
 	/** One of the filter panel's own words, through the same dictionary as the rest of the sheet. */
 	protected filterText(key: 'FILTER_CONTAINS' | 'FILTER_MIN' | 'FILTER_MAX' | 'FILTER_CLEAR' | 'FILTER_CLEAR_ALL'): string {
-		return this.say(key, {});
+		return this.#sheet.cursor.say(key, {});
 	}
 
 	/** The filter a column has now; an empty one when it has none. */
 	protected filterOf(column: HubSpreadsheetColumn<TRow>): HubSpreadsheetFilter {
-		return this.filters()[column.key] ?? {};
+		return filterOf(this.#values, column);
 	}
 
 	/**
@@ -3225,67 +1889,44 @@ export class HubSpreadsheetComponent<TRow> {
 	 * figure, and "contains" for anything else, which is also what a date gets — its text sorts.
 	 */
 	protected filterKindOf(column: HubSpreadsheetColumn<TRow>): 'values' | 'range' | 'contains' {
-		if (column.kind === 'boolean' || (column.kind === 'select' && column.options?.length)) {
-			return 'values';
-		}
-
-		return column.kind === 'number' || column.kind === 'currency' ? 'range' : 'contains';
+		return filterKindOf(column);
 	}
 
 	/** The values a list filter offers: the column's options and the empty cell, or ticked and not. */
 	protected filterChoices(
 		column: HubSpreadsheetColumn<TRow>
 	): { readonly value: HubSpreadsheetValue; readonly label: string }[] {
-		if (column.kind === 'boolean') {
-			return [
-				{ value: 1, label: this.say('FILTER_TICKED', {}) },
-				{ value: 0, label: this.say('FILTER_UNTICKED', {}) }
-			];
-		}
-
-		return [
-			...(column.options ?? []).map((option) => ({ value: option.value, label: option.label })),
-			{ value: null, label: this.say('FILTER_BLANK', {}) }
-		];
+		return filterChoicesOf(column, (key) => this.#sheet.cursor.say(key, {}));
 	}
 
 	protected isValueKept(filter: HubSpreadsheetFilter, value: HubSpreadsheetValue): boolean {
-		return filter.values === undefined || filter.values.includes(value);
+		return isValueKeptOf(filter, value);
 	}
 
 	/** A figure bound as the reader writes figures, or nothing when the bound is open. */
 	protected boundText(bound: number | null | undefined): string {
-		return typeof bound === 'number' ? numberText(bound).replace('.', this.decimalMark()) : '';
+		return boundTextOf(this.#values, bound);
 	}
 
 	protected toggleFilterChoice(column: HubSpreadsheetColumn<TRow>, value: HubSpreadsheetValue): void {
-		const filter = this.filterOf(column);
-		const all = this.filterChoices(column).map((choice) => choice.value);
-
-		this.setColumnFilter(column, { ...filter, values: toggleFilterValue(filter.values, all, value) });
+		this.#sheet.filters.toggleFilterChoice(column, value);
 	}
 
 	protected setFilterContains(column: HubSpreadsheetColumn<TRow>, text: string): void {
-		this.setColumnFilter(column, { ...this.filterOf(column), contains: text });
+		this.#sheet.filters.setFilterContains(column, text);
 	}
 
 	/** Sets one end of a range from what was typed; text that is not a figure leaves that end open. */
 	protected setFilterBound(column: HubSpreadsheetColumn<TRow>, end: 'min' | 'max', text: string): void {
-		const value = parseDecimal(text, this.decimalMark());
-
-		this.setColumnFilter(column, { ...this.filterOf(column), [end]: typeof value === 'number' ? value : null });
+		this.#sheet.filters.setFilterBound(column, end, text);
 	}
 
 	protected clearColumnFilter(column: HubSpreadsheetColumn<TRow>): void {
-		this.setColumnFilter(column, null);
+		this.#sheet.filters.clearColumnFilter(column);
 	}
 
 	protected clearAllFilters(): void {
-		this.filters.set({});
-	}
-
-	private setColumnFilter(column: HubSpreadsheetColumn<TRow>, filter: HubSpreadsheetFilter | null): void {
-		this.filters.set(withFilter(this.filters(), column.key, filter));
+		this.#sheet.filters.clearAllFilters();
 	}
 
 	/**
@@ -3295,46 +1936,12 @@ export class HubSpreadsheetComponent<TRow> {
 	 * keyboard goes into the panel, and comes back to the button when `Escape` closes it.
 	 */
 	protected toggleFilter(event: MouseEvent, col: number): void {
-		if (this.filterOpen()?.col === col) {
-			this.closeFilter();
-
-			return;
-		}
-
-		const host = this.#host.nativeElement.getBoundingClientRect();
-		const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
-
-		this.closeMenu();
-		this.filterOpen.set({
-			col,
-			x: Math.max(0, this.rtl() ? host.right - box.right : box.left - host.left),
-			y: box.bottom - host.top
-		});
-
-		afterNextRender(
-			() =>
-				this.#host.nativeElement
-					.querySelector<HTMLElement>(
-						'.hub-spreadsheet__filter input, .hub-spreadsheet__filter button:not(:disabled)'
-					)
-					?.focus(),
-			{ injector: this.#injector }
-		);
+		this.#sheet.filters.toggleFilter(event, col);
 	}
 
 	/** Closes the open filter; with `restoreFocus`, the keyboard goes back to the button that opened it. */
 	protected closeFilter(restoreFocus = false): void {
-		const open = this.filterOpen();
-
-		if (!open) {
-			return;
-		}
-
-		this.filterOpen.set(null);
-
-		if (restoreFocus) {
-			this.#host.nativeElement.querySelector<HTMLElement>(`[data-filter-toggle="${open.col}"]`)?.focus();
-		}
+		this.#sheet.filters.closeFilter(restoreFocus);
 	}
 
 	/**
@@ -3342,20 +1949,11 @@ export class HubSpreadsheetComponent<TRow> {
 	 * otherwise open the cell under the cursor instead of pressing the button.
 	 */
 	protected onFilterToggleKeydown(event: KeyboardEvent): void {
-		event.stopPropagation();
-
-		if (event.key === 'Escape' && this.filterOpen()) {
-			event.preventDefault();
-			this.closeFilter(true);
-		}
+		this.#sheet.filters.onFilterToggleKeydown(event);
 	}
 
 	protected onFilterKeydown(event: KeyboardEvent): void {
-		if (event.key === 'Escape') {
-			event.preventDefault();
-			event.stopPropagation();
-			this.closeFilter(true);
-		}
+		this.#sheet.filters.onFilterKeydown(event);
 	}
 
 	/**
@@ -3364,136 +1962,12 @@ export class HubSpreadsheetComponent<TRow> {
 	 * Built rather than rendered-and-hidden so the menu is never opened empty, and so no entry
 	 * appears that would do nothing when clicked.
 	 */
-	protected readonly menuEntries = computed<Array<{ id: string; label: string; count: number }>>(() => {
-		const range = this.range();
-
-		if (!range || this.readonly()) {
-			return [];
-		}
-
-		const rows = this.rows();
-		const columns = this.columns();
-		const structure = this.structure();
-		const entries: Array<{ id: string; label: string; count: number }> = [];
-		const rowCount = range.bottom - range.top + 1;
-		const colCount = range.right - range.left + 1;
-		// A request names a run of rows, and one that runs across rows a filter hides would delete or
-		// merge rows the reader cannot see. Those entries wait until the selection holds none.
-		const crossesHidden = this.shownBetween(range.top, range.bottom).length < rowCount;
-
-		if (isStructureAllowed(structure.insertRows, rows[range.top] ?? null, range.top)) {
-			entries.push({ id: 'row-before', label: 'INSERT_ROW_ABOVE', count: 1 });
-			entries.push({ id: 'row-after', label: 'INSERT_ROW_BELOW', count: 1 });
-		}
-
-		if (!crossesHidden && this.allRows(range, (row, index) => isStructureAllowed(structure.deleteRows, row, index))) {
-			entries.push({ id: 'row-delete', label: 'DELETE_ROWS', count: rowCount });
-		}
-
-		if (isStructureAllowed(structure.insertColumns, columns[range.left] ?? null, range.left)) {
-			entries.push({ id: 'col-before', label: 'INSERT_COLUMN_BEFORE', count: 1 });
-			entries.push({ id: 'col-after', label: 'INSERT_COLUMN_AFTER', count: 1 });
-		}
-
-		if (this.allColumns(range, (column, index) => isStructureAllowed(structure.deleteColumns, column, index))) {
-			entries.push({ id: 'col-delete', label: 'DELETE_COLUMNS', count: colCount });
-		}
-
-		if (this.mergeable()) {
-			// The selection has already grown to contain whole blocks, so what it asks for is one
-			// rectangle and the arithmetic has nothing left to guess.
-			if (!crossesHidden && mergeRequestFor(this.spans(), range)) {
-				entries.push({ id: 'merge', label: 'MERGE_CELLS', count: rowCount * colCount });
-			}
-
-			const touched = spansWithin(this.spans(), range);
-
-			if (touched.length) {
-				entries.push({ id: 'unmerge', label: 'UNMERGE_CELLS', count: touched.length });
-			}
-		}
-
-		return entries;
-	});
+	protected readonly menuEntries = computed<Array<{ id: string; label: string; count: number }>>(() =>
+		menuEntriesOf(this.#values)
+	);
 
 	protected runMenuEntry(id: string): void {
-		this.closeMenu();
-
-		switch (id) {
-			case 'row-before':
-				this.requestInsertRow('before');
-				break;
-			case 'row-after':
-				this.requestInsertRow('after');
-				break;
-			case 'row-delete':
-				this.requestDeleteRows();
-				break;
-			case 'col-before':
-				this.requestInsertColumn('before');
-				break;
-			case 'col-after':
-				this.requestInsertColumn('after');
-				break;
-			case 'col-delete':
-				this.requestDeleteColumns();
-				break;
-			case 'merge':
-				this.requestMerge();
-				break;
-			case 'unmerge':
-				this.requestUnmerge();
-				break;
-		}
-	}
-
-	/** Reports the block the selection would become, with what it swallows. */
-	private requestMerge(): void {
-		const range = this.range();
-		const request = range && mergeRequestFor(this.spans(), range);
-
-		if (request) {
-			this.mergeRequested.emit(request);
-		}
-	}
-
-	/** Reports the blocks the selection touches, so the host can take them apart. */
-	private requestUnmerge(): void {
-		const range = this.range();
-
-		if (!range) {
-			return;
-		}
-
-		const anchors = spansWithin(this.spans(), range).map((span) => ({ row: span.row, col: span.col }));
-
-		if (anchors.length) {
-			this.unmergeRequested.emit(anchors);
-		}
-	}
-
-	private allRows(range: HubGridRange, allowed: (row: TRow, index: number) => boolean): boolean {
-		const rows = this.rows();
-
-		for (let index = range.top; index <= range.bottom; index++) {
-			if (!allowed(rows[index], index)) {
-				return false;
-			}
-		}
-
-		return true;
-	}
-
-	private allColumns(range: HubGridRange, allowed: (column: HubSpreadsheetColumn<TRow>, index: number) => boolean): boolean {
-		const columns = this.columns();
-
-		for (let index = range.left; index <= range.right; index++) {
-			if (!allowed(columns[index], index)) {
-				return false;
-			}
-		}
-
-		return true;
+		this.#sheet.menu.runMenuEntry(id);
 	}
 
 	/**
@@ -3504,188 +1978,21 @@ export class HubSpreadsheetComponent<TRow> {
 	 * the document, which is also the only row that is certainly there.
 	 */
 	protected onViewportScroll(): void {
-		const viewport = this.viewport()?.nativeElement;
-
-		if (!viewport) {
-			return;
-		}
-
-		this.scrollTop.set(viewport.scrollTop);
-		this.viewportHeight.set(viewport.clientHeight);
-		this.scrollLeft.set(viewport.scrollLeft);
-		this.viewportWidth.set(viewport.clientWidth);
-
-		// The cell being edited has moved with the scroll, and so has the list hanging off it.
-		if (this.editing()) {
-			this.placeSuggestions();
-		}
-
-		if (!this.rowHeight()) {
-			const row = viewport.querySelector<HTMLElement>('.hub-spreadsheet__row');
-			const height = row?.getBoundingClientRect().height ?? 0;
-
-			// A row of nought is a sheet that has not been laid out — a closed tab, a hidden
-			// panel. Keeping the last good measurement is better than throwing the window away.
-			if (height > 0) {
-				this.measuredRowHeight.set(height);
-			}
-		}
+		this.#sheet.measure.viewportScroll();
 	}
 
 	/** Whether the fill handle belongs on this cell: the far corner of the selection. */
 	protected hasFillHandle(row: number, col: number): boolean {
-		const range = this.range();
-
-		// Never on a disjoint selection: a fill continues one rectangle, and which of several it
-		// would continue is a question with no answer. A spreadsheet drops the handle too.
-		return (
-			this.fillHandle() && !this.readonly() && !this.disjoint() && !!range && row === range.bottom && col === range.right
-		);
+		return hasFillHandleOf(this.#values, row, col);
 	}
 
 	/** Whether a cell is inside the area a released fill would write to. */
 	protected isFillPreview(row: number, col: number): boolean {
-		const target = this.fillTarget();
-
-		return !!target && isWithinGridRange({ row, col }, target) && !isWithinGridRange({ row, col }, this.range());
+		return isFillPreviewOf(this.#values, row, col);
 	}
 
 	protected onFillHandleDown(event: MouseEvent): void {
-		if (event.button !== 0) {
-			return;
-		}
-
-		// Stops the cell underneath from treating this as the start of a new selection.
-		event.preventDefault();
-		event.stopPropagation();
-
-		const range = this.range();
-
-		if (range) {
-			this.fillSource.set(range);
-			this.fillTarget.set(range);
-		}
-	}
-
-	/** Grows the preview towards wherever the pointer went, on one axis only. */
-	private trackFill(row: number, col: number): void {
-		const source = this.fillSource();
-
-		if (!source) {
-			return;
-		}
-
-		const down = Math.max(0, row - source.bottom);
-		const right = Math.max(0, col - source.right);
-
-		// One axis at a time, as a spreadsheet does: a diagonal drag would have to invent a rule
-		// for the corner it opens up, and any rule there surprises somebody.
-		this.fillTarget.set(
-			down >= right
-				? { ...source, bottom: Math.max(source.bottom, row) }
-				: { ...source, right: Math.max(source.right, col) }
-		);
-	}
-
-	/** Works out what the finished drag writes, reports it, and leaves the selection covering it. */
-	private commitFill(): void {
-		const source = this.fillSource();
-		const target = this.fillTarget();
-
-		this.fillSource.set(null);
-		this.fillTarget.set(null);
-
-		if (!source || !target) {
-			return;
-		}
-
-		const grid = this.grid();
-		const cells: HubSpreadsheetCommit<TRow>[] = [];
-		let skipped = 0;
-
-		const down = target.bottom - source.bottom;
-		const across = target.right - source.right;
-
-		const write = (row: number, col: number, value: HubSpreadsheetValue, appended?: HubSpreadsheetValue) => {
-			skipped += this.collectFill(cells, row, col, value, appended) ? 0 : 1;
-		};
-
-		// The appended value is not a series: a unit or a kind of discount is repeated, cycling
-		// through the source the way a copied block is tiled.
-		const appendedAt = (row: number, col: number) => this.appendOf(row, col)?.value;
-
-		if (down > 0) {
-			// Counted in rows on screen, so a filter's hidden rows neither seed the series nor take it.
-			const seedRows = this.shownBetween(source.top, source.bottom);
-			const targetRows = this.shownBetween(source.bottom + 1, target.bottom);
-
-			for (let col = source.left; col <= source.right; col++) {
-				const seed = seedRows.map((row) => grid[row][col].value);
-
-				fillValues(seed, targetRows.length).forEach((value, offset) =>
-					write(targetRows[offset], col, value, appendedAt(seedRows[offset % seedRows.length], col))
-				);
-			}
-		} else if (across > 0) {
-			for (const row of this.shownBetween(source.top, source.bottom)) {
-				const seed: HubSpreadsheetValue[] = [];
-				const size = source.right - source.left + 1;
-
-				for (let col = source.left; col <= source.right; col++) {
-					seed.push(grid[row][col].value);
-				}
-
-				fillValues(seed, across).forEach((value, offset) =>
-					write(row, source.right + 1 + offset, value, appendedAt(row, source.left + (offset % size)))
-				);
-			}
-		} else {
-			return;
-		}
-
-		this.anchor.set({ row: target.top, col: target.left });
-		this.active.set({ row: target.bottom, col: target.right });
-		this.forgetDrafts(this.onShownRows(gridRangeCells(target)));
-		this.filled.emit({ cells, range: target, skipped, rejected: 0 });
-		this.announceSelection();
-	}
-
-	/**
-	 * Copies the top row of the selection into the rows below it, as `Ctrl+D` does in a spreadsheet.
-	 * A selection one row tall takes the row above it instead. Reported as one `filled`, like a drag
-	 * of the handle, so an owner keeping a history makes it one step.
-	 */
-	private fillDown(): void {
-		const range = this.range();
-
-		if (!range) {
-			return;
-		}
-
-		// The source is the first row on screen, or the one shown above a selection one row tall; the
-		// rows a filter hides between are neither read nor written.
-		const shown = this.shownBetween(range.top, range.bottom);
-		const single = shown.length === 1;
-		const source = single ? (this.shownBetween(0, range.top - 1).at(-1) ?? -1) : shown[0];
-
-		if (source === undefined || source < 0) {
-			return;
-		}
-
-		const grid = this.grid();
-		const cells: HubSpreadsheetCommit<TRow>[] = [];
-		let skipped = 0;
-
-		for (let col = range.left; col <= range.right; col++) {
-			for (const row of single ? shown : shown.slice(1)) {
-				skipped += this.collectFill(cells, row, col, grid[source][col].value, this.appendOf(source, col)?.value)
-					? 0
-					: 1;
-			}
-		}
-
-		this.forgetDrafts(this.onShownRows(gridRangeCells(range)));
-		this.filled.emit({ cells, range, skipped, rejected: 0 });
+		this.#sheet.fill.onFillHandleDown(event);
 	}
 
 	/**
@@ -3693,17 +2000,12 @@ export class HubSpreadsheetComponent<TRow> {
 	 * that is typed into and also opens onto something, `Alt+ArrowDown` where it opens an append.
 	 */
 	protected keyShortcutsOf(row: number, col: number): string | null {
-		const keys = [
-			this.canEdit(row, col) && this.cellOpens(row, col) ? 'Alt+Enter' : '',
-			this.opensAppendList(col) && this.appendOf(row, col)?.editable ? 'Alt+ArrowDown' : ''
-		].filter(Boolean);
-
-		return keys.length ? keys.join(' ') : null;
+		return keyShortcutsOf(this.#values, this.#parts, row, col);
 	}
 
 	/** The appended value of a cell, or null when its column has none. */
 	protected appendOf(row: number, col: number): { value: HubSpreadsheetValue; label: string; editable: boolean } | null {
-		return this.appendGrid()[row]?.[col] ?? null;
+		return appendOf(this.#values, row, col);
 	}
 
 	/**
@@ -3712,16 +2014,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * the key opens one thing per cell, and a column drawn by a template shows no append to open.
 	 */
 	protected opensAppendList(col: number): boolean {
-		const column = this.columns()[col];
-		const kind = column?.kind ?? 'text';
-
-		return (
-			!!column?.append &&
-			(kind === 'text' || kind === 'number' || kind === 'currency') &&
-			!column.options?.length &&
-			!this.editorFor(col) &&
-			!this.cellTemplateFor(col)
-		);
+		return opensAppendListOf(this.#values, this.#parts, col);
 	}
 
 	protected isAppendOpen(row: number, col: number): boolean {
@@ -3732,112 +2025,20 @@ export class HubSpreadsheetComponent<TRow> {
 
 	/** Pressing the appended value opens its list on the first click, as the caret of a list does. */
 	protected onAppendDown(event: MouseEvent, row: number, col: number): void {
-		if (event.button !== 0 || !this.appendOf(row, col)?.editable) {
-			return;
-		}
-
-		event.preventDefault();
-		event.stopPropagation();
-		this.leaveEdit();
-		this.moveTo({ row, col }, false);
-		this.openAppend(row, col);
-	}
-
-	/**
-	 * Opens the appended list in place of the appended text, so it is anchored to it, and puts the
-	 * keyboard on it. The list is the platform's own, like a `select` column's.
-	 */
-	private openAppend(row: number, col: number): void {
-		this.appendOpen.set({ row, col });
-
-		afterNextRender(
-			() => {
-				const list = this.#host.nativeElement.querySelector<HTMLElement>('.hub-spreadsheet__append-select');
-
-				list?.focus();
-				revealPicker(list);
-			},
-			{ injector: this.#injector }
-		);
+		this.#sheet.append.onAppendDown(event, row, col);
 	}
 
 	protected closeAppend(): void {
-		this.appendOpen.set(null);
+		this.#sheet.append.closeAppend();
 	}
 
 	protected onAppendKeydown(event: KeyboardEvent): void {
-		event.stopPropagation();
-
-		if (event.key === 'Escape') {
-			event.preventDefault();
-			this.closeAppend();
-			this.focusActive();
-		}
+		this.#sheet.append.onAppendKeydown(event);
 	}
 
 	/** Reports the chosen answer as a change to a column of its own, keyed by the append's key. */
 	protected onAppendChange(event: Event, row: number, col: number): void {
-		const column = this.columns()[col];
-		const part = this.appendOf(row, col);
-		const index = (event.target as HTMLSelectElement).value;
-		const value = index === '' ? null : column.append!.options[Number(index)].value;
-
-		this.closeAppend();
-		this.focusActive();
-
-		if (part && value !== part.value) {
-			this.commit.emit({
-				coords: { row, col },
-				row: this.rows()[row],
-				column: appendColumn(column),
-				cell: { value: part.value, editable: part.editable },
-				value
-			});
-		}
-	}
-
-	/**
-	 * Adds one cell a fill writes to `cells`, leaving out a value it already holds.
-	 *
-	 * @returns false when the cell cannot be written, for the fill to count as skipped.
-	 */
-	private collectFill(
-		cells: HubSpreadsheetCommit<TRow>[],
-		row: number,
-		col: number,
-		value: HubSpreadsheetValue,
-		appended?: HubSpreadsheetValue
-	): boolean {
-		const cell = this.grid()[row]?.[col];
-		const part = appended === undefined ? null : this.appendOf(row, col);
-		const writesPart = !!part?.editable;
-
-		if (!cell?.editable && !writesPart) {
-			return false;
-		}
-
-		if (cell?.editable && value !== cell.value) {
-			cells.push({ coords: { row, col }, row: this.rows()[row], column: this.columns()[col], cell, value });
-		}
-
-		if (writesPart && appended !== part!.value) {
-			this.collectAppend(cells, row, col, appended!);
-		}
-
-		return true;
-	}
-
-	/** Adds a change to the appended value of a cell, keyed by the append's own key. */
-	private collectAppend(cells: HubSpreadsheetCommit<TRow>[], row: number, col: number, value: HubSpreadsheetValue): void {
-		const part = this.appendOf(row, col)!;
-
-		cells.push({
-			coords: { row, col },
-			row: this.rows()[row],
-			column: appendColumn(this.columns()[col]),
-			cell: { value: part.value, editable: part.editable },
-			value
-		});
+		this.#sheet.append.onAppendChange(event, row, col);
 	}
 
 	/**
@@ -3849,1144 +2050,64 @@ export class HubSpreadsheetComponent<TRow> {
 	 * and the release would land on an editor that was not there when the press began.
 	 */
 	protected onAffordanceDown(event: MouseEvent, row: number, col: number): void {
-		if (event.button !== 0) {
-			return;
-		}
-
-		event.preventDefault();
-		event.stopPropagation();
-
-		this.moveTo({ row, col }, false);
-		this.startEdit(undefined);
+		this.#sheet.editing.onAffordanceDown(event, row, col);
 	}
 
 	protected onDoubleClick(): void {
-		this.startEdit(undefined);
+		this.#sheet.editing.startEdit(undefined);
 	}
 
 	protected onCopy(event: ClipboardEvent, cut: boolean): void {
-		// Several rectangles only make a table when they line up — all on the same columns, or all
-		// on the same rows. Anything else has no honest shape to write, so nothing is written and
-		// the clipboard keeps what it had, which is what Excel does when it refuses the command.
-		const table = gridSelectionTable(this.selection());
-
-		if (!table || this.editing() || !event.clipboardData) {
-			return;
-		}
-
-		const grid = this.grid();
-		const values = [];
-		const hidden = this.filteredOut();
-
-		// A filtered range copies what is on screen, as Excel does, not the rows between.
-		for (const row of table.rows.filter((one) => !hidden.has(one))) {
-			const line: HubSpreadsheetValue[] = [];
-
-			for (const col of table.cols) {
-				line.push(this.copiedValue(row, col, grid[row][col].value));
-			}
-
-			values.push(line);
-		}
-
-		const { text, html } = serialiseClipboardTable(values);
-
-		event.clipboardData.setData('text/plain', text);
-		event.clipboardData.setData('text/html', html);
-		event.preventDefault();
-
-		if (cut) {
-			this.announceCleared();
-		}
-	}
-
-	/**
-	 * What a copied cell carries: its value, followed by the appended label when there is one
-	 * ("2 h"). Written the way the reader types figures, so the same sheet reads it back.
-	 */
-	private copiedValue(row: number, col: number, value: HubSpreadsheetValue): HubSpreadsheetValue {
-		const label = this.appendOf(row, col)?.label;
-
-		if (!label || value === null) {
-			return value;
-		}
-
-		const main = typeof value === 'number' ? numberText(value).replace('.', this.decimalMark()) : value;
-
-		return `${main} ${label}`;
+		this.#sheet.clipboard.onCopy(event, cut);
 	}
 
 	protected onPaste(event: ClipboardEvent): void {
-		const active = this.active();
-
-		if (!active || this.editing() || !event.clipboardData) {
-			return;
-		}
-
-		event.preventDefault();
-
-		const block = parseClipboardTable({
-			text: event.clipboardData.getData('text/plain'),
-			html: event.clipboardData.getData('text/html')
-		});
-
-		this.focusActive();
-
-		if (!block.length) {
-			return;
-		}
-
-		// A block that runs past the last row asks for the rows it needs, where the sheet may grow,
-		// and is pasted whole once they arrive. An owner that adds none, or adds them later than the
-		// next render, gets what fits, with the rest counted as skipped.
-		const rows = this.rows();
-		const missing = block.length - this.shownBetween(active.row, rows.length - 1).length;
-
-		if (
-			missing > 0 &&
-			!this.readonly() &&
-			isStructureAllowed(this.structure().insertRows, rows[active.row] ?? null, active.row)
-		) {
-			this.insertRequested.emit({ axis: 'row', at: rows.length, count: missing, ...this.seedFor(null) });
-			afterNextRender(() => this.applyPaste(active, block), { injector: this.#injector });
-
-			return;
-		}
-
-		this.applyPaste(active, block);
+		this.#sheet.clipboard.onPaste(event);
 	}
 
 	/** Asks the owner to add a row beside the cursor, if it allows it. */
 	protected requestInsertRow(side: 'before' | 'after'): void {
-		const active = this.active();
-		const rows = this.rows();
-		const subject = active ? (rows[active.row] ?? null) : null;
-
-		if (!isStructureAllowed(this.structure().insertRows, subject, active?.row ?? 0)) {
-			return;
-		}
-
-		this.insertRequested.emit({
-			axis: 'row',
-			at: resolveInsertIndex(active?.row ?? rows.length, side, rows.length),
-			count: 1,
-			...this.seedFor(active?.row ?? null)
-		});
-	}
-
-	/**
-	 * What a new row should start with so it does not vanish from the view it is added to.
-	 *
-	 * A filter that keeps a single value says which one the row belongs to, and a new row beside one
-	 * in a group belongs to that group. Anything a filter keeps more of, or a range or a text, leaves
-	 * the row empty: there is no one value to give it. Returned as the property to spread into the
-	 * request, so a sheet with nothing to say sends exactly what it sent before.
-	 *
-	 * @param beside The row the new one goes next to, or null when it goes at the end.
-	 */
-	private seedFor(beside: number | null): { seed?: Readonly<Record<string, HubSpreadsheetValue>> } {
-		const seed: Record<string, HubSpreadsheetValue> = {};
-
-		for (const column of this.columns()) {
-			const kept = column.filterable ? this.filters()[column.key]?.values : undefined;
-
-			if (kept?.length === 1 && kept[0] !== null) {
-				seed[column.key] = kept[0];
-			}
-		}
-
-		const groupCol = this.groupColumn();
-		const grouped = beside === null || groupCol < 0 ? null : (this.grid()[beside]?.[groupCol]?.value ?? null);
-
-		if (grouped !== null && grouped !== '') {
-			seed[this.columns()[groupCol].key] = grouped;
-		}
-
-		return Object.keys(seed).length ? { seed } : {};
+		this.#sheet.menu.requestInsertRow(side);
 	}
 
 	/** Asks the owner to remove the rows the selection covers, if it allows it. */
 	protected requestDeleteRows(): void {
-		const range = this.range();
-		const rows = this.rows();
-
-		if (!range) {
-			return;
-		}
-
-		for (let row = range.top; row <= range.bottom; row++) {
-			if (!isStructureAllowed(this.structure().deleteRows, rows[row], row)) {
-				return;
-			}
-		}
-
-		this.deleteRequested.emit({ axis: 'row', at: range.top, count: range.bottom - range.top + 1 });
+		this.#sheet.menu.requestDeleteRows();
 	}
 
 	/** Asks the owner to add a column, handing over an alias that has never been used here. */
 	protected requestInsertColumn(side: 'before' | 'after'): void {
-		const active = this.active();
-		const columns = this.columns();
-		const subject = active ? (columns[active.col] ?? null) : null;
-
-		if (!isStructureAllowed(this.structure().insertColumns, subject, active?.col ?? 0)) {
-			return;
-		}
-
-		this.insertRequested.emit({
-			axis: 'column',
-			at: resolveInsertIndex(active?.col ?? columns.length, side, columns.length),
-			count: 1,
-			key: nextColumnKey([...columns.map((column) => column.key), ...this.retiredColumnKeys()])
-		});
+		this.#sheet.menu.requestInsertColumn(side);
 	}
 
 	/** Asks the owner to remove the columns the selection covers, naming the aliases at stake. */
 	protected requestDeleteColumns(): void {
-		const range = this.range();
-		const columns = this.columns();
-
-		if (!range) {
-			return;
-		}
-
-		for (let col = range.left; col <= range.right; col++) {
-			if (!isStructureAllowed(this.structure().deleteColumns, columns[col], col)) {
-				return;
-			}
-		}
-
-		this.deleteRequested.emit({
-			axis: 'column',
-			at: range.left,
-			count: range.right - range.left + 1,
-			keys: columns.slice(range.left, range.right + 1).map((column) => column.key)
-		});
+		this.#sheet.menu.requestDeleteColumns();
 	}
 
 	protected onDraftInput(event: Event): void {
-		// A keystroke changes what is being offered, so whatever was highlighted is no longer the
-		// thing the reader was looking at.
-		this.suggestionAt.set(-1);
-
-		this.draft.set((event.target as HTMLInputElement).value);
-		this.invalid.set(false);
-
-		// The copy behind has just changed length, and may have been re-anchored; keep it where the
-		// field is rather than at the start of the line.
-		this.syncTokens(event);
+		this.#sheet.editing.onDraftInput(event);
 	}
 
 	protected onEditorKeydown(event: KeyboardEvent): void {
-		// A composition is in flight: the Enter that picks a candidate is not the Enter that
-		// commits the cell.
-		if (isComposing(event)) {
-			return;
-		}
-
-		if (this.onSuggestionKeydown(event)) {
-			return;
-		}
-
-		switch (event.key) {
-			// Stopped as well as prevented, all three of them. The editor sits inside the grid, so
-			// the same keystroke reaches the grid's own handler a moment later — and there it
-			// reads as a fresh Enter on the cell below, which opened an editor the reader never
-			// asked for on every single commit.
-			case 'Enter':
-				event.preventDefault();
-				event.stopPropagation();
-				this.finishEdit({ row: event.shiftKey ? -1 : 1, col: 0 });
-				break;
-			case 'Tab':
-				event.preventDefault();
-				event.stopPropagation();
-				this.finishEdit({ row: 0, col: event.shiftKey ? -1 : 1 });
-				break;
-			case 'Escape':
-				event.preventDefault();
-				event.stopPropagation();
-
-				// A pointing gesture in flight is what Escape gives up first: the formula stays as it
-				// was, and the reader is still writing it.
-				if (this.pointing()) {
-					this.cancelPointing();
-				} else {
-					this.cancelEdit();
-				}
-
-				break;
-		}
-	}
-
-	/**
-	 * The list of suggestions takes the arrows, and takes Enter only once the reader is in it.
-	 *
-	 * Enter is the awkward one: it both accepts a suggestion and commits a cell, and which of the
-	 * two it means depends on whether the reader has moved into the list. Moving into it is
-	 * deliberate — an arrow key — so somebody who types a whole formula and presses Enter commits
-	 * it, which is what they meant.
-	 *
-	 * @returns Whether the key was the list's, and the editor should leave it alone.
-	 */
-	private onSuggestionKeydown(event: KeyboardEvent): boolean {
-		const suggestions = this.suggestions();
-
-		if (!suggestions.length) {
-			return false;
-		}
-
-		const index = this.suggestionIndex();
-
-		switch (event.key) {
-			case 'ArrowDown':
-				event.preventDefault();
-				event.stopPropagation();
-				this.suggestionAt.set((index + 1) % suggestions.length);
-
-				return true;
-
-			case 'ArrowUp':
-				event.preventDefault();
-				event.stopPropagation();
-				this.suggestionAt.set(index <= 0 ? suggestions.length - 1 : index - 1);
-
-				return true;
-
-			case 'Tab':
-			case 'Enter':
-				if (index < 0) {
-					return false;
-				}
-
-				event.preventDefault();
-				event.stopPropagation();
-				this.useSuggestion(suggestions[index]);
-
-				return true;
-
-			case 'Escape':
-				// Out of the list, not out of the cell: a reader dismissing a list of suggestions
-				// has not asked to throw away what they were writing.
-				if (index >= 0) {
-					event.preventDefault();
-					event.stopPropagation();
-					this.suggestionAt.set(-1);
-
-					return true;
-				}
-
-				return false;
-		}
-
-		return false;
+		this.#sheet.editing.onEditorKeydown(event);
 	}
 
 	/** Leaving the editor keeps what was typed, as clicking away does in a spreadsheet. */
 	protected onEditorBlur(): void {
-		this.leaveEdit();
-	}
-
-	/**
-	 * Closes a supplied editor once the focus leaves it for somewhere else, keeping what it held.
-	 *
-	 * The editor is itself and the popups its controls name through `aria-controls` or `aria-owns`:
-	 * a list hanging on `<body>` is still the editor, and closing on it would lose the very click that
-	 * picks the answer. Focus leaving that list counts as much as focus leaving the cell.
-	 */
-	private onSuppliedEditorFocusOut(event: FocusEvent, editor: HTMLElement): void {
-		const parts = [editor, ...popupsOf(editor)];
-		const within = (node: EventTarget | null) => node instanceof Node && parts.some((part) => part.contains(node));
-
-		if (this.editing() && within(event.target) && !within(event.relatedTarget)) {
-			this.leaveSuppliedEditor(null);
-		}
-	}
-
-	/**
-	 * Whose a keystroke is: the supplied editor's, the host's (an open row, or a field the host drew
-	 * in a cell), or the grid's.
-	 *
-	 * Asked of the element the key landed on, and only up to this sheet: a sheet drawn inside
-	 * another one's open row is inside an expansion too, and must still answer its own keys.
-	 */
-	private keyOwner(event: KeyboardEvent): 'grid' | 'editor' | 'host' {
-		const table = event.currentTarget as HTMLElement;
-		const target = event.target;
-
-		if (!(target instanceof HTMLElement) || target === table) {
-			return 'grid';
-		}
-
-		const inside = (selector: string) => {
-			const found = target.closest(selector);
-
-			return !!found && !found.contains(table);
-		};
-
-		// The open row first: a sheet inside it has supplied editors of its own, and they are not ours.
-		if (inside('.hub-spreadsheet__expansion')) {
-			return 'host';
-		}
-
-		if (inside('.hub-spreadsheet__custom-editor')) {
-			return 'editor';
-		}
-
-		const typing = target.isContentEditable || target.matches('input, textarea, select');
-
-		return typing && !target.matches('.hub-spreadsheet__editor, .hub-spreadsheet__check') ? 'host' : 'grid';
-	}
-
-	/**
-	 * The two keys a supplied editor leaves to the sheet, unless it used them itself.
-	 *
-	 * `Escape` closes it as it was, after a list open inside it has had its own Escape. `Tab` commits
-	 * what it holds and moves sideways. `Enter` stays the editor's: the sheet cannot tell the Enter
-	 * that picks an option from one that confirms, and taken as the grid's it opens the cell below.
-	 */
-	private onSuppliedEditorKeydown(event: KeyboardEvent): void {
-		if (!this.editing() || isComposing(event)) {
-			return;
-		}
-
-		if (event.key === 'Escape' && !this.#popupWasOpen) {
-			event.preventDefault();
-			this.cancelEdit();
-		} else if (event.key === 'Tab' && !event.defaultPrevented) {
-			event.preventDefault();
-			this.leaveSuppliedEditor({ row: 0, col: event.shiftKey ? -1 : 1 });
-		}
-	}
-
-	/**
-	 * Closes a supplied editor with what it holds through `draft`, or as it was when it holds nothing.
-	 *
-	 * @param step Where the cursor goes next; null when the reader has gone somewhere else.
-	 */
-	private leaveSuppliedEditor(step: { row: number; col: number } | null): void {
-		const active = this.active();
-
-		if (active) {
-			this.commitFromEditor(this.#held ? this.#held.value : this.grid()[active.row][active.col].value, step);
-		}
-	}
-
-	/**
-	 * Closes the editor because the reader went somewhere else.
-	 *
-	 * A value is committed as Enter would commit it. Text the column cannot store is kept as an invalid
-	 * draft — ringed, with a message — and the host hears about it through {@link invalidDrafts}. Only
-	 * what the reader wrote, though: a cell that already held something unreadable and was left
-	 * untouched closes quietly.
-	 */
-	private leaveEdit(): void {
-		const active = this.active();
-
-		if (!this.editing() || !active) {
-			return;
-		}
-
-		if (this.editorFor(active.col) || this.hostedControl(active.row, active.col)) {
-			this.leaveSuppliedEditor(null);
-
-			return;
-		}
-
-		if (this.finishEdit(null)) {
-			return;
-		}
-
-		const text = this.draft();
-
-		if (text !== this.editableTextOf(this.grid()[active.row][active.col])) {
-			this.invalidDrafts.update((drafts) => ({ ...drafts, [this.cellKey(active.row, active.col)]: text }));
-		}
-
-		this.editing.set(false);
-		this.invalid.set(false);
-	}
-
-	/** Drops the invalid drafts of cells that have just been written or given up. */
-	private forgetDrafts(cells: Iterable<HubGridCoords>): void {
-		const drafts = this.invalidDrafts();
-
-		// The usual case, and the one a paste over ten thousand cells must not pay for.
-		if (!Object.keys(drafts).length) {
-			return;
-		}
-
-		const next = { ...drafts };
-
-		for (const { row, col } of cells) {
-			delete next[this.cellKey(row, col)];
-		}
-
-		if (Object.keys(next).length !== Object.keys(drafts).length) {
-			this.invalidDrafts.set(next);
-		}
-	}
-
-	/**
-	 * Moves the cursor's row one place up or down, as dropping its grip there would, and says so.
-	 *
-	 * The cursor goes with the row, so holding the keys keeps carrying the same one. It lands where
-	 * the row will be once the owner applies the move, which is the same place whether the owner does
-	 * it at once or after a round trip.
-	 *
-	 * Until the owner applies a move, the next one is worked out from the order that move asked for.
-	 * A held key, or two quick presses, outrun an owner that saves before applying, and read against
-	 * the old order the second step would carry the neighbour that has just stepped aside.
-	 */
-	private moveRowBy(active: HubGridCoords, step: -1 | 1): void {
-		const from = active.row;
-		const to = from + step;
-		const total = this.bounds().rows;
-
-		if (to < 0 || to >= total) {
-			return;
-		}
-
-		const current = this.keys();
-		const pending = this.#pendingMove;
-		const keys = pending && pending.against === current ? pending.order : current;
-		const order = moveRow(keys, from, to);
-
-		this.#pendingMove = { against: current, order };
-		this.rowMoved.emit({ from, to, key: keys[from], keys: order });
-		this.moveTo({ row: to, col: active.col }, false);
-		this.announce(this.say('ROW_MOVED', { position: to + 1, total }));
-	}
-
-	/**
-	 * One of the sheet's own sentences, in the reader's language when the project registered the
-	 * dictionaries, and in English when it did not — a key read out by a screen reader says nothing.
-	 */
-	private say(key: keyof typeof englishLabels.data, params: Record<string, unknown>): string {
-		const text: unknown = this.#translations?.getTranslation(`HUBUI.SPREADSHEET.${key}`);
-
-		return interpolateString(typeof text === 'string' ? text : englishLabels.data[key], params);
-	}
-
-	/** Puts a sentence in the live region, nudged when it repeats so it is read out again. */
-	private announce(message: string): void {
-		this.announcement.update((said) => (said === message ? `${message}\u00a0` : message));
+		this.#sheet.editing.leaveEdit();
 	}
 
 	protected trackRow = (index: number): string => this.keys()[index] ?? String(index);
 
 	protected trackColumn = (_index: number, column: HubSpreadsheetColumn<TRow>): string => column.key;
-
-	/** Writes a pasted block into the sheet and reports what fitted and what did not. */
-	private applyPaste(at: HubGridCoords, block: HubClipboardCell[][]): void {
-		const rows = this.rows();
-		const columns = this.columns();
-		const grid = this.grid();
-		const cells: HubSpreadsheetCommit<TRow>[] = [];
-		let skipped = 0;
-		let rejected = 0;
-		// The block's lines go onto the rows on screen, one after another: a filter hides rows, and a
-		// paste that wrote into them would change data the reader never saw.
-		const targets = this.shownBetween(at.row, rows.length - 1);
-
-		block.forEach((line, rowOffset) =>
-			line.forEach((incoming, colOffset) => {
-				const row = targets[rowOffset] ?? rows.length;
-				const col = at.col + colOffset;
-				const cell = grid[row]?.[col];
-
-				const column = columns[col];
-				const part = this.appendOf(row, col);
-				const split = part && !isFormula(incoming.text) ? splitAppend(incoming.text, column.append!.options) : null;
-				const mainEditable = !!cell?.editable && !this.readonly();
-
-				if (!mainEditable && !(split && part?.editable)) {
-					skipped++;
-					return;
-				}
-
-				if (mainEditable) {
-					// Read the figure the reader saw: the raw number Excel sends is the whole cell, so
-					// a pasted 10 % travels as 0.1 underneath.
-					const text = split ? { text: split.main } : incoming;
-					const value = this.read(text, column, !!part && !split);
-
-					if (value === undefined) {
-						rejected++;
-						return;
-					}
-
-					if (value !== cell.value) {
-						cells.push({ coords: { row, col }, row: rows[row], column, cell, value });
-					}
-				}
-
-				if (split && part?.editable && split.value !== part.value) {
-					this.collectAppend(cells, row, col, split.value);
-				}
-			})
-		);
-
-		const bottom = targets[Math.min(block.length, targets.length) - 1] ?? at.row;
-		const width = Math.max(...block.map((line) => line.length));
-		const range = clampGridRange({ top: at.row, bottom, left: at.col, right: at.col + width - 1 }, this.bounds());
-
-		this.anchor.set(at);
-		this.active.set({
-			row: Math.min(this.bounds().rows - 1, bottom),
-			col: Math.min(this.bounds().cols - 1, at.col + width - 1)
-		});
-
-		const covered = range ?? { top: at.row, bottom: at.row, left: at.col, right: at.col };
-
-		this.forgetDrafts(this.onShownRows(gridRangeCells(covered)));
-		this.pasted.emit({ cells, range: covered, skipped, rejected });
-		this.announceSelection();
-	}
-
-	/**
-	 * What a pasted cell is worth in this column.
-	 *
-	 * The raw number from the HTML flavour wins where there is one, because it does not depend on
-	 * how the source happened to format it. Only when it is absent is the displayed text parsed,
-	 * and then in this reader's own convention.
-	 */
-	private read(
-		incoming: HubClipboardCell,
-		column: HubSpreadsheetColumn<TRow>,
-		bareOfAppend = false
-	): HubSpreadsheetValue | undefined {
-		const kind = column.kind ?? 'text';
-
-		// A formula is kept as what it is, whatever the column holds. Read as a figure it is not
-		// one — `=2*4` is not a number — and the cell refused the very thing it exists to accept:
-		// a column of currency is exactly where somebody writes a formula.
-		if (this.formulas() && isFormula(incoming.text)) {
-			return incoming.text;
-		}
-
-		// The raw number from the HTML flavour wins for a figure column, because it does not
-		// depend on how the source happened to format it. For every other kind the text is what
-		// carries the meaning.
-		if (incoming.raw !== undefined && (kind === 'number' || kind === 'currency')) {
-			// A trailing token that matched no option has to refuse the value, not hide behind the raw number.
-			return bareOfAppend && /[^\d\s.,+-]/.test(incoming.text) ? undefined : incoming.raw;
-		}
-
-		return parseForColumn(incoming.text, column, this.decimalMark());
-	}
-
-	private startEdit(seed: string | undefined): void {
-		const active = this.active();
-
-		if (!active || !this.canEdit(active.row, active.col)) {
-			return;
-		}
-
-		// A yes/no column has nothing to type into. Opening a field over it would show the stored
-		// 0 or 1 as text and ask the reader to edit a number that is not what the column means.
-		if (this.columns()[active.col].kind === 'boolean') {
-			this.toggleBoolean(active.row, active.col);
-			return;
-		}
-
-		const cell = this.grid()[active.row][active.col];
-		const column = this.columns()[active.col];
-		const kind = column.kind ?? 'text';
-		// The character that opened the cell is the reader's first keystroke, and it has to land
-		// somewhere. In a list it picks the first answer that starts with it, as a native list
-		// does when you type at it; in a date field it lands nowhere, because a letter is not a
-		// date and keeping it would commit rubbish on the way out.
-		const opener = kind === 'select' ? this.optionStartingWith(column, seed) : undefined;
-		// Text left here unsaved comes back to be corrected, marked as it was; typing still replaces it.
-		const left = seed === undefined ? this.invalidDraftOf(active.row, active.col) : undefined;
-
-		this.anchor.set(null);
-		this.seed.set(seed);
-		this.#held = null;
-		this.draft.set(left ?? this.openingText(cell, kind, seed, opener));
-		this.invalid.set(left !== undefined);
-		this.editing.set(true);
-
-		// The cell is already drawn — it is the one that was clicked — so its rectangle can be read
-		// now, and the list is anchored before the list itself is ever rendered.
-		this.placeSuggestions();
-
-		afterNextRender(
-			() => {
-				const editor = this.#host.nativeElement.querySelector<HTMLElement>('.hub-spreadsheet__editor');
-
-				if (!editor) {
-					// A supplied editor draws whatever it likes, so the most the sheet can do is put
-					// the keyboard inside it and let it take over from there.
-					this.focusSuppliedEditor();
-
-					return;
-				}
-
-				editor.focus();
-
-				// Opened with Enter or F2 the value is kept and selected; opened by typing, the caret
-				// sits after the character that opened it. Only a text field has a selection to
-				// place — a list has no such method and a date field refuses.
-				if (seed === undefined && editor instanceof HTMLInputElement && editor.type === 'text') {
-					editor.select();
-				}
-
-				// One gesture for one decision: the list and the calendar come up with the cell
-				// instead of waiting for a second click. Not when the cell was opened by typing
-				// into it, though — a calendar over a half-written date takes the keystrokes that
-				// were meant to finish it.
-				if (seed === undefined && (kind === 'select' || kind === 'date')) {
-					revealPicker(editor);
-				}
-			},
-			{ injector: this.#injector }
-		);
-	}
-
-	/** Puts the keyboard in the first thing a supplied editor offers it. */
-	private focusSuppliedEditor(): void {
-		this.#host.nativeElement
-			.querySelector<HTMLElement>(
-				'.hub-spreadsheet__custom-editor :is(input, select, textarea, button, [tabindex]:not([tabindex="-1"]))'
-			)
-			?.focus();
-	}
-
-	/**
-	 * Keeps the characters typed between opening a cell and the editor getting the focus.
-	 *
-	 * The field does not exist until the view has been drawn, so the focus can only move to it on
-	 * the render after the keystroke that opened the cell. Anybody typing quickly — `8`, `0`, `0`
-	 * inside one frame — has the first character open the cell and the rest arrive here, at the
-	 * grid, with nowhere to go. They used to be dropped: the cell opened on `8` and committed `8`.
-	 *
-	 * So they are added to the draft, which is what the field shows the moment it appears.
-	 */
-	private catchUp(event: KeyboardEvent): void {
-		if (isComposing(event) || event.ctrlKey || event.metaKey || event.altKey) {
-			return;
-		}
-
-		if (event.key.length !== 1) {
-			return;
-		}
-
-		const editor = this.#host.nativeElement.querySelector<HTMLElement>('.hub-spreadsheet__editor');
-
-		// Only for a key that did not come from the field itself. Once the field has the focus its
-		// keystrokes bubble up here too, and adding those to the draft would type everything
-		// twice. Read off the event rather than off `document.activeElement`, which is the same
-		// question asked of something that lies about it in tests.
-		if (editor && event.target === editor) {
-			return;
-		}
-
-		event.preventDefault();
-		this.draft.update((draft) => draft + event.key);
-
-		if (editor instanceof HTMLInputElement) {
-			editor.value = this.draft();
-		}
-	}
-
-	/**
-	 * Reads what was typed, reports it if it changed, then moves by `step`.
-	 *
-	 * @returns false when the text is not a value for this column, leaving the editor open and
-	 *          marked rather than throwing away what the reader wrote.
-	 */
-	private finishEdit(step: { row: number; col: number } | null): boolean {
-		const active = this.active();
-
-		if (!active) {
-			return true;
-		}
-
-		const column = this.columns()[active.col];
-		const cell = this.grid()[active.row][active.col];
-		const value = this.read({ text: this.draft() }, column);
-
-		if (value === undefined) {
-			this.invalid.set(true);
-			return false;
-		}
-
-		this.editing.set(false);
-		this.invalid.set(false);
-		this.forgetDrafts([active]);
-
-		if (value !== cell.value) {
-			this.commit.emit({ coords: active, row: this.rows()[active.row], column, cell, value });
-		}
-
-		if (step) {
-			this.moveTo(this.stepFrom(active, step), false);
-		} else {
-			this.focusActive();
-		}
-
-		return true;
-	}
-
-	/** Closes the editor and keeps what the cell held, giving up any text it was left with. */
-	private cancelEdit(): void {
-		const active = this.active();
-
-		this.editing.set(false);
-		this.invalid.set(false);
-
-		if (active) {
-			this.forgetDrafts([active]);
-		}
-
-		this.focusActive();
-	}
-
-	/**
-	 * The first answer of a list that starts with what was typed, skipping the ones a reader is
-	 * not allowed to choose. Matched on the label, because that is what they were reading.
-	 */
-	private optionStartingWith(column: HubSpreadsheetColumn<TRow>, seed: string | undefined): HubSpreadsheetOption | undefined {
-		if (seed === undefined || seed === '') {
-			return undefined;
-		}
-
-		const start = seed.toLocaleLowerCase();
-
-		return column.options?.find((option) => !option.disabled && option.label.toLocaleLowerCase().startsWith(start));
-	}
-
-	/** What the editor starts with, which is not always what was typed. */
-	private openingText(
-		cell: HubSpreadsheetCell,
-		kind: HubSpreadsheetValueKind,
-		seed: string | undefined,
-		opener: HubSpreadsheetOption | undefined
-	): string {
-		if (seed === undefined) {
-			return this.editableTextOf(cell);
-		}
-
-		if (kind === 'select') {
-			// The label, which is what a list is read back from; an unmatched character leaves the
-			// cell as it was rather than emptying it.
-			return opener ? opener.label : this.editableTextOf(cell);
-		}
-
-		// A date field cannot hold half a date, and a letter left in the draft would be committed
-		// as one the moment the reader clicked away.
-		return kind === 'date' ? '' : seed;
-	}
-
-	/** A value as it goes into the editor: numbers in this reader's own convention. */
-	private editableTextOf(cell: HubSpreadsheetCell): string {
-		if (cell.value === null) {
-			return '';
-		}
-
-		return typeof cell.value === 'number' ? numberText(cell.value).replace('.', this.decimalMark()) : String(cell.value);
-	}
-
-	/** Where a keyboard step lands, counted in the rows a filter leaves on screen. */
-	private stepFrom(from: HubGridCoords, delta: { row: number; col: number }): HubGridCoords {
-		return this.inShownRows(from, (at, bounds) => moveGridFocus(at, delta, bounds, { horizontal: 'continuous' }));
-	}
-
-	/**
-	 * Runs a move of the grid's own arithmetic over the shown rows rather than the data.
-	 *
-	 * With a filter on, the move is worked out on the list of rows on screen and the row it lands on
-	 * is turned back into its place in the data, so `Down`, `Page Down` and `Ctrl+End` count what the
-	 * reader sees. With nothing filtered it is the plain move, untouched.
-	 */
-	private inShownRows(
-		from: HubGridCoords,
-		move: (at: HubGridCoords, bounds: { rows: number; cols: number }) => HubGridCoords
-	): HubGridCoords {
-		if (!this.filteredOut().size) {
-			return move(from, this.bounds());
-		}
-
-		const shown = this.shownRows();
-
-		if (!shown.length) {
-			return from;
-		}
-
-		const position = shown.findIndex((row) => row >= from.row);
-		const landed = move(
-			{ row: position === -1 ? shown.length - 1 : position, col: from.col },
-			{ rows: shown.length, cols: this.bounds().cols }
-		);
-
-		return { row: shown[landed.row], col: landed.col };
-	}
-
-	/** Leaves out the rows a filter hides; a range may run across them, an action may not. */
-	private onShownRows<T extends { readonly row: number }>(cells: readonly T[]): T[] {
-		const hidden = this.filteredOut();
-
-		return hidden.size ? cells.filter((cell) => !hidden.has(cell.row)) : [...cells];
-	}
-
-	/** The rows from `top` to `bottom` a filter leaves on screen, every one of them when none hides any. */
-	private shownBetween(top: number, bottom: number): number[] {
-		const hidden = this.filteredOut();
-		const rows: number[] = [];
-
-		for (let row = top; row <= bottom; row++) {
-			if (!hidden.has(row)) {
-				rows.push(row);
-			}
-		}
-
-		return rows;
-	}
-
-	private moveTo(rawTarget: HubGridCoords, extend: boolean, keepExtras = false): void {
-		// Arithmetic runs on plain coordinates; landing on a covered cell then resolves to the
-		// block that owns it, so the cursor is never on something that is not drawn.
-		const target = anchorOf(this.spanMap(), rawTarget);
-
-		if (extend) {
-			this.anchor.set(this.anchor() ?? this.active());
-		} else {
-			this.anchor.set(null);
-		}
-
-		// Any ordinary move starts the selection again, which is what every spreadsheet does: the
-		// rectangles held with `Ctrl` last until the reader clicks or walks somewhere plainly.
-		if (!keepExtras) {
-			this.extraRanges.set([]);
-		}
-
-		this.active.set(target);
-		this.announceSelection();
-		this.focusActive();
-	}
-
-	private selectRange(range: HubGridRange): void {
-		this.extraRanges.set([]);
-		this.anchor.set({ row: range.top, col: range.left });
-		this.active.set({ row: range.bottom, col: range.right });
-		this.announceSelection();
-		this.focusActive();
-	}
-
-	private focusActive(): void {
-		// While virtualising, the cell the cursor has just moved to may not be in the document at
-		// all — that is the whole point of virtualising — so the scroller is moved first and the
-		// focus follows on the render that puts the row there.
-		this.scrollRowIntoView();
-
-		afterNextRender(
-			() => {
-				const active = this.active();
-
-				// An editor opened since this was asked for has the keyboard now. The clicks of a double
-				// click each ask, and taking the focus back from the editor they opened would close it.
-				if (active && !this.editing()) {
-					this.#host.nativeElement
-						.querySelector<HTMLElement>(`[data-cell="${active.row}-${active.col}"]`)
-						?.focus({ preventScroll: false });
-				}
-			},
-			{ injector: this.#injector }
-		);
-	}
-
-	/**
-	 * Brings the row the cursor is on inside the viewport, when the sheet is the thing that
-	 * scrolls and the row might not be drawn.
-	 *
-	 * Only the arithmetic the browser cannot do for us: `scrollIntoView` needs an element, and a
-	 * row that is not in the document has none. The offset is worked out from the row height,
-	 * which virtualising already depends on, and the scroller is nudged by the least that brings
-	 * the row in — jumping it to the middle would move the sheet under a reader who only pressed
-	 * the down arrow.
-	 */
-	private scrollRowIntoView(): void {
-		const active = this.active();
-		const viewport = this.viewport()?.nativeElement;
-		const size = this.rowHeight() || this.measuredRowHeight();
-
-		if (!active || !viewport || !this.virtual() || size <= 0) {
-			return;
-		}
-
-		const frozen = Math.min(this.frozenRows(), this.rows().length);
-
-		// A frozen row is pinned, so it is on screen wherever the reader has got to — but landing
-		// on one means going back to the top of the sheet, and leaving the view where it was makes
-		// the cursor look lost.
-		if (active.row < frozen) {
-			viewport.scrollTop = 0;
-			this.scrollColumnIntoView(viewport, active.col);
-
-			return;
-		}
-
-		const top = (active.row - frozen) * size;
-		const bottom = top + size;
-		const visibleTop = viewport.scrollTop;
-		const visibleBottom = visibleTop + viewport.clientHeight;
-
-		if (top < visibleTop) {
-			viewport.scrollTop = top;
-		} else if (bottom > visibleBottom) {
-			viewport.scrollTop = bottom - viewport.clientHeight;
-		}
-
-		this.scrollColumnIntoView(viewport, active.col);
-	}
-
-	/**
-	 * The same for the column the cursor is on, which may be out of the document sideways.
-	 *
-	 * Measured widths rather than a single size: columns are rarely alike, and adding up the ones
-	 * before the cursor is the only way to know where it starts. Nothing to do when a width is
-	 * missing, which is also when the sheet is drawing every column anyway.
-	 */
-	private scrollColumnIntoView(viewport: HTMLElement, col: number): void {
-		// Right to left, the scroll offset runs the other way and the arithmetic below would nudge
-		// the sheet in the wrong direction. The browser's own focus scroll brings the drawn cell
-		// into view; reaching a column that is not drawn yet is left alone rather than guessed at.
-		if (this.rtl()) {
-			return;
-		}
-
-		const widths = this.measuredColumnWidths();
-		const frozen = Math.min(this.frozenColumns(), this.columns().length);
-
-		if (widths.length !== this.columns().length || widths.some((width) => !(width > 0))) {
-			return;
-		}
-
-		// Same for a frozen column: pinned, so visible, but `Home` means the beginning of the row
-		// and the sheet has to come back with the cursor.
-		if (col < frozen) {
-			viewport.scrollLeft = 0;
-
-			return;
-		}
-
-		let start = 0;
-
-		for (let index = frozen; index < col; index++) {
-			start += widths[index];
-		}
-
-		const end = start + widths[col];
-		const visibleStart = viewport.scrollLeft;
-		const visibleEnd = visibleStart + viewport.clientWidth;
-
-		if (start < visibleStart) {
-			viewport.scrollLeft = start;
-		} else if (end > visibleEnd) {
-			viewport.scrollLeft = end - viewport.clientWidth;
-		}
-	}
-
-	/** Hands focus to the off-screen field so the browser will dispatch a paste at all. */
-	private focusSink(): void {
-		this.#host.nativeElement.querySelector<HTMLTextAreaElement>('.hub-spreadsheet__sink')?.focus({
-			preventScroll: true
-		});
-	}
-
-	private refAt(coords: HubGridCoords): HubSpreadsheetCellRef<TRow> {
-		return {
-			coords,
-			row: this.rows()[coords.row],
-			column: this.columns()[coords.col],
-			cell: this.grid()[coords.row][coords.col]
-		};
-	}
-
-	private announceSelection(): void {
-		this.selectionChange.emit(this.range());
-		this.selectionRangesChange.emit(this.selection());
-	}
-
-	private announceCleared(): void {
-		const ranges = this.selection();
-
-		if (!ranges.length || this.readonly()) {
-			return;
-		}
-
-		const covered = this.onShownRows(gridSelectionCells(ranges));
-		const cells = covered
-			.filter(({ row, col }) => this.canEdit(row, col) && this.grid()[row][col].value !== null)
-			.map((coords) => this.refAt(coords));
-
-		this.forgetDrafts(covered);
-
-		if (cells.length) {
-			this.cleared.emit(cells);
-		}
-	}
 }
 
-/**
- * Whether a key belongs to an input method (Japanese, Chinese, Korean) still composing a character.
- *
- * `keyCode` is deprecated, and nothing has replaced it for this. Safari sends the key that confirms
- * a candidate after `compositionend`, with `isComposing` already false and the legacy 229 as its
- * only mark; `key === 'Process'` misses it. Read in this one place so the reason travels with it.
- */
-function isComposing(event: KeyboardEvent): boolean {
-	return event.isComposing || event.keyCode === 229;
-}
+/** Writes each change into the signal that holds it. */
+function writeSignals(signals: object, changes: object): void {
+	const writable = signals as Record<string, { set(value: unknown): void }>;
 
-/** `Ctrl+D`, or `Cmd+D` on a Mac: fill down, as in every spreadsheet. */
-function isFillDownKey(event: KeyboardEvent): boolean {
-	return (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'd';
-}
-
-/** `Alt+Enter` (`Option+Enter` on a Mac): open what a cell points at. */
-function isOpenKey(event: KeyboardEvent): boolean {
-	return event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey && event.key === 'Enter';
-}
-
-/** `Alt+Shift` with the up or down arrow, the keyboard's way of moving a row. */
-function isRowMoveKey(event: KeyboardEvent): boolean {
-	return (
-		event.altKey &&
-		event.shiftKey &&
-		!event.ctrlKey &&
-		!event.metaKey &&
-		(event.key === 'ArrowUp' || event.key === 'ArrowDown')
-	);
-}
-
-/**
- * The popups a supplied editor's controls name as theirs, the way a combobox names its list.
- * Looked up by id in the whole document, since a list hanging on `<body>` is nowhere near the cell.
- */
-function popupsOf(editor: HTMLElement): HTMLElement[] {
-	return [...editor.querySelectorAll('[aria-controls], [aria-owns]')]
-		.flatMap((control) =>
-			`${control.getAttribute('aria-controls') ?? ''} ${control.getAttribute('aria-owns') ?? ''}`.split(/\s+/)
-		)
-		.map((id) => (id ? editor.ownerDocument.getElementById(id) : null))
-		.filter((popup): popup is HTMLElement => !!popup);
-}
-
-/**
- * The first solid background behind an element, for a copy of it that floats outside its page.
- * Cells are usually transparent over the sheet, and the sheet over whatever holds it.
- */
-function surfaceOf(element: HTMLElement): string {
-	for (let node: HTMLElement | null = element; node; node = node.parentElement) {
-		const background = getComputedStyle(node).backgroundColor;
-
-		if (background && background !== 'transparent' && !background.endsWith(', 0)')) {
-			return background;
-		}
+	for (const [name, value] of Object.entries(changes)) {
+		writable[name].set(value);
 	}
-
-	return 'Canvas';
 }

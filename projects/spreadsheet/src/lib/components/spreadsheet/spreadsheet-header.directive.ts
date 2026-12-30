@@ -1,17 +1,7 @@
 import { Directive, TemplateRef, inject, input } from '@angular/core';
-import { HubSpreadsheetColumn } from '../../models/spreadsheet.types';
+import type { HubSpreadsheetHeaderContext } from './sheet-contexts';
 
-/** What a header template is handed. */
-export interface HubSpreadsheetHeaderContext<TRow> {
-	/** The column the header belongs to. */
-	readonly $implicit: HubSpreadsheetColumn<TRow>;
-	/** The column's position among the columns the sheet was given. */
-	readonly index: number;
-	/** The column's alias, so a handler can say which column it was asked on. */
-	readonly key: string;
-	/** The plain title the sheet would have drawn, for a template that only decorates it. */
-	readonly header: string;
-}
+export type { HubSpreadsheetHeaderContext };
 
 /**
  * Draws one column's header title yourself: an icon beside the name, a button that edits the column.

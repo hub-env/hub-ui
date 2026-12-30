@@ -1,21 +1,7 @@
 import { Directive, TemplateRef, inject, input } from '@angular/core';
-import { HubSpreadsheetCell, HubSpreadsheetColumn, HubSpreadsheetValue } from '../../models/spreadsheet.types';
+import type { HubSpreadsheetCellContext } from './sheet-contexts';
 
-/** What a cell template is handed while the cell is sitting still. */
-export interface HubSpreadsheetCellContext<TRow> {
-	/** What the cell holds. */
-	readonly $implicit: HubSpreadsheetValue;
-	/** The cell as its column reported it. */
-	readonly cell: HubSpreadsheetCell;
-	/** The row it belongs to. */
-	readonly row: TRow;
-	/** The column it belongs to. */
-	readonly column: HubSpreadsheetColumn<TRow>;
-	/** Whether this is the cell the reader is on. */
-	readonly active: boolean;
-	/** Reports that the reader asked to open what this cell points at. */
-	readonly open: () => void;
-}
+export type { HubSpreadsheetCellContext };
 
 /**
  * Draws one column's cells yourself: a badge for a state, an avatar beside a name, a row of
