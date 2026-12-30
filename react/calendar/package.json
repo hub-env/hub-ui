@@ -46,6 +46,7 @@
 			"default": "./index.js"
 		},
 		"./styles.css": "./styles.css",
+		"./styles": "./styles/index.scss",
 		"./package.json": "./package.json"
 	},
 	"peerDependencies": {
