@@ -1,0 +1,17 @@
+[
+	"hub-loading stylesheet emits no rule that escapes into the application cascade",
+	"hub-loading stylesheet declares its tokens on the host at zero specificity",
+	"hub-loading stylesheet matches every mode and size modifier on the host",
+	"the overlay HubLoadingService mounts on document.body carries the component stylesheet with it",
+	"hub-loading-bar stylesheet emits no rule that escapes into the application cascade",
+	"hub-loading-bar stylesheet declares its tokens on the host at zero specificity",
+	"hub-loading-bar stylesheet flips the sweep for an RTL ancestor and for an RTL bar alike",
+	"hubLoadingBarInterceptor holds the bar open for the lifetime of a request",
+	"hubLoadingBarInterceptor counts parallel requests, so the first to land does not release the bar",
+	"hubLoadingBarInterceptor releases the bar when a request fails",
+	"hubLoadingBarInterceptor releases the bar when a request is cancelled",
+	"hubLoadingBarInterceptor ignores a request opted out with withoutHubLoadingBar",
+	"provideHubLoadingBarRouter runs the bar for exactly the length of a navigation",
+	"provideHubLoadingBarRouter releases the bar when a guard rejects the navigation",
+	"provideHubLoadingBarRouter pairs every navigation on its own rather than accumulating callers"
+]
