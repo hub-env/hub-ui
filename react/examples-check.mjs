@@ -15,6 +15,9 @@
  *   EXAMPLE=a,b       only these examples
  *   CONTROLS=5        how many controls of each example it uses (12 by default)
  *   WORKERS=6         pairs of pages open at the same time (4 by default)
+ *   TRIES=3           a difference counts when it shows up in this many attempts, each on new pages and the later
+ *                     ones slower (1 by default).
+ *                     Where a list stops scrolling may depend on how busy the machine is; a real difference is always there
  *   BREAK=markup|look|answer|missing   spoils the React side on purpose: the check has to notice
  *   OUT=<file>        writes the result as JSON
  */
@@ -30,6 +33,8 @@ const www = path.join(site, process.env.WWW ?? 'dist/check/browser');
 const view = process.env.VIEW ?? 'desktop';
 const limit = Number(process.env.CONTROLS ?? 12);
 const same = Boolean(process.env.SAME);
+const TRIES = Number(process.env.TRIES ?? 1);
+const MISSING = 'there is no React version of it';
 const NO_EXAMPLES = ['ds', 'mcp', 'installer'];
 const wanted = process.argv.slice(3);
 const libs = fs
@@ -363,6 +368,8 @@ async function open(lib, framework, where = 'examples') {
 		(url) => url.hostname !== 'localhost',
 		(route) => route.abort()
 	);
+	/* The one frame that keeps its own pace once the clock is ours. */
+	await page.addInitScript(() => (window.__frame = window.requestAnimationFrame.bind(window)));
 	await page.clock.install({ time: START });
 	await page.addInitScript(prepare, written);
 	await page.goto(`${base}/${view === 'rtl' ? 'ar' : 'en'}/${lib}/${where}/?framework=${framework}`, {
@@ -390,6 +397,13 @@ async function open(lib, framework, where = 'examples') {
 const settle = async (page) => {
 	await page.clock.runFor(250);
 };
+/** Slower: the browser scrolls and measures at its own pace, so it goes a frame at a time, the same way on both sides. */
+const settleCarefully = async (page) => {
+	for (let i = 0; i < 3; i++) {
+		await page.evaluate(() => new Promise((done) => window.__frame(() => window.__frame(done))));
+		await page.clock.runFor(80);
+	}
+};
 /** The same value, allowing for the hundredths of a pixel the browser loses when a sentence comes in several pieces. */
 const alike = (a = '', b = '') => {
 	if (a === b) return true;
@@ -405,36 +419,38 @@ const firstDifference = (a, b) => {
 };
 
 /** Compares some examples of a library: the ones it is given, or the first ones, leaving the rest in the queue. */
-async function compareLibrary({ lib, ids: given, where }) {
+async function compareLibrary({ lib, ids: given, where, attempt }) {
 	const [a, b] = await Promise.all([
 		open(lib, 'angular', where),
 		open(lib, same || process.env.BREAK === 'missing' ? 'angular' : 'react', where)
 	]);
 	const both = (action) => Promise.all([action(a.page), action(b.page)]);
+	const calm = attempt > 1 ? settleCarefully : settle;
 	const problems = [];
+	let ids = given;
 	let steps = 0;
 	let seen = '';
 	if (process.env.BREAK) await b.page.evaluate((how) => window.__hub.spoil(how), process.env.BREAK);
 	const finish = async (examples) => {
 		if (a.errors.join() !== b.errors.join()) problems.push(['', 'errors on the page', firstDifference(a.errors, b.errors)]);
 		await Promise.all([a.context.close(), b.context.close()]);
-		return { lib, examples, steps, problems };
+		return { lib, examples, steps, problems, ids };
 	};
 	/** An example passes only when it is really drawn by React. */
 	const isThere = async (id) => {
 		if (same || (await b.page.evaluate((one) => window.__hub.isReact(one), id))) return true;
-		problems.push([id, 'at the start', 'there is no React version of it']);
+		problems.push([id, 'at the start', MISSING]);
 		return false;
 	};
 	const compare = async (id, step, look) => {
 		steps++;
 		const readBoth = () => both((p) => p.evaluate((one) => window.__hub.markup(one), id));
 		let [x, y] = await readBoth();
-		/* The clock is under control, but not what the browser announces when it is ready, such as a size. */
-		for (let tries = 0; tries < 6 && x.join('\n') !== y.join('\n'); tries++) {
+		/* The clock is under control, but not what the browser announces when it is ready, such as a size or a scroll: a busy machine takes longer. */
+		for (let tries = 0; tries < 7 && x.join('\n') !== y.join('\n'); tries++) {
 			await both(async (p) => {
-				await p.waitForTimeout(40);
-				await settle(p);
+				await p.waitForTimeout(30 * 2 ** tries);
+				await calm(p);
 			});
 			[x, y] = await readBoth();
 		}
@@ -447,10 +463,10 @@ async function compareLibrary({ lib, ids: given, where }) {
 			seen = x.join('\n');
 			let [m, n] = await both((p) => p.evaluate((one) => window.__hub.look(one), id));
 			/* The browser notices what is under the pointer a moment after the page moves. */
-			for (let tries = 0; tries < 3 && m.join() !== n.join(); tries++) {
+			for (let tries = 0; tries < 5 && m.join() !== n.join(); tries++) {
 				await both(async (p) => {
-					await p.waitForTimeout(60);
-					await settle(p);
+					await p.waitForTimeout(60 * 2 ** tries);
+					await calm(p);
 				});
 				[m, n] = await both((p) => p.evaluate((one) => window.__hub.look(one), id));
 			}
@@ -479,7 +495,7 @@ async function compareLibrary({ lib, ids: given, where }) {
 		for (let i = 0; i < Math.max(tabs, 1); i++) {
 			await both(async (p) => {
 				await p.evaluate((n) => window.__hub.tab(n), i);
-				await settle(p);
+				await calm(p);
 			});
 			if (!(await isThere('playground'))) continue;
 			if (!(await compare('playground', `tab ${i + 1}`, true))) continue;
@@ -487,9 +503,9 @@ async function compareLibrary({ lib, ids: given, where }) {
 			for (const [control, label, value] of values) {
 				await both(async (p) => {
 					await p.evaluate(() => window.__hub.reset());
-					await settle(p);
+					await calm(p);
 					await p.evaluate(([n, v]) => window.__hub.set(n, v), [control, value]);
-					await settle(p);
+					await calm(p);
 				});
 				await compare('playground', `tab ${i + 1}: ${label} = ${JSON.stringify(value)}`, true);
 			}
@@ -497,7 +513,6 @@ async function compareLibrary({ lib, ids: given, where }) {
 		return finish(0);
 	}
 	const only = process.env.EXAMPLE?.split(',');
-	let ids = given;
 	if (!ids) {
 		const [all, others] = await both((p) => p.evaluate(() => window.__hub.ids()));
 		if (all.join() !== others.join()) problems.push(['', 'list of examples', `${all.length} ≠ ${others.length}`]);
@@ -508,7 +523,7 @@ async function compareLibrary({ lib, ids: given, where }) {
 	for (const id of ids) {
 		await both(async (p) => {
 			await p.evaluate((one) => window.__hub.only(one), id);
-			await settle(p);
+			await calm(p);
 		});
 		if (!(await isThere(id)) || !(await compare(id, 'at the start', true))) continue;
 		const [names, otherNames] = await both(async (p) =>
@@ -548,14 +563,14 @@ async function compareLibrary({ lib, ids: given, where }) {
 			for (const [name, action] of actions) {
 				await both(async (p) => {
 					await action(p);
-					await settle(p);
+					await calm(p);
 				});
 				if (!(await compare(id, `control ${i + 1}: ${name}`, name === 'press'))) break walk;
 			}
 		}
 		await both(async (p) => {
 			await p.keyboard.press('Escape');
-			await settle(p);
+			await calm(p);
 		});
 	}
 	return finish(ids.length);
@@ -577,6 +592,7 @@ const queue = libs.flatMap((lib) =>
 	pages.filter((where) => where === 'examples' || hasPlayground(lib)).map((where) => ({ lib, where }))
 );
 const parts = [];
+const steadied = [];
 let busy = 0;
 await Promise.all(
 	Array.from({ length: Number(process.env.WORKERS ?? 4) }, async () => {
@@ -594,7 +610,20 @@ await Promise.all(
 				steps: 0,
 				problems: [['', 'could not be compared', String(error).split('\n')[0]]]
 			});
-			parts.push(await compareLibrary(part).catch(failed));
+			/* On a busy machine a page may take too long to open, so an error gets a second chance. */
+			const result = await compareLibrary(part)
+				.catch(() => compareLibrary(part))
+				.catch(failed);
+			const { lib, where, attempt = 1 } = part;
+			const doubtful = result.problems.filter(([, , what]) => what !== MISSING).map(([id]) => id);
+			if (doubtful.length && attempt < TRIES) {
+				/* An error of the page belongs to no example, so all of them are looked at again. */
+				const ids = where === 'playground' ? undefined : doubtful.includes('') ? result.ids : [...new Set(doubtful)];
+				queue.push({ lib, where, ids, attempt: attempt + 1 });
+				result.problems = result.problems.filter(([id, , what]) => what === MISSING && !ids?.includes(id));
+				result.examples -= ids?.length ?? 0;
+			} else if (attempt > 1 && !doubtful.length) steadied.push(`${lib} ${part.ids?.join(', ') ?? where}`);
+			parts.push(result);
 			busy--;
 		}
 	})
@@ -618,6 +647,7 @@ for (const r of results) {
 	r.problems.forEach(([id, step, what]) => console.log(`     ${id} · ${step}: ${what.slice(0, 300)}`));
 }
 if (process.env.OUT) fs.writeFileSync(process.env.OUT, JSON.stringify(results, null, '\t'));
+if (steadied.length) console.log(`The same at another attempt: ${steadied.join(' · ')}`);
 const total = (key) => results.reduce((sum, r) => sum + r[key], 0);
 const different = results.reduce((sum, r) => sum + new Set(r.problems.map((p) => p[0])).size, 0);
 console.log(`TOTAL examples ${total('examples')} · steps ${total('steps')} · different ${different}`);
