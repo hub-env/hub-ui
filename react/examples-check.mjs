@@ -8,6 +8,10 @@
  *
  * It does the same with the playground of each library that has one: every control, value by value.
  *
+ * An example whose text speaks of Angular, `<hub-icon name="house" />`, says something else in React. Those
+ * words are declared one by one in `src/app/i18n/react/<library>.json`, `{ "examples": { "id": [["from", "to"]] } }`,
+ * and changed on the Angular side before comparing. One that the example does not say is a difference.
+ *
  * Usage: node react/examples-check.mjs <site root> [library…]
  *   PAGE=examples|playground   only one of the two pages
  *   SAME=1            Angular against Angular. What differs here is not steady: no React version could match it
@@ -19,6 +23,7 @@
  *                     ones slower (1 by default).
  *                     A busy machine may be late once; a real difference is always there
  *   BREAK=markup|look|answer|scroll|page|missing   spoils the React side on purpose: the check has to notice
+ *   TEXTS=<folder>    takes `<library>.json` from there when it exists, for words still being written
  *   OUT=<file>        writes the result as JSON
  */
 import { createServer } from 'node:http';
@@ -88,8 +93,16 @@ for (const lib of libs.length
 			written.any.push(...[...slot.matchAll(/\[([\w-]+)/g)].map((m) => m[1].toLowerCase()));
 }
 
+/** The words of each example that change from Angular to React, `[from, to]` by its id. */
+const wordsOf = (lib) => {
+	const file = [process.env.TEXTS, 'src/app/i18n/react']
+		.map((folder) => folder && path.resolve(site, folder, `${lib}.json`))
+		.find((one) => one && fs.existsSync(one));
+	return (file && JSON.parse(fs.readFileSync(file, 'utf8')).examples) ?? {};
+};
+
 /** Runs in the page before anything else: the same "random" numbers on both sides, and the readers. */
-const prepare = (written) => {
+const prepare = ({ written, words }) => {
 	let seed = 7;
 	const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 	Math.random = next;
@@ -231,6 +244,27 @@ const prepare = (written) => {
 		for (let e = frame(id); e; e = e.parentElement) list.push(e);
 		return list;
 	};
+	const found = new Set();
+	const reworded = new WeakMap();
+	/** Says an example with the words of React. A text is changed again when Angular writes it again. */
+	const reword = (id) => {
+		if (!words[id]) return;
+		for (const root of roots(id)) {
+			const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+			for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+				if (reworded.get(node) === node.data) continue;
+				let text = node.data.replace(/\s+/g, ' ');
+				for (const [from, to] of words[id])
+					if (text.includes(from)) {
+						found.add(`${id} ${from}`);
+						text = text.replace(from, () => to);
+					}
+				if (text === node.data.replace(/\s+/g, ' ')) continue;
+				node.data = text;
+				reworded.set(node, text);
+			}
+		}
+	};
 	const CONTROLS =
 		'button, a[href], input, select, textarea, summary, [role=button], [role=tab], [role=menuitem], [role=option], [role=switch], [role=checkbox], [role=slider], [role=gridcell], [tabindex="0"], [contenteditable]';
 
@@ -286,7 +320,10 @@ const prepare = (written) => {
 				e.style.display = e.id === id ? '' : 'none';
 			});
 			around(id).forEach((e) => (e.scrollTop = 0));
+			reword(id);
 		},
+		/** Words that were going to change and the example never says. */
+		unsaid: (id) => (words[id] ?? []).map(([from]) => from).filter((from) => !found.has(`${id} ${from}`)),
 		spoil: (how) => {
 			const body = document.querySelector('.hub-playground__stage, example-viewer .example-viewer-body');
 			const first = body.querySelector('[class*=hub-]');
@@ -318,6 +355,7 @@ const prepare = (written) => {
 		 * page around it. The last line says how far everything is scrolled.
 		 */
 		markup: (id) => {
+			reword(id);
 			const name = namer();
 			const out = [];
 			roots(id).forEach((r, i) => (i ? write(r, name, 0, out) : inside(r, name, 0, out)));
@@ -416,7 +454,7 @@ async function open(lib, framework, where = 'examples') {
 	await page.clock.install({ time: START });
 	/* The cookie notice covers the controls of a small screen until somebody answers it. */
 	await page.addInitScript(() => localStorage.setItem('hub-ui.analytics-consent', 'denied'));
-	await page.addInitScript(prepare, written);
+	await page.addInitScript(prepare, { written, words: framework === 'react' || same ? {} : wordsOf(lib) });
 	await page.goto(`${base}/${view === 'rtl' ? 'ar' : 'en'}/${lib}/${where}/?framework=${framework}`, {
 		waitUntil: 'load',
 		timeout: 20000
@@ -498,6 +536,10 @@ async function compareLibrary({ lib, ids: given, where, attempt }) {
 		const [x, y] = [a.errors.splice(0), b.errors.splice(0)];
 		if (x.join() !== y.join()) problems.push([id, 'errors and pages it leaves for', firstDifference(x, y)]);
 	};
+	const compareWords = async (id) => {
+		const unsaid = await a.page.evaluate((one) => window.__hub.unsaid(one), id);
+		if (unsaid.length) problems.push([id, 'words that change', `the example never says "${unsaid[0]}"`]);
+	};
 	const finish = async (examples) => {
 		compareErrors('');
 		await Promise.all([a.context.close(), b.context.close()]);
@@ -578,6 +620,7 @@ async function compareLibrary({ lib, ids: given, where, attempt }) {
 				await compare('playground', `tab ${i + 1}: ${label} = ${JSON.stringify(value)}`, true);
 			}
 		}
+		await compareWords('playground');
 		return finish(0);
 	}
 	const only = process.env.EXAMPLE?.split(',');
@@ -646,6 +689,7 @@ async function compareLibrary({ lib, ids: given, where, attempt }) {
 			await calm(p);
 		});
 		compareErrors(id);
+		await compareWords(id);
 	}
 	return finish(ids.length);
 }
