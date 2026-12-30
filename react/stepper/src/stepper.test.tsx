@@ -1,0 +1,85 @@
+import { act, fireEvent, render } from '@testing-library/react';
+import { createRef } from 'react';
+import { createHubStepperTheme, HubNextButton, HubPreviousButton, HubStep, HubStepper, type HubStepperHandle } from './index';
+
+const next = (container: HTMLElement) => container.querySelector('.hub-stepper__button--next') as HTMLButtonElement;
+
+describe('NextButtonDirective', () => {
+	it('disables itself on the last step, where there is no following step', () => {
+		const ref = createRef<HubStepperHandle>();
+		const { container } = render(
+			<HubStepper ref={ref} nextButton={<HubNextButton>Next</HubNextButton>}>
+				<HubStep title="One">One</HubStep>
+				<HubStep title="Two">Two</HubStep>
+			</HubStepper>
+		);
+		act(() => ref.current!.goTo(1));
+		/* A button that is not on the page cannot be pressed. */
+		expect(next(container)).toBeNull();
+	});
+});
+
+describe('PreviousButtonDirective', () => {
+	it('disables itself on the first step, where there is no preceding step', () => {
+		const { container } = render(
+			<HubStepper previousButton={<HubPreviousButton>Back</HubPreviousButton>}>
+				<HubStep title="One">One</HubStep>
+				<HubStep title="Two">Two</HubStep>
+			</HubStepper>
+		);
+		expect(container.querySelector('.hub-stepper__button--back')).toBeNull();
+	});
+});
+
+describe('StepperThemeService', () => {
+	it('namespaces every token under --hub-stepper- on the document element', () => {
+		createHubStepperTheme().setTheme({ accent: 'rebeccapurple', 'nav-gap': '1.5rem' });
+
+		const style = document.documentElement.style as unknown as Record<string, string>;
+		expect(style['--hub-stepper-accent']).toBe('rebeccapurple');
+		expect(style['--hub-stepper-nav-gap']).toBe('1.5rem');
+	});
+});
+
+describe('stepper class namespacing', () => {
+	it('reads the animation opt-in under either spelling', () => {
+		const stepper = (className?: string) => (
+			<HubStepper className={className}>
+				<HubStep title="One">One</HubStep>
+			</HubStepper>
+		);
+		const { container, rerender } = render(stepper());
+		const animated = () => container.querySelector('.hub-stepper__content--animated');
+		expect(animated()).toBeNull();
+
+		rerender(stepper('stepper--animated'));
+		expect(animated()).toBeTruthy();
+
+		rerender(stepper('hub-stepper--animated'));
+		expect(animated()).toBeTruthy();
+	});
+});
+
+describe('StepperComponent', () => {
+	describe('WAI-ARIA tablist semantics', () => {
+		it('wires each tab to its panel with stable generated ids', () => {
+			const { container } = render(
+				<HubStepper>
+					<HubStep title="One">One</HubStep>
+					<HubStep title="Two">Two</HubStep>
+				</HubStepper>
+			);
+			const tabs = [...container.querySelectorAll('[role="tab"]')];
+			const panel = container.querySelector('[role="tabpanel"]')!;
+			const ids = tabs.map((tab) => tab.id);
+
+			expect(ids[0]).toMatch(/^hub-stepper-.+-tab-0$/);
+			expect(new Set(ids).size).toBe(2);
+			expect(tabs[0].getAttribute('aria-controls')).toBe(panel.id);
+			expect(panel.getAttribute('aria-labelledby')).toBe(ids[0]);
+
+			fireEvent.click(tabs[1]);
+			expect(container.querySelector('[role="tabpanel"]')!.getAttribute('aria-labelledby')).toBe(ids[1]);
+		});
+	});
+});

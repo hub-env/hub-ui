@@ -1,5 +1,45 @@
 {
 	"angular": "22.13.1",
-	"exceptions": {},
-	"tests": {}
+	"exceptions": {
+		"StepTriggerDirective": {
+			"kind": "covered-by",
+			"by": "HubStepper.renderStepTrigger"
+		},
+		"StepperNavDirective": {
+			"kind": "covered-by",
+			"by": "HubStepper.renderNav"
+		}
+	},
+	"tests": {
+		"StepTriggerDirective is instantiated on an ng-template marked with hubStepTrigger": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"StepTriggerDirective captures the template it marks": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"StepTriggerDirective exposes a template a host can render with its own context": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"StepTriggerDirective answers to the stepTrigger alias": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"StepperNavDirective captures the template it marks": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"provideHubStepper leaves the deprecated forRoot() answering exactly the same": {
+			"kind": "angular-only",
+			"about": "modules",
+			"why": "It compares provideHubStepper with the deprecated StepperModule.forRoot. React has no modules, only the provider."
+		}
+	}
 }
