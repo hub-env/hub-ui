@@ -1,0 +1,16 @@
+[
+	"hub-progress stylesheet emits no rule that escapes into the application cascade",
+	"hub-progress stylesheet declares its tokens on the host at zero specificity",
+	"hub-progress stylesheet applies its modifier blocks to the host",
+	"hub-meter stylesheet emits no rule that escapes into the application cascade",
+	"hub-meter stylesheet declares its tokens on the host at zero specificity",
+	"hub-meter stylesheet applies its modifier blocks to the host",
+	"hub-ring stylesheet emits no rule that escapes into the application cascade",
+	"hub-ring stylesheet declares its tokens on the host at zero specificity",
+	"hub-ring stylesheet applies its modifier blocks to the host",
+	"hub-sparkline stylesheet emits no rule that escapes into the application cascade",
+	"hub-sparkline stylesheet declares its tokens on the host at zero specificity",
+	"hub-sparkline stylesheet applies its modifier blocks to the host",
+	"hub-progress host modifiers matches the size modifiers on the host, not on a descendant",
+	"hub-progress host modifiers reaches the indicator from the indeterminate host"
+]
