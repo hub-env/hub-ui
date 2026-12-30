@@ -7,9 +7,7 @@ import { HubDropdownPanelComponent } from '../components/dropdown-panel/dropdown
 import { HubDropdownDirective } from '../directives/dropdown.directive';
 import { HubBtnVariant } from '../models/button.types';
 import { HubActionsCellConfig, HubRowAction, HubRowActionItem, HubRowButtonAction, HubRowMenuAction } from './actions.types';
-
-/** The appearances this library draws; anything else falls back to `soft`. */
-const KNOWN_VARIANTS: ReadonlyArray<HubBtnVariant> = ['solid', 'outline', 'soft', 'ghost', 'link'];
+import { foldRowActions, toButtonVariant } from './row-actions';
 
 /**
  * One table row's actions, drawn with the design system's own button and dropdown.
@@ -154,35 +152,10 @@ export class HubActionsCellComponent {
 	/** Name of the ⋮ trigger when the actions are folded. */
 	protected readonly moreLabel = computed(() => this.config().moreLabel ?? 'More actions');
 
-	/**
-	 * The actions as the folded menu lists them, or `null` while they are drawn in the row.
-	 *
-	 * Loose buttons gather in one group, in their order; each menu becomes a group of its own,
-	 * so the divider keeps what the consumer had put behind a separate trigger apart. A disabled
-	 * menu leaves its entries drawn and refused, as its trigger was.
-	 */
-	protected readonly folded = computed<ReadonlyArray<ReadonlyArray<HubRowActionItem>> | null>(() => {
-		const { actions, collapsed } = this.config();
-		if (!collapsed) {
-			return null;
-		}
-
-		const groups: HubRowActionItem[][] = [];
-		let loose: HubRowActionItem[] | null = null;
-		for (const action of actions) {
-			if (action.kind === 'menu') {
-				loose = null;
-				groups.push(action.items.map((item) => (action.disabled ? { ...item, disabled: true } : item)));
-			} else {
-				if (!loose) {
-					loose = [];
-					groups.push(loose);
-				}
-				loose.push(action);
-			}
-		}
-		return groups.filter((group) => group.length > 0);
-	});
+	/** The actions as the folded menu lists them, or `null` while they are drawn in the row. */
+	protected readonly folded = computed<ReadonlyArray<ReadonlyArray<HubRowActionItem>> | null>(() =>
+		foldRowActions(this.config())
+	);
 
 	/**
 	 * Narrows an action to a menu, for the template's `@if (…; as menu)`.
@@ -199,16 +172,9 @@ export class HubActionsCellComponent {
 		return action.kind === 'button' && action.holdToConfirm ? action : null;
 	}
 
-	/**
-	 * Narrows the host's open vocabulary onto this library's closed one.
-	 *
-	 * A host names appearances in its own terms and leaves the type open — the table, for
-	 * one, has a `default` that means «the plain bordered button I have always drawn», a
-	 * name this library does not have. Anything unrecognised becomes `soft`, which is what
-	 * a row action looks like here, rather than a type error in code that works.
-	 */
+	/** Narrows the appearance the host names onto one this library draws. */
 	protected asVariant(variant: string | undefined): HubBtnVariant {
-		return KNOWN_VARIANTS.includes(variant as HubBtnVariant) ? (variant as HubBtnVariant) : 'soft';
+		return toButtonVariant(variant);
 	}
 
 	/**

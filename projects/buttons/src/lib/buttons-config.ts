@@ -1,19 +1,7 @@
 import { EnvironmentProviders, InjectionToken, makeEnvironmentProviders } from '@angular/core';
-import { HubSemanticColor } from './models/button.types';
+import { HUB_BUTTONS_DEFAULTS, HubButtonsConfig } from './buttons-config.defaults';
 
-/** Defaults shared by the buttons of an application. */
-export interface HubButtonsConfig {
-	/**
-	 * Accent used by `hubButton` / `<hub-button>`, `<hub-fab>` and `<hub-speed-dial>` when the
-	 * instance sets no `color` of its own. Takes the same open set as that input.
-	 */
-	color: HubSemanticColor;
-}
-
-/** What the buttons do when an application configures nothing. */
-export const HUB_BUTTONS_DEFAULTS: HubButtonsConfig = {
-	color: 'primary'
-};
+export * from './buttons-config.defaults';
 
 /**
  * Resolved button defaults. It has a root factory, so it is injectable even when the

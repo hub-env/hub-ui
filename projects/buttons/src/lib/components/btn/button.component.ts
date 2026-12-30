@@ -12,27 +12,7 @@ import {
 import { resolveHubAccent } from 'ng-hub-ui-utils';
 import { HUB_BUTTONS_CONFIG } from '../../buttons-config';
 import { HubBtnSize, HubBtnVariant, HubSemanticColor } from '../../models/button.types';
-
-let holdAnnouncer: HTMLElement | undefined;
-
-/**
- * Says the hold's progress to screen readers through one shared, visually hidden live region.
- * It lives outside the button because a button's children are presentational and a live
- * region inside it is not reliably read. Server rendering never holds, so `document` is there.
- */
-function announceHoldProgress(fraction: number): void {
-	if (!holdAnnouncer?.isConnected) {
-		holdAnnouncer = document.createElement('div');
-		holdAnnouncer.setAttribute('role', 'status');
-		holdAnnouncer.setAttribute('aria-live', 'polite');
-		holdAnnouncer.style.cssText =
-			'position:fixed;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
-		document.body.appendChild(holdAnnouncer);
-	}
-	holdAnnouncer.textContent = new Intl.NumberFormat(document.documentElement.lang || undefined, { style: 'percent' }).format(
-		fraction
-	);
-}
+import { HoldTimer, isHoldKey } from './hold-to-confirm';
 
 /**
  * Styled button. Applies `hub-btn` CSS classes computed from signal inputs and
@@ -153,7 +133,15 @@ export class HubButtonComponent {
 	/** True while a hold is in progress; drives the fill. */
 	protected readonly _holding = signal(false);
 
-	private _holdTimer: ReturnType<typeof setTimeout> | undefined;
+	private readonly _hold = new HoldTimer(
+		(value) => this._holding.set(value),
+		() => this.holdDuration(),
+		() => {
+			if (!this._isInert) {
+				this.holdConfirmed.emit();
+			}
+		}
+	);
 
 	private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -280,53 +268,22 @@ export class HubButtonComponent {
 
 	/** Releasing Enter or Space before the end cancels, and keeps the browser from turning the release into a click. */
 	protected _onKeyup(event: KeyboardEvent): void {
-		if (this.holdToConfirm() && this._isHoldKey(event)) {
+		if (this.holdToConfirm() && isHoldKey(event)) {
 			event.preventDefault();
 			this._cancelHold();
 		}
 	}
 
-	private _isHoldKey(event: KeyboardEvent): boolean {
-		return event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar';
-	}
-
-	/**
-	 * Fills for {@link holdDuration} in four steps. The wait is a timer, not the CSS animation,
-	 * so it holds under `prefers-reduced-motion`, where the fill is not animated. Each quarter is
-	 * announced once to screen readers instead of every frame.
-	 */
+	/** Starts a hold, unless the button does not ask for one or cannot be used. */
 	private _startHold(): void {
-		if (!this.holdToConfirm() || this._isInert || this._holding()) {
-			return;
+		if (this.holdToConfirm() && !this._isInert) {
+			this._hold.start();
 		}
-
-		this._holding.set(true);
-		const step = (done: number): void => {
-			this._holdTimer = setTimeout(() => {
-				if (done < 4) {
-					announceHoldProgress(done / 4);
-					step(done + 1);
-				} else {
-					this._cancelHold();
-					if (!this._isInert) {
-						this.holdConfirmed.emit();
-					}
-				}
-			}, this.holdDuration() / 4);
-		};
-		step(1);
 	}
 
 	/** Stops the wait and empties the fill; a no-op when nothing is being held. */
 	protected _cancelHold(): void {
-		if (this._holdTimer === undefined) {
-			return;
-		}
-		clearTimeout(this._holdTimer);
-		this._holdTimer = undefined;
-		this._holding.set(false);
-		// Emptied so the same quarter is announced again on the next hold.
-		holdAnnouncer?.replaceChildren();
+		this._hold.cancel();
 	}
 
 	/**
@@ -337,7 +294,7 @@ export class HubButtonComponent {
 	 * @param event The originating keyboard event.
 	 */
 	protected _onKeydown(event: KeyboardEvent): void {
-		if (this.holdToConfirm() && this._isHoldKey(event)) {
+		if (this.holdToConfirm() && isHoldKey(event)) {
 			// A held key repeats keydown; only the first one starts the hold.
 			event.preventDefault();
 			if (!event.repeat) {
