@@ -18,6 +18,7 @@ import { HubNavPanelHeaderContext } from '../../models/nav-template-context.mode
 import { NgTemplateOutlet } from '@angular/common';
 import { HubNavItemListComponent } from '../nav-item-list/nav-item-list.component';
 import { HubNavActiveHintComponent } from '../nav-active-hint/nav-active-hint.component';
+import { onNavPanelKey } from './nav-panel-logic';
 
 /**
  * Renders a single side panel in the stacked panel navigation.
@@ -143,29 +144,10 @@ export class HubNavPanelComponent {
 	 * @param event - The keyboard event.
 	 */
 	onKeyDown(event: KeyboardEvent): void {
-		switch (event.key) {
-			case 'Escape':
-				event.preventDefault();
-				event.stopPropagation();
-				this.closePanel.emit(this.panel().id);
-				break;
-
-			case 'ArrowLeft':
-				// Only handle ArrowLeft at the panel level (not inside item-list submenus)
-				if (this.isDirectPanelFocus(event.target as HTMLElement)) {
-					event.preventDefault();
-					event.stopPropagation();
-					if (this.panel().isDrillDown) {
-						this.backClick.emit(this.panel().id);
-					} else {
-						this.closePanel.emit(this.panel().id);
-					}
-				}
-				break;
-
-			default:
-				return;
-		}
+		onNavPanelKey(event, this.el.nativeElement, this.panel().isDrillDown, {
+			close: () => this.closePanel.emit(this.panel().id),
+			back: () => this.backClick.emit(this.panel().id)
+		});
 	}
 
 	/**
@@ -219,19 +201,5 @@ export class HubNavPanelComponent {
 			) as HTMLElement | null;
 			firstItem?.focus();
 		});
-	}
-
-	/**
-	 * Checks whether the event target is a direct child of this panel's item-list
-	 * (not inside a nested flyout/accordion submenu rendered by descendants).
-	 *
-	 * @param target - The DOM element that received the event.
-	 * @returns `true` if the target belongs directly to this panel's navigation items.
-	 */
-	private isDirectPanelFocus(target: HTMLElement): boolean {
-		const owningList = target.closest('hub-nav-item-list');
-		const directList = this.el.nativeElement.querySelector(':scope > .hub-nav-panel__body > hub-nav-item-list');
-
-		return !!owningList && owningList === directList;
 	}
 }

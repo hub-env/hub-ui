@@ -25,6 +25,15 @@ import { HubNavItem } from '../../models/nav-item.model';
 import { HubNavConfig } from '../../models/nav-config.model';
 import { HUB_NAV_DEFAULT_LABELS } from '../../models/nav-labels.model';
 import { HubNavPanelEvent } from '../../models/nav-events.model';
+import {
+	focusAfterPanelClose,
+	focusPanelFirstItem,
+	isClickOutsideNav,
+	navConfigSignature,
+	NavRouteSync,
+	panelOpenEvent,
+	watchNavBreakpoint
+} from './nav-logic';
 import { HubNavItemListComponent } from '../nav-item-list/nav-item-list.component';
 import { HubNavConfigService } from '../../services/nav-config.service';
 import { HubNavStateService } from '../../services/nav-state.service';
@@ -88,13 +97,6 @@ let hubNavOverlayOwnerCounter = 0;
 	styleUrl: './nav.component.scss'
 })
 export class HubNavComponent implements OnInit, OnDestroy {
-	/**
-	 * Last route path (without query/fragment) used to synchronize panel state.
-	 * Prevents unnecessary panel rebuilds on fragment-only navigations, e.g.
-	 * scroll-spy updates in documentation pages.
-	 */
-	private _lastSyncedPath = '';
-
 	/** Navigation items to render. */
 	readonly items = input.required<HubNavItem[]>();
 
@@ -267,6 +269,9 @@ export class HubNavComponent implements OnInit, OnDestroy {
 	/** Reactive router URL used to synchronize route-driven nav state. */
 	protected readonly currentUrl = signal(this.router.url);
 
+	/** Keeps the open state in step with the route. */
+	private readonly routeSync = new NavRouteSync(this.state, () => this.state.panelCount());
+
 	/** Marks when route-driven synchronization can start reacting to inputs. */
 	private readonly routeSyncReady = signal(false);
 
@@ -282,14 +287,8 @@ export class HubNavComponent implements OnInit, OnDestroy {
 	/** Subscription for router NavigationEnd events. */
 	private routerSub?: Subscription;
 
-	/** Media query list for responsive breakpoint detection. */
-	private mediaQuery: MediaQueryList | null = null;
-
-	/** Bound handler for media query changes. */
-	private mediaQueryHandler = () => this.refreshCollapsedState();
-
-	/** Bound handler for window resize fallback. */
-	private resizeHandler = () => this.refreshCollapsedState();
+	/** Stops following the collapse breakpoint. */
+	private stopBreakpoint?: () => void;
 
 	/** Bound handler for document click events (click-outside). */
 	private documentClickHandler: ((event: MouseEvent) => void) | null = null;
@@ -356,7 +355,7 @@ export class HubNavComponent implements OnInit, OnDestroy {
 	/** Sync config to state service whenever it changes. */
 	private configEffect = effect(() => {
 		const resolvedConfig = this.resolvedConfig();
-		const nextConfigSignature = this.buildConfigSignature(resolvedConfig);
+		const nextConfigSignature = navConfigSignature(resolvedConfig);
 		const nextBreakpointSignature = this.buildBreakpointSignature(resolvedConfig);
 
 		if (nextConfigSignature !== this.lastAppliedConfigSignature) {
@@ -422,63 +421,7 @@ export class HubNavComponent implements OnInit, OnDestroy {
 	 * @param currentUrl - Router URL, fragment included.
 	 */
 	private syncFromRoute(items: HubNavItem[], currentUrl: string): void {
-		const currentPath = this.extractPath(currentUrl);
-
-		if (items.length === 0) {
-			this.state.closeAllDropdowns();
-			this.state.closeAllPanels();
-			this._lastSyncedPath = '';
-			return;
-		}
-
-		if (this.isCollapsed()) {
-			this.state.syncDropdownsWithRoute(items, currentUrl);
-			this._lastSyncedPath = currentPath;
-			return;
-		}
-
-		// Which root the reader is now inside, resolved by the most specific match rather than
-		// the first one — the same rule {@link openPanelsFromRoute} uses. A root parked on the
-		// language prefix (`/en/`) matches every URL in the site, and taking it as the answer
-		// handed an accordion section's navigation to the panel stack.
-		const activeRootItem = items.find((item) => this.state.isItemActiveAmongSiblings(item, items, currentUrl));
-
-		// Nowhere in the menu — a settings screen, a 404. Whatever is open describes the page
-		// just left, so both mechanisms are cleared rather than only the panels.
-		if (!activeRootItem) {
-			this.state.closeAllDropdowns();
-			this.state.closeAllPanels();
-			this._lastSyncedPath = currentPath;
-			return;
-		}
-
-		// An accordion opens in place, so what the route has to open is its
-		// dropdown state — not the panel stack, which is the drill-down mechanism
-		// and is not rendered in this mode. Deciding by collapsed-or-not alone
-		// left an expanded accordion with nothing opened from the route: the
-		// section somebody had just navigated into stayed shut, while a panel
-		// nobody could see was opened behind the page.
-		if (this.state.getEffectiveExpandMode(activeRootItem) === 'accordion') {
-			this.state.syncDropdownsWithRoute(items, currentUrl);
-			// In a mixed nav the reader can arrive here from a root that drills down into
-			// panels, and that panel now has no owner: an accordion expands in place and
-			// never touches the stack, so nothing else would ever close it. Two sections
-			// stayed open at once, one of them the one just walked out of.
-			this.state.closeAllPanels();
-			this._lastSyncedPath = currentPath;
-			return;
-		}
-
-		// The mirror of the branch above. This root does not expand in place, so any dropdown
-		// still open belongs to the section left behind — including the case of a root with no
-		// children at all, which opens neither mechanism and must therefore leave neither.
-		this.state.closeAllDropdowns();
-
-		if (currentPath === this._lastSyncedPath && this.state.panelCount() > 0) {
-			return;
-		}
-
-		this.openPanelsFromRoute(currentUrl);
+		this.routeSync.sync(items, currentUrl, this.isCollapsed());
 	}
 
 	/** ARIA label for the nav element. */
@@ -526,7 +469,7 @@ export class HubNavComponent implements OnInit, OnDestroy {
 		// Ensure state receives the final resolved input config before any
 		// route-driven panel preloading runs.
 		const resolvedConfig = this.resolvedConfig();
-		this.lastAppliedConfigSignature = this.buildConfigSignature(resolvedConfig);
+		this.lastAppliedConfigSignature = navConfigSignature(resolvedConfig);
 		this.lastBreakpointSignature = this.buildBreakpointSignature(resolvedConfig);
 		this.state.setConfig(resolvedConfig);
 
@@ -641,21 +584,13 @@ export class HubNavComponent implements OnInit, OnDestroy {
 	 */
 	onPanelOpen(item: HubNavItem): void {
 		const previous = this.state.panelStack();
-		const stackBefore = previous.length;
 		this.state.openPanel(item, this.items());
-		const stackAfter = this.state.panelStack().length;
+		const event = panelOpenEvent(previous, this.state.panelStack(), item);
 
-		// Pressed again with `panelCloseOnReclick` off: nothing changed, so nothing to announce.
-		if (this.state.panelStack() === previous) {
-			return;
+		if (event) {
+			this.panelChange.emit(event);
+			focusPanelFirstItem(this.elementRef.nativeElement, event.panelIndex);
 		}
-
-		const panelIndex = stackAfter - 1;
-		const action = stackAfter > stackBefore ? 'open' : 'drill-down';
-		this.panelChange.emit({ item, panelIndex, action });
-
-		// Focus the first item in the new/updated panel
-		this.focusPanelFirstItem(panelIndex);
 	}
 
 	/**
@@ -672,7 +607,7 @@ export class HubNavComponent implements OnInit, OnDestroy {
 			this.panelChange.emit({ item: panel.parentItem, panelIndex, action: 'close' });
 
 			// Return focus to previous panel or the main nav
-			this.returnFocusAfterPanelClose(panelIndex, panel.parentItem.id);
+			focusAfterPanelClose(this.elementRef.nativeElement, panelIndex, panel.parentItem.id);
 		}
 	}
 
@@ -690,86 +625,25 @@ export class HubNavComponent implements OnInit, OnDestroy {
 			this.panelChange.emit({ item: panel.parentItem, panelIndex, action: 'drill-back' });
 
 			// Focus the first item in the panel after navigating back
-			this.focusPanelFirstItem(panelIndex);
+			focusPanelFirstItem(this.elementRef.nativeElement, panelIndex);
 		}
-	}
-
-	/**
-	 * Focuses the first focusable item inside a panel at the given index.
-	 *
-	 * @param panelIndex - Zero-based index of the panel in the DOM.
-	 */
-	private focusPanelFirstItem(panelIndex: number): void {
-		requestAnimationFrame(() => {
-			const panels = this.elementRef.nativeElement.querySelectorAll('hub-nav-panel');
-			const targetPanel = panels[panelIndex] as HTMLElement | undefined;
-			if (targetPanel) {
-				const firstItem = targetPanel.querySelector(
-					'.hub-nav-item__link, .hub-nav-item__dropdown-toggle'
-				) as HTMLElement | null;
-				firstItem?.focus();
-			}
-		});
-	}
-
-	/**
-	 * Returns focus to the appropriate element after a panel is closed.
-	 * If a previous panel exists, focuses its trigger for the closed item.
-	 * Otherwise, returns focus to the main nav item-list.
-	 *
-	 * @param closedIndex - The index of the panel that was closed.
-	 * @param parentItemId - The ID of the parent item that triggered the closed panel.
-	 */
-	private returnFocusAfterPanelClose(closedIndex: number, parentItemId: string): void {
-		requestAnimationFrame(() => {
-			if (closedIndex > 0) {
-				// Focus the trigger in the previous panel
-				const panels = this.elementRef.nativeElement.querySelectorAll('hub-nav-panel');
-				const prevPanel = panels[closedIndex - 1] as HTMLElement | undefined;
-				if (prevPanel) {
-					const trigger = prevPanel.querySelector(
-						`hub-nav-item[data-item-id="${parentItemId}"] .hub-nav-item__link,` +
-							`hub-nav-item[data-item-id="${parentItemId}"] .hub-nav-item__dropdown-toggle`
-					) as HTMLElement | null;
-					trigger?.focus();
-					return;
-				}
-			}
-			// Fallback: focus the trigger in the main nav
-			const mainTrigger = this.elementRef.nativeElement.querySelector(
-				`hub-nav-item[data-item-id="${parentItemId}"] .hub-nav-item__link,` +
-					`hub-nav-item[data-item-id="${parentItemId}"] .hub-nav-item__dropdown-toggle`
-			) as HTMLElement | null;
-			mainTrigger?.focus();
-		});
 	}
 
 	/**
 	 * Sets up a `matchMedia` listener for the configured collapse breakpoint.
 	 */
 	private setupBreakpointListener(): void {
-		const bp = this.resolvedConfig().collapseBreakpoint;
-		if (bp <= 0 || typeof window === 'undefined') {
-			this.state.setCollapsed(false);
-			return;
-		}
-
-		this.mediaQuery = window.matchMedia(`(max-width: ${bp - 1}px)`);
-		this.refreshCollapsedState();
-		this.mediaQuery.addEventListener('change', this.mediaQueryHandler);
-		window.addEventListener('resize', this.resizeHandler, { passive: true });
+		this.stopBreakpoint = watchNavBreakpoint(
+			this.resolvedConfig().collapseBreakpoint,
+			(below) => this.onBreakpointChange(below),
+			() => this.state.setCollapsed(false)
+		);
 	}
 
 	/** Tears down the `matchMedia` listener. */
 	private teardownBreakpointListener(): void {
-		if (this.mediaQuery) {
-			this.mediaQuery.removeEventListener('change', this.mediaQueryHandler);
-			this.mediaQuery = null;
-		}
-
-		if (typeof window !== 'undefined') {
-			window.removeEventListener('resize', this.resizeHandler);
-		}
+		this.stopBreakpoint?.();
+		this.stopBreakpoint = undefined;
 	}
 
 	/**
@@ -782,10 +656,7 @@ export class HubNavComponent implements OnInit, OnDestroy {
 		}
 
 		this.documentClickHandler = (event: MouseEvent) => {
-			const target = event.target as HTMLElement;
-			const clickInsideHost = this.elementRef.nativeElement.contains(target);
-			const clickInsideOverlay = !!target.closest(`.${this.overlayOwnerClass}`);
-			if (!clickInsideHost && !clickInsideOverlay) {
+			if (isClickOutsideNav(event, this.elementRef.nativeElement, this.overlayOwnerClass)) {
 				this.zone.run(() => {
 					// Close dropdowns/flyouts on outside click
 					this.state.closeAllDropdowns();
@@ -845,134 +716,7 @@ export class HubNavComponent implements OnInit, OnDestroy {
 			return;
 		}
 
-		// Forget the last synced path first: its guard would otherwise read a stack built for
-		// another URL as one already in sync with this one, and skip the rebuild.
-		this._lastSyncedPath = '';
-		this.syncFromRoute(this.items(), this.currentUrl());
-	}
-
-	/**
-	 * Recomputes the collapsed state from the current viewport width.
-	 * This complements `matchMedia` events, which can become unreliable in
-	 * some browser/devtools combinations when the viewport is resized or
-	 * docked without emitting the expected media-query change sequence.
-	 */
-	private refreshCollapsedState(): void {
-		if (typeof window === 'undefined') {
-			return;
-		}
-
-		const bp = this.resolvedConfig().collapseBreakpoint;
-		if (bp <= 0) {
-			this.onBreakpointChange(false);
-			return;
-		}
-
-		this.onBreakpointChange(window.innerWidth < bp);
-	}
-
-	/**
-	 * Parses the given URL and opens the panels that correspond to the active route.
-	 *
-	 * The algorithm:
-	 * 1. Extract the path without fragment/query.
-	 * 2. Find the root item whose own route or descendants match the active URL.
-	 * 3. Walk down from it through every child with nested items that also matches
-	 *    (a library inside a family, then its "Examples" dropdown), at any depth.
-	 * 4. Keep the open panels if they already show that chain; otherwise reopen it,
-	 *    drilling down inside the last panel past `panelMaxVisible`.
-	 *
-	 * This matching strategy is resilient to localized prefixes such as
-	 * `/en/modal/overview` and `/es/modal/examples#modal-basic`.
-	 *
-	 * @param url - The full URL including optional fragment.
-	 */
-	private openPanelsFromRoute(url: string): void {
-		const path = this.extractPath(url);
-
-		const rootItems = this.items();
-		if (rootItems.length === 0) {
-			return;
-		}
-
-		const rootItem = rootItems.find((item) => this.state.isItemActiveAmongSiblings(item, rootItems, url));
-		if (!rootItem?.children?.length) {
-			this.state.closeAllPanels();
-			this._lastSyncedPath = path;
-			return;
-		}
-
-		this._lastSyncedPath = path;
-
-		// Every level under the root that leads to the active route, outermost first: in a
-		// sidebar grouped into families that is family, library and the library's examples.
-		const wanted: HubNavItem[] = [rootItem];
-		for (let level: HubNavItem | undefined = rootItem; level;) {
-			level = level.children?.find((child) => child.children?.length && this.state.isItemOrDescendantActive(child, url));
-			if (level) {
-				wanted.push(level);
-			}
-		}
-
-		// Moving between entries of the panels already open keeps them. Rebuilding gave each
-		// panel a new id, the container tracks panels by id, and so every click inside a
-		// panel mounted it again: its entrance animation replayed and its items jumped. The
-		// contents are re-read in place, so a changed list of items still shows, and a route
-		// that goes deeper opens only the levels below, drilling inside the same panel.
-		this.state.climbPanelChainTo(wanted);
-		const held = this.state.heldPanelChainLength(wanted);
-		if (held > 0) {
-			this.state.refreshPanelItems(wanted.slice(0, held));
-			for (const parent of wanted.slice(held)) {
-				this.state.openPanel(parent, rootItems);
-			}
-			return;
-		}
-
-		// Anything else rebuilds from scratch, which also covers a visibility limit or an
-		// orientation that changed since the panels were opened. Passing rootItems keeps the
-		// root-level replacement scoped to true root items, so levels past `panelMaxVisible`
-		// drill down inside the last panel instead.
-		this.state.closeAllPanels();
-		for (const parent of wanted) {
-			this.state.openPanel(parent, rootItems);
-		}
-	}
-
-	/**
-	 * Extracts the path part from a URL-like string, removing query and fragment.
-	 *
-	 * @param url - Router URL.
-	 * @returns Normalized path for route-state comparisons.
-	 */
-	private extractPath(url: string): string {
-		return url.split('?')[0].split('#')[0];
-	}
-
-	/**
-	 * Builds a stable signature for the effective nav config so repeated
-	 * reactivity passes with identical values do not trigger work.
-	 *
-	 * @param config - Effective nav config.
-	 * @returns Stable string signature.
-	 */
-	private buildConfigSignature(config: HubNavConfig): string {
-		return JSON.stringify({
-			orientation: config.orientation,
-			verticalExpandMode: config.verticalExpandMode,
-			dropdownTrigger: config.dropdownTrigger,
-			position: config.position,
-			stickyTop: config.stickyTop,
-			collapseMode: config.collapseMode,
-			collapseBreakpoint: config.collapseBreakpoint,
-			offcanvasPosition: config.offcanvasPosition,
-			ariaLabel: config.ariaLabel,
-			panelMaxVisible: config.panelMaxVisible,
-			sidebarSide: config.sidebarSide,
-			panelWidth: config.panelWidth,
-			panelCloseOnReclick: config.panelCloseOnReclick,
-			labels: config.labels ?? null
-		});
+		this.routeSync.restore(this.items(), this.currentUrl(), this.isCollapsed());
 	}
 
 	/**

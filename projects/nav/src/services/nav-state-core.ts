@@ -1,0 +1,914 @@
+import type { HubNavConfig, HubNavVerticalExpandMode } from '../models/nav-config.model';
+import type { HubNavItem } from '../models/nav-item.model';
+import { HUB_NAV_DEFAULT_LABELS, HUB_NAV_LABEL_KEYS, type HubNavLabels } from '../models/nav-labels.model';
+import type { HubNavPanelState } from '../models/nav-panel-state.model';
+
+/** A value of the state: read by calling it, replaced with `set`. */
+export interface NavCell<T> {
+	(): T;
+	set(value: T): void;
+}
+
+/** Where the state of one nav is kept. */
+export interface NavStateCells {
+	config: NavCell<HubNavConfig>;
+	openDropdowns: NavCell<Set<string>>;
+	mobileOpen: NavCell<boolean>;
+	collapsed: NavCell<boolean>;
+	rail: NavCell<boolean>;
+	panelStack: NavCell<HubNavPanelState[]>;
+}
+
+/** Configuration of a nav that has not been given its own yet. */
+export const NAV_STATE_INITIAL_CONFIG: HubNavConfig = {
+	orientation: 'horizontal',
+	verticalExpandMode: 'accordion',
+	dropdownTrigger: 'click',
+	position: 'static',
+	stickyTop: '0px',
+	collapseMode: 'offcanvas',
+	collapseBreakpoint: 992,
+	offcanvasPosition: 'start',
+	ariaLabel: 'Navigation',
+	panelMaxVisible: 3,
+	sidebarSide: 'left',
+	panelWidth: '16rem',
+	dropdownRenderMode: 'inline',
+	railToggle: true
+};
+
+/**
+ * Rules of the state of one nav: open dropdowns, the mobile menu, the panel stack and which entry
+ * is the active one.
+ */
+export class NavStateCore {
+	/** Auto-incrementing counter for unique panel IDs. */
+	private _panelIdCounter = 0;
+
+	constructor(
+		private readonly cells: NavStateCells,
+		private readonly readActiveItemId: () => string | null
+	) {}
+
+	private update<T>(cell: NavCell<T>, change: (value: T) => T): void {
+		cell.set(change(cell()));
+	}
+
+	/** The rail is desktop-only and vertical-only. */
+	computeRailActive(): boolean {
+		return this.cells.rail() && !this.cells.collapsed() && this.cells.config().orientation === 'vertical';
+	}
+
+	/** Instance override, shared dictionary key and English fallback, in that order and per label. */
+	resolveLabels(translate: (key: string) => unknown): HubNavLabels {
+		const overrides = this.cells.config().labels ?? {};
+		const resolved = {} as HubNavLabels;
+		(Object.keys(HUB_NAV_DEFAULT_LABELS) as Array<keyof HubNavLabels>).forEach((name) => {
+			const value = translate(HUB_NAV_LABEL_KEYS[name]);
+			const translated = typeof value === 'string' && value.length > 0 ? value : undefined;
+			resolved[name] = overrides[name] ?? translated ?? HUB_NAV_DEFAULT_LABELS[name];
+		});
+		return resolved;
+	}
+
+	/** Quiet period a stream of position reports must clear, or 0 to follow each one. */
+	computeReplacedUrlSettleMs(): number {
+		const follow = this.cells.config().followReplacedUrls ?? true;
+
+		return typeof follow === 'number' ? Math.max(0, follow) : 0;
+	}
+
+	/** The rail forces the click trigger. */
+	computeDropdownTrigger(): HubNavConfig['dropdownTrigger'] {
+		return this.computeRailActive() ? 'click' : this.cells.config().dropdownTrigger;
+	}
+
+	/**
+	 * Sets the desktop rail request from the host component. Flipping the
+	 * state closes every open dropdown: an inline accordion expanded before
+	 * the switch would otherwise reappear as an unexpected open flyout.
+	 *
+	 * @param rail - Whether the icon rail is requested.
+	 */
+	setRail(rail: boolean): void {
+		if (this.cells.rail() === rail) {
+			return;
+		}
+		this.cells.rail.set(rail);
+		this.closeAllDropdowns();
+	}
+
+	/**
+	 * Updates the resolved configuration.
+	 *
+	 * @param config - Full resolved configuration.
+	 */
+	setConfig(config: HubNavConfig): void {
+		this.cells.config.set(config);
+		this.reconcilePanelStackWithConfig(config);
+	}
+
+	/**
+	 * Normalizes the panel stack after config changes.
+	 *
+	 * This is required when `panelMaxVisible` changes after panels were already
+	 * opened (for example during initial input binding in the host app shell).
+	 * Without this reconciliation, the UI can temporarily render more panels
+	 * than allowed or keep a last panel without header while its parent panel
+	 * is no longer visible.
+	 *
+	 * @param config - The latest resolved configuration.
+	 */
+	private reconcilePanelStackWithConfig(config: HubNavConfig): void {
+		const effectiveMaxVisible = Math.max(1, config.panelMaxVisible - 1);
+		const current = this.cells.panelStack();
+
+		if (current.length <= effectiveMaxVisible) {
+			return;
+		}
+
+		const hiddenPanelsCount = current.length - effectiveMaxVisible;
+		const trimmed = current.slice(-effectiveMaxVisible).map((panel, index) => {
+			// If some parent panels were trimmed, the first visible panel must
+			// render a header because its parent context is now hidden.
+			if (hiddenPanelsCount > 0 && index === 0 && !panel.isDrillDown) {
+				return {
+					...panel,
+					isDrillDown: true
+				};
+			}
+			return panel;
+		});
+
+		this.cells.panelStack.set(trimmed);
+	}
+
+	// ──────────────────────────────────────────────
+	// Dropdown management
+	// ──────────────────────────────────────────────
+
+	/** Whether any dropdown is open, at any depth. */
+	hasOpenDropdowns(): boolean {
+		return this.cells.openDropdowns().size > 0;
+	}
+
+	/**
+	 * Checks whether a dropdown with the given item ID is open.
+	 *
+	 * @param id - Item ID to check.
+	 * @returns `true` if the dropdown is open.
+	 */
+	isDropdownOpen(id: string): boolean {
+		return this.cells.openDropdowns().has(id);
+	}
+
+	/**
+	 * Opens a dropdown by item ID.
+	 * In accordion mode, closes sibling dropdowns at the same level.
+	 *
+	 * @param id - Item ID to open.
+	 * @param siblings - Optional array of sibling item IDs to close when opening this one.
+	 */
+	openDropdown(id: string, siblings?: string[]): void {
+		this.update(this.cells.openDropdowns, (set) => {
+			const next = new Set(set);
+
+			// In accordion mode, close sibling dropdowns
+			if (siblings && this.cells.config().verticalExpandMode === 'accordion') {
+				siblings.forEach((siblingId) => {
+					if (siblingId !== id) {
+						next.delete(siblingId);
+					}
+				});
+			}
+
+			next.add(id);
+			return next;
+		});
+	}
+
+	/**
+	 * Closes a dropdown by item ID.
+	 *
+	 * @param id - Item ID to close.
+	 */
+	closeDropdown(id: string): void {
+		this.update(this.cells.openDropdowns, (set) => {
+			const next = new Set(set);
+			next.delete(id);
+			return next;
+		});
+	}
+
+	/**
+	 * Toggles a dropdown open/closed by item ID.
+	 *
+	 * @param id - Item ID to toggle.
+	 * @returns `true` if the dropdown is now open.
+	 */
+	toggleDropdown(id: string): boolean {
+		if (this.isDropdownOpen(id)) {
+			this.closeDropdown(id);
+			return false;
+		}
+		this.openDropdown(id);
+		return true;
+	}
+
+	/**
+	 * Closes all open dropdowns.
+	 *
+	 * Writing an empty set over an empty set is not free: the signal has no value equality, so
+	 * every reader re-runs. Route synchronisation calls this on each navigation, and this nav
+	 * has already been observed generating state churn by the million in a single SSR pass.
+	 */
+	closeAllDropdowns(): void {
+		if (this.cells.openDropdowns().size === 0) {
+			return;
+		}
+		this.cells.openDropdowns.set(new Set());
+	}
+
+	/**
+	 * Synchronizes the open dropdown set with the current active route.
+	 * Only ancestor items in the active trail remain open.
+	 *
+	 * @param items - Root navigation items to inspect.
+	 * @param activeRoute - Current router URL including optional fragment.
+	 */
+	syncDropdownsWithRoute(items: HubNavItem[], activeRoute: string): void {
+		const nextOpenIds = new Set(this.findActiveDropdownTrail(items, activeRoute));
+		this.cells.openDropdowns.set(nextOpenIds);
+	}
+
+	// ──────────────────────────────────────────────
+	// Mobile state
+	// ──────────────────────────────────────────────
+
+	/**
+	 * Sets the mobile panel open state.
+	 *
+	 * @param open - Whether the mobile panel should be open.
+	 */
+	setMobileOpen(open: boolean): void {
+		this.cells.mobileOpen.set(open);
+	}
+
+	/** Toggles the mobile panel. */
+	toggleMobile(): void {
+		this.update(this.cells.mobileOpen, (v) => !v);
+	}
+
+	/**
+	 * Sets the collapsed state (below breakpoint).
+	 *
+	 * @param collapsed - Whether the viewport is below the collapse breakpoint.
+	 */
+	setCollapsed(collapsed: boolean): void {
+		if (this.cells.collapsed() === collapsed) {
+			return;
+		}
+		this.cells.collapsed.set(collapsed);
+		if (!collapsed) {
+			this.cells.mobileOpen.set(false);
+		}
+	}
+
+	// ──────────────────────────────────────────────
+	// Panel stack management
+	// ──────────────────────────────────────────────
+
+	/**
+	 * How many levels of this chain of parents the open panels already show, from the top.
+	 *
+	 * A route change that stays inside them can then keep the panels instead of rebuilding
+	 * them: a rebuilt panel gets a new id, the container tracks panels by id, and the panel
+	 * is mounted again with its entrance animation. A route that goes deeper only has to open
+	 * the levels past the answer.
+	 *
+	 * The chain is read through drill-downs too. Once it is deeper than the visible limit,
+	 * the last panel holds its earlier levels in `history`, and that is the very shape a
+	 * rebuild would produce. Refusing it made every route change under a drilled panel
+	 * remount it, so the panel flashed right after the click that opened it.
+	 *
+	 * @param parents - The items whose panels the current route calls for, outermost first.
+	 * @returns The number of levels shown, or 0 when the panels show anything else.
+	 */
+	heldPanelChainLength(parents: HubNavItem[]): number {
+		const stack = this.cells.panelStack();
+		const effectiveMaxVisible = Math.max(1, this.cells.config().panelMaxVisible - 1);
+		const chain = stack.flatMap((panel) => [...panel.history.map((entry) => entry.parentItem), panel.parentItem]);
+
+		const holds =
+			chain.length > 0 &&
+			chain.length <= parents.length &&
+			stack.length === Math.min(chain.length, effectiveMaxVisible) &&
+			chain.every((item, index) => item.id === parents[index].id);
+
+		return holds ? chain.length : 0;
+	}
+
+	/**
+	 * Steps the last panel back until the open chain is this one, when the route only moved
+	 * up inside levels that panel drilled into (from a library's examples back to its API).
+	 *
+	 * Going back in place keeps the panel's id, so it is not mounted again. Anything else,
+	 * a different branch or a level held by another panel, is left for a rebuild.
+	 *
+	 * @param parents - The items whose panels the current route calls for, outermost first.
+	 */
+	climbPanelChainTo(parents: HubNavItem[]): void {
+		const stack = this.cells.panelStack();
+		const effectiveMaxVisible = Math.max(1, this.cells.config().panelMaxVisible - 1);
+		const chain = stack.flatMap((panel) => [...panel.history.map((entry) => entry.parentItem), panel.parentItem]);
+
+		if (
+			parents.length === 0 ||
+			chain.length <= parents.length ||
+			stack.length !== Math.min(parents.length, effectiveMaxVisible) ||
+			!parents.every((parent, index) => chain[index].id === parent.id)
+		) {
+			return;
+		}
+
+		const last = stack[stack.length - 1];
+		for (let step = parents.length; step < chain.length; step++) {
+			this.navigateBackInPanel(last.id);
+		}
+	}
+
+	/**
+	 * Re-reads the open panels in place, history included, keeping each panel's id.
+	 *
+	 * The route-driven counterpart of {@link openPanel} for panels that are already open:
+	 * their parents may have been rebuilt with different children (an item added, a badge
+	 * changed), and the panel has to show them without being mounted again. Levels are
+	 * matched in the same order {@link heldPanelChainLength} read them.
+	 *
+	 * @param parents - The same parents {@link heldPanelChainLength} was asked about.
+	 */
+	refreshPanelItems(parents: HubNavItem[]): void {
+		let level = 0;
+		const next = (): HubNavItem => parents[level++];
+
+		this.update(this.cells.panelStack, (stack) =>
+			stack.map((panel) => {
+				const history = panel.history.map(() => {
+					const parentItem = next();
+					return { parentItem, items: parentItem.children ?? [] };
+				});
+				const parentItem = next();
+				return { ...panel, history, parentItem, items: parentItem.children ?? [] };
+			})
+		);
+	}
+
+	/**
+	 * Re-reads every open panel against the current item tree.
+	 *
+	 * What a panel holds is a snapshot: the children its owning entry had the moment it was
+	 * opened. A consumer that hands the nav a new `items` array — a menu that finished loading,
+	 * a section that grew an entry, a badge that changed — was leaving the open panel painting
+	 * that snapshot, and only a route change with `autoOpenFromRoute` ever went back for the
+	 * real thing.
+	 *
+	 * Panels are matched to the menu by the id of their owning entry, which is sound because
+	 * every panel shows exactly that entry's children. Their ids survive, so the container does
+	 * not mount them again and no entrance animation replays. An owner that has left the tree
+	 * takes its panel with it, and with it every panel opened from inside it: there is nothing
+	 * left for those to be about.
+	 *
+	 * @param items - The current root item tree.
+	 */
+	syncPanelsWithItems(items: HubNavItem[]): void {
+		const stack = this.cells.panelStack();
+
+		if (stack.length === 0) {
+			return;
+		}
+
+		const next: HubNavPanelState[] = [];
+
+		for (const panel of stack) {
+			const owner = this.findItemById(items, panel.parentItem.id);
+
+			if (!owner) {
+				break;
+			}
+
+			next.push({
+				...panel,
+				parentItem: owner,
+				items: owner.children ?? [],
+				history: panel.history.map((entry) => {
+					const entryOwner = this.findItemById(items, entry.parentItem.id);
+					return entryOwner ? { items: entryOwner.children ?? [], parentItem: entryOwner } : entry;
+				})
+			});
+		}
+
+		if (!this.panelStacksShowTheSame(stack, next)) {
+			this.cells.panelStack.set(next);
+		}
+	}
+
+	/**
+	 * Whether two panel stacks paint the same thing, compared by reference.
+	 *
+	 * Reference equality is the right test here: an `items` input that did not change hands the
+	 * same objects back, so a stack rebuilt from it is element-for-element identical and must
+	 * not be written — writing it would wake every consumer of the stack on each render.
+	 *
+	 * @param current - The stack in the signal.
+	 * @param rebuilt - The stack just resolved against the item tree.
+	 */
+	private panelStacksShowTheSame(current: HubNavPanelState[], rebuilt: HubNavPanelState[]): boolean {
+		return (
+			current.length === rebuilt.length &&
+			current.every(
+				(panel, index) =>
+					panel.parentItem === rebuilt[index].parentItem &&
+					panel.items === rebuilt[index].items &&
+					panel.history.every(
+						(entry, entryIndex) =>
+							entry.parentItem === rebuilt[index].history[entryIndex].parentItem &&
+							entry.items === rebuilt[index].history[entryIndex].items
+					)
+			)
+		);
+	}
+
+	/**
+	 * Depth-first lookup of an entry by id, used to match open panels back to the live menu.
+	 *
+	 * @param items - Tree to walk.
+	 * @param id - Entry id to look for.
+	 * @returns The entry, or `null` when the tree no longer holds it.
+	 */
+	private findItemById(items: HubNavItem[], id: string): HubNavItem | null {
+		for (const item of items) {
+			if (item.id === id) {
+				return item;
+			}
+
+			const found = item.children?.length ? this.findItemById(item.children, id) : null;
+
+			if (found) {
+				return found;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Opens a new panel for the given parent item's children.
+	 * If the panel count has reached `panelMaxVisible`, drills down within the last panel instead.
+	 *
+	 * @param parentItem - The item whose children should be displayed in the panel.
+	 * @param rootItems - The root-level navigation items (to determine if parentItem is at root level).
+	 */
+	openPanel(parentItem: HubNavItem, rootItems?: HubNavItem[]): void {
+		if (!parentItem.children || parentItem.children.length === 0) {
+			return;
+		}
+
+		const maxVisible = this.cells.config().panelMaxVisible;
+		const currentStack = this.cells.panelStack();
+
+		// Check if this exact item already has a panel open
+		const existingIndex = currentStack.findIndex((p) => p.parentItem.id === parentItem.id);
+		if (existingIndex >= 0) {
+			// Panel for this item already exists — close it and all after it, unless the
+			// host keeps panels open on a second press.
+			if (this.cells.config().panelCloseOnReclick !== false) {
+				this.closePanelsFromIndex(existingIndex);
+			}
+			return;
+		}
+
+		// If parentItem is a root-level item and there are already panels open,
+		// close all existing panels before opening the new one (same-level replacement)
+		const isRootLevel = rootItems?.some((item) => item.id === parentItem.id);
+		if (isRootLevel && currentStack.length > 0) {
+			this.closeAllPanels();
+		}
+
+		// Determine the depth of the new panel
+		const newPanelDepth = this.findPanelDepth(parentItem, currentStack);
+
+		// Close panels at the same depth or deeper (sibling replacement)
+		if (newPanelDepth >= 0) {
+			// Close all panels from this depth onward
+			this.closePanelsFromIndex(newPanelDepth);
+		}
+
+		const updatedStack = this.cells.panelStack();
+
+		// `panelMaxVisible` represents the total visible columns in panel mode,
+		// including the root column. The panel stack stores only subpanels, so
+		// subtract one to get the visible subpanel limit.
+		const effectiveMaxVisible = Math.max(1, maxVisible - 1);
+
+		if (updatedStack.length >= effectiveMaxVisible) {
+			// Max panels reached — drill-down within the last panel
+			const lastPanel = updatedStack[updatedStack.length - 1];
+			this.drillDownInPanel(lastPanel.id, parentItem, parentItem.children);
+		} else {
+			// Add a new panel
+			const panel: HubNavPanelState = {
+				id: `panel-${++this._panelIdCounter}`,
+				parentItem,
+				items: parentItem.children,
+				history: [],
+				isDrillDown: false
+			};
+			this.update(this.cells.panelStack, (stack) => [...stack, panel]);
+		}
+	}
+
+	/**
+	 * Finds the depth (index) where a panel for the given item should be placed.
+	 * Returns the index of the first panel whose items contain parentItem,
+	 * or -1 if parentItem is not found in any panel.
+	 *
+	 * @param parentItem - The item to search for.
+	 * @param stack - The current panel stack.
+	 * @returns The panel index, or -1 if not found.
+	 */
+	private findPanelDepth(parentItem: HubNavItem, stack: HubNavPanelState[]): number {
+		for (let i = 0; i < stack.length; i++) {
+			const panel = stack[i];
+			if (panel.items.some((item) => item.id === parentItem.id)) {
+				return i + 1; // New panel should go after this one
+			}
+		}
+		return -1;
+	}
+
+	/**
+	 * Finds the ordered list of dropdown ancestor IDs for the active route.
+	 *
+	 * The walk commits to the first branch it accepts, so which item it accepts has to be the
+	 * most specific one at each level, not merely the first that matches: a menu whose opening
+	 * entry is parked on the language prefix (`/en/`) matches every URL in the site, and being
+	 * childless it ended the walk with an empty trail — every section stayed shut, whichever
+	 * page you were on.
+	 *
+	 * @param items - Items to search recursively.
+	 * @param activeRoute - Current router URL.
+	 * @param trail - Accumulated ancestor trail.
+	 * @returns Ancestor IDs that must remain expanded.
+	 */
+	private findActiveDropdownTrail(items: HubNavItem[], activeRoute: string, trail: string[] = []): string[] {
+		for (const item of items) {
+			if (!this.isItemActiveAmongSiblings(item, items, activeRoute)) {
+				continue;
+			}
+
+			const nextTrail = item.children?.length ? [...trail, item.id] : trail;
+			if (!item.children?.length) {
+				return nextTrail;
+			}
+
+			const childTrail = this.findActiveDropdownTrail(item.children, activeRoute, nextTrail);
+			return childTrail.length > 0 ? childTrail : nextTrail;
+		}
+
+		return [];
+	}
+
+	/**
+	 * Closes a panel by its ID and all panels opened after it.
+	 *
+	 * @param panelId - ID of the panel to close.
+	 */
+	closePanel(panelId: string): void {
+		const index = this.cells.panelStack().findIndex((p) => p.id === panelId);
+		if (index >= 0) {
+			this.closePanelsFromIndex(index);
+		}
+	}
+
+	/**
+	 * Closes all panels from the given index onward.
+	 *
+	 * @param index - Zero-based index from which to start closing.
+	 */
+	closePanelsFromIndex(index: number): void {
+		this.update(this.cells.panelStack, (stack) => stack.slice(0, index));
+	}
+
+	/** Closes all open panels. Skips the write when the stack is already empty, as {@link closeAllDropdowns} does. */
+	closeAllPanels(): void {
+		if (this.cells.panelStack().length === 0) {
+			return;
+		}
+		this.cells.panelStack.set([]);
+	}
+
+	/**
+	 * Performs a drill-down within an existing panel: pushes current items to history
+	 * and replaces them with the new item's children.
+	 *
+	 * @param panelId - ID of the panel to drill down in.
+	 * @param parentItem - The item whose children will replace the panel content.
+	 * @param items - The new items to display.
+	 */
+	drillDownInPanel(panelId: string, parentItem: HubNavItem, items: HubNavItem[]): void {
+		this.update(this.cells.panelStack, (stack) =>
+			stack.map((panel) => {
+				if (panel.id !== panelId) {
+					return panel;
+				}
+				return {
+					...panel,
+					history: [...panel.history, { items: panel.items, parentItem: panel.parentItem }],
+					parentItem,
+					items,
+					isDrillDown: true
+				};
+			})
+		);
+	}
+
+	/**
+	 * Navigates back one level in a panel's drill-down history.
+	 * If there is no history, the panel is closed.
+	 *
+	 * @param panelId - ID of the panel to navigate back in.
+	 */
+	navigateBackInPanel(panelId: string): void {
+		const panel = this.cells.panelStack().find((p) => p.id === panelId);
+		if (!panel) {
+			return;
+		}
+
+		if (panel.history.length === 0) {
+			this.closePanel(panelId);
+			return;
+		}
+
+		this.update(this.cells.panelStack, (stack) =>
+			stack.map((p) => {
+				if (p.id !== panelId) {
+					return p;
+				}
+				const newHistory = [...p.history];
+				const previous = newHistory.pop()!;
+				return {
+					...p,
+					items: previous.items,
+					parentItem: previous.parentItem,
+					history: newHistory,
+					isDrillDown: newHistory.length > 0
+				};
+			})
+		);
+	}
+
+	/**
+	 * Retrieves a panel by its ID.
+	 *
+	 * @param panelId - ID of the panel to find.
+	 * @returns The panel state, or `undefined` if not found.
+	 */
+	getPanelById(panelId: string): HubNavPanelState | undefined {
+		return this.cells.panelStack().find((p) => p.id === panelId);
+	}
+
+	/**
+	 * Checks whether there is an open panel whose parent item matches the given ID.
+	 *
+	 * @param itemId - Parent item ID to match against the panel stack.
+	 * @returns `true` when a panel for the given item is currently open.
+	 */
+	isPanelOpenForItem(itemId: string): boolean {
+		return this.cells.panelStack().some((panel) => panel.parentItem.id === itemId);
+	}
+
+	/**
+	 * Resolves the effective expand mode for an item, considering:
+	 * 1. Per-item `expandMode` override.
+	 * 2. Global `verticalExpandMode` from config.
+	 * 3. Fallback to `'accordion'` when collapsed (mobile).
+	 *
+	 * @param item - The item to resolve the expand mode for.
+	 * @returns The effective expand mode.
+	 */
+	getEffectiveExpandMode(item: HubNavItem): HubNavVerticalExpandMode {
+		// In horizontal mode, allow panel mode when explicitly configured.
+		// Otherwise, keep flyout/dropdown behavior.
+		if (this.cells.config().orientation === 'horizontal') {
+			return this.cells.config().verticalExpandMode === 'panel' ? 'panel' : 'flyout';
+		}
+		const mode = item.expandMode ?? this.cells.config().verticalExpandMode;
+		// On mobile (collapsed), panel mode falls back to accordion
+		if (mode === 'panel' && this.cells.collapsed()) {
+			return 'accordion';
+		}
+		// The rail has no room for inline expansion: accordion sections open
+		// as overlay flyouts instead. Panel mode keeps its side panels.
+		if (mode === 'accordion' && this.computeRailActive()) {
+			return 'flyout';
+		}
+		return mode;
+	}
+
+	// ──────────────────────────────────────────────
+	// Active route detection
+	// ──────────────────────────────────────────────
+
+	/**
+	 * Whether this is the item to mark among the ones it sits with.
+	 *
+	 * `isItemOrDescendantActive` keeps a section marked on everything below it,
+	 * which is what stops a detail page from clearing the rail. The cost shows up
+	 * between siblings: when one sits under another's path — `/products` and
+	 * `/products/categories` — the shorter one matches the longer one's route too
+	 * and both light up, so the rail claims you are in two places at once.
+	 *
+	 * The longest matching route wins. On `/products/categories` only the
+	 * catalogue is marked; on `/products/42/edit` the list still is, because
+	 * nothing more specific matches. An exact match is never overridden, and an
+	 * item that matched through a descendant — a dropdown with no route of its
+	 * own — keeps its mark: it is the section, not a competitor.
+	 *
+	 * @param item - Item being considered.
+	 * @param siblings - The items rendered alongside it, itself included.
+	 * @param activeRoute - Currently active route.
+	 * @returns `true` when this item is the one to mark.
+	 */
+	isItemActiveAmongSiblings(item: HubNavItem, siblings: HubNavItem[], activeRoute: string): boolean {
+		if (!this.isItemOrDescendantActive(item, activeRoute)) {
+			return false;
+		}
+
+		// Nothing below arbitrates a mark the host stated outright: the tie-break exists to
+		// pick between two items the URL matched, and here the URL was never consulted.
+		if (this.explicitMark(item) === true) {
+			return true;
+		}
+
+		const route = this.routeOf(item);
+
+		if (!route) {
+			return true;
+		}
+
+		const activePath = this.normalizePath(activeRoute.split('#')[0].split('?')[0]);
+
+		if (route === activePath) {
+			return true;
+		}
+
+		const specificity = this.matchedRouteLength(item, activeRoute);
+
+		return !siblings.some((sibling) => sibling !== item && this.matchedRouteLength(sibling, activeRoute) > specificity);
+	}
+
+	/**
+	 * Length of the longest route inside an item's subtree that the active route matches.
+	 *
+	 * The tie-break between siblings has to compare what each one matched, not what each one
+	 * declares: `/settings` holding a child at `/invoices/series` matches `/invoices/series/1`
+	 * more specifically than a sibling at `/invoices` does, even though its own route is
+	 * unrelated and shorter. Comparing own routes alone left both lit and the wrong panel open.
+	 *
+	 * @param item - Root of the subtree to inspect.
+	 * @param activeRoute - Currently active route.
+	 * @returns The matched route length, or `0` when nothing in the subtree matched by route.
+	 */
+	private matchedRouteLength(item: HubNavItem, activeRoute: string): number {
+		const route = this.routeOf(item);
+		const own =
+			route &&
+			this.explicitMark(item) === null &&
+			this.isItemOrDescendantActive({ ...item, children: undefined }, activeRoute)
+				? route.length
+				: 0;
+
+		return (item.children ?? []).reduce(
+			(longest, child) => Math.max(longest, this.matchedRouteLength(child, activeRoute)),
+			own
+		);
+	}
+
+	/** An item's route as a single path, whichever shape it was declared in. */
+	private routeOf(item: HubNavItem): string | null {
+		if (!item.route) {
+			return null;
+		}
+
+		return this.normalizePath(Array.isArray(item.route) ? item.route.join('/') : item.route);
+	}
+
+	/**
+	 * A path in the one form these comparisons can trust: no trailing slash, except for the root.
+	 *
+	 * `/products` and `/products/` are the same place, and an application is free to decide which
+	 * one it puts in the address bar — a canonical trailing-slash `UrlSerializer` is a common SEO
+	 * choice. Comparing the two as raw strings makes the nav's marking depend on that choice:
+	 * every item whose route was declared without the slash silently stopped matching, and only
+	 * the ancestors stayed lit, because their prefix test happens to tolerate it.
+	 *
+	 * @param path - A route path, in either form.
+	 * @returns The path without its trailing slash.
+	 */
+	private normalizePath(path: string): string {
+		return path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
+	}
+
+	/**
+	 * Recursively checks whether the given item or any of its descendants
+	 * match the provided active route.
+	 *
+	 * An item matches its own route and, unless it opts out with
+	 * `routerLinkActiveOptions.exact`, anything below it: a rail that loses its
+	 * mark the moment somebody opens a record leaves them with no idea where
+	 * they are, which is the one question navigation exists to answer. The match
+	 * is by whole segments, so `/products` is not marked by `/products-archive`.
+	 *
+	 * Marks every ancestor of the active route. To mark only the most specific
+	 * of a set of siblings, use {@link isItemActiveAmongSiblings}.
+	 *
+	 * @param item - Item to check.
+	 * @param activeRoute - Currently active route, optionally carrying a query
+	 *   string and a fragment.
+	 * @returns `true` if the item or a descendant is active.
+	 */
+	isItemOrDescendantActive(item: HubNavItem, activeRoute: string): boolean {
+		const mark = this.explicitMark(item);
+
+		if (mark === true) {
+			return true;
+		}
+
+		if (mark === null && item.route) {
+			const route = this.routeOf(item)!;
+			const [pathAndQuery, activeFragment] = activeRoute.split('#');
+			const activePath = this.normalizePath(pathAndQuery.split('?')[0]);
+
+			if (route === activePath) {
+				// When an item defines a fragment, require exact fragment match.
+				if (item.fragment) {
+					if (item.fragment === activeFragment) {
+						return true;
+					}
+				} else {
+					return true;
+				}
+			}
+
+			// Also handle activeRoute values without fragment split side effects.
+			if (!item.fragment && route === activeRoute) {
+				return true;
+			}
+
+			// A descendant route keeps the section marked. The trailing slash is
+			// what makes this a segment test rather than a text one, and the root
+			// is excluded because it prefixes every route there is.
+			if (
+				!item.fragment &&
+				item.routerLinkActiveOptions?.exact !== true &&
+				route !== '/' &&
+				activePath.startsWith(`${route}/`)
+			) {
+				return true;
+			}
+		}
+		if (item.children) {
+			return item.children.some((child) => this.isItemOrDescendantActive(child, activeRoute));
+		}
+		return false;
+	}
+
+	/**
+	 * Whether something other than the router has already settled this item's mark.
+	 *
+	 * Two sources, in this order. `item.active` is the item's own statement and is read
+	 * as written, `false` included — an item can refuse the mark on its own route.
+	 * `activeItemId`, once the host sets it, answers for the whole menu: it is the
+	 * mechanism for a mark that moves, and letting the route still light entries beside
+	 * it is how a nav ends up claiming the reader is in two places.
+	 *
+	 * An item is named by its `id` or by its `fragment`, so a menu whose entries are
+	 * in-page anchors can be driven by the section ids a scroll spy reports.
+	 *
+	 * @param item - Item being considered.
+	 * @returns The settled answer, or `null` when the route still decides.
+	 */
+	explicitMark(item: HubNavItem): boolean | null {
+		if (typeof item.active === 'boolean') {
+			return item.active;
+		}
+
+		const marked = this.readActiveItemId();
+
+		if (marked === null) {
+			return null;
+		}
+
+		return marked === item.id || marked === item.fragment;
+	}
+}

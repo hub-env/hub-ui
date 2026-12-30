@@ -4,6 +4,7 @@ import { HubNavItem } from '../../models/nav-item.model';
 import { HubNavDropdownRenderMode, HubNavOutOfViewHint, HubNavSidebarSide } from '../../models/nav-config.model';
 import { HubNavPanelState } from '../../models/nav-panel-state.model';
 import { HubNavPanelComponent } from '../nav-panel/nav-panel.component';
+import { navPanelHeaderContexts } from '../nav-panel/nav-panel-logic';
 
 /**
  * Container that renders the stack of side panels in a horizontal flex layout.
@@ -44,16 +45,7 @@ export class HubNavPanelContainerComponent {
 	 * One header context per panel. A panel's ancestors are the parents of the panels before
 	 * it plus the levels it drilled through, so both ways of going deeper count the same.
 	 */
-	readonly headerContexts = computed<HubNavPanelHeaderContext[]>(() => {
-		const above: HubNavItem[] = [];
-
-		return this.panels().map((panel) => {
-			above.push(...panel.history.map((entry) => entry.parentItem));
-			const context = { $implicit: panel.parentItem, level: above.length + 1, ancestors: [...above] };
-			above.push(panel.parentItem);
-			return context;
-		});
-	});
+	readonly headerContexts = computed<HubNavPanelHeaderContext[]>(() => navPanelHeaderContexts(this.panels()));
 
 	/** Dropdown rendering mode forwarded to panel item lists. */
 	readonly dropdownRenderMode = input<HubNavDropdownRenderMode>('inline');

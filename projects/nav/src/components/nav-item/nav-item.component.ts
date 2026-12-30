@@ -5,6 +5,7 @@ import { HubOverflowTooltipDirective, HubTooltipDirective } from 'ng-hub-ui-util
 import { HubNavItem } from '../../models/nav-item.model';
 import { HubNavItemIconContext } from '../../models/nav-template-context.model';
 import { HubNavStateService } from '../../services/nav-state.service';
+import { NavItemActions, pressNavCaret, pressNavItem, pressNavRoute } from './nav-item-logic';
 
 /**
  * Renders a single navigation item (link, dropdown trigger, header, or custom content).
@@ -58,6 +59,12 @@ export class HubNavItemComponent {
 
 	/** Emitted when the dropdown toggle is activated. */
 	readonly toggleDropdown = output<HubNavItem>();
+
+	/** What a press on the item can cause. */
+	private readonly actions: NavItemActions = {
+		toggle: (item) => this.toggleDropdown.emit(item),
+		clicked: (item, event) => this.clicked.emit({ item, event })
+	};
 
 	/** Reference to the nav state service. */
 	private readonly state = inject(HubNavStateService);
@@ -174,23 +181,7 @@ export class HubNavItemComponent {
 	 * @param event - The original DOM event.
 	 */
 	onItemClick(event: Event): void {
-		const item = this.item();
-
-		if (item.disabled) {
-			event.preventDefault();
-			return;
-		}
-
-		if (item.type === 'header' || item.type === 'separator') {
-			event.preventDefault();
-			return;
-		}
-
-		if (this.hasChildren()) {
-			this.toggleDropdown.emit(item);
-		}
-
-		this.clicked.emit({ item, event });
+		pressNavItem(this.item(), event, this.actions);
 	}
 
 	/**
@@ -201,20 +192,7 @@ export class HubNavItemComponent {
 	 * @param event - The original DOM event.
 	 */
 	onRouteItemClick(event: Event): void {
-		const item = this.item();
-
-		if (item.disabled) {
-			event.preventDefault();
-			return;
-		}
-
-		// In panel mode there is no dedicated caret, so the label click must
-		// also request the child panel opening while preserving the route click.
-		if (this.hasChildren() && !this.showCaret()) {
-			this.toggleDropdown.emit(item);
-		}
-
-		this.clicked.emit({ item, event });
+		pressNavRoute(this.item(), event, this.showCaret(), this.actions);
 	}
 
 	/**
@@ -224,15 +202,6 @@ export class HubNavItemComponent {
 	 * @param event - The original DOM event.
 	 */
 	onCaretClick(event: Event): void {
-		const item = this.item();
-
-		event.preventDefault();
-		event.stopPropagation();
-
-		if (item.disabled || !this.hasChildren()) {
-			return;
-		}
-
-		this.toggleDropdown.emit(item);
+		pressNavCaret(this.item(), event, this.actions);
 	}
 }

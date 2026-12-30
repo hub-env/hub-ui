@@ -22,8 +22,15 @@ import { HubNavItemComponent } from '../nav-item/nav-item.component';
 import { HubNavSeparatorComponent } from '../nav-separator/nav-separator.component';
 import { HubNavStateService } from '../../services/nav-state.service';
 import { OverlayRef, OverlayService } from 'ng-hub-ui-utils';
-
-type HubNavOverlayPlacement = 'root-dropdown' | 'flyout';
+import { NavIndicator, NavIndicatorBox, navIndicatorStyle } from './nav-indicator';
+import {
+	hasNavChildren,
+	isOverlayDropdown,
+	NAV_OVERLAY_POSITIONS,
+	navSiblingIds,
+	HubNavOverlayPlacement,
+	onNavListKey
+} from './nav-list-logic';
 
 /**
  * Renders a list of navigation items at a given depth level.
@@ -208,7 +215,7 @@ export class HubNavItemListComponent implements OnInit, OnDestroy {
 	// re-read whenever it can have moved.
 
 	/** Box of the active item, in the host's coordinates. Null when nothing is active. */
-	private readonly indicatorBox = signal<{ x: number; y: number; width: number; height: number } | null>(null);
+	private readonly indicatorBox = signal<NavIndicatorBox | null>(null);
 
 	/**
 	 * Whether a first measurement has landed.
@@ -232,106 +239,27 @@ export class HubNavItemListComponent implements OnInit, OnDestroy {
 	 */
 	readonly indicatorSnap = signal(false);
 
-	/**
-	 * Whether the next move is a report rather than a choice. Set by whatever triggers
-	 * it — a replaced navigation, or a relayout — and read once.
-	 */
-	private nextMoveIsReported = false;
-
-	/** Pending follow of a quiet-period-gated stream of position reports. */
-	private reportedTimer?: ReturnType<typeof setTimeout>;
-
 	/** Whether this list paints a travelling mark at all. */
 	readonly showIndicator = computed(() => this.state.activeIndicator() && !!this.indicatorBox());
 
 	/** Inline geometry of the indicator. Transform only, so the move stays off the layout path. */
-	readonly indicatorStyle = computed(() => {
-		const box = this.indicatorBox();
+	readonly indicatorStyle = computed(() => navIndicatorStyle(this.indicatorBox()));
 
-		if (!box) {
-			return null;
-		}
-
-		return {
-			transform: `translate(${box.x}px, ${box.y}px)`,
-			width: `${box.width}px`,
-			height: `${box.height}px`
-		};
+	/** The travelling mark: where it sits, and whether a move travels or arrives. */
+	private readonly indicator = new NavIndicator({
+		enabled: () => this.state.activeIndicator(),
+		items: () => this.items(),
+		isActive: (item) => this.isItemActive(item),
+		wrapper: (index) => this.itemWrappers()[index]?.nativeElement,
+		box: () => this.indicatorBox(),
+		setBox: (box) => this.indicatorBox.set(box),
+		measured: () => this.indicatorMeasured(),
+		setMeasured: () => this.indicatorMeasured.set(true),
+		setSnap: (snap) => this.indicatorSnap.set(snap),
+		followReplacedUrls: () => this.state.followReplacedUrls(),
+		settleMs: () => this.state.replacedUrlSettleMs(),
+		setUrl: (url) => this.currentUrl.set(url)
 	});
-
-	/** Re-measures on anything that can move the active item, including its own resize. */
-	private resizeObserver?: ResizeObserver;
-
-	/**
-	 * Reads the active item's box out of the DOM and parks the indicator on it.
-	 *
-	 * Uses offset geometry rather than `getBoundingClientRect`, so the numbers are
-	 * already relative to the positioned host and survive the list being scrolled.
-	 */
-	private measureIndicator(): void {
-		if (!this.state.activeIndicator()) {
-			return;
-		}
-
-		const items = this.items();
-		const wrappers = this.itemWrappers();
-		const index = items.findIndex((item) => item.type !== 'separator' && this.isItemActive(item));
-
-		if (index < 0) {
-			this.indicatorBox.set(null);
-			return;
-		}
-
-		// Separators are not wrapped, so the wrapper list is shorter than the item list
-		// and their indices only coincide until the first one.
-		const wrapperIndex = items.slice(0, index).filter((item) => item.type !== 'separator').length;
-		const element = wrappers[wrapperIndex]?.nativeElement;
-
-		if (!element) {
-			return;
-		}
-
-		// An active group opened in place (the accordion) holds its children inside this
-		// wrapper, and the list below marks the entry that is actually current. Parking the
-		// mark here as well stacked one tinted box per level around the whole open group.
-		if (element.querySelector('hub-nav-item-list')) {
-			this.indicatorBox.set(null);
-			return;
-		}
-
-		const next = {
-			x: element.offsetLeft,
-			y: element.offsetTop,
-			width: element.offsetWidth,
-			height: element.offsetHeight
-		};
-		const current = this.indicatorBox();
-		const moved =
-			!current ||
-			current.x !== next.x ||
-			current.y !== next.y ||
-			current.width !== next.width ||
-			current.height !== next.height;
-
-		// A re-measure that lands on the same box is not a move: it is the observer
-		// reporting a resize that did not touch us. Timing it as one would make an idle
-		// list look like a burst.
-		if (moved) {
-			this.rateIndicatorMove();
-		}
-
-		this.indicatorBox.set(next);
-	}
-
-	/**
-	 * Records why this move happened, which decides whether the mark stays on duty.
-	 *
-	 * @see {@link indicatorLive} for why a reported change gives it up.
-	 */
-	private rateIndicatorMove(): void {
-		this.indicatorSnap.set(this.indicatorMeasured() && this.nextMoveIsReported);
-		this.nextMoveIsReported = false;
-	}
 
 	/**
 	 * Re-measures on every input that can change WHICH item is active or WHERE it sits.
@@ -348,65 +276,8 @@ export class HubNavItemListComponent implements OnInit, OnDestroy {
 		this.state.railActive();
 		this.state.collapsed();
 
-		this.scheduleIndicatorMeasure();
+		this.indicator.schedule();
 	});
-
-	/** Measures after the browser has laid the list out, never during the same frame. */
-	private scheduleIndicatorMeasure(): void {
-		if (!this.state.activeIndicator() || typeof requestAnimationFrame !== 'function') {
-			return;
-		}
-
-		requestAnimationFrame(() => {
-			this.measureIndicator();
-			// A second frame before the transition is armed: the first one carries the
-			// jump into position, and arming in the same frame animates that jump.
-			requestAnimationFrame(() => this.indicatorMeasured.set(true));
-		});
-	}
-
-	/**
-	 * Takes a navigation's URL into the active state, at the eagerness the application
-	 * asked for.
-	 *
-	 * A report — a replaced URL, which is how a scroll spy names the section under the
-	 * reader — can be followed as it arrives, followed once its stream goes quiet, or
-	 * ignored. The middle case is the useful one on a long menu: the mark still says
-	 * where the reader is, it just stops walking there one item at a time while they
-	 * scroll past.
-	 *
-	 * @param url - The URL the router has just settled on.
-	 */
-	private applyUrl(url: string): void {
-		const reported = this.nextMoveIsReported;
-		this.nextMoveIsReported = false;
-
-		if (!reported) {
-			clearTimeout(this.reportedTimer);
-			this.currentUrl.set(url);
-
-			return;
-		}
-
-		if (this.state.followReplacedUrls() === false) {
-			return;
-		}
-
-		const settle = this.state.replacedUrlSettleMs();
-
-		if (settle === 0) {
-			this.nextMoveIsReported = true;
-			this.currentUrl.set(url);
-
-			return;
-		}
-
-		clearTimeout(this.reportedTimer);
-		this.reportedTimer = setTimeout(() => {
-			this.nextMoveIsReported = true;
-			this.currentUrl.set(url);
-		}, settle);
-	}
 
 	/** @inheritDoc */
 	ngOnInit(): void {
@@ -416,32 +287,24 @@ export class HubNavItemListComponent implements OnInit, OnDestroy {
 		// navigation object is gone.
 		this.routerSub = this.router.events.subscribe((event) => {
 			if (event instanceof NavigationStart) {
-				this.nextMoveIsReported = this.router.getCurrentNavigation()?.extras.replaceUrl === true;
+				this.indicator.navigating(this.router.getCurrentNavigation()?.extras.replaceUrl === true);
 				return;
 			}
 
 			if (event instanceof NavigationEnd) {
-				this.applyUrl(this.router.url);
+				this.indicator.applyUrl(this.router.url);
 			}
 		});
 
 		// The rail collapses, an accordion opens above us, the viewport reflows: all of
 		// them move the active item without changing a single signal this list reads.
-		if (this.state.activeIndicator() && typeof ResizeObserver === 'function') {
-			this.resizeObserver = new ResizeObserver(() => {
-				// The geometry moved, the selection did not: nothing to narrate.
-				this.nextMoveIsReported = true;
-				this.measureIndicator();
-			});
-			this.resizeObserver.observe(this.el.nativeElement);
-		}
+		this.indicator.observe(this.el.nativeElement);
 	}
 
 	/** @inheritDoc */
 	ngOnDestroy(): void {
 		this.routerSub?.unsubscribe();
-		clearTimeout(this.reportedTimer);
-		this.resizeObserver?.disconnect();
+		this.indicator.destroy();
 		this.disposeAllOverlays();
 		this.removeOverlayViewportListeners();
 	}
@@ -468,7 +331,7 @@ export class HubNavItemListComponent implements OnInit, OnDestroy {
 	 * @returns `true` if the item has children.
 	 */
 	hasChildren(item: HubNavItem): boolean {
-		return !!item.children && item.children.length > 0;
+		return hasNavChildren(item);
 	}
 
 	/**
@@ -512,15 +375,11 @@ export class HubNavItemListComponent implements OnInit, OnDestroy {
 			return;
 		}
 
-		// Get sibling IDs for accordion auto-close behavior
-		const siblingIds = this.items()
-			.filter((i) => i.type === 'dropdown' || this.hasChildren(i))
-			.map((i) => i.id);
-
 		if (this.state.isDropdownOpen(item.id)) {
 			this.state.closeDropdown(item.id);
 		} else {
-			this.state.openDropdown(item.id, siblingIds);
+			// Siblings close too in accordion mode.
+			this.state.openDropdown(item.id, navSiblingIds(this.items()));
 		}
 
 		this.dropdownToggle.emit(item);
@@ -539,11 +398,7 @@ export class HubNavItemListComponent implements OnInit, OnDestroy {
 
 		const trigger = this.state.dropdownTrigger();
 		if ((trigger === 'hover' || trigger === 'both') && this.hasChildren(item)) {
-			// Get sibling IDs for accordion auto-close behavior
-			const siblingIds = this.items()
-				.filter((i) => i.type === 'dropdown' || this.hasChildren(i))
-				.map((i) => i.id);
-			this.state.openDropdown(item.id, siblingIds);
+			this.state.openDropdown(item.id, navSiblingIds(this.items()));
 		}
 	}
 
@@ -574,20 +429,12 @@ export class HubNavItemListComponent implements OnInit, OnDestroy {
 	 * @returns `true` when the submenu should render in an overlay container.
 	 */
 	shouldRenderDropdownInOverlay(item: HubNavItem): boolean {
-		if (this.forceAccordionMode()) {
-			return false;
-		}
-
-		if (this.dropdownRenderMode() !== 'overlay') {
-			return false;
-		}
-
-		if (this.state.dropdownTrigger() !== 'click') {
-			return false;
-		}
-
-		const mode = this.getItemExpandMode(item);
-		return mode === 'flyout';
+		return isOverlayDropdown(
+			this.forceAccordionMode(),
+			this.dropdownRenderMode(),
+			this.state.dropdownTrigger(),
+			this.getItemExpandMode(item)
+		);
 	}
 
 	/**
@@ -648,21 +495,10 @@ export class HubNavItemListComponent implements OnInit, OnDestroy {
 	 * @returns Configured connected position strategy.
 	 */
 	private buildOverlayPositionStrategy(origin: HTMLElement, placement: HubNavOverlayPlacement) {
-		const positionBuilder = this.overlayService.position().flexibleConnectedTo(origin);
-
-		if (placement === 'root-dropdown') {
-			return positionBuilder.withPositions([
-				{ originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
-				{ originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 },
-				{ originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -4 }
-			]);
-		}
-
-		return positionBuilder.withPositions([
-			{ originX: 'end', originY: 'top', overlayX: 'start', overlayY: 'top', offsetX: 4 },
-			{ originX: 'start', originY: 'top', overlayX: 'end', overlayY: 'top', offsetX: -4 },
-			{ originX: 'end', originY: 'bottom', overlayX: 'start', overlayY: 'bottom', offsetX: 4 }
-		]);
+		return this.overlayService
+			.position()
+			.flexibleConnectedTo(origin)
+			.withPositions([...NAV_OVERLAY_POSITIONS[placement]]);
 	}
 
 	/**
@@ -766,193 +602,12 @@ export class HubNavItemListComponent implements OnInit, OnDestroy {
 	 * @param event - The keyboard event.
 	 */
 	onKeyDown(event: KeyboardEvent): void {
-		const items = this.getFocusableItems();
-		const currentIndex = this.getCurrentFocusIndex(items);
-
-		switch (event.key) {
-			case 'ArrowRight':
-				event.preventDefault();
-				event.stopPropagation();
-				if (this.isHorizontalRoot) {
-					this.focusItem(items, currentIndex + 1);
-				} else {
-					this.openFocusedDropdown(items, currentIndex);
-				}
-				break;
-
-			case 'ArrowLeft':
-				event.preventDefault();
-				event.stopPropagation();
-				if (this.isHorizontalRoot) {
-					this.focusItem(items, currentIndex - 1);
-				} else {
-					this.closeFocusedDropdown(items, currentIndex);
-				}
-				break;
-
-			case 'ArrowDown':
-				event.preventDefault();
-				event.stopPropagation();
-				if (this.isHorizontalRoot) {
-					this.openFocusedDropdown(items, currentIndex);
-				} else {
-					this.focusItem(items, currentIndex + 1);
-				}
-				break;
-
-			case 'ArrowUp':
-				event.preventDefault();
-				event.stopPropagation();
-				if (this.isHorizontalRoot) {
-					this.closeFocusedDropdown(items, currentIndex);
-				} else {
-					this.focusItem(items, currentIndex - 1);
-				}
-				break;
-
-			case 'Home':
-				event.preventDefault();
-				event.stopPropagation();
-				this.focusItem(items, 0);
-				break;
-
-			case 'End':
-				event.preventDefault();
-				event.stopPropagation();
-				this.focusItem(items, items.length - 1);
-				break;
-
-			case 'Escape':
-				// Inside a side panel with nothing left to collapse, the key is the panel's: letting it
-				// bubble is what closes the panel when focus sits on a link rather than on the panel itself.
-				if (!this.state.hasOpenDropdowns() && this.el.nativeElement.closest('.hub-nav-panel')) {
-					return;
-				}
-				event.preventDefault();
-				event.stopPropagation();
-				this.state.closeAllDropdowns();
-				// Return focus to parent trigger if in a submenu
-				if (this.depth() > 0) {
-					const trigger = this.findParentTrigger();
-					trigger?.focus();
-				}
-				break;
-
-			default:
-				return;
-		}
-	}
-
-	/** Returns all focusable item elements (direct children only). */
-	private getFocusableItems(): HTMLElement[] {
-		const host = this.el.nativeElement as HTMLElement;
-		const selectors =
-			':scope > .hub-nav-item-wrapper > hub-nav-item .hub-nav-item__link,' +
-			':scope > .hub-nav-item-wrapper > hub-nav-item .hub-nav-item__dropdown-toggle';
-		const elements = host.querySelectorAll(selectors);
-		return (Array.from(elements) as HTMLElement[]).filter(
-			(el) => el.getAttribute('aria-disabled') !== 'true' && el.tabIndex !== -1
-		);
-	}
-
-	/** Returns the index of the currently focused item. */
-	private getCurrentFocusIndex(items: HTMLElement[]): number {
-		return items.indexOf(document.activeElement as HTMLElement);
-	}
-
-	/** Moves focus to the item at the given index (wraps around). */
-	private focusItem(items: HTMLElement[], index: number): void {
-		if (items.length === 0) {
-			return;
-		}
-		const wrapped = ((index % items.length) + items.length) % items.length;
-		items[wrapped]?.focus();
-	}
-
-	/** Opens the dropdown of the focused item and focuses its first child. */
-	private openFocusedDropdown(items: HTMLElement[], currentIndex: number): void {
-		if (currentIndex < 0) {
-			return;
-		}
-		const wrapper = items[currentIndex].closest('.hub-nav-item-wrapper');
-		const itemId = wrapper?.querySelector('hub-nav-item')?.getAttribute('data-item-id');
-		if (itemId) {
-			// Get sibling IDs for accordion auto-close behavior
-			const siblingIds = this.items()
-				.filter((i) => i.type === 'dropdown' || this.hasChildren(i))
-				.map((i) => i.id);
-			this.state.openDropdown(itemId, siblingIds);
-			requestAnimationFrame(() => {
-				const submenu = this.findSubmenuElement(itemId, wrapper);
-				const firstChild = submenu?.querySelector(
-					'.hub-nav-item__link, .hub-nav-item__dropdown-toggle'
-				) as HTMLElement | null;
-				firstChild?.focus();
-			});
-		}
-	}
-
-	/** Closes the dropdown of the focused item. */
-	private closeFocusedDropdown(items: HTMLElement[], currentIndex: number): void {
-		if (currentIndex < 0) {
-			return;
-		}
-		const wrapper = items[currentIndex].closest('.hub-nav-item-wrapper');
-		const itemId = wrapper?.querySelector('hub-nav-item')?.getAttribute('data-item-id');
-		if (itemId && this.state.isDropdownOpen(itemId)) {
-			this.state.closeDropdown(itemId);
-		}
-	}
-
-	/**
-	 * Finds the rendered submenu element for the given item.
-	 *
-	 * Inline dropdowns live inside the current wrapper while overlay dropdowns
-	 * are rendered into `document.body` and must be found by owner item id.
-	 *
-	 * @param itemId - Parent item id that owns the submenu.
-	 * @param wrapper - Optional inline wrapper element that may contain the submenu.
-	 * @returns The submenu container when it exists.
-	 */
-	private findSubmenuElement(itemId: string, wrapper: Element | null): HTMLElement | null {
-		const inlineSubmenu = wrapper?.querySelector('.hub-nav-dropdown, .hub-nav-accordion') as HTMLElement | null;
-		if (inlineSubmenu) {
-			return inlineSubmenu;
-		}
-
-		const escapedId = CSS.escape(itemId);
-		return document.querySelector(
-			`.hub-nav-overlay-container [data-hub-nav-overlay-parent-id="${escapedId}"]`
-		) as HTMLElement | null;
-	}
-
-	/**
-	 * Resolves the trigger element that opened the current submenu.
-	 *
-	 * For inline submenus, the parent wrapper is still available through DOM
-	 * ancestry. Overlay-rendered submenus need to recover the owner item id from
-	 * the overlay content element instead.
-	 *
-	 * @returns The trigger element that should receive focus on Escape.
-	 */
-	private findParentTrigger(): HTMLElement | null {
-		const host = this.el.nativeElement as HTMLElement;
-		const parentWrapper = host.closest('.hub-nav-item-wrapper');
-		if (parentWrapper) {
-			return parentWrapper.querySelector(
-				':scope > hub-nav-item .hub-nav-item__dropdown-toggle, :scope > hub-nav-item .hub-nav-item__link'
-			) as HTMLElement | null;
-		}
-
-		const overlayDropdown = host.closest('[data-hub-nav-overlay-parent-id]') as HTMLElement | null;
-		const parentItemId = overlayDropdown?.dataset['hubNavOverlayParentId'];
-		if (!parentItemId) {
-			return null;
-		}
-
-		const escapedId = CSS.escape(parentItemId);
-		return document.querySelector(
-			`hub-nav-item[data-item-id="${escapedId}"] .hub-nav-item__dropdown-toggle, hub-nav-item[data-item-id="${escapedId}"] .hub-nav-item__link`
-		) as HTMLElement | null;
+		onNavListKey(event, {
+			host: this.el.nativeElement,
+			items: this.items(),
+			depth: this.depth(),
+			horizontalRoot: this.isHorizontalRoot,
+			state: this.state
+		});
 	}
 }
