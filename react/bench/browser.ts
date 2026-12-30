@@ -1,4 +1,5 @@
 /** What the tests get for `@angular/platform-browser` and its animations. */
+import '@angular/compiler';
 import type { DebugElement } from './testing';
 
 export * from '@angular/platform-browser';

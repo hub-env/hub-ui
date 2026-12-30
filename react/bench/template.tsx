@@ -462,7 +462,9 @@ class Scope implements Names {
 		if (name.startsWith('\0')) return undefined;
 		if (!(name in this.view.instance)) this.view.early = true;
 		const value = this.view.instance[name];
+		/* What the instance has as its own is given as it is. A method needs to know whose it is. */
 		return typeof value === 'function' &&
+			!Object.hasOwn(this.view.instance, name) &&
 			!Object.keys(value).length &&
 			value.prototype === undefined &&
 			!isSignalLike(value)

@@ -5,6 +5,8 @@ export interface InputInfo {
 	alias: string;
 	required?: boolean;
 	model?: boolean;
+	/** Read through a `linkedSignal`, which the component itself or a test can write until the input changes. */
+	linked?: boolean;
 	/** Declared with `@Input()`, so an instance gives its value and not a signal. */
 	plain?: boolean;
 	transform?: string;
@@ -40,8 +42,18 @@ export interface Glue {
 	props?: (props: Record<string, any>, inputs: Record<string, any>, group?: any) => Record<string, any>;
 	/** For a directive that ends up in a prop of another component: writes it there. */
 	fill?: (props: Record<string, any>, content: any, inputs: Record<string, any>) => void;
+	/**
+	 * Whether its `ref` has the members of the class: its inputs as functions and its outputs as
+	 * emitters. The tests then read there what the component has decided, and not what it was given.
+	 */
+	holds?: boolean;
 	/** Members an instance has in Angular and React gives in another way. */
-	instance?: (handle: any, props: Record<string, any>) => Record<string, any>;
+	instance?: (
+		handle: any,
+		props: Record<string, any>,
+		/** Gives an input a value, for a member that does so in Angular. */
+		assign: (input: string, value: any) => void
+	) => Record<string, any>;
 	/** For a hook: how it is called. By default, with the main input and an object with the rest. */
 	call?: (hook: any, inputs: Record<string, any>) => Record<string, any>;
 	/**
@@ -79,6 +91,9 @@ export const isHook = (value: any): boolean => /^use[A-Z]/.test(value?.name ?? '
 /** What to put around the tree when a test provides a token or a service, by the token. */
 export const providedAs = new Map<any, (value: any, children: ReactNode) => ReactNode>();
 
+/** The stand-ins of the components whose `ref` has the members of the class, by the component of React. */
+export const holders = new Map<any, any>();
+
 const byName = new Map<string, any>();
 /** The stand-in of a class. One declared in the same file as a constant is found by its name. */
 export const standInOf = (type: any): StandIn | undefined => type?.[STAND_IN] ?? byName.get(type?.name)?.[STAND_IN];
@@ -113,6 +128,7 @@ export function standIn(
 	};
 	Object.defineProperty(type, 'name', { value: info.name });
 	byName.set(info.name, type);
+	if (glue.holds) holders.set(component, type);
 	if (glue.provider) providedAs.set(type, (given, children) => glue.provider!([given], children, react));
 	return type;
 }
@@ -129,6 +145,8 @@ export function providerOf(
 	glue: Glue | undefined,
 	react: Record<string, any>
 ) {
+	/* What it gives may be no more than a list of providers that React has no use for. */
+	if (glue && 'value' in glue) return glue.value;
 	return (...args: any[]): BenchProvider => ({
 		[PROVIDER]: (children) => {
 			if (glue?.provider) return glue.provider(args, children, react);

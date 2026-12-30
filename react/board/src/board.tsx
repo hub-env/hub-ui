@@ -110,11 +110,11 @@ export interface HubBoardProps<T = any> extends Omit<HTMLAttributes<HTMLElement>
 	/** Image that follows the pointer while a column is dragged. */
 	renderColumnDragPreview?: (context: HubBoardColumnDragContext<T>) => ReactNode;
 	/** A card was clicked. */
-	onOnCardClick?: (card: BoardCard<T>) => void;
+	onCardClick?: (card: BoardCard<T>) => void;
 	/** A card changed place, by pointer or by keyboard. */
-	onOnCardMoved?: (event: CardDragDropEvent<T>) => void;
+	onCardMoved?: (event: CardDragDropEvent<T>) => void;
 	/** A column changed place. */
-	onOnColumnMoved?: (event: ColumnDragDropEvent<T>) => void;
+	onColumnMoved?: (event: ColumnDragDropEvent<T>) => void;
 	/** A column body was scrolled to its bottom. */
 	onReachedEnd?: (event: ReachedEndEvent<BoardColumn<T>>) => void;
 }
@@ -178,9 +178,9 @@ function HubBoardInner<T>(
 		renderColumnPlaceholder,
 		renderCardDragPreview,
 		renderColumnDragPreview,
-		onOnCardClick,
-		onOnCardMoved,
-		onOnColumnMoved,
+		onCardClick,
+		onCardMoved,
+		onColumnMoved,
 		onReachedEnd,
 		className,
 		style,
@@ -318,7 +318,7 @@ function HubBoardInner<T>(
 		const moved = indicator === null ? null : dropColumn(columns, state, indicator);
 		if (moved) {
 			repaint();
-			onOnColumnMoved?.(moved as ColumnDragDropEvent<T>);
+			onColumnMoved?.(moved as ColumnDragDropEvent<T>);
 		}
 		setColumnDrop(null);
 		setDrag(null);
@@ -373,7 +373,7 @@ function HubBoardInner<T>(
 		if (state?.type !== 'card' || state.sourceCardIndex === undefined) return;
 		const moved = dropCard(columns, state, column, index, liveDropIndex.current);
 		repaint();
-		onOnCardMoved?.(moved as CardDragDropEvent<T>);
+		onCardMoved?.(moved as CardDragDropEvent<T>);
 		setHovered(null);
 		setDropIndex(null);
 		setDrag(null);
@@ -382,7 +382,7 @@ function HubBoardInner<T>(
 	function applyKeyboardStep(step: KeyboardStep) {
 		if (step.moved) repaint();
 		setMove(step.state);
-		if (step.event) onOnCardMoved?.(step.event as CardDragDropEvent<T>);
+		if (step.event) onCardMoved?.(step.event as CardDragDropEvent<T>);
 		if (step.message) {
 			/* A live region ignores the same text twice, so every other message ends with a space. */
 			toggle.current = !toggle.current;
@@ -448,7 +448,7 @@ function HubBoardInner<T>(
 					data-card-index={index}
 					onDragStart={(event) => onCardDragStart(event, card, columnIndex, index)}
 					onDragEnd={onCardDragEnd}
-					onClick={() => onOnCardClick?.(card)}
+					onClick={() => onCardClick?.(card)}
 					onKeyDown={(event) => onCardKeyDown(event, card, columnIndex, index)}
 					onMouseDown={card.disabled ? (event) => event.stopPropagation() : undefined}
 				>

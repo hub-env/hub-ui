@@ -30,6 +30,8 @@ const FORM_PROPS = ['value', 'defaultValue', 'onValueChange', 'name', 'disabled'
 /* Public only because a template calls them, unless the documentation names them. */
 const FOR_TEMPLATES = /^(on|handle|is|has|get|track|build|notify)[A-Z]|(Click|Clicked|Keydown|Enter|Leave)$/;
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
+/** The prop of an output: `removed` is `onRemoved`, and one that already starts with `on` keeps its name. */
+export const outputProp = (output) => (/^on[A-Z]/.test(output) ? output : `on${capital(output)}`);
 const withHub = (text) => (text.startsWith('Hub') ? text : `Hub${text}`);
 /** `hubTooltipPlacement` of `[hubTooltip]` is `placement` in a hook that already says it is a tooltip. */
 export const shorten = (input, selector = '') => {
@@ -211,7 +213,7 @@ function* wants(item) {
 		];
 	}
 	for (const output of item.outputs) {
-		yield [`${item.name}.${output}`, `prop on${capital(output)}`, (m) => m.props.has(`on${capital(output)}`)];
+		yield [`${item.name}.${output}`, `prop ${outputProp(output)}`, (m) => m.props.has(outputProp(output))];
 		const model = output.endsWith('Change') ? output.slice(0, -6) : '';
 		if (item.inputs.includes(model))
 			yield [

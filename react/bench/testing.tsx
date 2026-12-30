@@ -14,7 +14,7 @@ import { pendingWatches, runEffects, setInjector, withView } from './context';
 import * as core from './core';
 import { asService, Mounted } from './mounted';
 import { publish, withdraw } from './sheet';
-import { isContext, makers, providedAs, PROVIDER, standInOf, type BenchProvider } from './stand-in';
+import { holders, isContext, makers, providedAs, PROVIDER, standInOf, type BenchProvider } from './stand-in';
 import { creatingWith, flatten, HostView, useMounted, transformed } from './template';
 
 const { ApplicationRef, ChangeDetectorRef, DestroyRef, ElementRef, Injector, metadata, NgZone } = core;
@@ -77,6 +77,8 @@ class Bed {
 	readonly fixtures = new Set<ComponentFixture<any>>();
 	readonly captured = new Map<any, { read: () => any; value?: any; proxy?: any }>();
 	readonly created = new Map<any, any>();
+	/** Components that the test has changed, with what they said before. */
+	readonly overridden = new Map<any, Record<string, any>>();
 	#error: { error: unknown } | null = null;
 	#painted = 0;
 
@@ -94,7 +96,7 @@ class Bed {
 								<Catch failed={(error) => (this.#error = { error })}>
 									{wrap(<Mount fixture={fixture} />, fixture.providers)}
 								</Catch>,
-								fixture.container
+								fixture.surface
 							)}
 						</Fragment>
 					))}
@@ -131,6 +133,10 @@ class Bed {
 		const known = standInOf(token);
 		if (known) {
 			if (known.info.kind !== 'service') throw new Error(`${known.info.name} cannot be injected`);
+			if (!known.hook && known.glue.create) {
+				if (!this.created.has(token)) this.created.set(token, known.glue.create(known.react));
+				return this.created.get(token);
+			}
 			if (!known.hook) throw new Error(`${known.info.name} has no hook in React`);
 			return this.#capture(token, () => known.hook!(), known);
 		}
@@ -218,6 +224,8 @@ class Bed {
 		this.created.clear();
 		this.providers.length = 0;
 		this.declared.length = 0;
+		this.overridden.forEach((meta, type) => metadata.set(type, meta));
+		this.overridden.clear();
 		pendingWatches.clear();
 	}
 }
@@ -232,9 +240,8 @@ function wrap(tree: ReactNode, providers: any[]): ReactNode {
 		const value = 'useValue' in one || one.useFactory || one.useClass ? bed.provided(one) : undefined;
 		if (value === undefined) return inside;
 		if (as) return as(value, inside);
-		{
-			return <one.provide.Provider value={value}>{inside}</one.provide.Provider>;
-		}
+		/* Where Angular keeps a signal, React has the value. */
+		return <one.provide.Provider value={core.read(value)}>{inside}</one.provide.Provider>;
 	}, tree);
 }
 
@@ -275,6 +282,8 @@ creatingWith(create);
 export class ComponentFixture<T> {
 	readonly id = lastId++;
 	readonly container = document.createElement('div');
+	/** Where it is painted: the container, or its shadow when the component asks for one. */
+	readonly surface: Element | ShadowRoot = this.container;
 	readonly inputs: Record<string, any> = {};
 	readonly view: HostView | null = null;
 	readonly providers: any[] = [];
@@ -289,6 +298,8 @@ export class ComponentFixture<T> {
 		else {
 			const meta = metadata.get(type) ?? {};
 			this.providers = [meta['providers'] ?? [], meta['viewProviders'] ?? []];
+			if (meta['encapsulation'] === core.ViewEncapsulation.ShadowDom)
+				this.surface = this.container.attachShadow({ mode: 'open' });
 			this.view = new HostView(type, (view) => create(type, view), bed.declared);
 			this.view.element = this.container;
 			this.#instance = this.view.instance;
@@ -358,6 +369,8 @@ export class ComponentFixture<T> {
 			const input = Object.values(known.info.inputs).find((one) => one.alias === alias);
 			if (!input) throw new Error(`NG0303: ${this.type.name} has no input called ${alias}`);
 			this.inputs[alias] = transformed(input, value);
+			/* What is read of it comes from its `ref`, which only knows what has been painted. */
+			if (known.glue.holds && this.shown) bed.paint();
 			return;
 		}
 		const instance = this.#instance;
@@ -412,6 +425,45 @@ const later = <T extends object>(find: () => T, known: Partial<T> = {}): T =>
 		has: (_, name) => Reflect.has(find(), name)
 	});
 
+/** What React keeps in an element that it has painted, by the start of its name. */
+const kept = (element: Element, start: string): any =>
+	(element as any)[Object.keys(element).find((key) => key.startsWith(start)) ?? ''];
+
+/** Every element inside, those in a shadow too. */
+const everyOne = (root: ParentNode): Element[] =>
+	[...root.querySelectorAll('*')].flatMap((one) => (one.shadowRoot ? [one, ...everyOne(one.shadowRoot)] : [one]));
+
+/** Whether an element belongs to another one for whoever painted it, wherever it is on the page. */
+function isPaintedFrom(element: Element, owner: Element): boolean {
+	let node: Element | null = element;
+	while (node && !kept(node, '__reactFiber$')) node = node.parentElement;
+	for (let at = node && kept(node, '__reactFiber$'); at; at = at.return) {
+		if (at.stateNode === owner) return true;
+		const place = at.stateNode?.containerInfo;
+		if (place && (place === owner || place === owner.shadowRoot)) return true;
+	}
+	return false;
+}
+
+const inner = new WeakMap<object, Mounted>();
+/**
+ * The component this element is the root of, when another one of the library has painted it. It is
+ * only known when its `ref` has the members of the class.
+ */
+function innerOf(element: Element): Mounted | null {
+	for (let at = kept(element, '__reactFiber$')?.return; at && typeof at.type !== 'string'; at = at.return) {
+		const type = holders.get(at.elementType);
+		const handle = at.ref?.current;
+		if (!type || handle?.element !== element) continue;
+		const mounted = inner.get(handle) ?? new Mounted(type, () => undefined);
+		inner.set(handle, mounted);
+		mounted.handle = handle;
+		mounted.props(at.memoizedProps, {});
+		return mounted;
+	}
+	return null;
+}
+
 /** An element of the page, as the Angular tests look at it. */
 export class DebugElement {
 	constructor(
@@ -421,7 +473,9 @@ export class DebugElement {
 
 	#records(): Mounted[] {
 		const all = [...bed.fixtures].flatMap((one) => [...(one.view?.mounted ?? []), ...(one.mounted ? [one.mounted] : [])]);
-		return all.filter((one) => one.element === this.nativeElement);
+		const own = all.filter((one) => one.element === this.nativeElement);
+		const painted = own.length || !holders.size ? null : innerOf(this.nativeElement);
+		return painted ? [painted] : own;
 	}
 	has(type: any): boolean {
 		return this.#records().some((one) => one.type === type || (standInOf(type) && standInOf(one.type) === standInOf(type)));
@@ -485,7 +539,12 @@ export class DebugElement {
 		return later(find, { componentInstance: later(() => find().componentInstance) });
 	}
 	queryAll(matches: (one: DebugElement) => boolean): DebugElement[] {
-		return [...this.nativeElement.querySelectorAll('*')].map((one) => new DebugElement(one, this.fixture)).filter(matches);
+		const { nativeElement } = this;
+		const inside = [...everyOne(nativeElement), ...(nativeElement.shadowRoot ? everyOne(nativeElement.shadowRoot) : [])];
+		const known = new Set(inside);
+		/* A list or a menu that is open somewhere else on the page belongs to its component too. */
+		const outside = everyOne(document).filter((one) => !known.has(one) && isPaintedFrom(one, nativeElement));
+		return [...inside, ...outside].map((one) => new DebugElement(one, this.fixture)).filter(matches);
 	}
 
 	/** Tells an output of one of our components, or sends the event when it is one of the browser. */
@@ -498,6 +557,15 @@ export class DebugElement {
 		if (payload instanceof Event) {
 			this.nativeElement.dispatchEvent(payload);
 			return;
+		}
+		/* With a target that is not on the page, React would not find whom to tell. */
+		if (payload?.target && !(payload.target instanceof Node)) {
+			const props = kept(this.nativeElement, '__reactProps$') ?? {};
+			const listener = Object.keys(props).find((key) => key.toLowerCase() === `on${name}`);
+			if (listener) {
+				settle(() => props[listener]({ ...payload, nativeEvent: payload }));
+				return;
+			}
 		}
 		const event = new Event(name, {
 			bubbles: !/^(focus|blur|mouseenter|mouseleave|load|scroll)$/.test(name),
@@ -531,7 +599,18 @@ export const TestBed = {
 		bed.providers.push({ provide: token, ...provider });
 		return TestBed;
 	},
-	overrideComponent: () => TestBed,
+	/** Changes what a component of the test says of itself, until the end of the test. One of ours has nothing to change. */
+	overrideComponent(type: any, { set = {}, add = {}, remove = {} }: Record<string, any>) {
+		const meta = metadata.get(type);
+		if (!meta) return TestBed;
+		if (!bed.overridden.has(type)) bed.overridden.set(type, meta);
+		const next: Record<string, any> = { ...meta, ...set };
+		for (const [name, value] of Object.entries(add)) next[name] = [next[name] ?? [], value].flat();
+		for (const [name, value] of Object.entries(remove))
+			next[name] = [next[name] ?? []].flat().filter((one: any) => ![value].flat().includes(one));
+		metadata.set(type, next);
+		return TestBed;
+	},
 	compileComponents: () => Promise.resolve(),
 	tick: (): void => bed.paint(),
 	flushEffects: (): void => bed.paint(),

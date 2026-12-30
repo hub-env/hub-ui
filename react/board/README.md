@@ -100,8 +100,8 @@ export function SprintBoard() {
 	return (
 		<HubBoard
 			board={board}
-			onOnCardClick={(card) => console.log('Card clicked:', card.title)}
-			onOnCardMoved={(event) => console.log('Card moved:', event)}
+			onCardClick={(card) => console.log('Card clicked:', card.title)}
+			onCardMoved={(event) => console.log('Card moved:', event)}
 			renderCard={({ item }) => (
 				<>
 					<strong>{item.title}</strong>
@@ -159,9 +159,9 @@ The empty content renders inside the column body, so the column keeps accepting 
 
 ## Events
 
-- `onOnCardClick(card)`: a card was clicked.
-- `onOnCardMoved(event)`: a card moved within its column or to another one. `event.item.data` is the card, `event.previousContainer.data` and `event.container.data` the columns.
-- `onOnColumnMoved(event)`: a column was reordered.
+- `onCardClick(card)`: a card was clicked.
+- `onCardMoved(event)`: a card moved within its column or to another one. `event.item.data` is the card, `event.previousContainer.data` and `event.container.data` the columns.
+- `onColumnMoved(event)`: a column was reordered.
 - `onReachedEnd(event)`: a column body was scrolled to its bottom. `event.data` is the column and `event.index` its position.
 
 `onReachedEnd` needs a height limit on the board or on its parent:
@@ -197,7 +197,7 @@ With a card focused:
 
 - `Space` or `Enter` grabs it.
 - While grabbed, `ArrowUp` and `ArrowDown` move it within its column, and `ArrowLeft` and `ArrowRight` to the next column, with the same rules as dragging.
-- `Space` or `Enter` drops it and calls `onOnCardMoved` with the same event as a pointer drop.
+- `Space` or `Enter` drops it and calls `onCardMoved` with the same event as a pointer drop.
 - `Escape` puts it back with no event.
 
 A polite live region announces each step. The messages are in English. Columns are reordered with the pointer only.

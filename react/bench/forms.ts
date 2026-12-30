@@ -22,6 +22,8 @@ export interface Bound {
 	reactive: boolean;
 	/** Handler of `(ngModelChange)`. */
 	tell?: (value: any) => void;
+	/** Paints the element again. */
+	repaint: () => void;
 	/** Takes the errors that the field finds by itself. */
 	judge: (own: ValidationErrors | null) => void;
 }
@@ -79,7 +81,7 @@ export function useControl(values: Values, handlers: Map<string, (value: any) =>
 		control = group?.get([name]) ?? null;
 		if (!control) throw new Error(`Cannot find control with name: '${name}'`);
 	} else if (isModel) {
-		memory.model ??= new FormControl(null);
+		memory.model ??= new FormControl(null, { updateOn: values.get('ngModelOptions')?.updateOn });
 		const given = values.get('ngModel');
 		if (!Object.is(given, memory.given)) memory.model.setValue(given ?? null, { emitEvent: false });
 		memory.given = given;
@@ -98,10 +100,36 @@ export function useControl(values: Values, handlers: Map<string, (value: any) =>
 		}
 		control!.updateValueAndValidity({ emitEvent: false });
 	};
-	return control && { control, reactive: control !== memory.model, tell: handlers.get('ngModelChange'), judge };
+	return (
+		control && {
+			control,
+			reactive: control !== memory.model,
+			tell: handlers.get('ngModelChange'),
+			repaint: () => repaint((count) => count + 1),
+			judge
+		}
+	);
 }
 
-function change({ control, tell }: Bound, value: any): void {
+/** What has been picked in a field that only tells its control when it loses the focus. */
+const waiting = new WeakMap<AbstractControl, { value: any }>();
+
+function touch(bound: Bound): void {
+	const { control } = bound;
+	const last = waiting.get(control);
+	waiting.delete(control);
+	if (last) commit(bound, last.value);
+	control.markAsTouched();
+}
+
+function change(bound: Bound, value: any): void {
+	if (bound.control.updateOn === 'blur') {
+		waiting.set(bound.control, { value });
+		bound.repaint();
+	} else commit(bound, value);
+}
+
+function commit({ control, tell }: Bound, value: any): void {
 	control.markAsDirty();
 	control.setValue(value);
 	tell?.(value);
@@ -114,7 +142,7 @@ function change({ control, tell }: Bound, value: any): void {
 export function fieldProps(bound: Bound, states: boolean | 'own' = false): Record<string, any> {
 	const { control, reactive } = bound;
 	return {
-		value: control.value,
+		value: (waiting.get(control) ?? control).value,
 		...(control.disabled ? { disabled: true } : {}),
 		onValueChange: (value: any) => change(bound, value),
 		...(states
@@ -122,11 +150,11 @@ export function fieldProps(bound: Bound, states: boolean | 'own' = false): Recor
 					errors: control.errors,
 					touched: control.touched,
 					...(states === 'own' ? { onErrorsChange: bound.judge } : {}),
-					onTouchedChange: (touched: boolean) => (touched ? control.markAsTouched() : control.markAsUntouched()),
+					onTouchedChange: (touched: boolean) => (touched ? touch(bound) : control.markAsUntouched()),
 					...(reactive ? { required: control.hasValidator(Validators.required) } : {})
 				}
 			: {}),
-		onBlur: () => control.markAsTouched()
+		onBlur: () => touch(bound)
 	};
 }
 

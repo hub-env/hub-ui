@@ -44,6 +44,8 @@ const ANGULAR = {
 
 const libOf = (file) => path.relative(projects, file).split(path.sep)[0];
 const isIn = (file) => file?.startsWith(projects + path.sep);
+/** What the tests of a library share: components to mount and tools, which are not part of the library. */
+const isOfTests = (file) => file?.includes(`${path.sep}testing${path.sep}`);
 const parsed = new Map();
 const parse = (file) => {
 	if (!parsed.has(file))
@@ -201,6 +203,9 @@ function describeClass(file, node) {
 			};
 		} else if (made === 'output' || made === 'outputFromObservable' || outputCall)
 			info.outputs[name] = literal(outputCall?.arguments[0]) ?? literal(property(call?.arguments[0], 'alias')) ?? name;
+		else if (made === 'linkedSignal' && info.inputs[/^\(\) => this\.(\w+)\(\)$/.exec(call.arguments[0].getText())?.[1]])
+			/* The input is `_name`, and this is the name that everybody uses for it. */
+			info.inputs[name] = Object.assign(info.inputs[`_${name}`], { linked: true });
 		else if (
 			[
 				'signal',
@@ -330,17 +335,18 @@ export function benchSpecs() {
 /**
  * The generated stylesheet of a package, made from the sources of this moment.
  *
- * @param isRead Whether the test looks for selectors in its text. Then each class goes once, as in the
- * source: the repeated ones stand for the attribute Angular adds, and only count for the browser. So
- * does the class of the root element before one of its variants.
+ * @param isRead Whether the test looks for selectors in its text. Then it goes as it was written, without
+ * the classes that stand for the attribute Angular adds, which only count for the browser.
  */
 function sheetOf(lib, isRead) {
 	const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-sheet-'));
-	execFileSync(process.execPath, [path.join(tools, 'styles.mjs'), lib], { env: { ...process.env, OUT: folder } });
+	execFileSync(process.execPath, [path.join(tools, 'styles.mjs'), lib], {
+		env: { ...process.env, OUT: folder, ...(isRead ? { WEIGHT: '0' } : {}) }
+	});
 	const file = path.join(folder, 'react', lib, 'styles.css');
 	const css = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
 	fs.rmSync(folder, { recursive: true });
-	return isRead ? css.replace(/(\.[\w-]+)\1+(?![\w-])/g, '$1').replace(/\.([\w-]+)(?=\.\1--)/g, '') : css;
+	return css;
 }
 
 /** Vite plugin. It only touches what is asked for from the folder of the Angular libraries. */
@@ -354,11 +360,12 @@ export function angularBench() {
 			if (source.endsWith('?real')) return source;
 			/* A test wants the Angular classes, which are stand-ins. Anybody else wants the code, and that is React's. */
 			const sibling = /^ng-hub-ui-([\w-]+)$/.exec(source)?.[1];
-			if (sibling && !from?.endsWith('.spec.ts')) return path.join(tools, sibling, 'src/index.ts');
+			if (sibling && !from?.endsWith('.spec.ts') && !isOfTests(from)) return path.join(tools, sibling, 'src/index.ts');
 			if (!isIn(from)) return null;
 			if (source.startsWith('@angular/')) return ANGULAR[source] ? path.join(here, ANGULAR[source]) : null;
 			const file = target(from, source);
 			if (!file || !isIn(file) || file.endsWith('.spec.ts')) return null;
+			if (isOfTests(file)) return file;
 			return hasAngular(file) ? VIRTUAL + file : file;
 		},
 		load(id) {

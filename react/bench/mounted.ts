@@ -3,7 +3,8 @@ import { settle } from './act';
 import { ElementRef } from './core';
 import { standInOf, type InputInfo, type StandIn } from './stand-in';
 
-const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
+/** The prop of an output: `removed` is `onRemoved`, and one that already starts with `on` keeps its name. */
+const outputProp = (output: string) => (/^on[A-Z]/.test(output) ? output : `on${output[0].toUpperCase()}${output.slice(1)}`);
 const UNKNOWN = Symbol('unknown');
 
 /**
@@ -13,8 +14,7 @@ const UNKNOWN = Symbol('unknown');
  */
 export class Mounted {
 	order = 0;
-	/** What its `ref` holds, or what its hook returned. */
-	handle: any = null;
+	#handle: any = null;
 	/** The element a hook is on. */
 	at: HTMLElement | null = null;
 	/** Last value each two-way input told, and the value it had been given then. */
@@ -32,6 +32,14 @@ export class Mounted {
 		this.instance = standInOf(type) ? this.#createInstance() : null;
 	}
 
+	/** What its `ref` holds, or what its hook returned. A test may go on using a class that is gone, so that one stays. */
+	get handle(): any {
+		return this.#handle;
+	}
+	set handle(handle: any) {
+		if (handle || !standInOf(this.type)?.glue.holds) this.#handle = handle;
+	}
+
 	/** Root element of the component. */
 	get element(): HTMLElement | null {
 		if (this.at) return this.at;
@@ -44,10 +52,10 @@ export class Mounted {
 		const { info } = standInOf(this.type)!;
 		const props: Record<string, any> = {};
 		this.#given = { ...inputs, ...Object.fromEntries(this.#assigned) };
-		for (const { alias, model } of Object.values(info.inputs)) {
+		for (const { alias, model, linked } of Object.values(info.inputs)) {
 			const own = this.#own.get(alias);
 			if (alias in this.#given) {
-				if (model && own && Object.is(own.given, this.#given[alias])) props[alias] = own.value;
+				if ((model || linked) && own && Object.is(own.given, this.#given[alias])) props[alias] = own.value;
 				else {
 					this.#own.delete(alias);
 					props[alias] = this.#given[alias];
@@ -58,7 +66,7 @@ export class Mounted {
 			const input = alias.endsWith('Change') ? alias.slice(0, -6) : '';
 			const isModel = Object.values(info.inputs).some((one) => one.alias === input);
 			if (!isModel && !handlers[alias] && !this.#listeners.get(alias)?.size) continue;
-			props[`on${capital(alias)}`] = (value: any) => {
+			props[outputProp(alias)] = (value: any) => {
 				if (isModel) {
 					this.#own.set(input, { given: this.#given[input], value });
 					if (input in this.#given) this.repaint();
@@ -73,7 +81,7 @@ export class Mounted {
 
 	/** Does what the component would when something happens inside it. */
 	tell(alias: string, value: any): void {
-		settle(() => (this.#handlers[`on${capital(alias)}`] ?? ((one: any) => this.#emit(alias, one)))(value));
+		settle(() => (this.#handlers[outputProp(alias)] ?? ((one: any) => this.#emit(alias, one)))(value));
 	}
 
 	#emit(alias: string, value: any): void {
@@ -94,7 +102,14 @@ export class Mounted {
 		this.repaint();
 	}
 
+	/** What the `ref` has under this name, for a component that keeps the members of the class there. */
+	#held(name: string): any {
+		return standInOf(this.type)!.glue.holds ? this.handle?.[name] : undefined;
+	}
+
 	#read(input: InputInfo, name: string): any {
+		const held = this.#held(name);
+		if (typeof held === 'function') return held.call(this.handle);
 		const own = this.#own.get(input.alias);
 		if (own && Object.is(own.given, this.#given[input.alias])) return own.value;
 		if (input.alias in this.#given) return this.#given[input.alias];
@@ -106,7 +121,7 @@ export class Mounted {
 	#createInstance(): any {
 		const { info, glue } = standInOf(this.type)!;
 		const read = (name: string): any => {
-			const extra = glue.instance?.(this.handle, this.#given);
+			const extra = glue.instance?.(this.handle, this.#given, (input, value) => settle(() => this.assign(input, value)));
 			if (extra && name in extra) return callable(extra[name], this.handle);
 			const input = info.inputs[name];
 			if (input) {
@@ -128,6 +143,9 @@ export class Mounted {
 				});
 			}
 			const output = info.outputs[name];
+			const held = output && this.#held(name);
+			if (held)
+				return Object.assign(held, { subscribe: (listener: (value: any) => void) => this.#listen(output, listener) });
 			if (output)
 				return {
 					subscribe: (listener: (value: any) => void) => this.#listen(output, listener),
@@ -152,11 +170,18 @@ export class Mounted {
 			},
 			set: (_, name, value) => {
 				const input = info.inputs[String(name)];
+				if (!input && glue.holds && this.handle) return Reflect.set(this.handle, name, value);
 				if (!input) throw new Error(`${info.name}.${String(name)} cannot be changed from outside in React`);
 				settle(() => this.assign(input.alias, value));
 				return true;
 			},
-			has: (_, name) => typeof name === 'string' && read(name) !== UNKNOWN
+			has: (_, name) => typeof name === 'string' && read(name) !== UNKNOWN,
+			/* What a test spies on is what the component uses. */
+			getOwnPropertyDescriptor: (_, name) =>
+				glue.holds && this.handle ? Reflect.getOwnPropertyDescriptor(this.handle, name) : undefined,
+			defineProperty: (target, name, given) =>
+				Reflect.defineProperty(glue.holds && this.handle ? this.handle : target, name, given),
+			deleteProperty: (target, name) => Reflect.deleteProperty(glue.holds && this.handle ? this.handle : target, name)
 		});
 	}
 }
@@ -173,7 +198,7 @@ export const asService = ({ info, glue }: StandIn, prototype: object, current: (
 	new Proxy(Object.create(prototype), {
 		get: (target, name) => {
 			if (typeof name === 'symbol' || name in Object.prototype || name === 'then') return Reflect.get(target, name);
-			const extra = glue.instance?.(current(), {});
+			const extra = glue.instance?.(current(), {}, () => undefined);
 			const from = extra && name in extra ? extra : current();
 			if (!(name in from)) throw new Error(`${info.name}.${name} is not something React gives`);
 			const value = from[name];

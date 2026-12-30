@@ -97,10 +97,10 @@ describe('HubBoardComponent', () => {
 
 	describe('Outputs', () => {
 		it('should emit onCardClick', () => {
-			const onOnCardClick = vi.fn();
-			const view = setup({ onOnCardClick });
+			const onCardClick = vi.fn();
+			const view = setup({ onCardClick });
 			fireEvent.click(view.cards()[0]);
-			expect(onOnCardClick).toHaveBeenCalledWith(view.board.columns![0].cards[0]);
+			expect(onCardClick).toHaveBeenCalledWith(view.board.columns![0].cards[0]);
 		});
 	});
 
@@ -127,8 +127,8 @@ describe('HubBoardComponent', () => {
 		});
 
 		it('should move column on drop', async () => {
-			const onOnColumnMoved = vi.fn();
-			const view = setup({ onOnColumnMoved });
+			const onColumnMoved = vi.fn();
+			const view = setup({ onColumnMoved });
 			await pick(view.containers()[0]);
 			place(view.containers());
 			const list = view.host().querySelector('.hub-board__drop-list')!;
@@ -136,36 +136,36 @@ describe('HubBoardComponent', () => {
 			expect(view.all('.hub-board__column-placeholder')).toHaveLength(1);
 			fireEvent.drop(list);
 
-			expect(onOnColumnMoved).toHaveBeenCalledWith(expect.objectContaining({ previousIndex: 0, currentIndex: 1 }));
+			expect(onColumnMoved).toHaveBeenCalledWith(expect.objectContaining({ previousIndex: 0, currentIndex: 1 }));
 			expect(view.board.columns!.map((column) => column.title)).toEqual(['Column 2', 'Column 1']);
 			expect(view.all('.hub-board__column-header-title')[0].textContent).toBe('Column 2');
 		});
 
 		it('should move card within same column', async () => {
-			const onOnCardMoved = vi.fn();
-			const view = setup({ onOnCardMoved });
+			const onCardMoved = vi.fn();
+			const view = setup({ onCardMoved });
 			const first = view.cards()[0];
 			await pick(first);
 			place([...view.bodies()[0].querySelectorAll<HTMLElement>('.hub-board__card')], true);
 			fireEvent.dragOver(view.bodies()[0], { clientY: 500 });
 			fireEvent.drop(view.bodies()[0]);
 
-			expect(onOnCardMoved).toHaveBeenCalledTimes(1);
+			expect(onCardMoved).toHaveBeenCalledTimes(1);
 			expect(ids(view.board, 0)).toEqual([102, 101]);
 			/* The element of the dragged card is the same one, in its new place. */
 			expect(view.cards()[1]).toBe(first);
 		});
 
 		it('should move card to different column', async () => {
-			const onOnCardMoved = vi.fn();
-			const view = setup({ onOnCardMoved });
+			const onCardMoved = vi.fn();
+			const view = setup({ onCardMoved });
 			await pick(view.cards()[0]);
 			place([...view.bodies()[1].querySelectorAll<HTMLElement>('.hub-board__card')], true);
 			fireEvent.dragOver(view.bodies()[1], { clientY: 10 });
 			expect(view.bodies()[1].firstElementChild!.className).toBe('hub-board__card-placeholder');
 			fireEvent.drop(view.bodies()[1]);
 
-			expect(onOnCardMoved).toHaveBeenCalledTimes(1);
+			expect(onCardMoved).toHaveBeenCalledTimes(1);
 			expect(ids(view.board, 0)).toEqual([102]);
 			expect(ids(view.board, 1)).toEqual([101, 201]);
 		});
@@ -234,8 +234,8 @@ describe('HubBoardComponent', () => {
 		});
 
 		it('grab → ArrowDown → Enter commits and emits the same payload shape as a pointer drop', async () => {
-			const onOnCardMoved = vi.fn();
-			const view = setup({ onOnCardMoved });
+			const onCardMoved = vi.fn();
+			const view = setup({ onCardMoved });
 			const card = view.cards()[0];
 			card.focus();
 			key(card, ' ');
@@ -245,8 +245,8 @@ describe('HubBoardComponent', () => {
 
 			key(card, 'Enter');
 
-			expect(onOnCardMoved).toHaveBeenCalledTimes(1);
-			const keyboard = onOnCardMoved.mock.calls[0][0] as CardDragDropEvent;
+			expect(onCardMoved).toHaveBeenCalledTimes(1);
+			const keyboard = onCardMoved.mock.calls[0][0] as CardDragDropEvent;
 			const column = view.board.columns![0];
 			expect(keyboard).toEqual({
 				previousIndex: 0,
@@ -262,12 +262,12 @@ describe('HubBoardComponent', () => {
 
 			await pick(view.cards()[0]);
 			fireEvent.drop(view.bodies()[1]);
-			expect(Object.keys(keyboard).sort()).toEqual(Object.keys(onOnCardMoved.mock.calls[1][0]).sort());
+			expect(Object.keys(keyboard).sort()).toEqual(Object.keys(onCardMoved.mock.calls[1][0]).sort());
 		});
 
 		it('grab → ArrowRight → Enter transfers the card to the adjacent column', () => {
-			const onOnCardMoved = vi.fn();
-			const view = setup({ onOnCardMoved });
+			const onCardMoved = vi.fn();
+			const view = setup({ onCardMoved });
 			view.cards()[0].focus();
 			key(view.cards()[0], ' ');
 			key(view.cards()[0], 'ArrowRight');
@@ -276,8 +276,8 @@ describe('HubBoardComponent', () => {
 
 			key(grabbed(view)!, 'Enter');
 
-			expect(onOnCardMoved).toHaveBeenCalledTimes(1);
-			const payload = onOnCardMoved.mock.calls[0][0] as CardDragDropEvent;
+			expect(onCardMoved).toHaveBeenCalledTimes(1);
+			const payload = onCardMoved.mock.calls[0][0] as CardDragDropEvent;
 			expect(payload.previousIndex).toBe(0);
 			expect(payload.currentIndex).toBe(0);
 			expect(payload.previousContainer.data).toBe(view.board.columns![0]);
@@ -289,14 +289,14 @@ describe('HubBoardComponent', () => {
 		});
 
 		it('Escape restores the original order across columns without emitting', () => {
-			const onOnCardMoved = vi.fn();
-			const view = setup({ onOnCardMoved });
+			const onCardMoved = vi.fn();
+			const view = setup({ onCardMoved });
 			key(view.cards()[0], ' ');
 			key(grabbed(view)!, 'ArrowDown');
 			key(grabbed(view)!, 'ArrowRight');
 			key(grabbed(view)!, 'Escape');
 
-			expect(onOnCardMoved).not.toHaveBeenCalled();
+			expect(onCardMoved).not.toHaveBeenCalled();
 			expect(grabbed(view)).toBeNull();
 			expect(ids(view.board, 0)).toEqual([101, 102]);
 			expect(ids(view.board, 1)).toEqual([201]);
@@ -305,12 +305,12 @@ describe('HubBoardComponent', () => {
 		});
 
 		it('dropping without moving releases the grab without emitting', () => {
-			const onOnCardMoved = vi.fn();
-			const view = setup({ onOnCardMoved });
+			const onCardMoved = vi.fn();
+			const view = setup({ onCardMoved });
 			key(view.cards()[0], ' ');
 			key(view.cards()[0], 'Enter');
 
-			expect(onOnCardMoved).not.toHaveBeenCalled();
+			expect(onCardMoved).not.toHaveBeenCalled();
 			expect(grabbed(view)).toBeNull();
 			expect(ids(view.board, 0)).toEqual([101, 102]);
 		});
@@ -419,10 +419,10 @@ describe('HubBoardComponent drop-target template', () => {
 
 describe('HubBoardComponent empty-column template', () => {
 	it('keeps the empty column a drop target while the template is shown', async () => {
-		const onOnCardMoved = vi.fn();
+		const onCardMoved = vi.fn();
 		const view = setup(
 			{
-				onOnCardMoved,
+				onCardMoved,
 				renderColumnEmpty: ({ column }) => <span className="empty-marker">Nothing in {column.title}</span>
 			},
 			{
@@ -440,7 +440,7 @@ describe('HubBoardComponent empty-column template', () => {
 		expect(view.bodies()[1].classList).toContain('hub-board__column-body--drag-over');
 		fireEvent.drop(marker);
 
-		expect(onOnCardMoved).toHaveBeenCalledTimes(1);
+		expect(onCardMoved).toHaveBeenCalledTimes(1);
 		expect(ids(view.board, 1)).toEqual([11]);
 		const markers = view.all('.empty-marker');
 		expect(markers).toHaveLength(1);

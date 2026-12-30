@@ -100,8 +100,8 @@ export function SprintBoard() {
 	return (
 		<HubBoard
 			board={board}
-			onOnCardClick={(card) => console.log('Card clicked:', card.title)}
-			onOnCardMoved={(event) => console.log('Card moved:', event)}
+			onCardClick={(card) => console.log('Card clicked:', card.title)}
+			onCardMoved={(event) => console.log('Card moved:', event)}
 			renderCard={({ item }) => (
 				<>
 					<strong>{item.title}</strong>
@@ -159,9 +159,9 @@ El contenido de columna vacía se pinta dentro del cuerpo, así que la columna s
 
 ## Eventos
 
-- `onOnCardClick(card)`: se ha pulsado una tarjeta.
-- `onOnCardMoved(event)`: una tarjeta se ha movido en su columna o a otra. `event.item.data` es la tarjeta, `event.previousContainer.data` y `event.container.data` las columnas.
-- `onOnColumnMoved(event)`: se ha reordenado una columna.
+- `onCardClick(card)`: se ha pulsado una tarjeta.
+- `onCardMoved(event)`: una tarjeta se ha movido en su columna o a otra. `event.item.data` es la tarjeta, `event.previousContainer.data` y `event.container.data` las columnas.
+- `onColumnMoved(event)`: se ha reordenado una columna.
 - `onReachedEnd(event)`: se ha llegado al final del cuerpo de una columna. `event.data` es la columna y `event.index` su posición.
 
 `onReachedEnd` necesita un límite de altura en el tablero o en su contenedor:
@@ -197,7 +197,7 @@ Con una tarjeta enfocada:
 
 - `Espacio` o `Intro` la cogen.
 - Cogida, `ArrowUp` y `ArrowDown` la mueven en su columna, y `ArrowLeft` y `ArrowRight` a la de al lado, con las mismas reglas que al arrastrar.
-- `Espacio` o `Intro` la sueltan y llaman a `onOnCardMoved` con el mismo evento que con el puntero.
+- `Espacio` o `Intro` la sueltan y llaman a `onCardMoved` con el mismo evento que con el puntero.
 - `Escape` la devuelve a su sitio sin evento.
 
 Una región viva anuncia cada paso. Los mensajes están en inglés. Las columnas solo se reordenan con el puntero.

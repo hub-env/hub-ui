@@ -6,6 +6,7 @@
  *
  * Usage: node react/styles.mjs [library…]
  *   OUT=<folder>   writes there instead of in `dist`
+ *   WEIGHT=0       leaves out the classes that stand for Angular's attribute, for the tests that read the sheet
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,6 +31,8 @@ const NEVER_APPLIES = {
 const NOT_FOR = {
 	paginable: { 'hub-table__search-input': 'hub-input' }
 };
+/** Whether the selectors go as they were written, and not with the weight they have in Angular. */
+const AS_WRITTEN = process.env.WEIGHT === '0';
 const dist = process.env.OUT ?? path.join(here, '../dist');
 const wanted = process.argv.slice(2);
 const every = fs.readdirSync(projects).filter((d) => !NOT_PORTED.includes(d) && !d.startsWith('.'));
@@ -169,7 +172,7 @@ function toPlain(css, root, from, global, never = [], notFor = {}) {
 	 * Angular adds an attribute to every part of a selector, so each part weighs one class more. The
 	 * same weight is kept here by repeating a class, or two libraries would tie and the order decide.
 	 */
-	if (!global) {
+	if (!global && !AS_WRITTEN) {
 		sheet.walkRules((rule) => {
 			if (rule.parent.type === 'rule' || (rule.parent.type === 'atrule' && /keyframes$/.test(rule.parent.name))) return;
 			rule.selector = selectorParser((list) =>
@@ -216,7 +219,9 @@ function toPlain(css, root, from, global, never = [], notFor = {}) {
 				} else if (p.value === ':host') {
 					if (p.nodes?.length > 1) problems.push(`${rule.selector}: several selectors in :host()`);
 					const extra = p.nodes?.[0]?.clone().nodes ?? [];
-					p.replaceWith(rootNode(root), ...extra.map((n) => n.clone()));
+					/* A variant of the root says enough by itself, and the name before it is only weight. */
+					const isVariant = extra.some((n) => n.type === 'class' && n.value.startsWith(`${root.name}--`));
+					p.replaceWith(...(AS_WRITTEN && isVariant ? [] : [rootNode(root)]), ...extra.map((n) => n.clone()));
 				}
 			});
 		}).processSync(rule.selector, { lossless: true });
