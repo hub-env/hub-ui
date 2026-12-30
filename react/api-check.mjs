@@ -32,7 +32,7 @@ const FOR_TEMPLATES = /^(on|handle|is|has|get|track|build|notify)[A-Z]|(Click|Cl
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 const withHub = (text) => (text.startsWith('Hub') ? text : `Hub${text}`);
 /** `hubTooltipPlacement` of `[hubTooltip]` is `placement` in a hook that already says it is a tooltip. */
-const shorten = (input, selector = '') => {
+export const shorten = (input, selector = '') => {
 	const prefix = [...selector.matchAll(/\[([\w-]+)\]/g)].map((m) => m[1]).find((name) => input.startsWith(name));
 	const rest = prefix && input.slice(prefix.length);
 	return prefix === undefined ? input : rest ? rest[0].toLowerCase() + rest.slice(1) : '';
@@ -140,8 +140,9 @@ export function angularSurface(lib) {
 	return [...items.values()].filter((i) => i.kind !== 'module');
 }
 
-/** Exported items of the React package. A component or a hook carries the names its users can write. */
-function reactSurface(lib) {
+/** What a compiled React package exports, by its name, with the type checker that reads it. */
+export function reactModule(lib) {
+	if (modules.has(lib)) return modules.get(lib);
 	const file = path.join(dist, 'react', lib, 'index.d.ts');
 	const program = ts.createProgram([file], {
 		target: ts.ScriptTarget.ES2022,
@@ -153,10 +154,22 @@ function reactSurface(lib) {
 		paths: { 'react-hub-ui-*': [path.join(dist, 'react/*')] }
 	});
 	const checker = program.getTypeChecker();
+	const exports = new Map(
+		checker
+			.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(file)))
+			.map((symbol) => [symbol.name, symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol])
+	);
+	modules.set(lib, { checker, exports });
+	return modules.get(lib);
+}
+const modules = new Map();
+
+/** Exported items of the React package. A component or a hook carries the names its users can write. */
+function reactSurface(lib) {
+	const { checker, exports } = reactModule(lib);
 	const own = (type) => new Set(checker.getPropertiesOfType(checker.getApparentType(type)).map((p) => p.name));
 	const found = new Map();
-	for (const symbol of checker.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(file)))) {
-		const real = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+	for (const [name, real] of exports) {
 		const value = Boolean(real.flags & ts.SymbolFlags.Value);
 		const entry = {
 			value,
@@ -170,7 +183,7 @@ function reactSurface(lib) {
 			const call = checker.getTypeOfSymbol(real).getCallSignatures()[0];
 			const first = call?.parameters[0] && checker.getTypeOfSymbol(call.parameters[0]);
 			/* A component has its props in the first parameter. A hook may take a value first and options after it. */
-			for (const one of symbol.name.startsWith('use') ? (call?.parameters ?? []) : (call?.parameters.slice(0, 1) ?? []))
+			for (const one of name.startsWith('use') ? (call?.parameters ?? []) : (call?.parameters.slice(0, 1) ?? []))
 				own(checker.getNonNullableType(checker.getTypeOfSymbol(one))).forEach((name) => entry.props.add(name));
 			entry.parameters = call?.parameters.length ?? 0;
 			if (call) entry.result = own(call.getReturnType());
@@ -182,7 +195,7 @@ function reactSurface(lib) {
 				if (current) entry.handle = own(checker.getNonNullableType(checker.getTypeOfSymbol(current)));
 			}
 		}
-		found.set(symbol.name, entry);
+		found.set(name, entry);
 	}
 	return found;
 }

@@ -37,6 +37,16 @@ export function HubTooltipProvider({ adapter, children }: HubTooltipProviderProp
 	return <HUB_TOOLTIP_ADAPTER.Provider value={adapter}>{children}</HUB_TOOLTIP_ADAPTER.Provider>;
 }
 
+const texts = new WeakMap<Element, string>();
+
+/**
+ * Text of the tooltip an element has from {@link useHubTooltip}, or an empty one. For whoever has to
+ * name an element that shows only an icon.
+ */
+export function hubTooltipTextOf(element: Element): string {
+	return texts.get(element) ?? '';
+}
+
 /** What a tooltip hook gives: the props of the element that has the tooltip. */
 export interface HubTooltipProps<T extends HTMLElement> {
 	/** Attaches the tooltip to the element. */
@@ -62,12 +72,14 @@ export function useHubTooltip<T extends HTMLElement = HTMLElement>(
 	{ placement = 'top', delay = 150, showDelay = 0, offset = 8 }: HubTooltipOptions = {}
 ): HubTooltipProps<T> {
 	const controller = useRef<HubTooltipController | null>(null);
+	const host = useRef<T | null>(null);
 	const configure = useRef<() => void>(() => undefined);
 
 	useHubLayoutEffect(() => {
 		configure.current = () => {
 			controller.current?.setOptions({ placement, delay, showDelay, offset });
 			controller.current?.setText(text);
+			if (host.current) texts.set(host.current, text);
 		};
 		configure.current();
 	}, [text, placement, delay, showDelay, offset]);
@@ -75,6 +87,7 @@ export function useHubTooltip<T extends HTMLElement = HTMLElement>(
 	const ref = useCallback((element: T | null) => {
 		controller.current?.destroy();
 		controller.current = element && new HubTooltipController(element);
+		host.current = element;
 		configure.current();
 	}, []);
 

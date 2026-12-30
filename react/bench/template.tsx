@@ -522,7 +522,10 @@ function Element({ view, tag, type, hooks, own, written, slots, content }: Eleme
 			inputsOf(known, written.values),
 			Object.fromEntries(outputs.map((alias) => [alias, written.handlers.get(alias)!]))
 		);
-		if (known.info.kind === 'directive') props = { as: tag, ...props };
+		/* `hub-button, [hubButton]` may be written on another element, and then it is that element. */
+		const selectors = known.info.selector?.split(',').map((one) => one.trim()) ?? [];
+		const onAnother = selectors.some((one) => one.includes('[')) && !selectors.includes(tag);
+		if (known.info.kind === 'directive' || onAnother) props = { as: tag, ...props };
 	}
 
 	/* The hooks of an element are always the same ones, because they are written in its template. */

@@ -79,6 +79,13 @@ for (const lib of libs.length
 			else written.any.push(...names, ...inputs);
 		}
 	}
+	/* `<i hubChipLeading>` says where the icon goes, and stays written too. */
+	const sources = path.join(site, 'libraries/projects', lib, 'src');
+	for (const file of fs.readdirSync(sources, { recursive: true }).filter((f) => /\.(ts|html)$/.test(f)))
+		for (const [, slot] of fs
+			.readFileSync(path.join(sources, file), 'utf8')
+			.matchAll(/<ng-content[^>]*\sselect="([^"]+)"/g))
+			written.any.push(...[...slot.matchAll(/\[([\w-]+)/g)].map((m) => m[1].toLowerCase()));
 }
 
 /** Runs in the page before anything else: the same "random" numbers on both sides, and the readers. */
@@ -200,10 +207,14 @@ const prepare = (written) => {
 	};
 	/** The example without the element that carries it, which is only the frame each framework needs. */
 	const stage = () => document.querySelector('.hub-playground__stage');
+	/** A playground shows a component of the library, or one of the site made for it, which is a frame too. */
+	const ofPlayground = () => {
+		const shown = stage().firstElementChild;
+		const own = shown?.localName.includes('-') && !(shown.localName in written.tags);
+		return own ? shown : stage();
+	};
 	const frame = (id) =>
-		id === 'playground'
-			? (stage().querySelector('react-outlet') ?? stage())
-			: document.querySelector(`example-viewer[id="${id}"] .example-viewer-body > *`);
+		id === 'playground' ? ofPlayground() : document.querySelector(`example-viewer[id="${id}"] .example-viewer-body > *`);
 	/** The example, and what it hangs from the body: panels, dialogs, messages. */
 	const roots = (id) =>
 		[
@@ -427,7 +438,9 @@ async function open(lib, framework, where = 'examples') {
 			.forEach((e) => e.removeAttribute('data-hub-nav-scroll-spy-section'));
 		document.querySelectorAll('link[rel=stylesheet]').forEach((l) => (l.media = 'all'));
 		const still = document.createElement('style');
+		/* The page names each framework, and a longer name may take one more line and move the examples down. */
 		still.textContent =
+			'.library-page__header-content>*,.library-page__content :is(h2,h3,h4,p)[class*=library-page__],.example-viewer-title p{white-space:nowrap!important;overflow:hidden!important}' +
 			'*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important;scroll-behavior:auto!important}';
 		document.head.append(still);
 	});
