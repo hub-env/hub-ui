@@ -2,8 +2,10 @@
  * What the repository holds and how each package is built and tested. The build, test and publish
  * commands share it.
  *
- * The list comes from `angular.json`, so a library is picked up as soon as it is registered there.
- * Only the packages without an Angular build are written down here.
+ * The Angular packages come from `angular.json`, so a library is picked up as soon as it is registered
+ * there. The React ones are the folders of `react/` with a `src/index.ts`, and take the path of that
+ * folder as their name: `badges` is the Angular package and `react/badges` the React one. Only the
+ * packages without a build of either kind are written down here.
  */
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -29,18 +31,34 @@ const STANDALONE = {
 
 const readJson = (file) => JSON.parse(fs.readFileSync(path.join(ROOT, file), 'utf8'));
 
-/** Every package, by the name of its folder in `projects/`. */
-export const packages = [...Object.keys(readJson('angular.json').projects), ...Object.keys(STANDALONE)].sort();
+const isReact = (name) => name.startsWith('react/');
 
-/** The folder npm publishes: the build output, or the package itself when it has no Angular build. */
+const reactPackages = fs
+	.readdirSync(path.join(ROOT, 'react'))
+	.filter((name) => fs.existsSync(path.join(ROOT, 'react', name, 'src/index.ts')))
+	.map((name) => `react/${name}`);
+
+/** Every package: the name of its folder in `projects/`, or `react/` and the name for a React one. */
+export const packages = [
+	...Object.keys(readJson('angular.json').projects),
+	...Object.keys(STANDALONE),
+	...reactPackages
+].sort();
+
+/** The folder npm publishes: the build output, or the package itself when it has no build of its own. */
 export const publishDir = (name) => path.join(ROOT, name in STANDALONE ? 'projects' : 'dist', name);
 
 /**
- * Siblings a library compiles against. Its tsconfig points at their BUILT output (`../../dist/utils`),
- * so they have to be built before it.
+ * Siblings a library compiles against. The tsconfig of an Angular one points at their BUILT output
+ * (`../../dist/utils`) and a React one reads their types from `dist/react`, so they have to be built
+ * before it.
  */
 function siblings(name) {
 	if (name in STANDALONE) return [];
+	if (isReact(name))
+		return Object.keys(readJson(`${name}/package.json`).peerDependencies ?? {})
+			.map((peer) => peer.replace('react-hub-ui-', 'react/'))
+			.filter((peer) => reactPackages.includes(peer));
 	const tsconfig = fs.readFileSync(path.join(ROOT, 'projects', name, 'tsconfig.lib.json'), 'utf8');
 	return [...tsconfig.matchAll(/\.\.\/\.\.\/dist\/([\w-]+)/g)].map((match) => match[1]);
 }
@@ -64,7 +82,8 @@ export function buildOrder(names) {
 
 /** Builds one package. Throws when the build fails. */
 export function build(name) {
-	execSync(STANDALONE[name]?.build ?? `npx ng build ${name}`, { stdio: 'inherit', cwd: ROOT });
+	const command = isReact(name) ? `node react/build.mjs ${path.basename(name)}` : `npx ng build ${name}`;
+	execSync(STANDALONE[name]?.build ?? command, { stdio: 'inherit', cwd: ROOT });
 }
 
 /** Whether a directory tree holds at least one `*.spec.ts`. */
@@ -79,11 +98,15 @@ function hasSpec(dir) {
  * The command that tests a package, or `null` when it has no tests yet. The Angular test builder
  * throws on a library without specs instead of reporting zero tests, so that case is ruled out first.
  *
+ * A React package is tested with its own tests and with those of its Angular twin, which run on the
+ * React components.
+ *
  * @param {string} name
  * @returns {string | null}
  */
 export function testCommand(name) {
 	if (name in STANDALONE) return STANDALONE[name].test ?? null;
+	if (isReact(name)) return `npx vitest run -c react/vitest.config.mjs ${name}/ projects/${path.basename(name)}/`;
 	return hasSpec(path.join(ROOT, 'projects', name)) ? `npx ng test ${name} --no-watch` : null;
 }
 

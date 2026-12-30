@@ -3,7 +3,8 @@
  * publish — builds one package and publishes it to npm. A bare `npm publish` inside `dist/` would ship
  * whatever was built last, so releases always go through here.
  *
- * Run: `npm run publish badges`. Add `-- --dry-run` to see what npm would send without publishing it.
+ * Run: `npm run publish badges`, or `npm run publish react/badges` for the React package. Add `-- --dry-run`
+ * to see what npm would send without publishing it.
  */
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';

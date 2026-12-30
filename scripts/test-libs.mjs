@@ -2,7 +2,7 @@
 /**
  * test-libs — runs the tests of every package that has them, or of the ones you name.
  *
- * Run: `npm test` or `npm test badges`.
+ * Run: `npm test` or `npm test badges`. The React packages are `react/badges`, `react/modal`…
  */
 import { execSync } from 'node:child_process';
 import { ROOT, runAll, selectedPackages, testCommand } from './packages.mjs';
