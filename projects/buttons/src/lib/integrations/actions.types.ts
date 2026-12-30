@@ -25,6 +25,7 @@ export interface HubRowActionItem {
 	onSelect: () => void;
 }
 
+/** An action drawn as a button of its own in the row. */
 export interface HubRowButtonAction extends HubRowActionItem {
 	kind: 'button';
 	/**
@@ -37,14 +38,17 @@ export interface HubRowButtonAction extends HubRowActionItem {
 	holdLabel?: string;
 }
 
+/** A button of the row that opens a menu of actions. */
 export interface HubRowMenuAction extends Omit<HubRowActionItem, 'onSelect'> {
 	kind: 'menu';
 	placement?: HubRowMenuPlacement;
 	items: ReadonlyArray<HubRowActionItem>;
 }
 
+/** Anything the actions of a row can hold. */
 export type HubRowAction = HubRowButtonAction | HubRowMenuAction;
 
+/** Everything the actions of one row are drawn from. */
 export interface HubActionsCellConfig {
 	actions: ReadonlyArray<HubRowAction>;
 	/**
