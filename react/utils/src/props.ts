@@ -55,7 +55,8 @@ export function hubMergeProps<T extends Props[]>(...sets: T): Props {
 	for (const set of sets) {
 		for (const [name, value] of Object.entries(set ?? {})) {
 			const before = merged[name];
-			if (before === undefined || value === undefined) merged[name] = value ?? before;
+			if (value === undefined) merged[name] = before;
+			else if (before === undefined) merged[name] = value;
 			else if (name === 'ref') merged[name] = hubMergeRefs(before, value);
 			else if (name === 'className') merged[name] = `${before} ${value}`;
 			else if (name === 'style') merged[name] = { ...(before as CSSProperties), ...(value as CSSProperties) };

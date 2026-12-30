@@ -387,6 +387,22 @@ export class ComponentFixture<T> {
 	}
 }
 
+/**
+ * Something a test asks for before the first paint. Angular has already created it by then; React has
+ * not, so it is looked for when it is used and the first paint still sees what the test sets up after.
+ */
+const later = <T extends object>(find: () => T, known: Partial<T> = {}): T =>
+	new Proxy({} as T, {
+		get: (_, name) => {
+			if (Object.hasOwn(known, name)) return known[name as keyof T];
+			const found = find();
+			const value = Reflect.get(found, name);
+			return found instanceof DebugElement && typeof value === 'function' ? value.bind(found) : value;
+		},
+		set: (_, name, value) => Reflect.set(find(), name, value),
+		has: (_, name) => Reflect.has(find(), name)
+	});
+
 /** An element of the page, as the Angular tests look at it. */
 export class DebugElement {
 	constructor(
@@ -451,7 +467,13 @@ export class DebugElement {
 	}
 
 	query(matches: (one: DebugElement) => boolean): DebugElement {
-		return this.queryAll(matches)[0] ?? null;
+		const found = this.queryAll(matches)[0] ?? null;
+		if (found || this.fixture.shown || !this.fixture.view) return found;
+		const find = () => {
+			if (!this.fixture.shown) this.fixture.detectChanges();
+			return this.queryAll(matches)[0];
+		};
+		return later(find, { componentInstance: later(() => find().componentInstance) });
 	}
 	queryAll(matches: (one: DebugElement) => boolean): DebugElement[] {
 		return [...this.nativeElement.querySelectorAll('*')].map((one) => new DebugElement(one, this.fixture)).filter(matches);

@@ -71,6 +71,14 @@ for (const name of names) {
 		process.exitCode = 1;
 		continue;
 	}
+	/* The comments of the shared files name the Angular packages. `ng-hub-ui-ds` has that name in React too. */
+	const types = path.join(outDir, 'index.d.ts');
+	fs.writeFileSync(
+		types,
+		fs
+			.readFileSync(types, 'utf8')
+			.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/\bng-hub-ui-(?!ds\b)/g, 'react-hub-ui-'))
+	);
 	for (const file of ['package.json', 'README.md', 'README.es.md', 'CHANGELOG.md', 'BREAKING_CHANGES.md', 'LICENSE'])
 		if (fs.existsSync(path.join(root, file))) fs.copyFileSync(path.join(root, file), path.join(outDir, file));
 	/* The SCSS a theme starts from is the one the Angular package publishes. */
