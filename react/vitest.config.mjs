@@ -38,9 +38,8 @@ const groups = {
 export default defineConfig({
 	plugins: [angularBench()],
 	root: path.join(here, '..'),
-	/* A shared file asks for the Angular package of its sibling: in React the answer is the React one. */
 	resolve: {
-		alias: [...swap, { find: /^(?:ng|react)-hub-ui-([\w-]+)$/, replacement: path.join(here, '$1/src/index.ts') }],
+		alias: [...swap, { find: /^react-hub-ui-([\w-]+)$/, replacement: path.join(here, '$1/src/index.ts') }],
 		preserveSymlinks: true
 	},
 	esbuild: { jsx: 'automatic' },

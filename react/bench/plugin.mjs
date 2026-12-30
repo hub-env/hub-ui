@@ -330,6 +330,9 @@ export function angularBench() {
 			if (source.startsWith(VIRTUAL)) return source;
 			const from = importer?.startsWith(VIRTUAL) ? null : importer?.replace(/\?real$/, '');
 			if (source.endsWith('?real')) return source;
+			/* A test wants the Angular classes, which are stand-ins. Anybody else wants the code, and that is React's. */
+			const sibling = /^ng-hub-ui-([\w-]+)$/.exec(source)?.[1];
+			if (sibling && !from?.endsWith('.spec.ts')) return path.join(tools, sibling, 'src/index.ts');
 			if (!isIn(from)) return null;
 			if (source.startsWith('@angular/')) return ANGULAR[source] ? path.join(here, ANGULAR[source]) : null;
 			const file = target(from, source);
