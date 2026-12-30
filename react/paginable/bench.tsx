@@ -10,8 +10,21 @@ import { paginatorControls } from '../../projects/paginable/src/lib/components/p
 import { SelectionTypes } from '../../projects/paginable/src/lib/enums/selection-types';
 import { hubDragDrop } from 'react-hub-ui-utils';
 import { afterEach } from 'vitest';
+import { isObservable, of } from 'rxjs';
+import { fixTableHeaders, isFilterSet, rowActionClasses } from '../../projects/paginable/src/lib/components/table/table-logic';
+import { rowFlag } from '../../projects/paginable/src/lib/utils/row-flag';
 import type { Glue } from '../bench/stand-in';
-import { HubPaginableList, HubPaginableProvider, HubTableTooltipProvider } from './src/index';
+import { ModalRegistry } from '../../projects/paginable/src/lib/service/modal-registry';
+import { PaginationLogic } from '../../projects/paginable/src/lib/services/pagination-logic';
+import { TableClientData } from '../../projects/paginable/src/lib/services/table-client-data';
+import {
+	HubPaginableActionsProvider,
+	HubPaginableFormControlsProvider,
+	HubPaginableList,
+	HubPaginableProvider,
+	HubTable,
+	HubTableTooltipProvider
+} from './src/index';
 import { MenuFilter } from './src/menu-filter';
 
 const icon: Glue = {
@@ -76,7 +89,49 @@ const menuFilter: Glue = {
 	}
 };
 
+/* Templates of the table: React takes them as render props, by the column where Angular names it. */
+const byColumn = (prop: string): Glue => ({
+	fill: (props, content, inputs) => void (props[prop] = { ...props[prop], [inputs['header']]: content })
+});
+const template = (prop: string, context: (given: any) => any = (given) => given): Glue => ({
+	fill: (props, content) =>
+		void (props[prop] = (given: any) => (typeof content === 'function' ? content(context(given)) : content))
+});
+
+/** The table, whose toolbar is a node, and the members that follow from what it is given. */
+const table: Glue = {
+	react: HubTable,
+	props: (props) => (typeof props['toolbar'] === 'function' ? { ...props, toolbar: props['toolbar']() } : props),
+	instance: (_, props) => ({
+		fixedHeaders: () => fixTableHeaders(props['headers'] ?? []),
+		isFilterActive: (value: unknown) => isFilterSet(value),
+		getRowActionClassList: (button: any) => rowActionClasses(button),
+		isDisabled: (button: any, row: any) => {
+			const flag: any = rowFlag(button.disabled, row);
+			return isObservable(flag) ? flag : of(flag);
+		}
+	})
+};
+
 const glue: Record<string, Glue> = {
+	HubTableComponent: table,
+	TableComponent: table,
+	provideHubPaginableActions: {
+		provider: (args, children) => <HubPaginableActionsProvider adapter={args[0]}>{children}</HubPaginableActionsProvider>
+	},
+	provideHubPaginableFormControls: {
+		provider: (args, children) => (
+			<HubPaginableFormControlsProvider adapter={args[0]}>{children}</HubPaginableFormControlsProvider>
+		)
+	},
+	HubPaginableTableCellDirective: byColumn('renderCell'),
+	HubPaginableTableHeaderDirective: byColumn('renderHeader'),
+	HubPaginableTableFilterDirective: byColumn('renderFilter'),
+	HubPaginableTableRowDirective: template('renderRow', ({ row, index }) => ({ $implicit: row, index })),
+	HubPaginableTableExpandingRowDirective: template('renderExpandingRow', ({ row, colspan }) => ({ item: row, colspan })),
+	HubTableCardDirective: template('renderCard', ({ data, index }) => ({ $implicit: data, index })),
+	TableClientDataService: { create: () => new TableClientData(new PaginationLogic()) },
+	ModalService: { create: () => new ModalRegistry() },
 	HubListComponent: list,
 	MenuFilterComponent: menuFilter,
 	HubPaginableIconComponent: icon,

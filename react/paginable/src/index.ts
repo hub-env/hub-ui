@@ -47,3 +47,4 @@ export * from './list-drag-handle';
 export * from './resizable';
 export * from './table-dropdown';
 export { MenuFilterInputType } from '../../../projects/paginable/src/lib/interfaces/menu-filter-input-type';
+export * from './table';

@@ -1,5 +1,5 @@
-import { forwardRef, useImperativeHandle, useRef, type HTMLAttributes, type Ref } from 'react';
-import { HubHost, hubTranslate, ucfirst, useHubControlled, useHubLayoutEffect, useHubTranslation } from 'react-hub-ui-utils';
+import { forwardRef, useImperativeHandle, useRef, useState, type HTMLAttributes, type Ref } from 'react';
+import { HubHost, ucfirst, useHubLayoutEffect, useHubTranslation } from 'react-hub-ui-utils';
 
 /** The two bounds of a range, as the inputs give them. */
 export type HubPaginableRange = [string | number | null, string | number | null];
@@ -45,9 +45,15 @@ export const HubPaginableTableRangeInput = forwardRef(function HubPaginableTable
 ) {
 	const element = useRef<HTMLElement>(null);
 	useImperativeHandle(ref, () => element.current!);
-	const [value, setValue] = useHubControlled<HubPaginableRange | null>(given, defaultValue ?? EMPTY);
+	/* What is being typed lives here until it is committed, controlled or not. */
+	const [value, setValue] = useState<HubPaginableRange | null>(given ?? defaultValue ?? EMPTY);
+	const [seen, setSeen] = useState(given);
+	if (given !== undefined && given !== seen) {
+		setSeen(given);
+		if (!pair(given).every((bound, at) => bound === pair(seen)[at])) setValue(given);
+	}
 	const bounds = pair(value);
-	const labels = useHubTranslation();
+	const { translate } = useHubTranslation();
 	const committed = useRef({ bounds, onValueChange });
 	committed.current = { bounds, onValueChange };
 
@@ -60,7 +66,7 @@ export const HubPaginableTableRangeInput = forwardRef(function HubPaginableTable
 	}, []);
 
 	const field = (key: 'FROM' | 'TO', index: 0 | 1) => {
-		const bound = ucfirst(hubTranslate(labels, key));
+		const bound = ucfirst(translate(key));
 		return (
 			<div className="range-input__field">
 				{type === 'date' && <label className="range-input__label">{bound}:</label>}

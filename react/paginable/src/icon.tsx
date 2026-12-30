@@ -1,7 +1,7 @@
 import { forwardRef, type HTMLAttributes, type Ref } from 'react';
 import { HubHost } from 'react-hub-ui-utils';
 import { iconClasses, resolveIcon } from '../../../projects/paginable/src/lib/components/icon/icon-classes';
-import type { Icon } from '../../../projects/paginable/src/lib/interfaces/paginable-table-header';
+import type { Icon } from '../../../projects/paginable/src/lib/interfaces/paginable-table-header.shape';
 
 /** Props of {@link HubPaginableIcon}. */
 export interface HubPaginableIconProps extends Omit<HTMLAttributes<HTMLElement>, 'children'> {

@@ -33,6 +33,8 @@ export interface MenuFilterProps {
 	onValueChange?: (value: MenuFilterValue | null) => void;
 	/** Closes the dropdown the menu is in. */
 	onClose?: () => void;
+	/** Class of the element of the menu. */
+	className?: string;
 }
 
 interface Rule {
@@ -47,7 +49,7 @@ interface Rule {
 const PREFIX = 'HUBUI.PAGINABLE';
 
 /** The rules of the menu filter of a column, as the items of the dropdown that holds them. */
-export function MenuFilter({ header, value = null, onValueChange, onClose }: MenuFilterProps) {
+export function MenuFilter({ header, value = null, onValueChange, onClose, className }: MenuFilterProps) {
 	const type = header?.filter?.type;
 	const matchModes = menuFilterMatchModes(type);
 	const labels = useHubTranslation();
@@ -130,7 +132,7 @@ export function MenuFilter({ header, value = null, onValueChange, onClose }: Men
 	const several = form.rules.length > 1;
 
 	return (
-		<HubHost as="hub-menu-filter">
+		<HubHost as="hub-menu-filter" className={className}>
 			{type !== 'boolean' && (
 				<li className="hub-filter__item hub-filter__operator">
 					<select

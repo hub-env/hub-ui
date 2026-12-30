@@ -1,6 +1,30 @@
 {
 	"angular": "22.39.0",
 	"exceptions": {
+		"PaginableTableCellDirective": {
+			"kind": "covered-by",
+			"by": "HubTable.renderCell"
+		},
+		"PaginableTableHeaderDirective": {
+			"kind": "covered-by",
+			"by": "HubTable.renderHeader"
+		},
+		"PaginableTableFilterDirective": {
+			"kind": "covered-by",
+			"by": "HubTable.renderFilter"
+		},
+		"PaginableTableRowDirective": {
+			"kind": "covered-by",
+			"by": "HubTable.renderRow"
+		},
+		"PaginableTableExpandingRowDirective": {
+			"kind": "covered-by",
+			"by": "HubTable.renderExpandingRow"
+		},
+		"HubTableCardDirective": {
+			"kind": "covered-by",
+			"by": "HubTable.renderCard"
+		},
 		"PaginableListItemDirective": {
 			"kind": "covered-by",
 			"by": "HubPaginableList.renderItem"
@@ -27,11 +51,6 @@
 		}
 	},
 	"tests": {
-		"HubPaginatorComponent Template and Styling Integration should load component styles": {
-			"kind": "angular-only",
-			"about": "template-syntax",
-			"why": "Reads the compiled Angular component definition; React has none."
-		},
 		"HubPaginatorComponent Template and Styling Integration should render with proper template": {
 			"kind": "angular-only",
 			"about": "template-syntax",
@@ -121,36 +140,6 @@
 			"kind": "angular-only",
 			"about": "template-syntax",
 			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
-		},
-		"list icon tokens ships a default for every glyph it draws": {
-			"kind": "angular-only",
-			"about": "template-syntax",
-			"why": "Reads the styles compiled into the Angular component definition; React has none."
-		},
-		"list icon tokens exposes the ink and the size of its glyphs as its own variables": {
-			"kind": "angular-only",
-			"about": "template-syntax",
-			"why": "Reads the styles compiled into the Angular component definition; React has none."
-		},
-		"menu filter icon tokens ships a default for every glyph it draws": {
-			"kind": "angular-only",
-			"about": "template-syntax",
-			"why": "Reads the styles compiled into the Angular component definition; React has none."
-		},
-		"menu filter icon tokens exposes the ink and the size of its glyphs as its own variables": {
-			"kind": "angular-only",
-			"about": "template-syntax",
-			"why": "Reads the styles compiled into the Angular component definition; React has none."
-		},
-		"table dropdown icon tokens ships a default for the glyph it draws": {
-			"kind": "angular-only",
-			"about": "template-syntax",
-			"why": "Reads the styles compiled into the Angular component definition; React has none."
-		},
-		"table dropdown icon tokens exposes the ink and the size of its glyph as its own variables": {
-			"kind": "angular-only",
-			"about": "template-syntax",
-			"why": "Reads the styles compiled into the Angular component definition; React has none."
 		},
 		"HubPaginableErrorDirective should create an instance": {
 			"kind": "angular-only",
@@ -261,6 +250,291 @@
 		"ng-hub-ui-paginable public surface PaginableTableNotFoundDirective still resolves to HubPaginableNoResultsDirective": {
 			"kind": "alias-of",
 			"of": "HubListComponent should render the no-results state when there are no items"
+		},
+		"HubTableComponent ControlValueAccessor Implementation should register onChange callback": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "Registration of ControlValueAccessor callbacks; React passes onValueChange."
+		},
+		"HubTableComponent ControlValueAccessor Implementation should register onTouched callback": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "Registration of ControlValueAccessor callbacks; React passes onValueChange."
+		},
+		"HubTableComponent Template System should retrieve header template": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Asks for the TemplateRef of a column; React passes render props by column."
+		},
+		"HubTableComponent Template System should retrieve cell template": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Asks for the TemplateRef of a column; React passes render props by column."
+		},
+		"HubTableComponent Template System should retrieve filter template": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Asks for the TemplateRef of a column; React passes render props by column."
+		},
+		"HubPaginableTableCellDirective Basic Functionality should be a HubPaginableTableCellDirective instance": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Basic Functionality should have required header property": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Basic Functionality should have templateRef property": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Basic Functionality should have accessible template reference": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Header Property Configuration should set header property correctly for name template": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Header Property Configuration should set header property correctly for age template": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Header Property Configuration should set header property correctly for status template": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Header Property Configuration should work with paginableTableCell selector": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Template Rendering and Context should render template with data context": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Template Rendering and Context should render age template with conditional styling": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Template Rendering and Context should render age template for minor correctly": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Template Rendering and Context should render status template with index context": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Template Rendering and Context should handle inactive status": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Template Rendering with Empty/Null Data should handle null/undefined data gracefully": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Template Rendering with Empty/Null Data should handle empty data object": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Template Rendering with Empty/Null Data should handle missing context variables": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Template Rendering with Empty/Null Data should render age template with zero age": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Multiple Directive Instances should have different template references for different directives": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Multiple Directive Instances should have correct header values for each directive": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Selector Support should work with cellTpt selector": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Selector Support should work with paginableTableCell selector": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Template Context Variables should provide data context variable": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Template Context Variables should provide index context variable": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Template Context Variables should handle additional context variables": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Memory Management should properly clean up embedded views": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Memory Management should handle multiple view creation and destruction": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Template Content Validation should render complex HTML content correctly": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Template Content Validation should handle conditional rendering correctly": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Error Handling should handle template creation with invalid context gracefully": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Error Handling should handle template with complex data structures": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Integration with Angular Features should work with Angular pipes in template": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Integration with Angular Features should support Angular directive usage within template": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableCellDirective Performance Testing renders and tears down a hundred views, the last one included": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableFilterDirective should create an instance": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableFilterDirective should have a template reference": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableFilterDirective should have required header input": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableFilterDirective should update header input": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableFilterDirective should work with filterTpt selector": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableFilterDirective should be accessible via ViewChild": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableFilterDirective should provide template context": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableHeaderDirective should create an instance": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableHeaderDirective should have a template reference": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableHeaderDirective should have required header input": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableHeaderDirective should update header input": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableHeaderDirective should work with headerTpt selector": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableHeaderDirective should be accessible via ViewChild": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableHeaderDirective should provide template context": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableRowDirective should create an instance": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableRowDirective should have a template reference": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableRowDirective should be accessible via ViewChild": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableRowDirective should work with rowTpt selector": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
+		},
+		"HubPaginableTableRowDirective should provide template context": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the TemplateRef the directive holds; React passes a render prop."
 		}
 	}
 }
