@@ -31,6 +31,23 @@ const capital = (text) => text[0].toUpperCase() + text.slice(1);
 const component = (tag) => `Hub${tag.split('-').map(capital).join('')}`;
 /** What each comment of the shared SCSS says in React. The first ones have no rule of their own to follow. */
 const WORDS = [
+	[/ \(see (?:the )?`?[\w-]+\.component\.scss`?\)/g, ''],
+	[/\b[\w-]+\.component\.scss\b/g, 'the styles of the component'],
+	[/\b(Hub\w+)Component uses ViewEncapsulation\.None, so color rules/g, '$1 lets its color rules be reused: they'],
+	[/\b(Hub\w+)Component\b/g, '$1'],
+	[/`provideHub(\w+)\(\{ (\w+) \}\)`/g, '`<Hub$1Provider $2="…">`'],
+	[/\bAngular adds\b/g, 'The library adds'],
+	[/\bthe directive accept\b/g, 'the button accept'],
+	[/project an(\s+\/\/)?(\s+)`<ng-template hubFileIcon>`( into the field)?/g, 'use$1$2`renderIcon`'],
+	[/component's own `:host` defaults/g, "component's own defaults"],
+	[
+		/Loaded globally by `<hub-icon>` \(ViewEncapsulation\.None\)[\s\S]*?include this sheet:/g,
+		'Part of `react-hub-ui-icons/styles.css`. To load it on its own:'
+	],
+	[
+		/This stylesheet is injected at RUNTIME, so it always lands after the sheet the(\s+\/\/) consuming application shipped\./g,
+		'This sheet may be loaded after the one of your application.'
+	],
 	[/\bng-hub-ui-(?!ds\b)/g, 'react-hub-ui-'],
 	[/hub-button(?:,| or) \[hubButton\]/g, '.hub-btn'],
 	[/`<hub-([\w-]+)>` \/ `\[hub\w+\]`/g, (_, tag) => `\`<hub-${tag}>\``],
@@ -43,8 +60,13 @@ const WORDS = [
 	[/`<hub-([\w-]+)>`/g, (_, tag) => `\`${component(tag)}\``],
 	[/<hub-([\w-]+)([^>]*)>/g, (_, tag, props) => `<${component(tag)}${props.replace(/\bclass=/, 'className=')}>`]
 ];
+/* A comment that still explains how Angular does it says nothing to who installs this package. */
+const OF_ANGULAR = /\bAngular\b|ng-template|ViewEncapsulation|\.component\.scss|:host|\bdirective\b|\[hub[A-Z]/;
 const speakReact = (scss) =>
-	scss.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, (comment) => WORDS.reduce((text, [from, to]) => text.replace(from, to), comment));
+	scss.replace(/[ \t]*\/\*[\s\S]*?\*\/|[ \t]*\/\/.*(?:\n[ \t]*\/\/.*)*/g, (comment) => {
+		const said = WORDS.reduce((text, [from, to]) => text.replace(from, to), comment);
+		return OF_ANGULAR.test(said) ? '' : said;
+	});
 const names = process.argv.length > 2 ? process.argv.slice(2) : every();
 for (const name of names) {
 	const root = path.resolve(here, name);
@@ -106,7 +128,10 @@ for (const name of names) {
 		: [];
 	const scss = path.join(outDir, 'styles');
 	for (const { input } of assets.filter((a) => a.output === 'styles'))
-		fs.cpSync(path.join(twin, input), scss, { recursive: true, filter: (file) => !file.endsWith('.spec.ts') });
+		fs.cpSync(path.join(twin, input), scss, {
+			recursive: true,
+			filter: (file) => fs.statSync(file).isDirectory() || file.endsWith('.scss')
+		});
 	for (const file of fs.existsSync(scss) ? fs.readdirSync(scss, { recursive: true }) : [])
 		if (file.endsWith('.scss'))
 			fs.writeFileSync(path.join(scss, file), speakReact(fs.readFileSync(path.join(scss, file), 'utf8')));
