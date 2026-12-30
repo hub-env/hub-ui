@@ -2,6 +2,7 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input }
 import { HubMetricsColor } from '../../models/metrics.types';
 import { resolveHubAccent } from 'ng-hub-ui-utils';
 import { HubProgressSize } from './progress.types';
+import { clampProgress, progressClasses, progressPercent } from './progress.logic';
 
 /**
  * Linear progress bar for a determinate or indeterminate read-only value.
@@ -62,22 +63,10 @@ export class HubProgressComponent {
 	readonly label = input<string>('');
 
 	/** Value clamped to the `[0, max]` range; `0` when `max` is not positive. */
-	protected readonly clampedValue = computed(() => {
-		const max = this.max();
-		if (max <= 0) {
-			return 0;
-		}
-		return Math.min(max, Math.max(0, this.value()));
-	});
+	protected readonly clampedValue = computed(() => clampProgress(this.value(), this.max()));
 
 	/** Completion ratio as a `0..100` percentage; `0` while indeterminate. */
-	protected readonly percent = computed(() => {
-		const max = this.max();
-		if (this.indeterminate() || max <= 0) {
-			return 0;
-		}
-		return (this.clampedValue() / max) * 100;
-	});
+	protected readonly percent = computed(() => progressPercent(this.value(), this.max(), this.indeterminate()));
 
 	/** Indicator width as a CSS length consumed by `--hub-progress-value`. */
 	protected readonly valueCss = computed(() => `${this.percent()}%`);
@@ -99,9 +88,5 @@ export class HubProgressComponent {
 	protected readonly accentVar = computed(() => resolveHubAccent(this.color()));
 
 	/** Host modifier classes derived from the signal inputs. */
-	protected readonly hostClasses = computed(() =>
-		['hub-progress', `hub-progress--${this.size()}`, this.indeterminate() ? 'hub-progress--indeterminate' : '']
-			.filter(Boolean)
-			.join(' ')
-	);
+	protected readonly hostClasses = computed(() => progressClasses(this.size(), this.indeterminate()));
 }

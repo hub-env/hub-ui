@@ -1,5 +1,6 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { HubRingBand, HubRingThresholds } from './ring.types';
+import { RING_PATH_LENGTH, ringBand, ringFraction, ringLength } from './ring.logic';
 
 /**
  * Circular gauge (ring) rendering a normalized score as an SVG arc.
@@ -72,16 +73,10 @@ export class HubRingComponent {
 	readonly label = input<string>('');
 
 	/** Total normalized path length of the SVG circle (see `pathLength`). */
-	protected readonly PATH_LENGTH = 100;
+	protected readonly PATH_LENGTH = RING_PATH_LENGTH;
 
 	/** Completion ratio in `[0, 1]`; `0` when `max` is not positive. */
-	protected readonly fraction = computed(() => {
-		const max = this.max();
-		if (max <= 0) {
-			return 0;
-		}
-		return Math.min(1, Math.max(0, this.value() / max));
-	});
+	protected readonly fraction = computed(() => ringFraction(this.value(), this.max()));
 
 	/**
 	 * Value announced to assistive technology. The arc paints the clamped ratio, so
@@ -103,39 +98,14 @@ export class HubRingComponent {
 	protected readonly displayValue = computed(() => `${Math.round(this.percent())}%`);
 
 	/** Colour band derived from the optional {@link thresholds} against the value. */
-	protected readonly band = computed<HubRingBand>(() => {
-		const thresholds = this.thresholds();
-		if (!thresholds) {
-			return 'default';
-		}
-		const value = this.value();
-		if (thresholds.low !== undefined && value < thresholds.low) {
-			return 'low';
-		}
-		if (thresholds.high !== undefined && value >= thresholds.high) {
-			return 'high';
-		}
-		return 'default';
-	});
+	protected readonly band = computed<HubRingBand>(() => ringBand(this.value(), this.thresholds()));
 
 	/** Host modifier classes derived from the computed band. */
 	protected readonly hostClasses = computed(() => ['hub-ring', `hub-ring--${this.band()}`].join(' '));
 
 	/** Ring diameter as a CSS length (numbers are treated as pixels). */
-	protected readonly sizeCss = computed(() => this.toCssLength(this.size()));
+	protected readonly sizeCss = computed(() => ringLength(this.size()));
 
 	/** Stroke thickness as a CSS length (numbers are treated as pixels). */
-	protected readonly thicknessCss = computed(() => this.toCssLength(this.thickness()));
-
-	/**
-	 * Normalizes a number|string dimension into a CSS length string, returning
-	 * `null` when the input is unset so the inline binding is dropped altogether
-	 * and the stylesheet token wins the cascade instead of being shadowed.
-	 */
-	private toCssLength(dimension: number | string | undefined): string | null {
-		if (dimension === undefined) {
-			return null;
-		}
-		return typeof dimension === 'number' ? `${dimension}px` : dimension;
-	}
+	protected readonly thicknessCss = computed(() => ringLength(this.thickness()));
 }

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { HubMeterBand, HubMeterResolved } from './meter.types';
+import { meterBand, meterValueText, resolveMeter } from './meter.logic';
 
 /**
  * Graded gauge bar following HTML `<meter>` semantics for a scalar measurement
@@ -57,38 +58,28 @@ export class HubMeterComponent {
 	readonly label = input<string>('');
 
 	/** Fully resolved, clamped bounds derived from the raw inputs. */
-	protected readonly resolved = computed<HubMeterResolved>(() => {
-		const min = this.min();
-		const max = Math.max(min, this.max());
-		const clamp = (candidate: number): number => Math.min(max, Math.max(min, candidate));
-
-		const value = clamp(this.value());
-		const low = this.low() === undefined ? min : clamp(this.low() as number);
-		const high = this.high() === undefined ? max : Math.max(low, clamp(this.high() as number));
-		const optimum = this.optimum() === undefined ? (min + max) / 2 : clamp(this.optimum() as number);
-		const span = max - min;
-		const percent = span <= 0 ? 0 : ((value - min) / span) * 100;
-
-		return { min, max, value, low, high, optimum, percent };
-	});
+	protected readonly resolved = computed<HubMeterResolved>(() =>
+		resolveMeter({
+			value: this.value(),
+			min: this.min(),
+			max: this.max(),
+			low: this.low(),
+			high: this.high(),
+			optimum: this.optimum()
+		})
+	);
 
 	/**
 	 * The band the value falls in: `optimum` inside the `[low, high]` plateau,
 	 * otherwise `low`/`high` depending on which side of `optimum` the value sits.
 	 */
-	protected readonly band = computed<HubMeterBand>(() => {
-		const { value, low, high, optimum } = this.resolved();
-		if (value >= low && value <= high) {
-			return 'optimum';
-		}
-		return value < optimum ? 'low' : 'high';
-	});
+	protected readonly band = computed<HubMeterBand>(() => meterBand(this.resolved()));
 
 	/** Fill width as a CSS length consumed by `--hub-meter-value`. */
 	protected readonly valueCss = computed(() => `${this.resolved().percent}%`);
 
 	/** Human-readable `aria-valuetext` (rounded percentage plus band). */
-	protected readonly valueText = computed(() => `${Math.round(this.resolved().percent)}% (${this.band()})`);
+	protected readonly valueText = computed(() => meterValueText(this.resolved().percent, this.band()));
 
 	/** Host modifier classes derived from the computed band. */
 	protected readonly hostClasses = computed(() => ['hub-meter', `hub-meter--${this.band()}`].join(' '));
