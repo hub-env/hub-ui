@@ -35,6 +35,12 @@ function sendTwin(target: any, event: Event): void {
 	const twin = ({ blur: 'focusout', focus: 'focusin' } as Record<string, string>)[event.type];
 	if (twin && target instanceof Element)
 		target.dispatchEvent(new FocusEvent(twin, { bubbles: true, relatedTarget: (event as FocusEvent).relatedTarget }));
+	const [, pointer, way] = /^(mouse|pointer)(enter|leave)$/.exec(event.type) ?? [];
+	if (pointer && target instanceof Element) {
+		/* Leaving is told by where the pointer goes: without it, it would be out of everything around too. */
+		const relatedTarget = way === 'leave' ? target.parentElement : null;
+		target.dispatchEvent(new MouseEvent(`${pointer}${way === 'leave' ? 'out' : 'over'}`, { bubbles: true, relatedTarget }));
+	}
 	if (event.type === 'change' && target instanceof HTMLInputElement && /^(checkbox|radio)$/.test(target.type)) {
 		(target as any)._valueTracker?.setValue(String(!target.checked));
 		target.dispatchEvent(new Event('click', { bubbles: true }));

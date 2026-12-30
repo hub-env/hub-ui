@@ -1,0 +1,42 @@
+import { forwardRef, type FormHTMLAttributes, type ReactNode } from 'react';
+import { hubClassNames } from 'react-hub-ui-utils';
+import { useHubGroupControl, type HubGroupControlOptions } from '../shared/group-control';
+
+export interface HubFormProps extends FormHTMLAttributes<HTMLFormElement>, HubGroupControlOptions {
+	/** Fields and buttons of the form. */
+	children?: ReactNode;
+}
+
+/**
+ * A `<form>` that shows its own errors, those that belong to no field in particular, after its
+ * content.
+ *
+ * When it is sent it stays on the page, marks every field as touched so each one shows what is wrong
+ * with it, and then calls your `onSubmit`.
+ *
+ * ```tsx
+ * <HubForm group={{ errors: passwords === repeated ? null : { equal: true } }} onSubmit={save}>…</HubForm>
+ * ```
+ */
+export const HubForm = forwardRef<HTMLFormElement, HubFormProps>(function HubForm(
+	{ children, group, groupName, errorTrigger, invalidFeedbackTemplateFn, renderErrors, className, onSubmit, ...rest },
+	ref
+) {
+	const control = useHubGroupControl({ group, groupName, errorTrigger, invalidFeedbackTemplateFn, renderErrors });
+	return (
+		<form
+			noValidate
+			{...rest}
+			ref={ref}
+			className={hubClassNames('hub-form-host', control.isInvalid && 'hub-form--invalid', className)}
+			onSubmit={(event) => {
+				event.preventDefault();
+				control.submit();
+				onSubmit?.(event);
+			}}
+		>
+			{control.provide(children)}
+			{control.feedback}
+		</form>
+	);
+});

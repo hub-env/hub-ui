@@ -22,6 +22,8 @@ export interface Bound {
 	reactive: boolean;
 	/** Handler of `(ngModelChange)`. */
 	tell?: (value: any) => void;
+	/** Takes the errors that the field finds by itself. */
+	judge: (own: ValidationErrors | null) => void;
 }
 
 type Values = Map<string, any>;
@@ -31,6 +33,9 @@ interface Memory {
 	given?: any;
 	joined?: AbstractControl;
 	limits: Array<[string, any]>;
+	/** What the field finds wrong by itself, which in Angular is one more validator of the control. */
+	own?: ValidationErrors | null;
+	judged?: AbstractControl;
 }
 
 const isOn = (value: any) => value != null && `${value}` !== 'false';
@@ -85,7 +90,15 @@ export function useControl(values: Values, handlers: Map<string, (value: any) =>
 		const listening = control?.events.subscribe(() => repaint((count) => count + 1));
 		return () => listening?.unsubscribe();
 	}, [control]);
-	return control && { control, reactive: control !== memory.model, tell: handlers.get('ngModelChange') };
+	const judge = (own: ValidationErrors | null) => {
+		memory.own = own;
+		if (memory.judged !== control) {
+			memory.judged = control!;
+			control!.addValidators(() => memory.own ?? null);
+		}
+		control!.updateValueAndValidity({ emitEvent: false });
+	};
+	return control && { control, reactive: control !== memory.model, tell: handlers.get('ngModelChange'), judge };
 }
 
 function change({ control, tell }: Bound, value: any): void {
@@ -94,8 +107,11 @@ function change({ control, tell }: Bound, value: any): void {
 	tell?.(value);
 }
 
-/** The props of one of our components for a control. `states` is for a field, which also shows its errors. */
-export function fieldProps(bound: Bound, states = false): Record<string, any> {
+/**
+ * The props of one of our components for a control. `states` is for a field, which also shows its
+ * errors, and `'own'` for one that finds some by itself.
+ */
+export function fieldProps(bound: Bound, states: boolean | 'own' = false): Record<string, any> {
 	const { control, reactive } = bound;
 	return {
 		value: control.value,
@@ -105,6 +121,7 @@ export function fieldProps(bound: Bound, states = false): Record<string, any> {
 			? {
 					errors: control.errors,
 					touched: control.touched,
+					...(states === 'own' ? { onErrorsChange: bound.judge } : {}),
 					onTouchedChange: (touched: boolean) => (touched ? control.markAsTouched() : control.markAsUntouched()),
 					...(reactive ? { required: control.hasValidator(Validators.required) } : {})
 				}

@@ -1,5 +1,101 @@
 {
 	"angular": "22.53.0",
 	"exceptions": {},
-	"tests": {}
+	"tests": {
+		"HubFormTextDirective creates an instance on the projected template": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It checks the directive that marks a template. In React that content is the `formText` prop."
+		},
+		"HubFormTextDirective exposes the host TemplateRef": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It checks the directive that marks a template. In React that content is the `formText` prop."
+		},
+		"HubLegendDirective creates an instance on the projected template": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It checks the directive that marks a template. In React that content is the `legend` prop."
+		},
+		"HubLegendDirective exposes the host TemplateRef": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It checks the directive that marks a template. In React that content is the `legend` prop."
+		},
+		"HubValidationErrorDirective creates an instance on the projected template": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It checks the directive that marks a template. In React that content is the `renderErrors` prop."
+		},
+		"HubValidationErrorDirective exposes the host TemplateRef": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It checks the directive that marks a template. In React that content is the `renderErrors` prop."
+		},
+		"HubValidationErrorDirective exposes the `key` input": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It checks the directive that marks a template. In React the key of the error is the one of `renderErrors`."
+		},
+		"HubSafeUrlPipe creates an instance": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Angular blocks an address in a template until it is marked as safe. React writes the address it is given."
+		},
+		"HubSafeUrlPipe returns a SafeUrl that resolves back to the original URL": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Angular blocks an address in a template until it is marked as safe. React writes the address it is given."
+		},
+		"HubSafeUrlPipe trusts a URL the sanitizer would otherwise strip": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Angular blocks an address in a template until it is marked as safe. React writes the address it is given."
+		},
+		"HubFieldControl reactive control wiring registers itself as the value accessor and derives `required` from validators": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "A field of React has no control with validators to read: whether it is required is a prop."
+		},
+		"HubFormControl required derivation and control helpers starts not required when the control has no required validator": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "A field of React has no control with validators to read: whether it is required is a prop."
+		},
+		"HubFormControl required derivation and control helpers reactively tracks required when validators change at runtime": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "A field of React has no control with validators to read: whether it is required is a prop."
+		},
+		"HubFormControl direct [formControl] binding derives `required` from the validators without a formControlName": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "A field of React has no control with validators to read: whether it is required is a prop."
+		},
+		"HubFormControl direct [formControl] binding keeps tracking validator changes on the directly bound control": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "A field of React has no control with validators to read: whether it is required is a prop."
+		},
+		"HubFormControl inline `required` alongside a reactive control lets the reactive validators win over the inline input": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "A field of React has no control with validators to read: whether it is required is a prop."
+		},
+		"HubFormControl required derivation and control helpers attaches show/hide/toggle helpers to the underlying control": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "There is no control to add methods to: `show`, `hide` and `toggle` are in the `ref` of the field."
+		},
+		"inner ngModel bindings inside a reactive form declares every one of them standalone": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "It looks at the `ngModel` inside each field, which exists only in Angular."
+		},
+		"HubTextareaComponent renders the counter as length / NaN when maxlength is left unset": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "An input bound to `undefined` is turned into a number by Angular. In React it is a prop nobody gave, and the counter shows only the length."
+		}
+	}
 }

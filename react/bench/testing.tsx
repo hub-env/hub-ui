@@ -201,7 +201,16 @@ class Bed {
 
 	destroy(): void {
 		withdraw();
-		if (this.root) settle(() => this.root!.unmount());
+		/* A test may have cleaned the page by hand already. Angular does not mind, and React would complain. */
+		const { removeChild } = Node.prototype;
+		Node.prototype.removeChild = function <T extends Node>(this: Node, child: T): T {
+			return child.parentNode === this ? (removeChild.call(this, child) as T) : child;
+		};
+		try {
+			if (this.root) settle(() => this.root!.unmount());
+		} finally {
+			Node.prototype.removeChild = removeChild;
+		}
 		this.root = null;
 		this.fixtures.forEach((fixture) => fixture.container.remove());
 		this.fixtures.clear();
