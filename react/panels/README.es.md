@@ -613,7 +613,7 @@ por defecto: `type`, `isKeysAllowed`, `togglePosition`, `headingLevel`, `ariaLab
 
 ## Glass
 
-Con la capa glass de `ng-hub-ui-ds` activa (un ancestro con `data-hub-glass` o `data-theme="glass"`), la vista de tarjeta toma un fondo translúcido, un destello y un borde de luz (sin desenfoque, porque la tarjeta va dentro del flujo de la página), y sus bandas de cabecera y pie dejan ver el tinte de la tarjeta. Las vistas de alerta, pestañas y acordeón no cambian. El panel lateral pasa a glass, con desenfoque del fondo, solo en modo `over`. Sin la capa no cambia nada. La capa viene de `ng-hub-ui-ds`; `provideHubGlassLight()` de `react-hub-ui-utils` hace que el destello siga al puntero.
+Con la capa glass de `ng-hub-ui-ds` activa (un ancestro con `data-hub-glass` o `data-theme="glass"`), la vista de tarjeta toma un fondo translúcido, un destello y un borde de luz (sin desenfoque, porque la tarjeta va dentro del flujo de la página), y sus bandas de cabecera y pie dejan ver el tinte de la tarjeta. Las vistas de alerta, pestañas y acordeón no cambian. El panel lateral pasa a glass, con desenfoque del fondo, solo en modo `over`. Sin la capa no cambia nada. La capa viene de `ng-hub-ui-ds`; `HubGlassLightProvider`, de `react-hub-ui-utils`, hace que el destello siga al puntero.
 
 ## 🎨 Estilos
 
@@ -640,7 +640,7 @@ hub-panel {
 ```
 
 La vista accordion también lee el contrato `--hub-accordion-*`, por lo que los temas
-escritos para `ng-hub-ui-accordion` siguen funcionando.
+escritos con esas variables siguen funcionando.
 
 ### Mixin `hub-panels-theme`
 
