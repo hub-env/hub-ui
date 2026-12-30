@@ -4,30 +4,12 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { AvatarConfigService } from './avatar-config.service';
+import { defaultColors, defaultDisableSrcCache, defaultSources } from './avatar-defaults';
+import { avatarSourceKey, colorForText } from './avatar-settings';
 import { AvatarSource } from './sources/avatar-source.enum';
 import { Source } from './sources/source';
 
-/**
- * list of Supported avatar sources
- */
-export const defaultSources = [
-	AvatarSource.FACEBOOK,
-	AvatarSource.GRAVATAR,
-	AvatarSource.GITHUB,
-	AvatarSource.CUSTOM,
-	AvatarSource.INITIALS,
-	AvatarSource.VALUE
-];
-
-/**
- * list of default colors
- */
-export const defaultColors = ['#1abc9c', '#3498db', '#f1c40f', '#8e44ad', '#e74c3c', '#d35400', '#2c3e50', '#7f8c8d'];
-
-/**
- * Default disable custom source cache settings
- */
-export const defaultDisableSrcCache = false;
+export { defaultColors, defaultDisableSrcCache, defaultSources };
 
 /**
  * Provides utilities methods related to Avatar component
@@ -52,11 +34,7 @@ export class HubAvatarService {
 	}
 
 	public getRandomColor(avatarText: string): string {
-		if (!avatarText) {
-			return 'transparent';
-		}
-		const asciiCodeSum = this.calculateAsciiCode(avatarText);
-		return this.avatarColors[asciiCodeSum % this.avatarColors.length];
+		return colorForText(avatarText, this.avatarColors);
 	}
 
 	public compareSources(sourceType1: AvatarSource, sourceType2: AvatarSource): number {
@@ -71,16 +49,12 @@ export class HubAvatarService {
 		return [AvatarSource.INITIALS, AvatarSource.VALUE].includes(sourceType);
 	}
 
-	private buildSourceKey(source: Source): string {
-		return source.sourceType + '-' + source.sourceId;
-	}
-
 	public sourceHasFailedBefore(source: Source): boolean {
-		return this.failedSources.has(this.buildSourceKey(source));
+		return this.failedSources.has(avatarSourceKey(source));
 	}
 
 	public markSourceAsFailed(source: Source): void {
-		this.failedSources.set(this.buildSourceKey(source), source);
+		this.failedSources.set(avatarSourceKey(source), source);
 	}
 
 	private overrideAvatarSources(): void {
@@ -89,13 +63,6 @@ export class HubAvatarService {
 
 	private overrideAvatarColors(): void {
 		this.avatarColors = this.avatarConfigService.getAvatarColors(defaultColors);
-	}
-
-	private calculateAsciiCode(value: string): number {
-		return value
-			.split('')
-			.map((letter) => letter.charCodeAt(0))
-			.reduce((previous: number, current: number) => previous + current);
 	}
 
 	private getSourcePriority(sourceType: AvatarSource) {

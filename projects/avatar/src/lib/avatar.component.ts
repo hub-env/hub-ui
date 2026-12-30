@@ -19,25 +19,31 @@ import {
 
 import { DomSanitizer, SafeUrl, SafeValue } from '@angular/platform-browser';
 import { map, takeWhile } from 'rxjs/operators';
-import { readableAvatarInk } from './avatar-ink';
 import { AvatarSize, DEFAULT_AVATAR_PIXELS, resolveAvatarSize } from './avatar-size';
 import { HubAvatarService } from './avatar.service';
 import { AsyncSource } from './sources/async-source';
 import { AvatarSource } from './sources/avatar-source.enum';
 import { resolveHubAccent } from 'ng-hub-ui-utils';
+import {
+	AvatarLook,
+	HubAvatarBadgeColor,
+	StyleObject,
+	avatarBadgeText,
+	avatarContainerStyle,
+	avatarCustomContentStyle,
+	avatarImageStyle,
+	avatarInitialsStyle,
+	avatarSourceChain,
+	hasAvatarBadge,
+	hasMeaningfulContent,
+	nextUsableSource
+} from './avatar-view';
 import { Source } from './sources/source';
 import { SourceFactory } from './sources/source.factory';
 
-type StyleObject = Record<string, string | number | null | undefined>;
-type Style = StyleObject | string;
+export type { HubAvatarBadgeColor };
 
-/**
- * Semantic colours for the avatar badge and the avatar colour variants. Each maps
- * to a design-system `--hub-sys-color-*` token. Use them to colour a presence dot
- * (e.g. `success` = online, `warning` = away, `danger` = busy, `secondary` = offline)
- * or a labelled badge. Any custom string is also accepted (set `--hub-avatar-badge-color`).
- */
-export type HubAvatarBadgeColor = 'primary' | 'secondary' | 'success' | 'danger' | 'warning' | 'info' | 'light' | 'dark';
+type Style = StyleObject | string;
 
 /**
  * Universal avatar component that generates an avatar from several sources, falling
@@ -198,19 +204,10 @@ export class HubAvatarComponent implements AfterContentInit, OnDestroy {
 	protected readonly badgeColorVar = computed(() => resolveHubAccent(this.badgeColor()));
 
 	/** True when a badge should be rendered (the `badge` input is set to anything but `null` / `false`). */
-	protected readonly _hasBadge = computed(() => {
-		const b = this.badge();
-		return b !== null && b !== undefined && b !== false;
-	});
+	protected readonly _hasBadge = computed(() => hasAvatarBadge(this.badge()));
 
 	/** The badge's text content; empty for a plain dot (`badge` is `true` or an empty string). */
-	protected readonly _badgeText = computed(() => {
-		const b = this.badge();
-		if (b === true || b === '' || b === null || b === undefined || b === false) {
-			return '';
-		}
-		return String(b);
-	});
+	protected readonly _badgeText = computed(() => avatarBadgeText(this.badge()));
 
 	/** True when the badge is a plain dot (shown, but with no text content). */
 	protected readonly _isDot = computed(() => this._hasBadge() && this._badgeText() === '');
@@ -232,7 +229,7 @@ export class HubAvatarComponent implements AfterContentInit, OnDestroy {
 
 	/** Inline style applied to the projected-content slot (honours `bgColor` / `fgColor` / `borderColor` / `style`). */
 	protected readonly customContentStyle = computed<StyleObject>(() =>
-		this.hasCustomContent() ? this.getCustomContentStyle() : {}
+		this.hasCustomContent() ? avatarCustomContentStyle(this.look()) : {}
 	);
 
 	isAlive = true;
@@ -261,16 +258,12 @@ export class HubAvatarComponent implements AfterContentInit, OnDestroy {
 			[AvatarSource.VALUE, this.value()]
 		];
 
-		return declared
-			.filter(([sourceType]) => this.avatarService.isSource(sourceType))
-			.reduce<Source[]>((sources, [sourceType, rawValue]) => {
-				const sourceId = this.resolveSourceId(rawValue);
-				if (sourceId) {
-					sources.push(this.sourceFactory.newInstance(sourceType, sourceId));
-				}
-				return sources;
-			}, [])
-			.sort((source1, source2) => this.avatarService.compareSources(source1.sourceType, source2.sourceType));
+		return avatarSourceChain(
+			declared,
+			this.avatarService,
+			(rawValue) => this.resolveSourceId(rawValue),
+			(sourceType, sourceId) => this.sourceFactory.newInstance(sourceType, sourceId)
+		);
 	});
 
 	/**
@@ -280,7 +273,7 @@ export class HubAvatarComponent implements AfterContentInit, OnDestroy {
 	 */
 	private readonly cursor = linkedSignal<Source[], number>({
 		source: () => this.sources(),
-		computation: (sources) => this.nextUsableIndex(sources, 0)
+		computation: (sources) => nextUsableSource(sources, 0, this.avatarService)
 	});
 
 	/**
@@ -335,7 +328,7 @@ export class HubAvatarComponent implements AfterContentInit, OnDestroy {
 	});
 
 	/** The placeholder is dressed as any other picture, so it lands where a real avatar would. */
-	protected readonly placeholderStyle = computed<StyleObject>(() => this.getImageStyle());
+	protected readonly placeholderStyle = computed<StyleObject>(() => avatarImageStyle(this.look()));
 
 	/** Inline style of whatever is painted — initials and pictures are dressed differently. */
 	protected readonly avatarStyle = computed<StyleObject>(() => {
@@ -345,16 +338,12 @@ export class HubAvatarComponent implements AfterContentInit, OnDestroy {
 		}
 
 		return this.avatarService.isTextAvatar(source.sourceType)
-			? this.getInitialsStyle(source.sourceId)
-			: this.getImageStyle();
+			? avatarInitialsStyle(this.look(), () => this.avatarService.getRandomColor(source.sourceId))
+			: avatarImageStyle(this.look());
 	});
 
 	/** Inline size and shape of the avatar container. */
-	protected readonly hostStyle = computed<StyleObject>(() => ({
-		width: this.avatarSize().length,
-		height: this.avatarSize().length,
-		borderRadius: this.round() ? '50%' : this.cornerRadius() + 'px'
-	}));
+	protected readonly hostStyle = computed<StyleObject>(() => avatarContainerStyle(this.look()));
 
 	constructor() {
 		// The one step of the chain that cannot be derived: an async source has to leave the
@@ -396,55 +385,7 @@ export class HubAvatarComponent implements AfterContentInit, OnDestroy {
 	 */
 	ngAfterContentInit(): void {
 		const host = this.customContentRef?.nativeElement;
-		this.hasCustomContent.set(!!host && this.hasMeaningfulProjectedContent(host));
-	}
-
-	/**
-	 * Returns true when the projected slot holds a real element or non-whitespace text,
-	 * so whitespace-only projection does not flip the avatar into custom-content mode.
-	 *
-	 * @param host The element wrapping the projected content.
-	 */
-	private hasMeaningfulProjectedContent(host: HTMLElement): boolean {
-		return Array.from(host.childNodes).some(
-			(node) =>
-				node.nodeType === Node.ELEMENT_NODE ||
-				(node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim().length > 0)
-		);
-	}
-
-	/**
-	 * Builds the inline style for the projected-content slot. Sensible visible defaults
-	 * (a themed background circle and a readable foreground colour) come from CSS tokens;
-	 * the `bgColor` / `fgColor` / `borderColor` / `style` inputs override them when set.
-	 */
-	private getCustomContentStyle(): StyleObject {
-		const borderColor = this.borderColor();
-		const bgColor = this.bgColor();
-		return {
-			backgroundColor: bgColor ? bgColor : undefined,
-			color: this.inkFor(bgColor),
-			border: borderColor ? '1px solid ' + borderColor : undefined,
-			...this.getCustomStyleObject()
-		};
-	}
-
-	/**
-	 * The colour to write on `background`, for whichever of the two slots is painting.
-	 *
-	 * An explicit `fgColor` wins outright. Failing that, the ink is derived from the colour
-	 * the avatar is about to paint inline — which is the only moment it is known, since a
-	 * hashed background is chosen per name and a `bgColor` is chosen per consumer. Returns
-	 * `undefined` when there is no inline background, or when it cannot be measured, so the
-	 * stylesheet's `--hub-avatar-fg-color` keeps the decision and token theming still works.
-	 */
-	private inkFor(background: string | undefined): string | undefined {
-		const explicit = this.fgColor();
-		if (explicit) {
-			return explicit;
-		}
-
-		return (background ? readableAvatarInk(background) : null) ?? undefined;
+		this.hasCustomContent.set(!!host && hasMeaningfulContent(host));
 	}
 
 	/**
@@ -472,7 +413,7 @@ export class HubAvatarComponent implements AfterContentInit, OnDestroy {
 			this.avatarService.markSourceAsFailed(failedSource);
 		}
 
-		this.cursor.set(this.nextUsableIndex(untracked(this.sources), untracked(this.cursor) + 1));
+		this.cursor.set(nextUsableSource(untracked(this.sources), untracked(this.cursor) + 1, this.avatarService));
 	}
 
 	/**
@@ -482,19 +423,6 @@ export class HubAvatarComponent implements AfterContentInit, OnDestroy {
 	 */
 	protected onPlaceholderError(): void {
 		this.placeholderFailed.set(true);
-	}
-
-	/**
-	 * First index at or after `from` whose source has not already failed, or the chain's
-	 * length when there is none left to try.
-	 */
-	private nextUsableIndex(sources: Source[], from: number): number {
-		let index = from;
-		while (index < sources.length && this.avatarService.sourceHasFailedBefore(sources[index])) {
-			index++;
-		}
-
-		return index;
 	}
 
 	/**
@@ -514,99 +442,19 @@ export class HubAvatarComponent implements AfterContentInit, OnDestroy {
 		this.isAlive = false;
 	}
 
-	/**
-	 * Font size of the initials, a fraction of the avatar's own size. Pixels are divided
-	 * here — and floored, as they always were — while a relative length is handed to `calc()`
-	 * so the browser divides it once it knows what a `rem` is worth on that page.
-	 */
-	private initialsFontSize(): string {
-		const { length, pixels } = this.avatarSize();
-		const ratio = this.textSizeRatio();
-		return pixels === null ? `calc(${length} / ${ratio})` : `${Math.floor(pixels / ratio)}px`;
-	}
-
-	/**
-	 *
-	 * returns initials style
-	 *
-	 * memberOf HubAvatarComponent
-	 */
-	private getInitialsStyle(avatarValue: string): StyleObject {
-		const borderColor = this.borderColor();
-		const bgColor = this.bgColor();
-		const hasCornerRadius = !this.round() || +this.cornerRadius() > 0;
-		// Explicit `bgColor` wins; otherwise the hash colour is applied inline only
-		// while `autoColor` is on. With `[autoColor]="false"` no inline background is
-		// emitted, so `.avatar-content { background-color: var(--hub-avatar-bg-color, …) }`
-		// takes over and the consumer can theme the avatar through the token.
-		const background = bgColor ? bgColor : this.autoColor() ? this.avatarService.getRandomColor(avatarValue) : undefined;
+	/** The inputs the styles are worked out from. */
+	private look(): AvatarLook {
 		return {
-			textAlign: 'center',
-			borderRadius: hasCornerRadius ? (this.round() ? '100%' : this.cornerRadius() + 'px') : undefined,
-			border: borderColor ? '1px solid ' + borderColor : undefined,
-			textTransform: 'uppercase',
-			color: this.inkFor(background),
-			backgroundColor: background,
-			// Only the size is set inline (it scales with `size`); the family comes from
-			// `.avatar-content { font-family: var(--hub-avatar-font-family, …) }` so the
-			// initials honour the same token as the rest of the avatar (a `font` shorthand
-			// here would pin Helvetica and shadow it).
-			fontSize: this.initialsFontSize(),
-			lineHeight: this.avatarSize().length,
-			...this.getCustomStyleObject()
+			size: this.avatarSize(),
+			round: this.round(),
+			cornerRadius: this.cornerRadius(),
+			textSizeRatio: this.textSizeRatio(),
+			bgColor: this.bgColor(),
+			fgColor: this.fgColor(),
+			borderColor: this.borderColor(),
+			autoColor: this.autoColor(),
+			style: this.style()
 		};
-	}
-
-	/**
-	 *
-	 * returns image style
-	 *
-	 * memberOf HubAvatarComponent
-	 */
-	private getImageStyle(): StyleObject {
-		const borderColor = this.borderColor();
-		const hasCornerRadius = !this.round() || +this.cornerRadius() > 0;
-		return {
-			maxWidth: '100%',
-			borderRadius: hasCornerRadius ? (this.round() ? '50%' : this.cornerRadius() + 'px') : undefined,
-			border: borderColor ? '1px solid ' + borderColor : undefined,
-			width: this.avatarSize().length,
-			height: this.avatarSize().length,
-			...this.getCustomStyleObject()
-		};
-	}
-
-	private getCustomStyleObject(): StyleObject {
-		const customStyle = this.style();
-		if (!customStyle) {
-			return {};
-		}
-
-		if (typeof customStyle === 'string') {
-			return this.parseInlineStyleString(customStyle);
-		}
-
-		return customStyle;
-	}
-
-	private parseInlineStyleString(styleString: string): StyleObject {
-		const styleObject: StyleObject = {};
-		styleString
-			.split(';')
-			.map((declaration) => declaration.trim())
-			.filter((declaration) => declaration.length > 0)
-			.forEach((declaration) => {
-				const separatorIndex = declaration.indexOf(':');
-				if (separatorIndex <= 0) {
-					return;
-				}
-				const property = declaration.slice(0, separatorIndex).trim();
-				const value = declaration.slice(separatorIndex + 1).trim();
-				if (property && value) {
-					styleObject[property] = value;
-				}
-			});
-		return styleObject;
 	}
 
 	/**
