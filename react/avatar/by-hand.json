@@ -1,0 +1,22 @@
+[
+	"HubAvatarService Avatar service with default configuration fetchAvatar should send get request and fetch avatar data from the given url",
+	"HubAvatarComponent paints an avatar that arrives after the change detection pass",
+	"HubAvatarComponent should fall back to the next source when an async source fails",
+	"HubAvatarComponent autoColor applies the hash background colour inline by default",
+	"HubAvatarComponent autoColor omits the inline background colour when [autoColor]=\"false\" so the token can theme it",
+	"HubAvatarComponent image alt names the image after `name` when no alt is given",
+	"HubAvatarComponent image alt leaves the alt empty instead of announcing the source URL",
+	"HubAvatarComponent image alt honours an explicit alt over the name",
+	"HubAvatarComponent image alt names an asynchronously resolved image too",
+	"automatic avatar colours reach WCAG AA against their initials holds for every colour of the built-in palette",
+	"automatic avatar colours reach WCAG AA against their initials holds for a palette supplied through AVATAR_CONFIG",
+	"AvatarConfigService AvatarSources should return the list of sources with the default order when the user provides an empty list of sources",
+	"AvatarConfigService AvatarSources should return the list of sources with the default order when the user does not provide a custom avatar configuration",
+	"AvatarConfigService AvatarSources should return the list of sources with the default order when the user provides an unknown list of sources",
+	"AvatarConfigService AvatarSources should override the source priority order when the user provides a valid list of sources",
+	"AvatarConfigService AvatarSources should ignore redundant sources",
+	"AvatarConfigService AvatarColors should return the user's list of colors when provided in the avatar configuration",
+	"AvatarConfigService AvatarColors should return the default colors when no colors are provided in the avatar configuration",
+	"AvatarDisableCache should return the user's disable custom source cache settings when provided in the avatar configuration",
+	"AvatarDisableCache should return the default disable custom source cache settings when no settings are provided in the avatar configuration"
+]
