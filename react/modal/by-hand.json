@@ -1,0 +1,14 @@
+[
+	"HubModal should delegate opening to the stack with merged config options",
+	"HubModal should delegate dismissAll to the stack",
+	"HubModal should delegate hasOpenModals to the stack",
+	"hub-modal-dialog content resize observation defers the measurement to the next frame and drops a pending one on destroy",
+	"closing on navigation dismisses the dialog when the URL changes, saying why",
+	"closing on navigation ignores a change that only moves the anchor",
+	"closing on navigation still dismisses when the path changes under an anchored URL",
+	"closing on navigation leaves the dialog alone when the consumer opts out",
+	"closing on navigation closes every dialog in the stack, not only the first",
+	"closing on navigation leaves the application's own URL listeners intact",
+	"closing on navigation, with hash routing keeps the dialog underneath when the top one closes after a navigation",
+	"closing on navigation, with hash routing dismisses the dialog on every navigation, not only the first"
+]
