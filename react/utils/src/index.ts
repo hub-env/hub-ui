@@ -31,6 +31,7 @@ export * from './field-feedback';
 export * from './glass-light';
 export * from './hooks';
 export * from './host';
+export * from './link';
 export * from './outlet';
 export * from './overlay';
 export * from './pipes';
