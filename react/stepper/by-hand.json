@@ -1,13 +1,7 @@
 [
 	"NextButtonDirective disables itself on the last step, where there is no following step",
 	"PreviousButtonDirective disables itself on the first step, where there is no preceding step",
-	"StepTriggerDirective answers to the stepTrigger alias",
-	"StepTriggerDirective captures the template it marks",
-	"StepTriggerDirective exposes a template a host can render with its own context",
-	"StepTriggerDirective is instantiated on an ng-template marked with hubStepTrigger",
 	"StepperComponent WAI-ARIA tablist semantics wires each tab to its panel with stable generated ids",
-	"StepperNavDirective captures the template it marks",
 	"StepperThemeService namespaces every token under --hub-stepper- on the document element",
-	"provideHubStepper leaves the deprecated forRoot() answering exactly the same",
 	"stepper class namespacing reads the animation opt-in under either spelling"
 ]
