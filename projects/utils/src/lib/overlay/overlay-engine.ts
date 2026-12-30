@@ -99,7 +99,8 @@ export class OverlayEngine {
 	 * content element.
 	 *
 	 * @param paint Paints the content, in the container it receives or outside it, and returns its
-	 * root element, or `null` when it will arrive in the container later.
+	 * root element, or `null` when it will arrive in the container later. The overlay is then placed
+	 * by the first {@link updatePosition}.
 	 * @returns The attached content element, or the container while there is no other.
 	 */
 	attach(paint: (container: HTMLElement) => HTMLElement | null): HTMLElement {
@@ -124,7 +125,11 @@ export class OverlayEngine {
 
 		// Apply position strategy
 		if (this._config.positionStrategy) {
-			this._config.positionStrategy.apply(container);
+			// Content that arrives later has no size yet. A side chosen for an empty container would
+			// be the first one told, and going to the right one would look like a flip.
+			if (this._contentElement) {
+				this._config.positionStrategy.apply(container);
+			}
 			this._listenForReposition();
 		}
 
