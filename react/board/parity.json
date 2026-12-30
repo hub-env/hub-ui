@@ -1,5 +1,263 @@
 {
 	"angular": "22.10.1",
-	"exceptions": {},
-	"tests": {}
+	"exceptions": {
+		"HubCardTemplateDirective": {
+			"kind": "covered-by",
+			"by": "HubBoard.renderCard"
+		},
+		"HubBoardColumnHeaderDirective": {
+			"kind": "covered-by",
+			"by": "HubBoard.renderColumnHeader"
+		},
+		"HubBoardColumnFooterDirective": {
+			"kind": "covered-by",
+			"by": "HubBoard.renderColumnFooter"
+		},
+		"HubBoardColumnEmptyDirective": {
+			"kind": "covered-by",
+			"by": "HubBoard.renderColumnEmpty"
+		},
+		"HubBoardColumnDropDirective": {
+			"kind": "covered-by",
+			"by": "HubBoard.renderColumnDrop"
+		},
+		"HubCardPlaceholderDirective": {
+			"kind": "covered-by",
+			"by": "HubBoard.renderCardPlaceholder"
+		},
+		"HubColumnPlaceholderDirective": {
+			"kind": "covered-by",
+			"by": "HubBoard.renderColumnPlaceholder"
+		},
+		"HubCardDragPreviewDirective": {
+			"kind": "covered-by",
+			"by": "HubBoard.renderCardDragPreview"
+		},
+		"HubColumnDragPreviewDirective": {
+			"kind": "covered-by",
+			"by": "HubBoard.renderColumnDragPreview"
+		}
+	},
+	"tests": {
+		"HubBoardColumnHeaderDirective Basic Functionality should be a HubBoardColumnHeaderDirective instance": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"HubBoardColumnHeaderDirective Basic Functionality should have templateRef property": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"HubBoardColumnHeaderDirective Basic Functionality should have templateRef that is accessible": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"HubBoardColumnHeaderDirective Multiple Template Instances should handle multiple template instances with the same directive": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"HubBoardColumnHeaderDirective Directive Selector should have template references available": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"HubBoardColumnHeaderDirective Directive Selector should have different template refs for different directives": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"HubBoardColumnHeaderDirective Memory Management should properly clean up embedded views": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It creates and destroys embedded views of a template by hand. React has no embedded views: it paints what the function returns."
+		},
+		"HubBoardColumnHeaderDirective Memory Management should handle multiple view creation and destruction": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It creates and destroys embedded views of a template by hand. React has no embedded views: it paints what the function returns."
+		},
+		"HubBoardColumnFooterDirective Basic Functionality should be a HubBoardColumnFooterDirective instance": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"HubBoardColumnFooterDirective Basic Functionality should have templateRef property": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"HubBoardColumnFooterDirective Basic Functionality should have templateRef that is accessible": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"HubBoardColumnFooterDirective Multiple Template Instances should handle multiple template instances with the same directive": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"HubBoardColumnFooterDirective Directive Selector should have template references available": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"HubBoardColumnFooterDirective Directive Selector should have different template refs for different directives": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"HubBoardColumnFooterDirective Memory Management should properly clean up embedded views": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It creates and destroys embedded views of a template by hand. React has no embedded views: it paints what the function returns."
+		},
+		"HubBoardColumnFooterDirective Memory Management should handle multiple view creation and destruction": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It creates and destroys embedded views of a template by hand. React has no embedded views: it paints what the function returns."
+		},
+		"HubCardTemplateDirective Basic Functionality should be a HubCardTemplateDirective instance": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"HubCardTemplateDirective Basic Functionality should have templateRef property": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"HubCardTemplateDirective Basic Functionality should have templateRef that is accessible": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"HubCardTemplateDirective Multiple Template Instances should handle multiple template instances with the same directive": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"HubCardTemplateDirective Directive Selector should have template references available": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"HubCardTemplateDirective Directive Selector should have different template refs for different directives": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the template directive instance and its TemplateRef. In React a template is a function given as a prop, with no object around it."
+		},
+		"HubCardTemplateDirective Memory Management should properly clean up embedded views": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It creates and destroys embedded views of a template by hand. React has no embedded views: it paints what the function returns."
+		},
+		"HubCardTemplateDirective Memory Management should handle multiple view creation and destruction": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It creates and destroys embedded views of a template by hand. React has no embedded views: it paints what the function returns."
+		},
+		"HubBoardColumnHeaderDirective Template Reference Behavior should handle template without context data": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It paints the template by itself with a context that no board gives, which only an embedded view made by hand can do."
+		},
+		"HubBoardColumnFooterDirective Template Reference Behavior should handle template without context data": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It paints the template by itself with a context that no board gives, which only an embedded view made by hand can do."
+		},
+		"HubBoardColumnHeaderDirective Template Context Edge Cases should handle undefined column properties": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It paints the template by itself with a context that no board gives, which only an embedded view made by hand can do."
+		},
+		"HubBoardColumnFooterDirective Template Context Edge Cases should handle undefined column properties": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It paints the template by itself with a context that no board gives, which only an embedded view made by hand can do."
+		},
+		"HubBoardColumnHeaderDirective Template Context Edge Cases should handle empty column object": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It paints the template by itself with a context that no board gives, which only an embedded view made by hand can do."
+		},
+		"HubBoardColumnFooterDirective Template Context Edge Cases should handle empty column object": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It paints the template by itself with a context that no board gives, which only an embedded view made by hand can do."
+		},
+		"HubBoardColumnHeaderDirective Error Handling should handle template creation with safe empty contexts": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It paints the template by itself with a context that no board gives, which only an embedded view made by hand can do."
+		},
+		"HubBoardColumnFooterDirective Error Handling should handle template creation with safe empty contexts": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It paints the template by itself with a context that no board gives, which only an embedded view made by hand can do."
+		},
+		"HubBoardColumnFooterDirective Column Data Variations should handle column with null cards array": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It paints the template by itself with a context that no board gives, which only an embedded view made by hand can do."
+		},
+		"HubBoardColumnFooterDirective Column Data Variations should handle column with undefined cards": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It paints the template by itself with a context that no board gives, which only an embedded view made by hand can do."
+		},
+		"HubBoardColumnFooterDirective Template Context Edge Cases should ignore malformed cards data while keeping safe metadata": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It paints the template by itself with a context that no board gives, which only an embedded view made by hand can do."
+		},
+		"HubBoardColumnFooterDirective Date and Formatting should handle invalid date objects": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It expects the Angular date pipe to throw on an invalid date while the template is painted. The pipe is not part of the board."
+		},
+		"HubCardTemplateDirective Template Reference Behavior should handle template without context data": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It paints the template by itself with a context that no board gives, which only an embedded view made by hand can do."
+		},
+		"HubCardTemplateDirective Template Reference Behavior should handle template with partial context": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It paints the template by itself with a context that no board gives, which only an embedded view made by hand can do."
+		},
+		"HubCardTemplateDirective Template Context Types should handle empty objects": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It paints the template by itself with a context that no board gives, which only an embedded view made by hand can do."
+		},
+		"HubCardTemplateDirective Error Handling should handle template creation with invalid context gracefully": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It paints the template by itself with a context that no board gives, which only an embedded view made by hand can do."
+		},
+		"HubCardTemplateDirective Error Handling should handle completely empty context": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It paints the template by itself with a context that no board gives, which only an embedded view made by hand can do."
+		},
+		"HubCardTemplateDirective Integration with Angular Forms and Pipes should work with Angular pipes in template": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It paints an Angular template to see that Angular pipes work in it, which says nothing about the board."
+		},
+		"HubBoardModule matches the drag preview templates it documents": {
+			"kind": "angular-only",
+			"about": "modules",
+			"why": "It checks what the NgModule of the library exports. React has no modules of that kind."
+		},
+		"ng-hub-ui-board public surface keeps the old pipe rendering under its old template name": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "It reads the names the two pipes have in a template. In React both are one function, imported by name."
+		}
+	}
 }
