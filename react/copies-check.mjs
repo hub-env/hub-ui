@@ -25,7 +25,12 @@ const isCode = (file) => /\.tsx?$/.test(file) && !/\.(spec|test)\.tsx?$|\.d\.ts$
 
 /** `[text, line number]` of the lines that carry something. */
 function lines(code) {
-	const bare = code.replace(/\/\*[\s\S]*?\*\//g, (text) => text.replace(/[^\n]/g, '')).replace(/(^|\s)\/\/.*$/gm, '');
+	/* What goes away leaves its line breaks, so the numbers are still the ones of the file. */
+	const blank = (text) => text.replace(/[^\n]/g, '');
+	const bare = code
+		.replace(/\/\*[\s\S]*?\*\//g, blank)
+		.replace(/(^|\s)\/\/.*$/gm, '')
+		.replace(/^(import|export)( type)? \{[^}]*\} from .*$/gm, blank);
 	return bare
 		.split('\n')
 		.map((text, i) => [
@@ -36,7 +41,7 @@ function lines(code) {
 				.replace(/[;,]$/, ''),
 			i + 1
 		])
-		.filter(([text]) => text.length > 3 && /[a-z]/i.test(text) && !/^(import|export \*|export \{|@|\} from)/.test(text));
+		.filter(([text]) => text.length > 3 && /[a-z]/i.test(text) && !/^(import|export \*|export \{|@)/.test(text));
 }
 
 const runs = new Map();

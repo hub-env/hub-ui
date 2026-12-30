@@ -80,6 +80,13 @@ export class Mounted {
 		[...(this.#listeners.get(alias) ?? [])].forEach((listener) => listener(value));
 	}
 
+	#listen(alias: string, listener: (value: any) => void): { unsubscribe(): void } {
+		const all = this.#listeners.get(alias) ?? new Set();
+		this.#listeners.set(alias, all.add(listener));
+		settle(() => this.repaint());
+		return { unsubscribe: () => void all.delete(listener) };
+	}
+
 	/** Gives an input a value, as if the template had it. */
 	assign(alias: string, value: any): void {
 		this.#own.delete(alias);
@@ -116,18 +123,14 @@ export class Mounted {
 					},
 					update(change: (value: any) => any) {
 						this.set(change((this as any)()));
-					}
+					},
+					subscribe: (listener: (value: any) => void) => this.#listen(`${input.alias}Change`, listener)
 				});
 			}
 			const output = info.outputs[name];
 			if (output)
 				return {
-					subscribe: (listener: (value: any) => void) => {
-						const all = this.#listeners.get(output) ?? new Set();
-						this.#listeners.set(output, all.add(listener));
-						settle(() => this.repaint());
-						return { unsubscribe: () => void all.delete(listener) };
-					},
+					subscribe: (listener: (value: any) => void) => this.#listen(output, listener),
 					emit: (value: any) => this.#emit(output, value)
 				};
 			if (this.handle && typeof this.handle === 'object' && !(this.handle instanceof Node) && name in this.handle) {

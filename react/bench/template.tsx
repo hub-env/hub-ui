@@ -6,7 +6,7 @@
 import { createElement, Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { CssSelector, parseTemplate, SelectorMatcher } from '@angular/compiler';
 import { hubMergeProps } from 'react-hub-ui-utils';
-import { ElementRef, IN, members, metadata, OUT, TemplateRef } from './core';
+import { ElementRef, IN, members, metadata, OUT, read, TemplateRef } from './core';
 import { attribute, eventOf, eventProp, parseStyle, styleProperty, toClasses, toStyle } from './dom';
 import { assignModel, evaluate, type Names } from './expressions';
 import { fieldProps, nativeFieldProps, useControl } from './forms';
@@ -333,7 +333,8 @@ export class HostView implements View {
 			else if (type === 3) Object.assign(written.style, styleProperty(name, result, unit));
 			else if (name === 'class' || name === 'className' || name === 'ngClass') written.classes.push(...toClasses(result));
 			else if (name === 'style' || name === 'ngStyle') Object.assign(written.style, toStyle(result));
-			else written.values.set(name, result);
+			/* `[(open)]="open"` with a signal binds what the signal holds. */
+			else written.values.set(name, type === 5 ? read(result) : result);
 			if (type === 5) written.twoWay.add(name);
 		}
 		for (const { name, type, handler, target } of node.outputs) {

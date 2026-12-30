@@ -488,6 +488,8 @@ export const TestBed = {
 		return TestBed;
 	},
 	createComponent<T>(type: new (...args: any[]) => T): ComponentFixture<T> {
+		/* Angular adds the styles when it creates the component, before anything is painted. */
+		publish();
 		const fixture = new ComponentFixture<T>(type);
 		bed.fixtures.add(fixture);
 		return fixture;

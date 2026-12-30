@@ -23,6 +23,7 @@ const projects = fs.realpathSync(path.join(tools, '../projects'));
 const VIRTUAL = '\0bench:';
 const SHEET = '\0bench-sheet:';
 /** A test that looks at the styles of the page. Parsing them takes time, so the rest go without. */
+const READS_TEXT = /querySelectorAll\('style'\)|\bstyleSheets\b/;
 const READS_STYLES = /querySelectorAll\('style'\)|\bstyleSheets\b|\bgetComputedStyle\b/;
 /** Name of a class whose match in React paints nothing, to see that its tests notice. */
 const BREAK = process.env.BREAK;
@@ -326,14 +327,20 @@ export function benchSpecs() {
 		);
 }
 
-/** The generated stylesheet of a package, made from the sources of this moment. */
-function sheetOf(lib) {
+/**
+ * The generated stylesheet of a package, made from the sources of this moment.
+ *
+ * @param isRead Whether the test looks for selectors in its text. Then each class goes once, as in the
+ * source: the repeated ones stand for the attribute Angular adds, and only count for the browser. So
+ * does the class of the root element before one of its variants.
+ */
+function sheetOf(lib, isRead) {
 	const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-sheet-'));
 	execFileSync(process.execPath, [path.join(tools, 'styles.mjs'), lib], { env: { ...process.env, OUT: folder } });
 	const file = path.join(folder, 'react', lib, 'styles.css');
 	const css = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
 	fs.rmSync(folder, { recursive: true });
-	return css;
+	return isRead ? css.replace(/(\.[\w-]+)\1+(?![\w-])/g, '$1').replace(/\.([\w-]+)(?=\.\1--)/g, '') : css;
 }
 
 /** Vite plugin. It only touches what is asked for from the folder of the Angular libraries. */
@@ -356,7 +363,8 @@ export function angularBench() {
 		},
 		load(id) {
 			if (id.startsWith(SHEET)) {
-				const css = JSON.stringify(sheetOf(id.slice(SHEET.length)));
+				const [lib, isRead] = id.slice(SHEET.length).split('?');
+				const css = JSON.stringify(sheetOf(lib, Boolean(isRead)));
 				return `import { register } from ${JSON.stringify(path.join(here, 'sheet.ts'))};\nregister(${css});`;
 			}
 			if (id.startsWith(VIRTUAL)) return standInModule(id.slice(VIRTUAL.length));
@@ -365,7 +373,10 @@ export function angularBench() {
 		},
 		transform(code, id) {
 			if (!isIn(id) || !id.endsWith('.spec.ts') || !READS_STYLES.test(code)) return null;
-			return { code: `${code}\nimport ${JSON.stringify(SHEET + libOf(id))};`, map: null };
+			return {
+				code: `${code}\nimport ${JSON.stringify(SHEET + libOf(id) + (READS_TEXT.test(code) ? '?read' : ''))};`,
+				map: null
+			};
 		}
 	};
 }
