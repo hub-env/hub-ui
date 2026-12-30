@@ -15,9 +15,10 @@ import {
 } from '@angular/core';
 import { HUB_MILESTONES_CONFIG } from './hub-milestones.config';
 import { HubMilestoneComponent } from './milestone.component';
+import { watchMilestonesReveal } from './milestones.logic';
+import type { HubMilestonesOrientation } from './milestones.types';
 
-/** Layout direction of the timeline. */
-export type HubMilestonesOrientation = 'vertical' | 'horizontal';
+export type { HubMilestonesOrientation } from './milestones.types';
 
 /**
  * A timeline / progress-steps container. Lays out projected `hub-milestone` nodes either
@@ -95,17 +96,7 @@ export class HubMilestonesComponent {
 		afterNextRender(() => {
 			if (!this._revealEnabled()) return;
 			this._armed.set(true);
-			const io = new IntersectionObserver(
-				(entries) => {
-					if (entries.some((entry) => entry.isIntersecting)) {
-						this._revealed.set(true);
-						io.disconnect();
-					}
-				},
-				{ threshold: 0.25 }
-			);
-			io.observe(this._host.nativeElement);
-			destroyRef.onDestroy(() => io.disconnect());
+			destroyRef.onDestroy(watchMilestonesReveal(this._host.nativeElement, () => this._revealed.set(true)));
 		});
 	}
 }

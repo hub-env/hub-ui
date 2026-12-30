@@ -12,23 +12,10 @@ import {
 import { HUB_MILESTONES_CONFIG } from './hub-milestones.config';
 import { HubMilestoneNodeDirective } from './milestone-node.directive';
 import { resolveHubAccent } from 'ng-hub-ui-utils';
+import { milestoneStateText } from './milestones.logic';
+import type { HubMilestoneState } from './milestones.types';
 
-/** Visual state of a milestone node. */
-export type HubMilestoneState = 'complete' | 'active' | 'pending' | 'error';
-
-/**
- * Built-in wording announced for each state.
- *
- * `active` is deliberately empty: the host already carries `aria-current="step"`, which every
- * screen reader renders as "current step", and a second word beside it only repeats it. The
- * other three have no such attribute — colour was their only carrier — so each gets a word.
- */
-const DEFAULT_STATE_LABELS: Record<HubMilestoneState, string> = {
-	complete: 'Completed',
-	active: '',
-	pending: 'Pending',
-	error: 'Error'
-};
+export type { HubMilestoneState } from './milestones.types';
 
 /**
  * A single node in a `hub-milestones` timeline. Renders a circular node (with optional
@@ -113,14 +100,7 @@ export class HubMilestoneComponent {
 	private readonly _config = inject(HUB_MILESTONES_CONFIG, { optional: true });
 
 	/** Per-node input, then the application's `stateLabels`, then the built-in wording. */
-	protected readonly stateText = computed(() => {
-		const explicit = this.stateLabel();
-		if (explicit !== undefined) {
-			return explicit;
-		}
-		const state = this.state();
-		return this._config?.stateLabels?.[state] ?? DEFAULT_STATE_LABELS[state];
-	});
+	protected readonly stateText = computed(() => milestoneStateText(this.stateLabel(), this.state(), this._config));
 
 	/** Zero-based position assigned by the parent `hub-milestones`. */
 	protected readonly _autoIndex = signal(0);
