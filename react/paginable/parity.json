@@ -1,5 +1,61 @@
 {
 	"angular": "22.39.0",
 	"exceptions": {},
-	"tests": {}
+	"tests": {
+		"HubPaginatorComponent Template and Styling Integration should load component styles": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the compiled Angular component definition; React has none."
+		},
+		"HubPaginatorComponent Template and Styling Integration should render with proper template": {
+			"kind": "angular-only",
+			"about": "template-syntax",
+			"why": "Reads the compiled Angular component definition; React has none."
+		},
+		"HubPaginableTableRangeInputComponent initial state should have onChange function": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "The callbacks of ControlValueAccessor, which Angular forms register."
+		},
+		"HubPaginableTableRangeInputComponent initial state should have onTouched function": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "The callbacks of ControlValueAccessor, which Angular forms register."
+		},
+		"HubPaginableTableRangeInputComponent ControlValueAccessor - registerOnChange should register onChange callback": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "Registration of ControlValueAccessor callbacks; React passes onValueChange."
+		},
+		"HubPaginableTableRangeInputComponent ControlValueAccessor - registerOnChange should replace previous onChange callback": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "Registration of ControlValueAccessor callbacks; React passes onValueChange."
+		},
+		"HubPaginableTableRangeInputComponent ControlValueAccessor - registerOnTouched should register onTouched callback": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "Registration of ControlValueAccessor callbacks; React passes onValueChange."
+		},
+		"HubPaginableTableRangeInputComponent ControlValueAccessor - registerOnTouched should replace previous onTouched callback": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "Registration of ControlValueAccessor callbacks; React passes onValueChange."
+		},
+		"HubPaginableTableRangeInputComponent ControlValueAccessor - setDisabledState should set disabled to true": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "setDisabledState only stores a flag that the template never reads."
+		},
+		"HubPaginableTableRangeInputComponent ControlValueAccessor - setDisabledState should set disabled to false": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "setDisabledState only stores a flag that the template never reads."
+		},
+		"HubPaginableTableRangeInputComponent ControlValueAccessor - setDisabledState should toggle disabled state": {
+			"kind": "angular-only",
+			"about": "reactive-forms",
+			"why": "setDisabledState only stores a flag that the template never reads."
+		}
+	}
 }
