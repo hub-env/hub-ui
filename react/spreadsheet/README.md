@@ -733,22 +733,17 @@ The same goes for anything the host draws in a row opened through `expansion`: i
 written anywhere:
 
 ```tsx
-import { HubSpreadsheetControlsProvider, type HubSpreadsheetControlsAdapter } from 'react-hub-ui-spreadsheet';
+import { hubFormControlAdapter } from 'react-hub-ui-forms';
+import { HubSpreadsheetControlsProvider } from 'react-hub-ui-spreadsheet';
 
-const adapter: HubSpreadsheetControlsAdapter = {
-	create(container, config) {
-		// draw your control inside `container`, from `config`
-		return { destroy: () => {} };
-	}
-};
-
-<HubSpreadsheetControlsProvider adapter={adapter}>
+<HubSpreadsheetControlsProvider adapter={hubFormControlAdapter}>
 	<App />
 </HubSpreadsheetControlsProvider>;
 ```
 
 The adapter is declared by this library and satisfied structurally, so nothing here imports the
 package that provides it — the same bargain `react-hub-ui-paginable` strikes for its table controls.
+Any object with a `create(container, config)` that returns `{ setValue, destroy }` will do.
 Register none and the native list stays. A column in `renderEditor` still wins: a
 rule for every column loses to one written for this one.
 

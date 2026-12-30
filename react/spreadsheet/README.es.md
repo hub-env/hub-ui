@@ -741,23 +741,18 @@ suyas.
 ningún `renderEditor`:
 
 ```tsx
-import { HubSpreadsheetControlsProvider, type HubSpreadsheetControlsAdapter } from 'react-hub-ui-spreadsheet';
+import { hubFormControlAdapter } from 'react-hub-ui-forms';
+import { HubSpreadsheetControlsProvider } from 'react-hub-ui-spreadsheet';
 
-const adapter: HubSpreadsheetControlsAdapter = {
-	create(container, config) {
-		// dibuja tu control dentro de `container`, a partir de `config`
-		return { destroy: () => {} };
-	}
-};
-
-<HubSpreadsheetControlsProvider adapter={adapter}>
+<HubSpreadsheetControlsProvider adapter={hubFormControlAdapter}>
 	<App />
 </HubSpreadsheetControlsProvider>;
 ```
 
 El adaptador lo declara esta biblioteca y se cumple por forma, así que aquí no se importa nada del
 paquete que lo proporciona: el mismo trato que hace `react-hub-ui-paginable` con los controles de su
-tabla. Si no se registra ninguno, se queda la lista nativa. Y una columna en `renderEditor`
+tabla. Vale cualquier objeto con un `create(container, config)` que devuelva `{ setValue, destroy }`.
+Si no se registra ninguno, se queda la lista nativa. Y una columna en `renderEditor`
 sigue mandando: una regla para todas pierde contra una escrita para esa.
 
 ## Archivos
