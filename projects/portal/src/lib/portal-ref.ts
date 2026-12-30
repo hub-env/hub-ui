@@ -1,9 +1,11 @@
 import { ComponentRef } from '@angular/core';
-import { ContentRef, isDefined, isPromise } from 'ng-hub-ui-utils';
+import { ContentRef, isDefined } from 'ng-hub-ui-utils';
 import { Observable, Subject, zip } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { HubPortalOptions, HubPortalUpdatableOptions } from './portal-config';
+import { createPortalResult, guardPortalDismiss } from './portal-ref-core';
 import { HubPortalWindow } from './portal-window';
+import { PORTAL_WINDOW_OPTIONS } from './portal-window-core';
 
 /**
  * A reference to the currently opened (active) portal.
@@ -33,17 +35,6 @@ export class HubActivePortal {
 	dismiss(reason?: any): void {}
 }
 
-const WINDOW_ATTRIBUTES: string[] = [
-	'animation',
-	'ariaLabelledBy',
-	'ariaDescribedBy',
-	'keyboard',
-	'scrollable',
-	'windowClass',
-	'portalDialogClass',
-	'portalContentClass'
-];
-
 /**
  * A reference to the newly opened portal returned by the `HubPortal.open()` method.
  *
@@ -60,7 +51,7 @@ export class HubPortalRef<C = any, R = any> {
 
 	private _applyWindowOptions(options: HubPortalOptions): void {
 		const opts: any = options as any;
-		WINDOW_ATTRIBUTES.forEach((optionName: string) => {
+		PORTAL_WINDOW_OPTIONS.forEach((optionName: string) => {
 			if (isDefined(opts[optionName])) {
 				// `HubPortalWindow` exposes these as signal inputs (read-only
 				// functions). They must be set through `setInput`; a direct
@@ -144,11 +135,10 @@ export class HubPortalRef<C = any, R = any> {
 			this.dismiss(reason);
 		});
 
-		this.result = new Promise((resolve, reject) => {
-			this._resolve = resolve;
-			this._reject = reject;
-		});
-		this.result.then(null, () => {});
+		const outcome = createPortalResult<R>();
+		this.result = outcome.result;
+		this._resolve = outcome.resolve;
+		this._reject = outcome.reject;
 	}
 
 	/**
@@ -179,23 +169,7 @@ export class HubPortalRef<C = any, R = any> {
 	 */
 	dismiss(reason?: any): void {
 		if (this._windowCmptRef) {
-			if (!this._beforeDismiss) {
-				this._dismiss(reason);
-			} else {
-				const dismiss = this._beforeDismiss();
-				if (isPromise(dismiss as any)) {
-					(dismiss as Promise<boolean>).then(
-						(result) => {
-							if (result !== false) {
-								this._dismiss(reason);
-							}
-						},
-						() => {}
-					);
-				} else if (dismiss !== false) {
-					this._dismiss(reason);
-				}
-			}
+			guardPortalDismiss(this._beforeDismiss, () => this._dismiss(reason));
 		}
 	}
 

@@ -12,10 +12,11 @@ import {
 	output,
 	viewChild
 } from '@angular/core';
-import { getFocusableBoundaryElements, hubRunTransition, reflow, TransitionOptions } from 'ng-hub-ui-utils';
-import { fromEvent, Observable, Subject, zip } from 'rxjs';
-import { filter, take, takeUntil } from 'rxjs/operators';
+import { hubRunTransition, TransitionOptions } from 'ng-hub-ui-utils';
+import { Observable, Subject, zip } from 'rxjs';
+import { take } from 'rxjs/operators';
 import { PortalDismissReasons } from './portal-dismiss-reasons';
+import { focusPortalWindow, onPortalEscape, restorePortalFocus, revealPortalWindow } from './portal-window-core';
 
 @Component({
 	selector: 'hub-portal-window',
@@ -75,7 +76,7 @@ export class HubPortalWindow implements OnInit, OnDestroy {
 	private _elRef = inject(ElementRef<HTMLElement>);
 	private _zone = inject(NgZone);
 
-	private _closed$ = new Subject<void>();
+	private _releaseEscape: (() => void) | null = null;
 	private _elWithFocus: Element | null = null; // element that is focused prior to portal opening
 
 	private readonly _dialogEl = viewChild.required<ElementRef<HTMLElement>>('dialog');
@@ -148,17 +149,7 @@ export class HubPortalWindow implements OnInit, OnDestroy {
 			runningTransition: 'continue'
 		};
 
-		const windowTransition$ = hubRunTransition(
-			this._zone,
-			this._elRef.nativeElement,
-			(element: HTMLElement, animation: boolean) => {
-				if (animation) {
-					reflow(element);
-				}
-				element.classList.add('show');
-			},
-			context
-		);
+		const windowTransition$ = hubRunTransition(this._zone, this._elRef.nativeElement, revealPortalWindow, context);
 		const dialogTransition$ = hubRunTransition(this._zone, this._dialogEl().nativeElement, () => {}, context);
 
 		zip(windowTransition$, dialogTransition$).subscribe(() => {
@@ -181,42 +172,26 @@ export class HubPortalWindow implements OnInit, OnDestroy {
 	private _enableEventHandling() {
 		const { nativeElement } = this._elRef;
 		this._zone.runOutsideAngular(() => {
-			fromEvent<KeyboardEvent>(nativeElement, 'keydown')
-				.pipe(
-					takeUntil(this._closed$),
-					filter((event) => event.key === 'Escape' && !event.defaultPrevented && this.keyboard())
-				)
-				.subscribe(() => this._zone.run(() => this.dismiss(PortalDismissReasons.ESC)));
+			this._releaseEscape = onPortalEscape(
+				nativeElement,
+				() => this.keyboard(),
+				() => this._zone.run(() => this.dismiss(PortalDismissReasons.ESC))
+			);
 		});
 	}
 
 	private _disableEventHandling() {
-		this._closed$.next();
+		this._releaseEscape?.();
+		this._releaseEscape = null;
 	}
 
 	private _setFocus() {
-		const { nativeElement } = this._elRef;
-		if (!nativeElement.contains(document.activeElement)) {
-			const autoFocusable = nativeElement.querySelector(`[hubAutofocus]`) as HTMLElement;
-			const firstFocusable = getFocusableBoundaryElements(nativeElement)[0];
-
-			const elementToFocus = autoFocusable || firstFocusable || nativeElement;
-			elementToFocus.focus();
-		}
+		focusPortalWindow(this._elRef.nativeElement);
 	}
 
 	private _restoreFocus() {
-		const body = this._document.body;
-		const elWithFocus = this._elWithFocus;
-
-		let elementToFocus: HTMLElement;
-		if (elWithFocus instanceof HTMLElement && body.contains(elWithFocus)) {
-			elementToFocus = elWithFocus;
-		} else {
-			elementToFocus = body as unknown as HTMLElement;
-		}
 		this._zone.runOutsideAngular(() => {
-			setTimeout(() => elementToFocus.focus());
+			restorePortalFocus(this._document, this._elWithFocus);
 			this._elWithFocus = null;
 		});
 	}

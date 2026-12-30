@@ -1,4 +1,5 @@
 import { Injectable, Injector } from '@angular/core';
+import { PORTAL_DEFAULTS } from './portal-stack-core';
 
 /**
  * Options available when opening new portal windows with `HubPortal.open()` method.
@@ -139,18 +140,18 @@ export class HubPortalConfig implements Required<HubPortalOptions> {
 	beforeDismiss!: () => boolean | Promise<boolean>;
 	container!: string | HTMLElement;
 	injector!: Injector;
-	keyboard = true;
+	keyboard = PORTAL_DEFAULTS.keyboard;
 	scrollable!: boolean;
 	windowClass!: string;
 	portalDialogClass!: string;
 	portalContentClass!: string;
 	headerSelector!: string;
 	footerSelector!: string;
-	dismissSelector: string = '[data-dismiss="portal"]';
-	closeSelector: string = '[data-close="portal"]';
+	dismissSelector: string = PORTAL_DEFAULTS.dismissSelector;
+	closeSelector: string = PORTAL_DEFAULTS.closeSelector;
 
 	get animation(): boolean {
-		return this._animation ?? true; /* this._hubConfig.animation */
+		return this._animation ?? PORTAL_DEFAULTS.animation; /* this._hubConfig.animation */
 	}
 	set animation(animation: boolean) {
 		this._animation = animation;
