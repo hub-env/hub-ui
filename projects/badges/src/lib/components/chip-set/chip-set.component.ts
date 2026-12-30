@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, contentChildren, effect, input, model } from '@angular/core';
+import { isChipSelected, toggledSetValue } from '../../models/chip-selection';
 import { HubChipSelectionMode, HubChipSetApi, HUB_CHIP_SET } from '../../models/chip.types';
 import { HubChipComponent } from '../chip/chip.component';
 
@@ -43,7 +44,7 @@ export class HubChipSetComponent implements HubChipSetApi {
 			const current = this.value();
 			const mode = this.selectionMode();
 			for (const chip of this.chips()) {
-				chip.setSelected(this.isSelected(chip.value(), current, mode));
+				chip.setSelected(isChipSelected(chip.value(), current, mode));
 			}
 		});
 	}
@@ -54,26 +55,6 @@ export class HubChipSetComponent implements HubChipSetApi {
 	 * `multiple` mode the chip's value is added to / removed from the array.
 	 */
 	notifyToggle(value: unknown, selected: boolean): void {
-		if (this.selectionMode() === 'single') {
-			this.value.set(selected ? value : undefined);
-			return;
-		}
-
-		const current = Array.isArray(this.value()) ? [...(this.value() as unknown[])] : [];
-		const index = current.indexOf(value);
-		if (selected && index === -1) {
-			current.push(value);
-		} else if (!selected && index !== -1) {
-			current.splice(index, 1);
-		}
-		this.value.set(current);
-	}
-
-	/** Whether a chip value counts as selected for the given set value and mode. */
-	private isSelected(chipValue: unknown, setValue: unknown, mode: HubChipSelectionMode): boolean {
-		if (mode === 'single') {
-			return setValue !== undefined && chipValue === setValue;
-		}
-		return Array.isArray(setValue) && setValue.includes(chipValue);
+		this.value.set(toggledSetValue(this.value(), this.selectionMode(), value, selected));
 	}
 }

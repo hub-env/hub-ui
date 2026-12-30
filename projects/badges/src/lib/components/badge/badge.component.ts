@@ -15,7 +15,7 @@ import {
 	ViewEncapsulation
 } from '@angular/core';
 import { resolveHubAccent } from 'ng-hub-ui-utils';
-import { HUB_BADGE_TOOLTIP_ADAPTER, HubBadgeTooltipHandle } from '../../badge-tooltip';
+import { HUB_BADGE_TOOLTIP_ADAPTER } from '../../badge-tooltip';
 import {
 	HubBadgeColor,
 	HubBadgeOverlayPlacement,
@@ -23,6 +23,7 @@ import {
 	HubBadgeSize,
 	HubBadgeVariant
 } from '../../models/badge.types';
+import { badgeModifiers, badgeTooltip, watchBadgeContent } from './badge-dom';
 
 /**
  * Semantic badge primitive for compact statuses, counters, labels and removable
@@ -152,9 +153,8 @@ export class HubBadgeComponent implements OnDestroy {
 		return this.isOverflowing() ? this.contentText() : '';
 	});
 
-	private resizeObserver: ResizeObserver | null = null;
-	private mutationObserver: MutationObserver | null = null;
-	private tooltipHandle: HubBadgeTooltipHandle | null = null;
+	private stopWatching: (() => void) | null = null;
+	private tooltipPainter: ReturnType<typeof badgeTooltip> | null = null;
 
 	constructor() {
 		afterNextRender(() => this.initOverflowTracking());
@@ -168,28 +168,24 @@ export class HubBadgeComponent implements OnDestroy {
 	}
 
 	ngOnDestroy(): void {
-		this.resizeObserver?.disconnect();
-		this.mutationObserver?.disconnect();
-		this.tooltipHandle?.destroy();
-		this.tooltipHandle = null;
+		this.stopWatching?.();
+		this.tooltipPainter?.destroy();
 	}
 
 	/** Host CSS classes computed from the signal inputs. */
 	protected get hostClass(): string {
-		return [
-			`hub-badge--${this.variant()}`,
-			`hub-badge--${this.size()}`,
-			`hub-badge--${this.shape()}`,
-			this.dot() ? 'hub-badge--dot' : '',
-			this.removable() ? 'hub-badge--removable' : '',
-			this.disabled() ? 'hub-badge--disabled' : '',
-			this.interactive() ? 'hub-badge--interactive' : '',
-			this.interactive() && this.active() ? 'hub-badge--active' : '',
-			this.dotOverlay() ? 'hub-badge--dot-overlay' : '',
-			this.dotOverlay() ? `hub-badge--overlay-${this.dotPlacement()}` : ''
-		]
-			.filter(Boolean)
-			.join(' ');
+		return badgeModifiers({
+			variant: this.variant(),
+			size: this.size(),
+			shape: this.shape(),
+			dot: this.dot(),
+			removable: this.removable(),
+			disabled: this.disabled(),
+			interactive: this.interactive(),
+			active: this.active(),
+			dotOverlay: this.dotOverlay(),
+			dotPlacement: this.dotPlacement()
+		});
 	}
 
 	/** Exposes the ARIA button role on the content element while interactive. */
@@ -282,26 +278,12 @@ export class HubBadgeComponent implements OnDestroy {
 			return;
 		}
 
-		this.measure(el);
-
-		if (typeof ResizeObserver !== 'undefined') {
-			this.resizeObserver = new ResizeObserver(() => this.measure(el));
-			this.resizeObserver.observe(el);
-			this.resizeObserver.observe(this.hostRef.nativeElement);
-		}
-
-		if (typeof MutationObserver !== 'undefined') {
-			this.mutationObserver = new MutationObserver(() => this.measure(el));
-			this.mutationObserver.observe(el, { childList: true, characterData: true, subtree: true });
-		}
+		this.stopWatching = watchBadgeContent(this.hostRef.nativeElement, el, (text, overflowing) => {
+			this.contentText.set(text);
+			this.isOverflowing.set(overflowing);
+		});
 
 		this.ready.set(true);
-	}
-
-	/** Reads the content element's text and truncation state into the signals. */
-	private measure(el: HTMLElement): void {
-		this.contentText.set((el.textContent ?? '').trim());
-		this.isOverflowing.set(el.scrollWidth > el.clientWidth + 1);
 	}
 
 	/**
@@ -309,27 +291,7 @@ export class HubBadgeComponent implements OnDestroy {
 	 * or the native `title` attribute otherwise. An empty text removes both.
 	 */
 	private applyTooltip(text: string): void {
-		const host = this.hostRef.nativeElement;
-
-		if (this.tooltipAdapter) {
-			host.removeAttribute('title');
-			if (text) {
-				if (this.tooltipHandle) {
-					this.tooltipHandle.update(text);
-				} else {
-					this.tooltipHandle = this.tooltipAdapter.attach(host, text);
-				}
-			} else if (this.tooltipHandle) {
-				this.tooltipHandle.destroy();
-				this.tooltipHandle = null;
-			}
-			return;
-		}
-
-		if (text) {
-			host.setAttribute('title', text);
-		} else {
-			host.removeAttribute('title');
-		}
+		this.tooltipPainter ??= badgeTooltip(this.hostRef.nativeElement, this.tooltipAdapter);
+		this.tooltipPainter.show(text);
 	}
 }
