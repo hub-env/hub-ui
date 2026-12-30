@@ -19,8 +19,7 @@ import {
 	TemplateRef,
 	ViewContainerRef,
 	viewChild,
-	ViewEncapsulation,
-	WritableSignal
+	ViewEncapsulation
 } from '@angular/core';
 import { ValidationErrors, ValidatorFn } from '@angular/forms';
 import { HUB_DROPDOWN_POSITIONS, HubTooltipDirective, OverlayRef, OverlayService } from 'ng-hub-ui-utils';
@@ -559,7 +558,7 @@ export class HubDatepickerComponent extends HubFieldControl {
 		state: () => this.#state(),
 		remember: (changes) => {
 			for (const [name, value] of Object.entries(changes)) {
-				(this.#signals[name as keyof DatepickerState] as WritableSignal<unknown>).set(value);
+				(this.#signals[name as keyof DatepickerState] as { set(value: unknown): void }).set(value);
 			}
 		},
 		showPanel: () => this.#openOverlay(),
