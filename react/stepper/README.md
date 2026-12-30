@@ -47,11 +47,31 @@ This package is part of [Hub UI](https://hubui.dev/en/?framework=react), a colle
 ## Features
 
 - Steps declared as components, with their own content, which stays mounted while another step is shown
-- Two rails: text pills and a numbered track that refuses to jump over a step that is out of order
+- Two rails: text pills, or the inline `nav="track"` with numbered markers, a connector and a tick on every step in order
 - Your own buttons, rail or rail triggers
-- A guard that can stop a change of step, also asynchronously
-- Tabs with keyboard navigation, right-to-left and a sidebar layout
+- Step validity: say whether each step passes with `valid`, and the stepper decides what the user can reach
+- `beforeStepChange`, a guard that runs before the step moves, so you can save what was typed and refuse the jump if saving fails
+- A WAI-ARIA tablist rail with full keyboard navigation
+- Right to left, and a sidebar layout
+- CSS transitions between steps, off until you ask for them
+- Long titles can be cut, with the full text in a tooltip
 - Labels in ten languages
+- Themes with CSS variables or with the `hub-stepper-theme()` Sass mixin
+
+The stepper never inspects your forms. It takes your verdict in `valid` and works out from it what the user can reach.
+
+### Four words this library keeps apart
+
+- **Visited**: the user has stood on the step.
+- **Valid**: your component says that its data passes.
+- **In order**: stated valid or, when nothing has been stated, visited.
+- **Reachable**: the track lets the user jump to it from the current step.
+
+`isCompleted`, in the context of a trigger, is none of them. It is `index < currentIndex`, the position and nothing else.
+
+### Accessibility
+
+The rail is a WAI-ARIA `tablist`: each trigger is a `tab` and the content of each step a `tabpanel`. It has a roving tabindex, so it is a single Tab stop. The arrow keys move the focus between the enabled steps and wrap around, `Home` and `End` go to the first and the last one, and `Enter` or `Space` activates the focused step under the same rules as a click. The accessible name of the rail is `railLabel`, `'Steps'` by default.
 
 ## Installation
 
@@ -64,7 +84,11 @@ import 'react-hub-ui-utils/styles.css';
 import 'react-hub-ui-stepper/styles.css';
 ```
 
+The first sheet has the styles of the tooltip that `truncateTitles` uses.
+
 ## Usage
+
+Put `HubStepperProvider` around the steppers, so the built-in Back, Continue and Submit buttons have text:
 
 ```tsx
 import { HubStep, HubStepper, HubStepperProvider } from 'react-hub-ui-stepper';
@@ -75,116 +99,319 @@ export function Checkout() {
 			<HubStepper onCompleted={() => console.log('done')}>
 				<HubStep title="Address">...</HubStep>
 				<HubStep title="Payment">...</HubStep>
+				<HubStep title="Review">...</HubStep>
 			</HubStepper>
 		</HubStepperProvider>
 	);
 }
 ```
 
-### Your own buttons
+## Examples
+
+### Linear stepper
+
+Enable and disable the steps from your own state:
 
 ```tsx
-<HubStepper
-	previousButton={<HubPreviousButton>Back</HubPreviousButton>}
-	nextButton={<HubNextButton>Save and continue</HubNextButton>}
-	submitButton={<HubSubmitButton>Pay</HubSubmitButton>}
->
-	...
+<HubStepper onCompleted={finish}>
+	<HubStep title="Step 1">...</HubStep>
+	<HubStep title="Step 2" disabled={!isFirstStepValid}>
+		...
+	</HubStep>
 </HubStepper>
 ```
 
-Each one takes the place of the built-in button and is disabled by the same rules. They accept any button prop, and `as` to paint another component. They also work inside a step.
+### Custom navigation
 
-### Own rail and triggers
+`renderNav` replaces the whole rail. It receives `steps`, with the `title`, `disabled` and the rest of the state of each one, and `currentIndex`. Move with `goTo()`, on the `ref` of the stepper:
 
 ```tsx
 const stepper = useRef<HubStepperHandle>(null);
 
 <HubStepper
 	ref={stepper}
-	renderStepTrigger={({ title, index, isCurrent, reachable }) => (
-		<button
-			type="button"
-			aria-current={isCurrent ? 'step' : undefined}
-			disabled={!reachable}
-			onClick={() => stepper.current?.goTo(index)}
-		>
-			{title}
-		</button>
+	renderNav={({ steps, currentIndex }) => (
+		<ol className="my-custom-nav">
+			{steps.map((step) => (
+				<li key={step.index}>
+					<button
+						type="button"
+						className={step.index === currentIndex ? 'active' : undefined}
+						disabled={step.disabled}
+						onClick={() => stepper.current?.goTo(step.index)}
+					>
+						{step.title || `Step ${step.index + 1}`}
+					</button>
+				</li>
+			))}
+		</ol>
 	)}
 >
-	...
+	<HubStep title="A">...</HubStep>
+	<HubStep title="B">...</HubStep>
 </HubStepper>;
 ```
 
-`renderNav({ steps, currentIndex })` replaces the whole rail.
+The tablist, the roving tabindex and the arrow keys belong to the built-in rail. Your own rail has to bring its semantics.
 
-### Track rail and saving before a jump
+### Custom buttons
 
 ```tsx
-<HubStepper nav="track" beforeStepChange={async ({ from }) => await save(from)}>
-	<HubStep title="Data" valid={isValid}>
-		...
-	</HubStep>
+<HubStepper
+	previousButton={<HubPreviousButton className="btn-back">Go back</HubPreviousButton>}
+	nextButton={<HubNextButton className="btn-next">Next step</HubNextButton>}
+	submitButton={<HubSubmitButton className="btn-done">Complete</HubSubmitButton>}
+>
+	...
+</HubStepper>
+```
+
+Each one takes the place of the built-in button and is disabled by the same rules. They accept any button prop, and `as` to paint another component. They also work inside a step: set `showControls={false}` to remove the row of buttons when the steps bring their own.
+
+### Step transitions
+
+Transitions are plain CSS. Add `hub-stepper--animated` to the stepper and choose `hub-stepper--anim-slide`, the default, or `hub-stepper--anim-fade`. The duration is `--hub-stepper-animation-duration`:
+
+```tsx
+<HubStepper
+	className="hub-stepper--animated hub-stepper--anim-fade"
+	style={{ '--hub-stepper-animation-duration': '240ms' } as CSSProperties}
+>
+	<HubStep title="Profile">...</HubStep>
 	<HubStep title="Summary">...</HubStep>
 </HubStepper>
 ```
+
+### Custom rail triggers
+
+When you only want another control inside each item of the rail, such as a numbered circle or an icon, use `renderStepTrigger`. The rail keeps its list, its `role="tablist"`, its orientation and its label:
+
+```tsx
+const wizard = useRef<HubStepperHandle>(null);
+
+<HubStepper
+	ref={wizard}
+	renderStepTrigger={({ title, index, isCurrent, disabled }) => (
+		<button
+			type="button"
+			role="tab"
+			aria-selected={isCurrent}
+			disabled={disabled}
+			onClick={() => wizard.current?.goTo(index)}
+		>
+			<span className="badge">{index + 1}</span> {title}
+		</button>
+	)}
+>
+	<HubStep title="Account">...</HubStep>
+	<HubStep title="Payment">...</HubStep>
+</HubStepper>;
+```
+
+The context has `step`, `title`, `index`, `isCurrent`, `isCompleted`, `disabled`, `visited`, `valid`, `inOrder` and `reachable`. Activating the step is up to you. Give the trigger `role="tab"` if you want the arrow keys of the rail to find it.
+
+With both props, `renderNav` wins. The track draws its own markers and ignores `renderStepTrigger`.
+
+### Inline track rail
+
+`nav="track"` changes the pills for one numbered marker per step, joined by a connector, with a tick in the corner of every step in order. The number stays visible under it.
+
+The track adds a rule the pills do not have: a jump back is always allowed, and a jump forward only when every step in between is in order.
+
+```tsx
+<HubStepper nav="track" beforeStepChange={saveBeforeLeaving}>
+	<HubStep title="Account" valid={isAccountValid}>
+		...
+	</HubStep>
+	<HubStep title="Address" valid={isAddressValid}>
+		...
+	</HubStep>
+	<HubStep title="Review">...</HubStep>
+</HubStepper>
+```
+
+`valid` has three states. `true` and `false` are your verdict. Without the prop nobody has looked yet, and the step counts as in order once it has been visited.
+
+### Saving before a jump
+
+`beforeStepChange` runs while the stepper is still on the step being left. Return `false`, a promise of `false` or a promise that rejects, and the move is cancelled:
+
+```tsx
+const saveBeforeLeaving = async ({ from }: StepperStepChange) => {
+	try {
+		await drafts.save(from);
+		return true;
+	} catch {
+		toast.error(`Could not save step ${from + 1}`);
+		return false;
+	}
+};
+```
+
+`onNextStep` cannot do this, because it is called when the step has already changed. It is the same contract as `beforeDismiss` in `react-hub-ui-portal`.
 
 ## API
 
 ### `HubStepper`
 
-| Prop                                           | Default   | Description                                                        |
-| ---------------------------------------------- | --------- | ------------------------------------------------------------------ |
-| `variant`                                      |           | Accent: a variant name or any CSS color                            |
-| `backLabel`, `continueLabel`, `submitLabel`    | `null`    | Labels instead of the translated ones                              |
-| `truncateTitles`                               | `false`   | Cuts long titles and shows them whole in a tooltip                 |
-| `railLabel`                                    | `'Steps'` | Accessible name of the rail                                        |
-| `nav`                                          | `'pills'` | `'pills'` or `'track'`                                             |
-| `showControls`                                 | `true`    | Paints the row of buttons                                          |
-| `railReadonly`                                 | `false`   | The track becomes a progress indicator                             |
-| `inOrderLabel`                                 | `null`    | Text read on a completed track marker                              |
-| `beforeStepChange`                             | `null`    | `false`, a promise of `false` or a rejected one cancels the change |
-| `options`                                      |           | `{ layout, rtl }`                                                  |
-| `renderStepTrigger`, `renderNav`               |           | Your own triggers or rail                                          |
-| `previousButton`, `nextButton`, `submitButton` |           | Your own buttons                                                   |
-| `onCompleted`, `onPreviousStep`, `onNextStep`  |           | Completion and changes of step                                     |
+| Prop                | Type                             | Default   | Description                                                                                                                                                                                                                           |
+| ------------------- | -------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `variant`           | `string`                         |           | Accent of the active step and of the next and submit buttons, primary without it. `primary`, `secondary`, `success`, `danger`, `warning`, `info`, `neutral`, `light`, `dark` or any other name, read from `--hub-sys-color-<variant>` |
+| `backLabel`         | `string \| null`                 | `null`    | Text of the back button. With `null`, the translated `BACK`                                                                                                                                                                           |
+| `continueLabel`     | `string \| null`                 | `null`    | Text of the continue button. With `null`, the translated `CONTINUE`                                                                                                                                                                   |
+| `submitLabel`       | `string \| null`                 | `null`    | Text of the submit button. With `null`, the translated `SUBMIT`                                                                                                                                                                       |
+| `truncateTitles`    | `boolean`                        | `false`   | Cuts each title of the rail at `--hub-stepper-nav-title-max-width` (`12rem`) and shows it whole in a tooltip when it does not fit                                                                                                     |
+| `railLabel`         | `string`                         | `'Steps'` | Accessible name of the rail                                                                                                                                                                                                           |
+| `nav`               | `'pills' \| 'track'`             | `'pills'` | Which rail is drawn                                                                                                                                                                                                                   |
+| `showControls`      | `boolean`                        | `true`    | Paints the row of buttons. With `false` the row is not in the page, your own buttons included                                                                                                                                         |
+| `railReadonly`      | `boolean`                        | `false`   | With `nav="track"`, the rail is a progress indicator: its markers cannot be focused or clicked, and it is no longer a `tablist`. The pills ignore it                                                                                  |
+| `inOrderLabel`      | `string \| null`                 | `null`    | What a screen reader hears on a marker with a tick. With `null`, the translated `IN_ORDER`                                                                                                                                            |
+| `beforeStepChange`  | `StepperStepChangeGuard \| null` | `null`    | Asked before the active step changes. `false`, a promise of `false` or a rejected one cancels the move                                                                                                                                |
+| `options`           | `StepperOptions`                 |           | Layout and direction                                                                                                                                                                                                                  |
+| `renderStepTrigger` | `(context) => ReactNode`         |           | Draws the trigger of each step in the pills rail                                                                                                                                                                                      |
+| `renderNav`         | `(context) => ReactNode`         |           | Draws the whole rail                                                                                                                                                                                                                  |
+| `previousButton`    | `ReactNode`                      |           | A `HubPreviousButton` instead of the built-in one                                                                                                                                                                                     |
+| `nextButton`        | `ReactNode`                      |           | A `HubNextButton` instead of the built-in one                                                                                                                                                                                         |
+| `submitButton`      | `ReactNode`                      |           | A `HubSubmitButton` instead of the built-in one                                                                                                                                                                                       |
+| `onCompleted`       | `() => void`                     |           | The last step was completed                                                                                                                                                                                                           |
+| `onPreviousStep`    | `(index: number) => void`        |           | The stepper moved back, to this index                                                                                                                                                                                                 |
+| `onNextStep`        | `(index: number) => void`        |           | The stepper moved forward, to this index                                                                                                                                                                                              |
 
-The `ref` gives `currentIndex`, `steps`, `goTo`, `goToNext`, `goToPrevious`, `canNavigateTo`, `isInOrder`, `isReachable`, `complete`, `layout` and `element`.
+It also takes the attributes of an element, such as `className`, `style` or `id`. Its `ref` is a `HubStepperHandle`:
+
+| Member                      | Signature                    | Description                                                                                                          |
+| --------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `element`                   | `HTMLElement`                | The root element                                                                                                     |
+| `currentIndex`              | `number`                     | Position of the active step                                                                                          |
+| `steps`                     | `HubStepState[]`             | The steps, in order                                                                                                  |
+| `layout`                    | `() => StepperLayout`        | The layout in use                                                                                                    |
+| `goTo`                      | `(index: number) => void`    | Activates a step, when `canNavigateTo()` allows it and `beforeStepChange` lets it through                            |
+| `goToPrevious` / `goToNext` | `() => void`                 | Moves one step back or forward                                                                                       |
+| `canNavigateTo`             | `(index: number) => boolean` | Whether the step exists and is not `disabled`                                                                        |
+| `isInOrder`                 | `(index: number) => boolean` | Whether the step is stated valid or, with nothing stated, has been visited                                           |
+| `isReachable`               | `(index: number) => boolean` | What the track allows: back always, forward only when every step in between is in order, and never a `disabled` step |
+| `complete`                  | `() => void`                 | Calls `onCompleted`                                                                                                  |
 
 ### `HubStep`
 
-| Prop       | Default | Description                                                          |
-| ---------- | ------- | -------------------------------------------------------------------- |
-| `title`    |         | Title in the rail                                                    |
-| `disabled` | `false` | The step cannot be activated                                         |
-| `valid`    | `null`  | Your verdict on its data. With `null`, a visited step counts as done |
+| Prop       | Type              | Default | Description                                                                              |
+| ---------- | ----------------- | ------- | ---------------------------------------------------------------------------------------- |
+| `title`    | `string`          |         | Text in the rail. Without it, `Step N`                                                   |
+| `disabled` | `boolean`         | `false` | The step cannot be activated from the rail nor with the buttons                          |
+| `valid`    | `boolean \| null` | `null`  | Your verdict on its data. With `null`, the step counts as in order once it was visited   |
+| `children` | `ReactNode`       |         | Content of the step. It stays mounted, and keeps its state, while another step is active |
 
-### Translations and theme
+Its `ref` gives `element` and `isAccessible()`. The position, `visited` and `inOrder` belong to the stepper: read them in `steps`, on its `ref`, or in the context of the render props. A step counts as visited when it is reached. A jump over it does not count, and going back does not undo it.
 
-- `HubStepperProvider` (`language`, `fallbackLanguage`) loads the bundled dictionaries. If you already use `HubTranslationProvider`, add `STEPPER_DICTIONARIES` to it instead.
-- `useHubStepperTheme().setTheme()` assigns properties of `style`, which browsers ignore for CSS variables. Set the tokens in a stylesheet or with the mixin.
+### Buttons
+
+| Component           | What it does           | Disabled while                                   |
+| ------------------- | ---------------------- | ------------------------------------------------ |
+| `HubNextButton`     | Calls `goToNext()`     | The next step cannot be reached                  |
+| `HubPreviousButton` | Calls `goToPrevious()` | There is no enabled step before                  |
+| `HubSubmitButton`   | Calls `complete()`     | The active step is `disabled` or is not in order |
+
+### Classes of the root element
+
+| Class                     | Effect                                                                |
+| ------------------------- | --------------------------------------------------------------------- |
+| `hub-stepper--animated`   | Turns the transition between steps on. Without it they change at once |
+| `hub-stepper--anim-slide` | Slides. It is also what you get with only `hub-stepper--animated`     |
+| `hub-stepper--anim-fade`  | Fades                                                                 |
+
+### Types
+
+```ts
+interface StepperOptions {
+	layout?: StepperLayout; // StepperLayout.Vertical or StepperLayout.Sidebar
+	rtl?: boolean;
+}
+
+type StepperNavVariant = 'pills' | 'track';
+
+interface StepperStepChange {
+	from: number; // the step being left, still the active one while the guard runs
+	to: number; // the step the stepper would land on
+}
+
+type StepperStepChangeGuard = (change: StepperStepChange) => boolean | Promise<boolean>;
+
+interface StepperConfig {
+	language?: string; // 'es' by default
+	fallbackLanguage?: string; // 'en' by default
+}
+```
+
+Also exported: `StepperAnimationDirection`, `HubStepperProps`, `HubStepProps`, `HubStepperButtonProps`, `HubStepperHandle`, `HubStepHandle`, `HubStepState`, `HubStepTriggerContext`, `HubStepperNavContext` and `HubStepperRender`.
+
+## Internationalization
+
+There are two ways to translate the built-in buttons, and you can use both.
+
+**The bundled dictionaries.** `HubStepperProvider` brings `en`, `es`, `ca`, `eu`, `gl`, `ast`, `an`, `de`, `zh` and `ar`:
+
+```tsx
+<HubStepperProvider language="en" fallbackLanguage="en">
+	<App />
+</HubStepperProvider>
+```
+
+It is a translation provider like the one of `react-hub-ui-utils`, so inside it the dictionaries of a `HubTranslationProvider` placed above are not seen. If your application has one already, add the texts of the stepper to it with `STEPPER_DICTIONARIES`:
+
+```tsx
+import { HubTranslationProvider } from 'react-hub-ui-utils';
+import { STEPPER_DICTIONARIES } from 'react-hub-ui-stepper';
+
+<HubTranslationProvider
+	language="ca"
+	fallbackLanguage="en"
+	dictionaries={{
+		ca: { ...STEPPER_DICTIONARIES['ca'], ...myCatalanTexts },
+		en: { ...STEPPER_DICTIONARIES['en'], ...myEnglishTexts }
+	}}
+>
+	<App />
+</HubTranslationProvider>;
+```
+
+**The dictionary of your application.** With `HubTranslationAdapterProvider`, the texts follow the language of your translation library. The stepper looks for `HUBUI.STEPPER.BACK`, `HUBUI.STEPPER.CONTINUE`, `HUBUI.STEPPER.SUBMIT` and `HUBUI.STEPPER.IN_ORDER` first, and then for the same keys without the prefix.
+
+`backLabel`, `continueLabel`, `submitLabel` and `inOrderLabel` win over both.
 
 ## Styling
+
+Every token can be set from any scope. The whole list is in the [styles of the documentation](https://hubui.dev/en/stepper/styles/?framework=react).
 
 ```css
 .my-stepper {
 	--hub-stepper-accent: var(--hub-sys-color-success);
+	--hub-stepper-surface-color: #ffffff;
 	--hub-stepper-gap: 1.5rem;
 }
 ```
 
-Or with Sass:
+`--hub-stepper-accent` colours the active step and the next and submit buttons. It is `var(--hub-sys-color-primary)` by default, and the shortest way to change it is `variant`.
+
+### Sass mixin
+
+Every parameter is optional, and only the ones you pass are written:
 
 ```scss
 @use 'react-hub-ui-stepper/styles' as *;
 
 .checkout-stepper {
-	@include hub-stepper-theme($gap: 1.5rem, $sidebar-width: 220px);
+	@include hub-stepper-theme(
+		$accent: var(--hub-sys-color-success),
+		$gap: 1.5rem,
+		$nav-link-active-color: #fff,
+		$sidebar-width: 220px
+	);
 }
 ```
 
-The classes `hub-stepper--animated`, `hub-stepper--anim-slide` and `hub-stepper--anim-fade` set the transition between steps.
+### Theme writer
+
+`useHubStepperTheme().setTheme()`, or `createHubStepperTheme()` outside a component, assigns properties of `style` on the document, which browsers ignore for CSS variables. Set the tokens in a stylesheet, in `style` or with the mixin.
 
 ## Contributing
 

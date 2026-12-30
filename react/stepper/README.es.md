@@ -47,11 +47,31 @@ Este paquete forma parte de [Hub UI](https://hubui.dev/es/?framework=react), una
 ## Características
 
 - Pasos declarados como componentes, cada uno con su contenido, que sigue montado mientras se ve otro paso
-- Dos barras de pasos: botones con texto y una línea numerada que no deja saltar un paso sin completar
+- Dos barras de pasos: botones con texto, o la línea `nav="track"`, con marcas numeradas, un conector y una señal en cada paso en orden
 - Tus propios botones, barra de pasos o disparadores
-- Una comprobación que puede frenar el cambio de paso, también asíncrona
-- Pestañas navegables con teclado, escritura de derecha a izquierda y disposición lateral
+- Validez de cada paso: dices con `valid` si está bien, y el stepper decide a dónde se puede ir
+- `beforeStepChange`, una comprobación que se ejecuta antes de cambiar de paso, para guardar lo escrito y frenar el salto si falla
+- Barra de pasos con el patrón de pestañas de WAI-ARIA y manejo completo con el teclado
+- Escritura de derecha a izquierda y disposición lateral
+- Transiciones CSS entre pasos, apagadas hasta que las pidas
+- Los títulos largos se pueden cortar, con el texto entero en un tooltip
 - Textos en diez idiomas
+- Temas con variables CSS o con el mixin de Sass `hub-stepper-theme()`
+
+El stepper no mira tus formularios. Recibe tu veredicto en `valid` y con él calcula a dónde puede ir la persona.
+
+### Cuatro palabras que no significan lo mismo
+
+- **Visitado** (`visited`): la persona ha estado en el paso.
+- **Válido** (`valid`): tu componente dice que sus datos están bien.
+- **En orden** (`inOrder`): declarado válido o, si nadie ha dicho nada, visitado.
+- **Alcanzable** (`reachable`): la línea deja saltar a él desde el paso actual.
+
+`isCompleted`, en el contexto de un disparador, es otra cosa: `index < currentIndex`, solo la posición.
+
+### Accesibilidad
+
+La barra es un `tablist` de WAI-ARIA: cada disparador es un `tab` y el contenido de cada paso, un `tabpanel`. El tabulador se para una sola vez en ella. Las flechas mueven el foco entre los pasos activos y dan la vuelta al llegar al final, `Inicio` y `Fin` van al primero y al último, e `Intro` o `Espacio` activan el paso con las mismas reglas que un clic. El nombre accesible de la barra es `railLabel`, `'Steps'` por defecto.
 
 ## Instalación
 
@@ -64,7 +84,11 @@ import 'react-hub-ui-utils/styles.css';
 import 'react-hub-ui-stepper/styles.css';
 ```
 
+La primera hoja lleva los estilos del tooltip que usa `truncateTitles`.
+
 ## Uso
+
+Rodea los steppers con `HubStepperProvider` para que los botones de atrás, continuar y enviar tengan texto:
 
 ```tsx
 import { HubStep, HubStepper, HubStepperProvider } from 'react-hub-ui-stepper';
@@ -72,119 +96,322 @@ import { HubStep, HubStepper, HubStepperProvider } from 'react-hub-ui-stepper';
 export function Checkout() {
 	return (
 		<HubStepperProvider language="es">
-			<HubStepper onCompleted={() => console.log('done')}>
+			<HubStepper onCompleted={() => console.log('hecho')}>
 				<HubStep title="Dirección">...</HubStep>
 				<HubStep title="Pago">...</HubStep>
+				<HubStep title="Resumen">...</HubStep>
 			</HubStepper>
 		</HubStepperProvider>
 	);
 }
 ```
 
-### Tus propios botones
+## Ejemplos
+
+### Stepper lineal
+
+Activa y desactiva los pasos desde tu propio estado:
 
 ```tsx
-<HubStepper
-	previousButton={<HubPreviousButton>Atrás</HubPreviousButton>}
-	nextButton={<HubNextButton>Guardar y seguir</HubNextButton>}
-	submitButton={<HubSubmitButton>Pagar</HubSubmitButton>}
->
-	...
+<HubStepper onCompleted={finish}>
+	<HubStep title="Paso 1">...</HubStep>
+	<HubStep title="Paso 2" disabled={!isFirstStepValid}>
+		...
+	</HubStep>
 </HubStepper>
 ```
 
-Cada uno ocupa el lugar del botón incluido y se desactiva con las mismas reglas. Admiten cualquier propiedad de un botón, y `as` para pintar otro componente. También funcionan dentro de un paso.
+### Tu propia barra
 
-### Barra y disparadores propios
+`renderNav` sustituye la barra entera. Recibe `steps`, con el `title`, el `disabled` y el resto del estado de cada paso, y `currentIndex`. Para moverte usa `goTo()`, en la `ref` del stepper:
 
 ```tsx
 const stepper = useRef<HubStepperHandle>(null);
 
 <HubStepper
 	ref={stepper}
-	renderStepTrigger={({ title, index, isCurrent, reachable }) => (
-		<button
-			type="button"
-			aria-current={isCurrent ? 'step' : undefined}
-			disabled={!reachable}
-			onClick={() => stepper.current?.goTo(index)}
-		>
-			{title}
-		</button>
+	renderNav={({ steps, currentIndex }) => (
+		<ol className="my-custom-nav">
+			{steps.map((step) => (
+				<li key={step.index}>
+					<button
+						type="button"
+						className={step.index === currentIndex ? 'active' : undefined}
+						disabled={step.disabled}
+						onClick={() => stepper.current?.goTo(step.index)}
+					>
+						{step.title || `Paso ${step.index + 1}`}
+					</button>
+				</li>
+			))}
+		</ol>
 	)}
 >
-	...
+	<HubStep title="A">...</HubStep>
+	<HubStep title="B">...</HubStep>
 </HubStepper>;
 ```
 
-`renderNav({ steps, currentIndex })` sustituye la barra entera.
+El patrón de pestañas, el foco único y las flechas son de la barra incluida. La tuya tiene que traer su propia semántica.
 
-### Línea numerada y guardar antes de saltar
+### Tus propios botones
 
 ```tsx
-<HubStepper nav="track" beforeStepChange={async ({ from }) => await save(from)}>
-	<HubStep title="Datos" valid={isValid}>
+<HubStepper
+	previousButton={<HubPreviousButton className="btn-back">Volver</HubPreviousButton>}
+	nextButton={<HubNextButton className="btn-next">Siguiente</HubNextButton>}
+	submitButton={<HubSubmitButton className="btn-done">Terminar</HubSubmitButton>}
+>
+	...
+</HubStepper>
+```
+
+Cada uno ocupa el sitio del botón incluido y se desactiva con las mismas reglas. Admiten cualquier prop de botón, y `as` para pintar otro componente. También funcionan dentro de un paso: con `showControls={false}` desaparece la fila de botones, para cuando los pasos traen los suyos.
+
+### Transiciones entre pasos
+
+Las transiciones son CSS. Añade `hub-stepper--animated` al stepper y elige `hub-stepper--anim-slide`, la de por defecto, o `hub-stepper--anim-fade`. La duración es `--hub-stepper-animation-duration`:
+
+```tsx
+<HubStepper
+	className="hub-stepper--animated hub-stepper--anim-fade"
+	style={{ '--hub-stepper-animation-duration': '240ms' } as CSSProperties}
+>
+	<HubStep title="Perfil">...</HubStep>
+	<HubStep title="Resumen">...</HubStep>
+</HubStepper>
+```
+
+### Tus propios disparadores
+
+Si solo quieres otro control dentro de cada elemento de la barra, como un círculo con el número o un icono, usa `renderStepTrigger`. La barra conserva su lista, su `role="tablist"`, su orientación y su etiqueta:
+
+```tsx
+const wizard = useRef<HubStepperHandle>(null);
+
+<HubStepper
+	ref={wizard}
+	renderStepTrigger={({ title, index, isCurrent, disabled }) => (
+		<button
+			type="button"
+			role="tab"
+			aria-selected={isCurrent}
+			disabled={disabled}
+			onClick={() => wizard.current?.goTo(index)}
+		>
+			<span className="badge">{index + 1}</span> {title}
+		</button>
+	)}
+>
+	<HubStep title="Cuenta">...</HubStep>
+	<HubStep title="Pago">...</HubStep>
+</HubStepper>;
+```
+
+El contexto lleva `step`, `title`, `index`, `isCurrent`, `isCompleted`, `disabled`, `visited`, `valid`, `inOrder` y `reachable`. Activar el paso es cosa tuya. Pon `role="tab"` al disparador si quieres que las flechas de la barra lo encuentren.
+
+Con las dos props manda `renderNav`. La línea pinta sus propias marcas y no usa `renderStepTrigger`.
+
+### La línea de pasos
+
+`nav="track"` cambia los botones por una marca numerada para cada paso, unidas por un conector, con una señal en la esquina de los pasos en orden. El número sigue a la vista debajo.
+
+La línea añade una regla que los botones no tienen: hacia atrás se puede ir siempre, y hacia delante solo cuando todos los pasos intermedios están en orden.
+
+```tsx
+<HubStepper nav="track" beforeStepChange={saveBeforeLeaving}>
+	<HubStep title="Cuenta" valid={isAccountValid}>
+		...
+	</HubStep>
+	<HubStep title="Dirección" valid={isAddressValid}>
 		...
 	</HubStep>
 	<HubStep title="Resumen">...</HubStep>
 </HubStepper>
 ```
 
+`valid` tiene tres estados. `true` y `false` son tu veredicto. Sin la prop nadie lo ha mirado todavía, y el paso cuenta como en orden cuando se ha visitado.
+
+### Guardar antes de saltar
+
+`beforeStepChange` se ejecuta con el stepper todavía en el paso que se deja. Devuelve `false`, una promesa de `false` o una promesa que falla, y el cambio se cancela:
+
+```tsx
+const saveBeforeLeaving = async ({ from }: StepperStepChange) => {
+	try {
+		await drafts.save(from);
+		return true;
+	} catch {
+		toast.error(`No se ha podido guardar el paso ${from + 1}`);
+		return false;
+	}
+};
+```
+
+`onNextStep` no sirve para esto, porque llega cuando el paso ya ha cambiado. Es el mismo contrato que `beforeDismiss` en `react-hub-ui-portal`.
+
 ## API
 
 ### `HubStepper`
 
-| Propiedad                                      | Por defecto | Descripción                                                        |
-| ---------------------------------------------- | ----------- | ------------------------------------------------------------------ |
-| `variant`                                      |             | Color de acento: nombre de variante o cualquier color CSS          |
-| `backLabel`, `continueLabel`, `submitLabel`    | `null`      | Textos en lugar de los traducidos                                  |
-| `truncateTitles`                               | `false`     | Recorta los títulos largos y los muestra enteros al pasar el ratón |
-| `railLabel`                                    | `'Steps'`   | Nombre accesible de la barra                                       |
-| `nav`                                          | `'pills'`   | `'pills'` o `'track'`                                              |
-| `showControls`                                 | `true`      | Pinta la fila de botones                                           |
-| `railReadonly`                                 | `false`     | La línea numerada queda como indicador de avance                   |
-| `inOrderLabel`                                 | `null`      | Texto que se lee en un marcador completado                         |
-| `beforeStepChange`                             | `null`      | `false`, una promesa de `false` o una rechazada cancelan el cambio |
-| `options`                                      |             | `{ layout, rtl }`                                                  |
-| `renderStepTrigger`, `renderNav`               |             | Tus disparadores o tu barra                                        |
-| `previousButton`, `nextButton`, `submitButton` |             | Tus botones                                                        |
-| `onCompleted`, `onPreviousStep`, `onNextStep`  |             | Finalización y cambios de paso                                     |
+| Prop                | Tipo                             | Por defecto | Descripción                                                                                                                                                                                                                                   |
+| ------------------- | -------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `variant`           | `string`                         |             | Color del paso activo y de los botones de seguir y enviar; sin él, el primario. `primary`, `secondary`, `success`, `danger`, `warning`, `info`, `neutral`, `light`, `dark` o cualquier otro nombre, que se lee de `--hub-sys-color-<variant>` |
+| `backLabel`         | `string \| null`                 | `null`      | Texto del botón de volver. Con `null`, la traducción de `BACK`                                                                                                                                                                                |
+| `continueLabel`     | `string \| null`                 | `null`      | Texto del botón de continuar. Con `null`, la traducción de `CONTINUE`                                                                                                                                                                         |
+| `submitLabel`       | `string \| null`                 | `null`      | Texto del botón de enviar. Con `null`, la traducción de `SUBMIT`                                                                                                                                                                              |
+| `truncateTitles`    | `boolean`                        | `false`     | Corta cada título en `--hub-stepper-nav-title-max-width` (`12rem`) y lo enseña entero en un tooltip cuando no cabe                                                                                                                            |
+| `railLabel`         | `string`                         | `'Steps'`   | Nombre accesible de la barra                                                                                                                                                                                                                  |
+| `nav`               | `'pills' \| 'track'`             | `'pills'`   | Qué barra se pinta                                                                                                                                                                                                                            |
+| `showControls`      | `boolean`                        | `true`      | Pinta la fila de botones. Con `false` no está en la página, tampoco tus botones                                                                                                                                                               |
+| `railReadonly`      | `boolean`                        | `false`     | Con `nav="track"`, la barra solo indica el progreso: sus marcas no reciben el foco ni se pulsan, y deja de ser un `tablist`. La de botones no lo tiene en cuenta                                                                              |
+| `inOrderLabel`      | `string \| null`                 | `null`      | Lo que oye un lector de pantalla en una marca con señal. Con `null`, la traducción de `IN_ORDER`                                                                                                                                              |
+| `beforeStepChange`  | `StepperStepChangeGuard \| null` | `null`      | Se consulta antes de cambiar de paso. `false`, una promesa de `false` o una que falla cancelan el cambio                                                                                                                                      |
+| `options`           | `StepperOptions`                 |             | Disposición y dirección                                                                                                                                                                                                                       |
+| `renderStepTrigger` | `(context) => ReactNode`         |             | Pinta el disparador de cada paso en la barra de botones                                                                                                                                                                                       |
+| `renderNav`         | `(context) => ReactNode`         |             | Pinta la barra entera                                                                                                                                                                                                                         |
+| `previousButton`    | `ReactNode`                      |             | Un `HubPreviousButton` en lugar del incluido                                                                                                                                                                                                  |
+| `nextButton`        | `ReactNode`                      |             | Un `HubNextButton` en lugar del incluido                                                                                                                                                                                                      |
+| `submitButton`      | `ReactNode`                      |             | Un `HubSubmitButton` en lugar del incluido                                                                                                                                                                                                    |
+| `onCompleted`       | `() => void`                     |             | Se ha completado el último paso                                                                                                                                                                                                               |
+| `onPreviousStep`    | `(index: number) => void`        |             | El stepper ha retrocedido a esa posición                                                                                                                                                                                                      |
+| `onNextStep`        | `(index: number) => void`        |             | El stepper ha avanzado a esa posición                                                                                                                                                                                                         |
 
-El `ref` ofrece `currentIndex`, `steps`, `goTo`, `goToNext`, `goToPrevious`, `canNavigateTo`, `isInOrder`, `isReachable`, `complete`, `layout` y `element`.
+También admite los atributos de un elemento, como `className`, `style` o `id`. Su `ref` es un `HubStepperHandle`:
+
+| Miembro                     | Firma                        | Descripción                                                                                                                            |
+| --------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `element`                   | `HTMLElement`                | El elemento raíz                                                                                                                       |
+| `currentIndex`              | `number`                     | Posición del paso activo                                                                                                               |
+| `steps`                     | `HubStepState[]`             | Los pasos, en orden                                                                                                                    |
+| `layout`                    | `() => StepperLayout`        | La disposición en uso                                                                                                                  |
+| `goTo`                      | `(index: number) => void`    | Activa un paso, si `canNavigateTo()` lo permite y `beforeStepChange` lo deja pasar                                                     |
+| `goToPrevious` / `goToNext` | `() => void`                 | Retrocede o avanza un paso                                                                                                             |
+| `canNavigateTo`             | `(index: number) => boolean` | Si el paso existe y no está desactivado                                                                                                |
+| `isInOrder`                 | `(index: number) => boolean` | Si el paso se ha declarado válido o, sin nada dicho, se ha visitado                                                                    |
+| `isReachable`               | `(index: number) => boolean` | Lo que permite la línea: hacia atrás siempre, hacia delante solo con todos los pasos intermedios en orden, y nunca un paso desactivado |
+| `complete`                  | `() => void`                 | Llama a `onCompleted`                                                                                                                  |
 
 ### `HubStep`
 
-| Propiedad  | Por defecto | Descripción                                                                 |
-| ---------- | ----------- | --------------------------------------------------------------------------- |
-| `title`    |             | Título en la barra                                                          |
-| `disabled` | `false`     | El paso no se puede activar                                                 |
-| `valid`    | `null`      | Tu dictamen sobre sus datos. Con `null`, un paso visitado cuenta como hecho |
+| Prop       | Tipo              | Por defecto | Descripción                                                                          |
+| ---------- | ----------------- | ----------- | ------------------------------------------------------------------------------------ |
+| `title`    | `string`          |             | Texto en la barra. Sin él, `Step N`                                                  |
+| `disabled` | `boolean`         | `false`     | No se puede activar el paso desde la barra ni con los botones                        |
+| `valid`    | `boolean \| null` | `null`      | Tu veredicto sobre sus datos. Con `null`, cuenta como en orden cuando se ha visitado |
+| `children` | `ReactNode`       |             | Contenido del paso. Sigue montado, con su estado, mientras se ve otro                |
 
-### Traducciones y tema
+Su `ref` da `element` e `isAccessible()`. La posición, `visited` e `inOrder` son del stepper: se leen en `steps`, en su `ref`, o en el contexto de las props de pintado. Un paso cuenta como visitado cuando se llega a él. Saltárselo no cuenta, y volver atrás no lo deshace.
 
-- `HubStepperProvider` (`language`, `fallbackLanguage`) carga los diccionarios incluidos. Si ya usas `HubTranslationProvider`, añade en él `STEPPER_DICTIONARIES`.
-- `useHubStepperTheme().setTheme()` asigna propiedades de `style`, que el navegador ignora para las variables CSS. Define los valores en una hoja de estilos o con el mixin.
+### Botones
+
+| Componente          | Qué hace                 | Desactivado mientras                               |
+| ------------------- | ------------------------ | -------------------------------------------------- |
+| `HubNextButton`     | Llama a `goToNext()`     | No se puede llegar al paso siguiente               |
+| `HubPreviousButton` | Llama a `goToPrevious()` | No hay un paso activo antes                        |
+| `HubSubmitButton`   | Llama a `complete()`     | El paso actual está desactivado o no está en orden |
+
+### Clases del elemento raíz
+
+| Clase                     | Efecto                                                           |
+| ------------------------- | ---------------------------------------------------------------- |
+| `hub-stepper--animated`   | Enciende la transición entre pasos. Sin ella cambian de golpe    |
+| `hub-stepper--anim-slide` | Desliza. Es también lo que sale con solo `hub-stepper--animated` |
+| `hub-stepper--anim-fade`  | Funde                                                            |
+
+### Tipos
+
+```ts
+interface StepperOptions {
+	layout?: StepperLayout; // StepperLayout.Vertical o StepperLayout.Sidebar
+	rtl?: boolean;
+}
+
+type StepperNavVariant = 'pills' | 'track';
+
+interface StepperStepChange {
+	from: number; // el paso que se deja, todavía activo mientras se ejecuta la comprobación
+	to: number; // el paso al que se iría
+}
+
+type StepperStepChangeGuard = (change: StepperStepChange) => boolean | Promise<boolean>;
+
+interface StepperConfig {
+	language?: string; // 'es' por defecto
+	fallbackLanguage?: string; // 'en' por defecto
+}
+```
+
+También se exportan `StepperAnimationDirection`, `HubStepperProps`, `HubStepProps`, `HubStepperButtonProps`, `HubStepperHandle`, `HubStepHandle`, `HubStepState`, `HubStepTriggerContext`, `HubStepperNavContext` y `HubStepperRender`.
+
+## Internacionalización
+
+Los botones incluidos se traducen de dos maneras, y puedes usar las dos.
+
+**Los diccionarios incluidos.** `HubStepperProvider` trae `en`, `es`, `ca`, `eu`, `gl`, `ast`, `an`, `de`, `zh` y `ar`:
+
+```tsx
+<HubStepperProvider language="es" fallbackLanguage="en">
+	<App />
+</HubStepperProvider>
+```
+
+Es un proveedor de traducciones como el de `react-hub-ui-utils`, así que dentro de él no se ven los diccionarios de un `HubTranslationProvider` puesto más arriba. Si tu aplicación ya tiene uno, añádele los textos del stepper con `STEPPER_DICTIONARIES`:
+
+```tsx
+import { HubTranslationProvider } from 'react-hub-ui-utils';
+import { STEPPER_DICTIONARIES } from 'react-hub-ui-stepper';
+
+<HubTranslationProvider
+	language="ca"
+	fallbackLanguage="en"
+	dictionaries={{
+		ca: { ...STEPPER_DICTIONARIES['ca'], ...myCatalanTexts },
+		en: { ...STEPPER_DICTIONARIES['en'], ...myEnglishTexts }
+	}}
+>
+	<App />
+</HubTranslationProvider>;
+```
+
+**El diccionario de tu aplicación.** Con `HubTranslationAdapterProvider`, los textos siguen el idioma de tu biblioteca de traducciones. El stepper busca primero `HUBUI.STEPPER.BACK`, `HUBUI.STEPPER.CONTINUE`, `HUBUI.STEPPER.SUBMIT` y `HUBUI.STEPPER.IN_ORDER`, y después las mismas claves sin el prefijo.
+
+`backLabel`, `continueLabel`, `submitLabel` e `inOrderLabel` mandan sobre las dos.
 
 ## Estilos
+
+Cada variable se puede cambiar desde cualquier ámbito. La lista completa está en los [estilos de la documentación](https://hubui.dev/es/stepper/styles/?framework=react).
 
 ```css
 .my-stepper {
 	--hub-stepper-accent: var(--hub-sys-color-success);
+	--hub-stepper-surface-color: #ffffff;
 	--hub-stepper-gap: 1.5rem;
 }
 ```
 
-O con Sass:
+`--hub-stepper-accent` da color al paso activo y a los botones de seguir y enviar. Por defecto es `var(--hub-sys-color-primary)`, y lo más corto para cambiarlo es `variant`.
+
+### Mixin de Sass
+
+Todos los parámetros son opcionales, y solo se escriben los que pases:
 
 ```scss
 @use 'react-hub-ui-stepper/styles' as *;
 
 .checkout-stepper {
-	@include hub-stepper-theme($gap: 1.5rem, $sidebar-width: 220px);
+	@include hub-stepper-theme(
+		$accent: var(--hub-sys-color-success),
+		$gap: 1.5rem,
+		$nav-link-active-color: #fff,
+		$sidebar-width: 220px
+	);
 }
 ```
 
-Las clases `hub-stepper--animated`, `hub-stepper--anim-slide` y `hub-stepper--anim-fade` definen la transición entre pasos.
+### Cambiar el tema desde el código
+
+`useHubStepperTheme().setTheme()`, o `createHubStepperTheme()` fuera de un componente, asigna propiedades de `style` en el documento, y los navegadores no las tienen en cuenta cuando son variables CSS. Pon las variables en una hoja de estilos, en `style` o con el mixin.
 
 ## Contribuir
 
