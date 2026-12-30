@@ -38,6 +38,31 @@ body:
         - ng-hub-ui-stepper
         - ng-hub-ui-toast
         - ng-hub-ui-utils
+        - react-hub-ui-action-sheet
+        - react-hub-ui-avatar
+        - react-hub-ui-badges
+        - react-hub-ui-board
+        - react-hub-ui-breadcrumbs
+        - react-hub-ui-buttons
+        - react-hub-ui-calendar
+        - react-hub-ui-forms
+        - react-hub-ui-history
+        - react-hub-ui-icons
+        - react-hub-ui-loading
+        - react-hub-ui-metrics
+        - react-hub-ui-milestones
+        - react-hub-ui-modal
+        - react-hub-ui-nav
+        - react-hub-ui-paginable
+        - react-hub-ui-panels
+        - react-hub-ui-portal
+        - react-hub-ui-signature
+        - react-hub-ui-skeleton
+        - react-hub-ui-sortable
+        - react-hub-ui-spreadsheet
+        - react-hub-ui-stepper
+        - react-hub-ui-toast
+        - react-hub-ui-utils
     validations:
       required: true
   - type: textarea
