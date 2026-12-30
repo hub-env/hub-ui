@@ -1,0 +1,15 @@
+[
+	"SortableDirective Basic creation and lifecycle should clean up native event listeners on destroy",
+	"SortableDirective Global config (GLOBALS injection token) should merge global config with local options",
+	"SortableDirective ngOnChanges should update sortable options when options input changes",
+	"SortableDirective ngOnChanges should not update on first change",
+	"SortableDirective applyIndividualOptionChanges should apply individual input changes to the sortable instance",
+	"SortableDirective applyIndividualOptionChanges should not apply changes when sortable instance is not created yet",
+	"SortableDirective getBindings with different input types should pass through a SortableBindings instance directly",
+	"SortableDirective getBindings with different input types should return empty bindings when items is undefined",
+	"SortableDirective getBindings with different input types should return SortableBindings instance if passed directly",
+	"SortableDirective optionsWithoutEvents merging should handle null globalConfig gracefully",
+	"SortableDirective optionsWithoutEvents merging should handle undefined options input",
+	"SortableModule should provide global options via forRoot",
+	"hubSortable keyboard announcements reports where the item landed on drop, and where it returned to on cancel"
+]
