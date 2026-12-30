@@ -133,6 +133,15 @@ export function standIn(
 	return type;
 }
 
+/**
+ * Gives the components what Angular leaves in their compiled definition, for the tests that read the
+ * styles from there. A React package has one sheet, so every component has it whole.
+ */
+export function compileWith(sheet: string): void {
+	for (const type of byName.values())
+		if (type[STAND_IN].info.kind === 'component') Object.assign(type, { ɵcmp: { styles: [sheet] } });
+}
+
 export const PROVIDER = Symbol('provider');
 /** A provider as `configureTestingModule` receives it: it wraps the tree in the one of React. */
 export interface BenchProvider {

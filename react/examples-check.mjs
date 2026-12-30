@@ -226,8 +226,13 @@ const prepare = ({ written, words }) => {
 		const own = shown?.localName.includes('-') && !(shown.localName in written.tags);
 		return own ? shown : stage();
 	};
-	const frame = (id) =>
-		id === 'playground' ? ofPlayground() : document.querySelector(`example-viewer[id="${id}"] .example-viewer-body > *`);
+	const outlet = (id) => document.querySelector(`example-viewer[id="${id}"] .example-viewer-body > *`);
+	/** An Angular example can write on its own element. In React that is one element more, inside of the outlet. */
+	const frame = (id) => {
+		if (id === 'playground') return ofPlayground();
+		const shown = outlet(id);
+		return shown?.dataset.framed === undefined ? shown : shown.firstElementChild;
+	};
 	/** The example, and what it hangs from the body: panels, dialogs, messages. */
 	const roots = (id) =>
 		[
@@ -276,7 +281,7 @@ const prepare = ({ written, words }) => {
 
 	window.__hub = {
 		/** Without this an example that nobody wrote in React would show the Angular one and pass. */
-		isReact: (id) => frame(id)?.localName === 'react-outlet',
+		isReact: (id) => outlet(id)?.localName === 'react-outlet',
 		tabs: () => document.querySelectorAll('.hub-playground__tab').length,
 		tab: (i) => document.querySelectorAll('.hub-playground__tab')[i]?.click(),
 		reset: () => document.querySelector('.hub-playground__reset')?.click(),
@@ -358,6 +363,8 @@ const prepare = ({ written, words }) => {
 			reword(id);
 			const name = namer();
 			const out = [];
+			const said = attributes(frame(id), name).match(/(?<![\w-])(tabindex|role|aria-[\w-]+)="[^"]*"/g);
+			if (said) out.push(`frame: ${said.join(' ')}`);
 			roots(id).forEach((r, i) => (i ? write(r, name, 0, out) : inside(r, name, 0, out)));
 			const all = roots(id).flatMap((r, i) => [...(i ? [r] : []), ...r.querySelectorAll('*')]);
 			out.push(`focus: ${all.indexOf(document.activeElement)}`);
@@ -478,6 +485,8 @@ async function open(lib, framework, where = 'examples') {
 		const still = document.createElement('style');
 		/* The page names each framework, and a longer name may take one more line and move the examples down. */
 		still.textContent =
+			/* At the end of the page, what leaves takes the scroll back with it, and how far depends on who repaints first. */
+			'body::after{content:"";display:block;height:200vh}' +
 			'.library-page__header-content>*,.library-page__content :is(h2,h3,h4,p)[class*=library-page__],.example-viewer-title p{white-space:nowrap!important;overflow:hidden!important}' +
 			'*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important;scroll-behavior:auto!important}';
 		document.head.append(still);

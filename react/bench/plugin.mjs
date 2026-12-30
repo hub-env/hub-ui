@@ -24,6 +24,8 @@ const VIRTUAL = '\0bench:';
 const SHEET = '\0bench-sheet:';
 /** A test that looks at the styles of the page. Parsing them takes time, so the rest go without. */
 const READS_TEXT = /querySelectorAll\('style'\)|\bstyleSheets\b/;
+/** A test that takes the styles from the compiled definition of a component. */
+const READS_COMPILED = /ɵcmp\b[^;]*\bstyles\b/;
 const READS_STYLES = /querySelectorAll\('style'\)|\bstyleSheets\b|\bgetComputedStyle\b/;
 /** Name of a class whose match in React paints nothing, to see that its tests notice. */
 const BREAK = process.env.BREAK;
@@ -372,6 +374,8 @@ export function angularBench() {
 			if (id.startsWith(SHEET)) {
 				const [lib, isRead] = id.slice(SHEET.length).split('?');
 				const css = JSON.stringify(sheetOf(lib, Boolean(isRead)));
+				const from = JSON.stringify(path.join(here, 'stand-in.tsx'));
+				if (isRead === 'compiled') return `import { compileWith } from ${from};\ncompileWith(${css});`;
 				return `import { register } from ${JSON.stringify(path.join(here, 'sheet.ts'))};\nregister(${css});`;
 			}
 			if (id.startsWith(VIRTUAL)) return standInModule(id.slice(VIRTUAL.length));
@@ -379,9 +383,14 @@ export function angularBench() {
 			return null;
 		},
 		transform(code, id) {
-			if (!isIn(id) || !id.endsWith('.spec.ts') || !READS_STYLES.test(code)) return null;
+			if (!isIn(id) || !id.endsWith('.spec.ts')) return null;
+			const sheets = [
+				...(READS_STYLES.test(code) ? [READS_TEXT.test(code) ? '?read' : ''] : []),
+				...(READS_COMPILED.test(code) ? ['?compiled'] : [])
+			];
+			if (!sheets.length) return null;
 			return {
-				code: `${code}\nimport ${JSON.stringify(SHEET + libOf(id) + (READS_TEXT.test(code) ? '?read' : ''))};`,
+				code: [code, ...sheets.map((sheet) => `import ${JSON.stringify(SHEET + libOf(id) + sheet)};`)].join('\n'),
 				map: null
 			};
 		}
