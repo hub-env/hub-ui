@@ -1,5 +1,10 @@
 {
 	"angular": "22.7.4",
-	"exceptions": {},
+	"exceptions": {
+		"HubMilestoneNodeDirective": {
+			"kind": "covered-by",
+			"by": "HubMilestone.node"
+		}
+	},
 	"tests": {}
 }
