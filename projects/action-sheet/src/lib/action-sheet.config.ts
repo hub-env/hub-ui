@@ -1,13 +1,8 @@
 import { EnvironmentProviders, InjectionToken, makeEnvironmentProviders } from '@angular/core';
+import { HUB_ACTION_SHEET_DEFAULTS } from './action-sheet.defaults';
 import { HubActionSheetConfig } from './models/action-sheet.types';
 
-/** What a sheet does when the caller says nothing. */
-export const HUB_ACTION_SHEET_DEFAULTS: HubActionSheetConfig = {
-	backdropDismiss: true,
-	keyboard: true,
-	swipeToClose: true,
-	animation: true
-};
+export { HUB_ACTION_SHEET_DEFAULTS };
 
 /**
  * Application-wide defaults for every sheet. Register through

@@ -1,4 +1,5 @@
 import { Observable, Subject } from 'rxjs';
+import { createActionSheetOutcome } from './action-sheet-outcome';
 import { HubActionSheetResult } from './models/action-sheet.types';
 
 /**
@@ -17,16 +18,15 @@ export class HubActionSheetRef<D = unknown> {
 
 	readonly #closed = new Subject<HubActionSheetResult<D>>();
 
-	/** Set by the service; tears the overlay down. */
-	#teardown: (() => void) | null = null;
-
-	#settled = false;
+	/** Holds the answer and the teardown. */
+	readonly #outcome = createActionSheetOutcome<HubActionSheetResult<D>>((value) => {
+		this.#closed.next(value);
+		this.#closed.complete();
+	});
 
 	constructor() {
 		this.closed$ = this.#closed.asObservable();
-		this.result = new Promise<HubActionSheetResult<D>>((resolve) => {
-			this.#closed.subscribe((value) => resolve(value));
-		});
+		this.result = this.#outcome.result;
 	}
 
 	/** Closes the sheet from the outside, reporting `role`. */
@@ -42,23 +42,16 @@ export class HubActionSheetRef<D = unknown> {
 	 * @internal
 	 */
 	settle(value: HubActionSheetResult<D>): void {
-		if (this.#settled) {
-			return;
-		}
-		this.#settled = true;
-		this.#teardown?.();
-		this.#teardown = null;
-		this.#closed.next(value);
-		this.#closed.complete();
+		this.#outcome.settle(value);
 	}
 
 	/** @internal */
 	registerTeardown(teardown: () => void): void {
-		this.#teardown = teardown;
+		this.#outcome.registerTeardown(teardown);
 	}
 
 	/** Whether the sheet has already produced its result. */
 	get settled(): boolean {
-		return this.#settled;
+		return this.#outcome.settled;
 	}
 }

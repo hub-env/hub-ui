@@ -2,6 +2,7 @@ import { ApplicationRef, createComponent, inject, Injectable } from '@angular/co
 import { HubActionSheetRef } from '../action-sheet-ref';
 import { HUB_ACTION_SHEET_CONFIG } from '../action-sheet.config';
 import { HubActionSheetComponent, HubResolvedActionSheetOptions } from '../components/action-sheet/action-sheet.component';
+import { resolveActionSheetOptions } from '../components/action-sheet/action-sheet-view';
 import { HubActionSheetOptions } from '../models/action-sheet.types';
 
 /**
@@ -32,7 +33,7 @@ export class HubActionSheet {
 	 *                the application defaults set by `provideHubActionSheet`.
 	 */
 	open<D = unknown>(options: HubActionSheetOptions<D>): HubActionSheetRef<D> {
-		const resolved = { ...this.#config, ...definedOnly(options) } as HubResolvedActionSheetOptions<D>;
+		const resolved: HubResolvedActionSheetOptions<D> = resolveActionSheetOptions(this.#config, options);
 		const ref = new HubActionSheetRef<D>();
 
 		// Captured before the sheet steals focus, so it can be handed back to
@@ -63,12 +64,4 @@ export class HubActionSheet {
 
 		return ref;
 	}
-}
-
-/**
- * Drops the keys the caller left undefined, so `open({})` inherits the configured
- * defaults instead of overwriting them with `undefined`.
- */
-function definedOnly<T extends object>(value: T): Partial<T> {
-	return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as Partial<T>;
 }
