@@ -32,7 +32,6 @@ import {
 	ViewContainerRef,
 	ViewEncapsulation
 } from '@angular/core';
-import { EventPhase } from '@angular/core/primitives/event-dispatch';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { Subject } from 'rxjs';
 
@@ -510,11 +509,6 @@ export class HubSelectEngineComponent extends SelectCore implements OnChanges, O
 		then();
 	}
 
-	/** Skips the events that hydration replays: `preventDefault` throws on them once the browser has dispatched them (#2549). */
-	protected override _isReplayed(event: Event): boolean {
-		return event.eventPhase === EventPhase.REPLAY;
-	}
-
 	/** @inheritdoc */
 	protected _inputElement(): HTMLElement | undefined {
 		return this.searchInput()?.nativeElement;
@@ -562,8 +556,16 @@ export class HubSelectEngineComponent extends SelectCore implements OnChanges, O
 		if (!input) {
 			return;
 		}
-		for (const [name, value] of Object.entries(this._inputAttributes())) {
-			input.setAttribute(name, value);
+		const attributes: Record<string, string> = {
+			type: 'text',
+			autocorrect: 'off',
+			autocapitalize: 'off',
+			autocomplete: 'off',
+			...this.inputAttrs()
+		};
+
+		for (const key of Object.keys(attributes)) {
+			input.setAttribute(key, attributes[key]);
 		}
 	}
 

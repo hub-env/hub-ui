@@ -24,9 +24,9 @@ import { HubSelectSuffixDirective } from '../directives/select-suffix.directive'
 import { HubAppendDirective } from '../directives/append.directive';
 import { HubPrependDirective } from '../directives/prepend.directive';
 import { HubFieldControl } from '../shared/hub-field-control';
-import { areEqual, get } from '../utils/utils';
 import { HubSelectEngineComponent, HubSelectEngineTemplates } from './engine/lib/select-engine/select-engine.component';
 import { HubSelectConfig } from './engine/lib/services/select-config.service';
+import { boundOf, dropdownAnchorOf, InlineSelection, isItemSelected, valueAfterToggle } from './inline-options';
 import {
 	NgClearButtonTemplateDirective,
 	NgFooterTemplateDirective,
@@ -108,11 +108,8 @@ export class HubSelectComponent extends HubFieldControl {
 	 * A stylesheet decides it rather than an input, so a chip built with the `hub-select-chip`
 	 * mixin on a product's own class gets the same list as the ready-made class.
 	 */
-	protected readonly _dropdownAnchor = (): HTMLElement | null => {
-		const host = this._elementRef.nativeElement as HTMLElement;
-		const wanted = getComputedStyle(host).getPropertyValue('--hub-select-dropdown-anchor').trim();
-		return wanted === 'group' ? (this._group()?.nativeElement ?? null) : null;
-	};
+	protected readonly _dropdownAnchor = (): HTMLElement | null =>
+		dropdownAnchorOf(this._elementRef.nativeElement, this._group()?.nativeElement ?? null);
 
 	/**
 	 * Honours {@link autoOpen} once, after the first render.
@@ -565,9 +562,7 @@ export class HubSelectComponent extends HubFieldControl {
 	 * @returns The label to display.
 	 */
 	protected itemLabel(item: any): any {
-		const bind = this.bindLabel();
-
-		return bind ? get(item, bind) : item;
+		return boundOf(item, this.bindLabel());
 	}
 
 	/**
@@ -577,9 +572,7 @@ export class HubSelectComponent extends HubFieldControl {
 	 * @returns The value stored when the item is selected.
 	 */
 	protected itemValue(item: any): any {
-		const bind = this.bindValue();
-
-		return bind ? get(item, bind) : item;
+		return boundOf(item, this.bindValue());
 	}
 
 	/**
@@ -589,13 +582,7 @@ export class HubSelectComponent extends HubFieldControl {
 	 * @returns `true` when the item's value is part of the current selection.
 	 */
 	protected isSelected(item: any): boolean {
-		const value = this.itemValue(item);
-
-		if (this.isMulti()) {
-			return Array.isArray(this._value()) && this._value().some((v: any) => areEqual(v, value));
-		}
-
-		return areEqual(this._value(), value);
+		return isItemSelected(item, this._value(), this.#selection());
 	}
 
 	/**
@@ -608,31 +595,14 @@ export class HubSelectComponent extends HubFieldControl {
 			return;
 		}
 
-		const value = this.itemValue(item);
+		this.setValue(valueAfterToggle(item, this._value(), this.#selection()));
+		const items = this.#selectedItems();
+		this.change.emit(this.isMulti() ? items : items[0]);
+	}
 
-		if (this.isMulti()) {
-			const current: any[] = Array.isArray(this._value()) ? [...this._value()] : [];
-			const index = current.findIndex((v) => areEqual(v, value));
-
-			if (index >= 0) {
-				current.splice(index, 1);
-			} else {
-				current.push(value);
-			}
-
-			this.setValue(current);
-			this.change.emit(this.#selectedItems());
-			return;
-		}
-
-		// Single selection: clicking the selected item clears it when clearable.
-		if (this.isSelected(item)) {
-			this.setValue(this.clearable() ? null : value);
-		} else {
-			this.setValue(value);
-		}
-
-		this.change.emit(this.#selectedItems()[0]);
+	/** How the formats without an engine read the value. */
+	#selection(): InlineSelection {
+		return { bindValue: this.bindValue(), multiple: this.isMulti(), clearable: this.clearable() };
 	}
 
 	/**

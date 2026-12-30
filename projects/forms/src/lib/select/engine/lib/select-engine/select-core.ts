@@ -7,6 +7,8 @@ import { createUnmatchedOptionValue, selectedItemsToModel, validateWriteValue } 
 
 /** Pause after which the letters pressed on a select without search are looked for, in milliseconds. */
 const KEY_PAUSE = 200;
+/** Phase of the events that Angular repeats after hydration. Those of the browser stop at 3. */
+const REPLAYED_PHASE = 101;
 
 /** Makes an option out of the text that was typed. It can take its time and answer with a promise. */
 export type AddTagFn = (term: string) => any | Promise<any>;
@@ -58,7 +60,6 @@ export abstract class SelectCore implements SelectListOptions {
 	abstract readonly groupBy: SelectListOptions['groupBy'];
 	abstract readonly groupValue: SelectListOptions['groupValue'];
 	abstract readonly hideSelected: () => boolean;
-	abstract readonly inputAttrs: () => Record<string, string>;
 	abstract readonly loading: () => boolean;
 	abstract readonly maxSelectedItems: () => number | undefined;
 	abstract readonly minTermLength: () => number;
@@ -107,17 +108,6 @@ export abstract class SelectCore implements SelectListOptions {
 	abstract detectChanges(): void;
 	/** Paints and does something that needs what has been painted, such as measuring it. */
 	protected abstract _afterPaint(then: () => void): void;
-
-	/**
-	 * Whether an event is a repetition of one the browser finished dispatching, which can no longer
-	 * be prevented.
-	 *
-	 * @param _event - The event.
-	 * @returns `false`, unless the framework repeats events.
-	 */
-	protected _isReplayed(_event: Event): boolean {
-		return false;
-	}
 
 	/** Options of the list, with what is filtered, marked and picked. */
 	itemsList!: ItemsList;
@@ -430,7 +420,8 @@ export abstract class SelectCore implements SelectListOptions {
 			return;
 		}
 
-		if (target.tagName !== 'INPUT' && !this._isReplayed($event)) {
+		// `preventDefault` throws on an event that the browser has already finished with (#2549).
+		if (target.tagName !== 'INPUT' && $event.eventPhase !== REPLAYED_PHASE) {
 			$event.preventDefault();
 		}
 
@@ -1004,21 +995,6 @@ export abstract class SelectCore implements SelectListOptions {
 	protected _forgetLetters() {
 		clearTimeout(this._keyTimer);
 		this._pressedKeys = [];
-	}
-
-	/**
-	 * Attributes of the text box: the ones every select has, with those of `inputAttrs` on top.
-	 *
-	 * @returns The attributes by name.
-	 */
-	protected _inputAttributes(): Record<string, string> {
-		return {
-			type: 'text',
-			autocorrect: 'off',
-			autocapitalize: 'off',
-			autocomplete: 'off',
-			...this.inputAttrs()
-		};
 	}
 
 	/**
