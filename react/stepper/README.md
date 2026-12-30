@@ -390,7 +390,7 @@ Every token can be set from any scope. The whole list is in the [styles of the d
 }
 ```
 
-`--hub-stepper-accent` colours the active step and the next and submit buttons. It is `var(--hub-sys-color-primary)` by default, and the shortest way to change it is `variant`.
+`--hub-stepper-accent` colours the active step and the next and submit buttons. It is `var(--hub-sys-color-primary)` by default, and the shortest way to change it is `variant`. The fills and borders read it through `--hub-stepper-primary-color`, which you can set apart from the accent.
 
 ### Sass mixin
 

@@ -185,7 +185,7 @@ function loadMore({ index }: ReachedEndEvent) {
 
 The root is a `region` named by `boardLabel` (default `'Board'`). The columns form a `list`, each column is a labelled `group`, each body a `list` and each card a `listitem`. A column that shows its empty content drops the list role until a card arrives.
 
-Column titles are headings; card titles are not. Set `headingLevel` to one more than the heading the board sits under, or set it for the whole application:
+Column titles are headings, so a screen reader can jump from one column to the next; card titles are not, because the list already says what they are. Set `headingLevel` to one more than the heading the board sits under, or set it for the whole application:
 
 ```tsx
 <HubBoardProvider headingLevel={3}>
@@ -193,25 +193,25 @@ Column titles are headings; card titles are not. Set `headingLevel` to one more 
 </HubBoardProvider>
 ```
 
-With a card focused:
+Every enabled card is a tab stop. With a card focused:
 
 - `Space` or `Enter` grabs it.
 - While grabbed, `ArrowUp` and `ArrowDown` move it within its column, and `ArrowLeft` and `ArrowRight` to the next column, with the same rules as dragging.
 - `Space` or `Enter` drops it and calls `onCardMoved` with the same event as a pointer drop.
 - `Escape` puts it back with no event.
 
-A polite live region announces each step. The messages are in English. Columns are reordered with the pointer only.
+Each step is applied at once and the focus follows the card. A polite live region announces it, also when a column does not accept the card. The messages are in English. Columns are reordered with the pointer only.
 
 ## Props
 
-| Prop                    | Type           | Description                                                                                                         | Default      |
-| ----------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------- | ------------ |
-| `board`                 | `Board`        | Columns and cards                                                                                                   | `undefined`  |
-| `boardLabel`            | `string`       | Accessible name of the board                                                                                        | `'Board'`    |
-| `headingLevel`          | `1` to `6`     | Level of the column titles                                                                                          | `2`          |
-| `columnSortingDisabled` | `boolean`      | Stops column reordering                                                                                             | `false`      |
-| `dragBehavior`          | `DragBehavior` | `'ghost'`, `'hide'` or `'collapse'`                                                                                 | `'collapse'` |
-| `variant`               | `string`       | Accent of the placeholders: `primary`, `success`, `danger`, `warning`, `info`, any other accent name or a CSS color | `undefined`  |
+| Prop                    | Type                                | Description                                                                                                         | Default      |
+| ----------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `board`                 | `Board`                             | Columns and cards                                                                                                   | `undefined`  |
+| `boardLabel`            | `string`                            | Accessible name of the board                                                                                        | `'Board'`    |
+| `headingLevel`          | `HubBoardHeadingLevel` (`1` to `6`) | Level of the column titles                                                                                          | `2`          |
+| `columnSortingDisabled` | `boolean`                           | Stops column reordering                                                                                             | `false`      |
+| `dragBehavior`          | `DragBehavior`                      | `'ghost'`, `'hide'` or `'collapse'`                                                                                 | `'collapse'` |
+| `variant`               | `string`                            | Accent of the placeholders: `primary`, `success`, `danger`, `warning`, `info`, any other accent name or a CSS color | `undefined`  |
 
 Every other attribute goes to the root element, `<hub-board>`.
 
@@ -319,6 +319,10 @@ interface ReachedEndEvent<T = any> {
 type DragBehavior = 'ghost' | 'hide' | 'collapse';
 ```
 
+- `'ghost'`: what is dragged stays where it was at half opacity.
+- `'hide'`: it goes out of sight and keeps its space.
+- `'collapse'` (default): it goes out of sight and its space closes.
+
 ## Styling
 
 The full token list is in the [CSS variables reference](https://github.com/hub-env/hub-ui/blob/main/projects/board/docs/css-variables-reference.md).
@@ -328,6 +332,8 @@ The full token list is in the [CSS variables reference](https://github.com/hub-e
 ```tsx
 <HubBoard board={board} variant="success" />
 ```
+
+`primary`, `success`, `danger`, `warning` and `info` use the tints of the design system. Any other word is read as `--hub-sys-color-<variant>` from your application, and a color (`#hex`, `rgb()`, `oklch()`, `var()`) is used as it is. Without `variant` the placeholder keeps the primary accent.
 
 ### `hub-board-theme()` Sass mixin
 
@@ -382,6 +388,7 @@ Project management, support ticket boards, recruitment pipelines, sales pipeline
 - **Drag and drop does not work**: check that `react-hub-ui-utils` is installed and that the browser supports the HTML5 drag and drop API.
 - **`onReachedEnd` never fires**: give the board or its parent a height and make sure the column has enough cards to scroll.
 - **No styles**: import `react-hub-ui-board/styles.css`.
+- **The board is slow with many cards**: load them in parts with `onReachedEnd`, and keep out of `renderCard` anything that can be worked out before.
 - **A change made to the board by your code does not show**: pass a new `board` object.
 
 ## Contributing

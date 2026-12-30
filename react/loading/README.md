@@ -414,6 +414,8 @@ Takes any key of `HubLoadingBarConfig` as a prop. The page has one bar, so put i
 </HubLoadingBarProvider>
 ```
 
+`HUB_LOADING_BAR_CONFIG` is the context it fills and `HUB_LOADING_BAR_DEFAULT_CONFIG` the built-in values, which stay for every key you leave out.
+
 ### `HubLoadingBarConfig`
 
 | Key             | Type                           | Default                | Description                                                                                                                                                                 |

@@ -195,7 +195,7 @@ The root element is `<hub-breadcrumb class="hub-breadcrumb">`. It takes any HTML
 
 ```tsx
 <HubBreadcrumb variant="success" />
-<HubBreadcrumb variant="brand" />
+<HubBreadcrumb variant="brand" /> {/* reads var(--hub-sys-color-brand) */}
 <HubBreadcrumb truncateItems />
 <HubBreadcrumb maxItems={4} />
 <HubBreadcrumb maxItems={4} itemsBeforeCollapse={2} itemsAfterCollapse={2} />
@@ -333,6 +333,8 @@ For a complete and up-to-date token catalog, see [CSS Variables Reference](https
 	--hub-breadcrumb-item-active-color: #6c757d;
 }
 ```
+
+Under `dir="rtl"` the divider is the one of `--hub-breadcrumb-divider-flipped` (`'<'` by default). Change both when you change the character.
 
 ### Semantic accent token
 

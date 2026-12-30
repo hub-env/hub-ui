@@ -428,7 +428,7 @@ import { HubCalendarProvider } from 'react-hub-ui-calendar';
 </HubCalendarProvider>;
 ```
 
-Una prop en un calendario sigue prevaleciendo y lo que no nombres conserva su valor interno. El calendario funciona sin el proveedor.
+Una prop en un calendario sigue prevaleciendo y lo que no nombres conserva su valor interno. El calendario funciona sin el proveedor: el contexto, `HUB_CALENDAR_CONFIG`, empieza con esos valores.
 
 `headingLevel` fija el nivel de título de todos los calendarios. Usa uno más que el del título bajo el que van. Cambia lo que anuncia el lector de pantalla, nunca el aspecto, y el mes de un calendario `compact` no es un encabezado.
 

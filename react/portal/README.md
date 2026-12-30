@@ -454,8 +454,8 @@ The `activePortal` prop of the content, also given by `useHubActivePortal()`.
 
 ### Other exports
 
-- **`useHubPortalConfig`**, **`createHubPortalConfig`** and **`HubPortalConfigProvider`**: default options.
-- **`useHubPortalStack`** and **`createHubPortalStack`**: the low-level stack that `HubPortal` uses. It does not add the defaults.
+- **`useHubPortalConfig`**, **`createHubPortalConfig`** and **`HubPortalConfigProvider`**: default options, kept in a `HubPortalConfig`.
+- **`useHubPortalStack`** and **`createHubPortalStack`**: the low-level stack (`HubPortalStack`) that `HubPortal` uses. It does not add the defaults.
 - **`PortalDismissReasons`**: built-in reasons. The library gives `ESC` when `Escape` dismisses a window. `BACKDROP_CLICK` is there for those who draw their own backdrop, since this library draws none.
 
 ## 🧩 Styling

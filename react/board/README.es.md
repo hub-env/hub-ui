@@ -185,7 +185,7 @@ function loadMore({ index }: ReachedEndEvent) {
 
 La raíz es una `region` con el nombre de `boardLabel` (por defecto `'Board'`). Las columnas forman una `list`, cada columna es un `group` con nombre, cada cuerpo una `list` y cada tarjeta un `listitem`. Una columna que muestra su contenido de vacía deja de ser lista hasta que llega una tarjeta.
 
-Los títulos de columna son encabezados; los de las tarjetas no. Pon en `headingLevel` uno más que el encabezado bajo el que está el tablero, o fíjalo para toda la aplicación:
+Los títulos de columna son encabezados, para que un lector de pantalla salte de una columna a otra; los de las tarjetas no, porque la lista ya dice qué son. Pon en `headingLevel` uno más que el encabezado bajo el que está el tablero, o fíjalo para toda la aplicación:
 
 ```tsx
 <HubBoardProvider headingLevel={3}>
@@ -193,25 +193,25 @@ Los títulos de columna son encabezados; los de las tarjetas no. Pon en `heading
 </HubBoardProvider>
 ```
 
-Con una tarjeta enfocada:
+A cada tarjeta activa se llega con el tabulador. Con una tarjeta enfocada:
 
 - `Espacio` o `Intro` la cogen.
 - Cogida, `ArrowUp` y `ArrowDown` la mueven en su columna, y `ArrowLeft` y `ArrowRight` a la de al lado, con las mismas reglas que al arrastrar.
 - `Espacio` o `Intro` la sueltan y llaman a `onCardMoved` con el mismo evento que con el puntero.
 - `Escape` la devuelve a su sitio sin evento.
 
-Una región viva anuncia cada paso. Los mensajes están en inglés. Las columnas solo se reordenan con el puntero.
+Cada paso se aplica al momento y el foco sigue a la tarjeta. Una región viva lo anuncia, también cuando una columna no acepta la tarjeta. Los mensajes están en inglés. Las columnas solo se reordenan con el puntero.
 
 ## Props
 
-| Prop                    | Tipo           | Descripción                                                                                                      | Por defecto  |
-| ----------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------- | ------------ |
-| `board`                 | `Board`        | Columnas y tarjetas                                                                                              | `undefined`  |
-| `boardLabel`            | `string`       | Nombre accesible del tablero                                                                                     | `'Board'`    |
-| `headingLevel`          | `1` a `6`      | Nivel de los títulos de columna                                                                                  | `2`          |
-| `columnSortingDisabled` | `boolean`      | Impide reordenar columnas                                                                                        | `false`      |
-| `dragBehavior`          | `DragBehavior` | `'ghost'`, `'hide'` o `'collapse'`                                                                               | `'collapse'` |
-| `variant`               | `string`       | Acento de los huecos: `primary`, `success`, `danger`, `warning`, `info`, el nombre de otro acento o un color CSS | `undefined`  |
+| Prop                    | Tipo                               | Descripción                                                                                                      | Por defecto  |
+| ----------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------ |
+| `board`                 | `Board`                            | Columnas y tarjetas                                                                                              | `undefined`  |
+| `boardLabel`            | `string`                           | Nombre accesible del tablero                                                                                     | `'Board'`    |
+| `headingLevel`          | `HubBoardHeadingLevel` (`1` a `6`) | Nivel de los títulos de columna                                                                                  | `2`          |
+| `columnSortingDisabled` | `boolean`                          | Impide reordenar columnas                                                                                        | `false`      |
+| `dragBehavior`          | `DragBehavior`                     | `'ghost'`, `'hide'` o `'collapse'`                                                                               | `'collapse'` |
+| `variant`               | `string`                           | Acento de los huecos: `primary`, `success`, `danger`, `warning`, `info`, el nombre de otro acento o un color CSS | `undefined`  |
 
 El resto de atributos pasa al elemento raíz, `<hub-board>`.
 
@@ -319,6 +319,10 @@ interface ReachedEndEvent<T = any> {
 type DragBehavior = 'ghost' | 'hide' | 'collapse';
 ```
 
+- `'ghost'`: lo arrastrado se queda en su sitio a media opacidad.
+- `'hide'`: deja de verse y conserva su espacio.
+- `'collapse'` (por defecto): deja de verse y su espacio se cierra.
+
 ## Estilos
 
 La lista completa de tokens está en la [referencia de variables CSS](https://github.com/hub-env/hub-ui/blob/main/projects/board/docs/css-variables-reference.md).
@@ -328,6 +332,8 @@ La lista completa de tokens está en la [referencia de variables CSS](https://gi
 ```tsx
 <HubBoard board={board} variant="success" />
 ```
+
+`primary`, `success`, `danger`, `warning` e `info` usan los tintes del sistema de diseño. Cualquier otra palabra se lee como `--hub-sys-color-<variant>` de tu aplicación, y un color (`#hex`, `rgb()`, `oklch()`, `var()`) se usa tal cual. Sin `variant`, el hueco conserva el acento primario.
 
 ### Mixin Sass `hub-board-theme()`
 
@@ -382,6 +388,7 @@ Gestión de proyectos, tableros de incidencias, procesos de selección, embudos 
 - **No se puede arrastrar**: comprueba que `react-hub-ui-utils` está instalado y que el navegador admite el arrastrar y soltar de HTML5.
 - **`onReachedEnd` no se llama**: da una altura al tablero o a su contenedor y comprueba que la columna tiene tarjetas suficientes para desplazarse.
 - **No hay estilos**: importa `react-hub-ui-board/styles.css`.
+- **El tablero va lento con muchas tarjetas**: cárgalas por partes con `onReachedEnd` y deja fuera de `renderCard` lo que se pueda calcular antes.
 - **Un cambio que hace tu código en el tablero no se ve**: pasa un objeto `board` nuevo.
 
 ## Contribuir

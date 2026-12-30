@@ -432,7 +432,7 @@ import { HubCalendarProvider } from 'react-hub-ui-calendar';
 </HubCalendarProvider>;
 ```
 
-A prop on one calendar still wins, and what you do not name keeps its built-in default. The calendar works without the provider.
+A prop on one calendar still wins, and what you do not name keeps its built-in default. The calendar works without the provider: the context, `HUB_CALENDAR_CONFIG`, starts with those defaults.
 
 `headingLevel` sets the heading level of every calendar title. Use one more than the heading the calendars sit under. It changes what a screen reader announces, never how the title looks, and the caption of a `compact` calendar is never a heading.
 

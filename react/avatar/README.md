@@ -21,7 +21,7 @@ Supported sources: Gravatar, GitHub, Facebook, custom image (`src`), initials (`
 
 > **Three of these sources contact a third party.** The visitor's browser reaches `secure.gravatar.com`, `api.github.com` and `graph.facebook.com`, so those services see the visitor's IP address, and Gravatar also receives a hash of the email you pass, which is enough to follow a person across every site that uses it. If you cannot send that data, use the custom image, initials or text sources.
 
-The sources are tried in priority order until one succeeds.
+The sources are tried in priority order until one succeeds. Without a configuration that order is Facebook, Gravatar, GitHub, custom image, initials and text.
 
 > This project is a fork of [ngx-avatars](https://github.com/Heatmanofurioso/ngx-avatars).
 
@@ -80,6 +80,8 @@ import { AvatarSource, HubAvatarProvider } from 'react-hub-ui-avatar';
 | `disableSrcCache`     | `boolean`                  | Disables the cache of custom images                                                                         |
 | `service`             | `HubAvatarServiceOverride` | Replaces the service, to fetch avatars your own way (headers, proxy). Keep the same object between renders. |
 
+`colors`, `sourcePriorityOrder` and `disableSrcCache` are the fields of `AvatarConfig`, the object `createHubAvatar` takes.
+
 `AvatarSource`: `FACEBOOK`, `GRAVATAR`, `GITHUB`, `CUSTOM`, `INITIALS`, `VALUE`.
 
 > Your palette does not have to carry white text: each avatar picks black or white. Set `fgColor` to force a colour.
@@ -96,8 +98,18 @@ import { AvatarSource, HubAvatarProvider } from 'react-hub-ui-avatar';
 <HubAvatar src="assets/avatar.jpg" />
 <HubAvatar name="John Doe" />
 <HubAvatar value="75%" />
-<HubAvatar facebookId="userFacebookID" name="Haithem Mosbahi" src="assets/avatar.jpg" size={100} />
+<HubAvatar
+	facebookId="userFacebookID"
+	name="Haithem Mosbahi"
+	src="assets/avatar.jpg"
+	value="28%"
+	gravatarId="adde9b2b981a8083cf084c63ad86f753"
+	size={100}
+	round
+/>
 ```
+
+The last one declares five sources: if Facebook does not answer, the avatar moves on to the next one of the priority order.
 
 ### Clickable avatars
 
@@ -112,10 +124,36 @@ import { AvatarSource, HubAvatarProvider } from 'react-hub-ui-avatar';
 Children are centred, padded and clipped to the shape, and they take precedence over every source. The avatar looks at them when it mounts; content that appears later is not picked up.
 
 ```tsx
-<HubAvatar><i className="fa-solid fa-user" /></HubAvatar>
-<HubAvatar size={72}><span className="material-symbols-outlined">rocket_launch</span></HubAvatar>
-<HubAvatar>🚀</HubAvatar>
+{
+	/* FontAwesome, or any icon font */
+}
+<HubAvatar>
+	<i className="fa-solid fa-user" />
+</HubAvatar>;
+
+{
+	/* Material Symbols */
+}
+<HubAvatar size={72}>
+	<span className="material-symbols-outlined">rocket_launch</span>
+</HubAvatar>;
+
+{
+	/* Inline SVG */
+}
+<HubAvatar size={64}>
+	<svg viewBox="0 0 24 24" fill="currentColor">
+		<path d="M12 2 2 7l10 5 10-5-10-5Z" />
+	</svg>
+</HubAvatar>;
+
+{
+	/* Emoji */
+}
+<HubAvatar>🚀</HubAvatar>;
 ```
+
+Font icons take a size and a color from the avatar; an SVG or an image fills it. Everything grows with `size`. The background is the one of the avatar (`--hub-avatar-bg-color`, the accent of the design system by default) and the content is white. With `bgColor` the content turns black or white, whichever reads, unless `fgColor` says otherwise. The space around the content is set with the `--hub-avatar-content-*` variables, in [Styling](#styling).
 
 ## API Reference
 
@@ -148,13 +186,29 @@ Children are centred, padded and clipped to the shape, and they take precedence 
 
 Other attributes go to the root element.
 
+`HubAvatarBadgeColor` is the exported type with the eight semantic colors. For presence, `success` reads as online, `warning` as away, `danger` as busy and `secondary` as offline.
+
 ### Events
 
 | Event             | Type                               | Description                                                                       |
 | ----------------- | ---------------------------------- | --------------------------------------------------------------------------------- |
 | `onClickOnAvatar` | `(source: Source \| null) => void` | Click, and Enter or Space when `interactive`. `null` when no source is on screen. |
 
-`Source` has `sourceType`, `sourceId` and `getAvatar(size)`.
+`Source` is exported, so the handler can be typed:
+
+```ts
+import type { Source } from 'react-hub-ui-avatar';
+
+function onAvatarClick(source: Source | null): void {
+	console.log(source?.sourceType, source?.sourceId);
+}
+```
+
+- `sourceType`: `facebook`, `gravatar`, `github`, `custom`, `initials` or `value`.
+- `sourceId`: the identifier that source uses.
+- `getAvatar(size)`: gives the address or the text of the avatar.
+
+It is `null` when the avatar shows only its children, or when every source has failed. The click arrives all the same.
 
 ### `ref`
 
@@ -166,7 +220,7 @@ Returns the service: `fetchAvatar(url)` (a promise), `compareSources`, `sourceHa
 
 ## Styling
 
-Full list of variables: [css-variables-reference.md](https://github.com/hub-env/hub-ui/blob/main/projects/avatar/docs/css-variables-reference.md).
+The size comes from the `size` prop, not from a variable. Full list of variables: [css-variables-reference.md](https://github.com/hub-env/hub-ui/blob/main/projects/avatar/docs/css-variables-reference.md).
 
 ```scss
 hub-avatar {
@@ -195,12 +249,28 @@ hub-avatar {
 | `--hub-avatar-content-padding`   | `calc(var(--hub-avatar-size) * 0.2)`  | Space around the content     |
 | `--hub-avatar-content-icon-size` | `calc(var(--hub-avatar-size) * 0.55)` | Font size of icons and emoji |
 
+```scss
+hub-avatar {
+	--hub-avatar-bg-color: #e7f1ff; // the circle behind the content
+	--hub-avatar-fg-color: #0d6efd; // the icon, or the `fgColor` prop
+	--hub-avatar-content-icon-size: calc(var(--hub-avatar-size) * 0.6);
+}
+```
+
 ### Badge (dot or label)
 
 ```tsx
+{/* Presence: online, away, busy and offline */}
 <HubAvatar name="Ada Lovelace" badge badgeColor="success" />
+<HubAvatar name="Grace Hopper" badge badgeColor="warning" />
+<HubAvatar name="Alan Turing" badge badgeColor="danger" />
+<HubAvatar name="Linus T" badge badgeColor="secondary" />
+
+{/* With a label */}
 <HubAvatar name="Carlos M" badge="4k" badgeColor="danger" />
 ```
+
+`badgeColor` reads `--hub-sys-color-*`. For a color of your own, set `--hub-avatar-badge-color`:
 
 ```scss
 hub-avatar[data-badge-color='brand'] {

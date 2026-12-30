@@ -563,7 +563,7 @@ ref.dismissed.subscribe((reason) => {
 
 ### Defaults for the application
 
-`HubModalConfigProvider` sets the default options of the modals opened by the components under it. `useHubModalConfig()` gives the object in use, and `createHubModalConfig()` makes one for `createHubModal(config)`.
+`HubModalConfigProvider` sets the default options of the modals opened by the components under it. `useHubModalConfig()` gives the object in use, a `HubModalConfig`, and `createHubModalConfig()` makes one for `createHubModal(config)`.
 
 ```tsx
 import { HubModalConfigProvider } from 'react-hub-ui-modal';

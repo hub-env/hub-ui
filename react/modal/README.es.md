@@ -557,7 +557,7 @@ ref.dismissed.subscribe((reason) => {
 
 ### Valores por defecto de la aplicación
 
-`HubModalConfigProvider` fija las opciones por defecto de los modales que abren los componentes que tiene dentro. `useHubModalConfig()` da el objeto en uso y `createHubModalConfig()` crea uno para `createHubModal(config)`.
+`HubModalConfigProvider` fija las opciones por defecto de los modales que abren los componentes que tiene dentro. `useHubModalConfig()` da el objeto en uso, un `HubModalConfig`, y `createHubModalConfig()` crea uno para `createHubModal(config)`.
 
 ```tsx
 import { HubModalConfigProvider } from 'react-hub-ui-modal';

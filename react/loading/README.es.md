@@ -414,6 +414,8 @@ Acepta como prop cualquier clave de `HubLoadingBarConfig`. La página tiene una 
 </HubLoadingBarProvider>
 ```
 
+`HUB_LOADING_BAR_CONFIG` es el contexto que rellena y `HUB_LOADING_BAR_DEFAULT_CONFIG` los valores de fábrica, que se quedan en cada clave que no digas.
+
 ### `HubLoadingBarConfig`
 
 | Clave           | Tipo                           | Por defecto            | Descripción                                                                                                                                                                                                     |

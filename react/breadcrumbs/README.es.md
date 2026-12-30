@@ -195,7 +195,7 @@ El elemento raíz es `<hub-breadcrumb class="hub-breadcrumb">`. Acepta cualquier
 
 ```tsx
 <HubBreadcrumb variant="success" />
-<HubBreadcrumb variant="brand" />
+<HubBreadcrumb variant="brand" /> {/* lee var(--hub-sys-color-brand) */}
 <HubBreadcrumb truncateItems />
 <HubBreadcrumb maxItems={4} />
 <HubBreadcrumb maxItems={4} itemsBeforeCollapse={2} itemsAfterCollapse={2} />
@@ -333,6 +333,8 @@ Para un catálogo completo y actualizado de tokens, consulta la [Referencia de v
 	--hub-breadcrumb-item-active-color: #6c757d;
 }
 ```
+
+Con `dir="rtl"` el separador es el de `--hub-breadcrumb-divider-flipped` (`'<'` por defecto). Si cambias el carácter, cambia los dos.
 
 ### Token de acento semántico
 

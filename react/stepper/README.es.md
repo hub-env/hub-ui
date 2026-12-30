@@ -390,7 +390,7 @@ Cada variable se puede cambiar desde cualquier ámbito. La lista completa está 
 }
 ```
 
-`--hub-stepper-accent` da color al paso activo y a los botones de seguir y enviar. Por defecto es `var(--hub-sys-color-primary)`, y lo más corto para cambiarlo es `variant`.
+`--hub-stepper-accent` da color al paso activo y a los botones de seguir y enviar. Por defecto es `var(--hub-sys-color-primary)`, y lo más corto para cambiarlo es `variant`. Los rellenos y los bordes lo leen por `--hub-stepper-primary-color`, que se puede poner aparte del acento.
 
 ### Mixin de Sass
 

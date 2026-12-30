@@ -454,8 +454,8 @@ La prop `activePortal` del contenido, que también da `useHubActivePortal()`.
 
 ### Otras exportaciones
 
-- **`useHubPortalConfig`**, **`createHubPortalConfig`** y **`HubPortalConfigProvider`**: opciones por defecto.
-- **`useHubPortalStack`** y **`createHubPortalStack`**: la pila de bajo nivel que usa `HubPortal`. No añade los valores por defecto.
+- **`useHubPortalConfig`**, **`createHubPortalConfig`** y **`HubPortalConfigProvider`**: opciones por defecto, guardadas en un `HubPortalConfig`.
+- **`useHubPortalStack`** y **`createHubPortalStack`**: la pila de bajo nivel (`HubPortalStack`) que usa `HubPortal`. No añade los valores por defecto.
 - **`PortalDismissReasons`**: motivos integrados. La librería da `ESC` cuando `Escape` descarta una ventana. `BACKDROP_CLICK` está para quien dibuje su propio fondo, porque esta librería no dibuja ninguno.
 
 ## 🧩 Estilos
