@@ -15,9 +15,9 @@ export type { HubTranslationAdapterConfig, HubTranslationOverrides, HubTranslati
 export type HubTranslationAdapterFactory = () => HubTranslationSource | HubTranslationAdapterConfig;
 
 /** Internal token holding the application's external dictionary source. */
-export const HUB_TRANSLATION_SOURCE = new InjectionToken<HubTranslationSource | HubTranslationAdapterConfig>(
-	'HUB_TRANSLATION_SOURCE'
-);
+export const HUB_TRANSLATION_SOURCE: InjectionToken<
+	HubTranslationAdapterConfig | HubTranslationSource<Record<string, unknown>>
+> = new InjectionToken('HUB_TRANSLATION_SOURCE');
 
 /**
  * Connects an external reactive translation source to every Hub UI library using HubTranslationService.
