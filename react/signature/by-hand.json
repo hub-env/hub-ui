@@ -1,0 +1,12 @@
+[
+	"HubSignatureComponent restores a form SVG value as drawable signature data",
+	"HubSignatureComponent does not report a model write as a user form change",
+	"HubSignatureComponent propagates undo and redo as the current SVG value",
+	"HubSignatureComponent reports emptiness so a form can validate the field",
+	"HubSignatureComponent does not report a fromStrokes write as a user form change",
+	"HubSignatureComponent discards the keyboard stroke in progress when Escape is pressed",
+	"HubSignatureComponent discards the stroke in progress when the pointer is cancelled",
+	"hub-signature stylesheet emits no rule that escapes into the application cascade",
+	"hub-signature stylesheet keeps its token defaults at zero specificity",
+	"hub-signature stylesheet still dresses the drawing surface it renders"
+]
