@@ -181,6 +181,8 @@ modal.open(
 
 El componente que hace de contenido recibe `activeModal`, `close` y `dismiss` como props. Lo que entrega a su `ref` es `componentInstance`.
 
+Un contenido que se suspende, como un componente `lazy`, se espera dentro del modal: el diálogo se muestra cuando está y el resto de la página sigue como estaba.
+
 ```tsx
 import { useHubModal, type HubModalContext } from 'react-hub-ui-modal';
 
@@ -654,7 +656,7 @@ cierre:
 }
 ```
 
-```html
+```tsx
 <div data-modal-header>
 	<h5 className="hub-modal__title">Editar cliente</h5>
 	<p className="dialog-subtitle">Los cambios se guardan al pulsar Guardar.</p>

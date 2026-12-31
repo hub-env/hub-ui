@@ -51,7 +51,20 @@ export interface HubModalConfigProviderProps extends HubModalOptions<any> {
 /** Sets the default options of the modals opened by the components under it. */
 export function HubModalConfigProvider({ children, ...defaults }: HubModalConfigProviderProps) {
 	const [config] = useState(() => createHubModalConfig());
-	Object.assign(config, createHubModalConfig(defaults));
+	const [written] = useState(() => new Set<string>());
+	/*
+	 * Only what the props say is written, so a default changed by hand on the object lasts while no
+	 * prop speaks of it. A prop left `undefined` says nothing.
+	 */
+	const given = Object.fromEntries(Object.entries(defaults).filter(([, value]) => value !== undefined));
+	const values = config as unknown as Record<string, unknown>;
+	for (const name of written)
+		if (!(name in given)) {
+			values[name] = (createHubModalConfig() as unknown as Record<string, unknown>)[name];
+			written.delete(name);
+		}
+	Object.keys(given).forEach((name) => written.add(name));
+	Object.assign(config, given);
 	return <HubModalConfigContext.Provider value={config}>{children}</HubModalConfigContext.Provider>;
 }
 

@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef, type ReactNode } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, type ReactNode } from 'react';
 import { hubRunTransition, reflow, useHubLayoutEffect } from 'react-hub-ui-utils';
 import { ModalDismissReasons } from '../../../projects/modal/src/lib/modal-dismiss-reasons';
 import { modalDialogClasses, modalWindowClasses } from '../../../projects/modal/src/lib/modal-view-core';
@@ -30,6 +30,8 @@ export interface ModalWindowProps {
 	modal: { close(result?: any): void; dismiss(reason?: any): void };
 	/** Dismisses the modal, from `Escape`, the backdrop or the close button. */
 	onDismiss: (reason: unknown) => void;
+	/** Called when React takes the window away for good. Hiding it does not count. */
+	onLeft?: () => void;
 	/** Called once, when the window has been painted. */
 	onMounted?: () => void;
 	/** Called once, when the window has finished appearing. */
@@ -86,6 +88,19 @@ export const ModalWindow = forwardRef<ModalWindowHandle, ModalWindowProps>(funct
 	useHubLayoutEffect(() => {
 		latest.current = props;
 	});
+
+	const mounted = useRef(false);
+	/* A passive effect, which stays while a Suspense boundary higher up hides the window. */
+	useEffect(() => {
+		mounted.current = true;
+		return () => {
+			mounted.current = false;
+			/* StrictMode unmounts and mounts again at once, so the check waits for that. */
+			queueMicrotask(() => {
+				if (!mounted.current) latest.current.onLeft?.();
+			});
+		};
+	}, []);
 
 	useHubLayoutEffect(() => {
 		if (arranged.current || latest.current.text) return;

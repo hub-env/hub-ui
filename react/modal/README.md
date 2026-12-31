@@ -181,6 +181,8 @@ modal.open(
 
 A component used as content receives `activeModal`, `close` and `dismiss` as props. What it gives to its `ref` is `componentInstance`.
 
+A content that suspends, such as a `lazy` component, is waited for inside the modal: the dialog shows once it is there and the rest of the page stays as it was.
+
 ```tsx
 import { useHubModal, type HubModalContext } from 'react-hub-ui-modal';
 
@@ -665,7 +667,7 @@ it. For a title with a subtitle under it, stack the heading and pin the close bu
 }
 ```
 
-```html
+```tsx
 <div data-modal-header>
 	<h5 className="hub-modal__title">Edit customer</h5>
 	<p className="dialog-subtitle">Changes are saved when you press Save.</p>
@@ -731,7 +733,7 @@ The one thing they have that this rule does not is the top-bar rule, which is dr
 For full one-call theming, use the `hub-modal-theme()` mixin. Every parameter is optional and defaults to `null`, so only the ones you pass are emitted as `--hub-modal-*` overrides; the rest keep their defaults. Apply it to the class you pass as `windowClass` (or to `.hub-modal` to theme every dialog).
 
 ```scss
-@use 'ng-hub-ui-modal/styles/mixins/modal-theme' as *;
+@use 'react-hub-ui-modal/styles/mixins/modal-theme' as *;
 
 .branded-dialog {
 	@include hub-modal-theme(

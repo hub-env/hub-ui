@@ -1,5 +1,5 @@
 import { hubRunTransition, type HubOutlet, type HubOutletEntry } from 'react-hub-ui-utils';
-import { createElement, isValidElement, version, type ReactNode } from 'react';
+import { createElement, isValidElement, Suspense, version, type ReactNode } from 'react';
 import { MODAL_BACKDROP_OPTIONS, MODAL_WINDOW_OPTIONS } from '../../../projects/modal/src/lib/modal-ref-core';
 import { restoreModalFocus } from '../../../projects/modal/src/lib/modal-window-core';
 import { HUB_MODAL_DATA, HubActiveModal, HubActiveModalContext } from './active-modal';
@@ -8,6 +8,7 @@ import { dressModalWindow, ModalWindow, revealModalElement, type ModalWindowHand
 
 /** What `forwardRef`, `memo` and `lazy` give, which are objects and not functions. */
 const WRAPPED = ['react.forward_ref', 'react.memo', 'react.lazy'].map((name) => Symbol.for(name));
+const MEMO = Symbol.for('react.memo');
 
 /** Keeps the classes of a backdrop in step with its options. `show` belongs to the transition. */
 export function dressModalBackdrop(element: HTMLElement, options: HubModalOptions<any>, previous = ''): string {
@@ -35,7 +36,7 @@ export class ModalSession<C = any> {
 	instance: C | undefined;
 	/** Dismisses the modal from inside the window. */
 	onDismiss: (reason: unknown) => void = () => undefined;
-	/** Called when React stops painting the window without the modal having closed. */
+	/** Called when React stops painting the window for good without the modal having closed. */
 	onAbandoned: () => void = () => undefined;
 	/** Called when the window has finished appearing. */
 	onShown: () => void = () => undefined;
@@ -132,13 +133,10 @@ export class ModalSession<C = any> {
 
 	readonly #onWindow = (handle: ModalWindowHandle | null): void => {
 		this.#window = handle;
-		/* StrictMode lets go of a ref and takes it back at once, so the check waits for that. */
-		if (!handle) queueMicrotask(this.#checkAbandoned);
 	};
 
-	readonly #checkAbandoned = (): void => {
-		if (this.#window || this.#gone) return;
-		this.onAbandoned();
+	readonly #onLeft = (): void => {
+		if (!this.#gone) this.onAbandoned();
 	};
 
 	readonly #onInstance = (instance: C | null): void => {
@@ -161,8 +159,11 @@ export class ModalSession<C = any> {
 			close: (result) => activeModal.close(result),
 			dismiss: (reason) => activeModal.dismiss(reason)
 		};
-		/* React 18 warns when a `ref` is given to a function component. */
-		if (wrapped || content.prototype?.isReactComponent || parseInt(version, 10) >= 19) props.ref = this.#onInstance;
+		/* React 18 warns when a `ref` is given to a function component, also through `memo`. */
+		let target = content;
+		while (target.$$typeof === MEMO) target = target.type;
+		if (typeof target !== 'function' || target.prototype?.isReactComponent || parseInt(version, 10) >= 19)
+			props.ref = this.#onInstance;
 		return createElement(content, props);
 	}
 
@@ -170,18 +171,25 @@ export class ModalSession<C = any> {
 		return (
 			<HubActiveModalContext.Provider value={this.activeModal}>
 				<HUB_MODAL_DATA.Provider value={this.activeModal.data}>
-					<ModalWindow
-						ref={this.#onWindow}
-						options={this.#options}
-						host={this.host}
-						text={typeof this.content === 'string'}
-						modal={this.activeModal}
-						onDismiss={(reason) => this.onDismiss(reason)}
-						onMounted={this.#onMounted}
-						onShown={() => this.onShown()}
-					>
-						{this.#renderContent()}
-					</ModalWindow>
+					{/*
+					 * A content that suspends, such as a lazy one, waits here: the window is arranged once it
+					 * is there, and nothing above the modals is replaced by its fallback.
+					 */}
+					<Suspense fallback={null}>
+						<ModalWindow
+							ref={this.#onWindow}
+							onLeft={this.#onLeft}
+							options={this.#options}
+							host={this.host}
+							text={typeof this.content === 'string'}
+							modal={this.activeModal}
+							onDismiss={(reason) => this.onDismiss(reason)}
+							onMounted={this.#onMounted}
+							onShown={() => this.onShown()}
+						>
+							{this.#renderContent()}
+						</ModalWindow>
+					</Suspense>
 				</HUB_MODAL_DATA.Provider>
 			</HubActiveModalContext.Provider>
 		);

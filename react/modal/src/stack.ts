@@ -83,9 +83,10 @@ export class ModalStack {
 	}
 
 	#dismissOnNavigation(): void {
-		/* A copy: a dismissal takes its own modal out of the stack as it goes. */
-		for (const ref of [...this.#core.refs])
-			if (this.#closeOnNavigation.has(ref)) ref.dismiss(ModalDismissReasons.NAVIGATION);
+		/* Taken now: a modal opened on the new screen has to stay. */
+		const left = this.#core.refs.filter((ref) => this.#closeOnNavigation.has(ref));
+		/* Later, because a router may move while React inserts styles, when nothing can be updated. */
+		queueMicrotask(() => left.forEach((ref) => ref.dismiss(ModalDismissReasons.NAVIGATION)));
 	}
 }
 
