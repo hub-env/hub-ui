@@ -1,5 +1,5 @@
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { Component, provideZonelessChangeDetection, signal, viewChild } from '@angular/core';
+import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { Component, provideZonelessChangeDetection, signal, Type, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { provideHubForms } from '../services/forms-config';
@@ -145,21 +145,37 @@ class ArrivingWithValueHostComponent {
 	readonly ctrl = new FormControl('Green');
 }
 
+@Component({
+	standalone: true,
+	imports: [HubSelectComponent, FormsModule],
+	template: `<hub-select [ngModel]="'Green'" [items]="['Red', 'Green', 'Blue']" [autoOpen]="true" label="Pick" />`
+})
+class ArrivingWithModelHostComponent {}
+
 describe('hub-select that opens with a value', () => {
-	it('marks the chosen option', async () => {
+	/** The option marked in the list that a host opens on arrival. */
+	async function markedIn(hostComponent: Type<unknown>): Promise<string | undefined> {
 		TestBed.resetTestingModule();
 		await TestBed.configureTestingModule({
-			imports: [ArrivingWithValueHostComponent],
+			imports: [hostComponent],
 			providers: [provideZonelessChangeDetection(), provideHubForms()]
 		}).compileComponents();
-		const fixture = TestBed.createComponent(ArrivingWithValueHostComponent);
+		const fixture = TestBed.createComponent(hostComponent);
 		fixture.detectChanges();
 		await fixture.whenStable();
 
 		const input: HTMLInputElement = fixture.nativeElement.querySelector('.hub-select__search input');
-		const marked = document.getElementById(input.getAttribute('aria-activedescendant')!);
+		const marked = document.getElementById(input.getAttribute('aria-activedescendant')!)?.textContent?.trim();
 
-		expect(marked?.textContent?.trim()).toBe('Green');
 		fixture.destroy();
+		return marked;
+	}
+
+	it('marks the chosen option', async () => {
+		expect(await markedIn(ArrivingWithValueHostComponent)).toBe('Green');
+	});
+
+	it('marks the chosen option when ngModel holds it', async () => {
+		expect(await markedIn(ArrivingWithModelHostComponent)).toBe('Green');
 	});
 });

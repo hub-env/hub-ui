@@ -17,7 +17,7 @@ import {
 	ViewEncapsulation
 } from '@angular/core';
 import { Subject } from 'rxjs';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgModel } from '@angular/forms';
 import { HubLabelType, HubLabelTypes } from '../interfaces/common.interface';
 import { HubSelectFormat, HubSelectFormats } from '../interfaces/select.interface';
 import { HubSelectSuffixDirective } from '../directives/select-suffix.directive';
@@ -131,6 +131,12 @@ export class HubSelectComponent extends HubFieldControl {
 
 		if (this.autoOpen()) {
 			const engine = this._engine();
+			const control = this._control;
+
+			// `ngModel` hands its value over a moment after the field is painted.
+			if (control instanceof NgModel && this._value() === null) {
+				this.writeValue(control.model);
+			}
 
 			// The engine hears of the value a moment later, too late for the list to mark it.
 			if (engine && !engine.hasValue) {
