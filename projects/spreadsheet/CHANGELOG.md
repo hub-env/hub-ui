@@ -18,6 +18,8 @@
 - **`expandToggle` can be written as a bare attribute.** `<hub-spreadsheet expandToggle>` did not compile.
 - **Copying inside an expanded row, or inside a field of a cell template, copies that text.** The sheet answered the
   shortcut with the cell the cursor was on, and a cut emptied it.
+- **Writing in a long sheet costs less.** Every change built an empty part for each cell, even when no column appends
+  anything to its value.
 
 ## [22.16.1] - 2026-12-27
 

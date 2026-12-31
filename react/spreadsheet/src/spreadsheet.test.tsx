@@ -316,6 +316,22 @@ describe('HubSpreadsheetComponent', () => {
 			expect(cell(0, 0).textContent).toBe('300');
 		});
 
+		it('asks the columns of a virtual sheet only about the rows it draws', async () => {
+			const many = Array.from({ length: 2000 }, (_, at) => ({ id: `r${at}`, product: `P${at}` }));
+			const asked = new Set<string>();
+			const watched: HubSpreadsheetColumn<Line>[] = [
+				{ ...columns[0], cell: (row) => (asked.add(row.id), { value: row.product, editable: true }) }
+			];
+			const at = (rows: Line[]) => <HubSpreadsheet rows={rows} columns={watched} rowKey={rowKey} virtual />;
+
+			await render(at(many));
+			asked.clear();
+			await render(at(many.map((row, index) => (index ? row : { ...row, product: 'New' }))));
+
+			expect(cell(0, 0).textContent).toBe('New');
+			expect(asked.size).toBeLessThan(200);
+		});
+
 		it('keeps an edited row on screen while filters written inline say the same', async () => {
 			const filterable: HubSpreadsheetColumn<Line>[] = [{ ...columns[0], filterable: true }];
 

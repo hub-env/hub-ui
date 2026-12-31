@@ -82,6 +82,12 @@ export function gridOf<TRow>(
 export function appendGridOf<TRow>(view: Pick<SheetView<TRow>, 'columns' | 'rows' | 'readonly'>): (SheetAppendPart | null)[][] {
 	const columns = view.columns;
 
+	if (!columns.some((column) => column.append)) {
+		const none = columns.map(() => null);
+
+		return view.rows.map(() => none);
+	}
+
 	return view.rows.map((row) =>
 		columns.map((column) => {
 			if (!column.append) {

@@ -51,6 +51,7 @@ import type {
 	SheetState,
 	SheetView
 } from '../../../projects/spreadsheet/src/lib/components/spreadsheet/sheet-types';
+import { lazyLines } from './lazy-lines';
 import type { HubSpreadsheetProps } from './spreadsheet.types';
 
 /** What a sheet uses for each setting its owner leaves out. One object each, so nothing looks new. */
@@ -461,14 +462,21 @@ export class SheetStore<TRow> {
 		};
 		memo('bounds', boundsOf);
 		memo('spanMap', (from) => buildSpanMap(from.spans));
-		memo('grid', (from) =>
-			gridOf(from, () => {
+		memo('grid', (from) => {
+			const { rows, columns } = from;
+
+			// A formula can point at any row, so a sheet that reads them needs every cell.
+			if (!from.formulas) {
+				return lazyLines(rows.length, (at) => columns.map((column) => column.cell(rows[at])));
+			}
+
+			return gridOf(from, () => {
 				// `names` answers from its own cache: the prop is read here too, so new names are noticed.
 				void from.names;
 
 				return names();
-			})
-		);
+			});
+		});
 		memo('appendGrid', appendGridOf);
 		memo('range', rangeOf);
 		memo('selection', selectionOf);
