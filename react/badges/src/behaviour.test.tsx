@@ -1,4 +1,4 @@
-import { act, createRef } from 'react';
+import { act, createRef, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { HubBadge, HubBadgeTooltipProvider, HubChip, HubChipSet, type HubChipHandle } from './index';
@@ -59,10 +59,37 @@ describe('chips in React', () => {
 			</HubChipSet>
 		);
 		await click(1);
-		expect(onFirst.mock.calls).toEqual([[false]]);
+		expect(onFirst.mock.calls).toEqual([[true], [false]]);
 		await click(1);
 		expect(onValueChange).toHaveBeenLastCalledWith(undefined);
 		expect(pressed()).toEqual(['false', 'false']);
+	});
+
+	it('tells once, at the start, each chip the set finds in another state', async () => {
+		const calls: [string, boolean][] = [];
+		const chip = (value: string, defaultSelected = false) => (
+			<HubChip
+				value={value}
+				defaultSelected={defaultSelected}
+				onSelectedChange={(selected) => calls.push([value, selected])}
+			>
+				{value}
+			</HubChip>
+		);
+		await render(
+			<StrictMode>
+				<HubChipSet defaultValue="a">
+					{chip('a')}
+					{chip('b', true)}
+					{chip('c')}
+				</HubChipSet>
+			</StrictMode>
+		);
+		expect(calls).toEqual([
+			['a', true],
+			['b', false]
+		]);
+		expect(pressed()).toEqual(['true', 'false', 'false']);
 	});
 
 	it('changes its state through the ref', async () => {

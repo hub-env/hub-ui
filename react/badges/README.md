@@ -132,11 +132,11 @@ Icons are not a prop: put them as children next to the label. The internal layou
 
 ```tsx
 <HubBadge color="danger">
-	<i class="fa-solid fa-bell"></i> 5 alerts
+	<i className="fa-solid fa-bell"></i> 5 alerts
 </HubBadge>
 ```
 
-> Arrange badges with the standard flex utilities — `<div class="d-flex flex-wrap gap-2">` — rather than a dedicated component.
+> Arrange badges with the standard flex utilities — `<div className="d-flex flex-wrap gap-2">` — rather than a dedicated component.
 
 ### `HubChip`
 
@@ -222,7 +222,7 @@ section for the full pattern.
 Every built-in colour — and any custom one — derives from a single semantic accent. There
 are three ways to register a custom colour, from simplest to most explicit.
 
-Registering is only needed for a **name you want to reuse**. Since 22.6.0 `color` also
+Registering is only needed for a **name you want to reuse**. `color` also
 takes a literal colour straight in the JSX — `#7c3aed`, `rgb(124 58 237)`,
 `oklch(...)`, a CSS named colour — and the role family derives from it exactly the same way:
 
@@ -283,13 +283,14 @@ this stays backward compatible with the accent-only form:
 	@include hub.hub-badge-variant-rules(
 		'brand',
 		$accent: #7c3aed,
-		$bg: #ede9fe,
 		// --hub-badge-bg
-		$fg: #5b21b6,
+		$bg: #ede9fe,
 		// --hub-badge-color
-		$border: #c4b5fd,
+		$fg: #5b21b6,
 		// --hub-badge-border-color
-		$subtle: #ede9fe // --hub-badge-accent-subtle
+		$border: #c4b5fd,
+		// --hub-badge-accent-subtle
+		$subtle: #ede9fe
 	);
 }
 ```

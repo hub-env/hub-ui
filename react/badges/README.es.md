@@ -129,11 +129,11 @@ El icono no es una prop: ponlo como hijo junto a la etiqueta. El layout interno
 
 ```tsx
 <HubBadge color="danger">
-	<i class="fa-solid fa-bell"></i> 5 alertas
+	<i className="fa-solid fa-bell"></i> 5 alertas
 </HubBadge>
 ```
 
-> Distribuye los badges con las utilidades flex estándar — `<div class="d-flex flex-wrap gap-2">` — en vez de un componente dedicado.
+> Distribuye los badges con las utilidades flex estándar — `<div className="d-flex flex-wrap gap-2">` — en vez de un componente dedicado.
 
 ### `HubChip`
 
@@ -219,7 +219,7 @@ para el patrón completo.
 Cada color integrado —y cualquiera personalizado— se deriva de un único acento semántico.
 Hay tres formas de registrar un color personalizado, de la más simple a la más explícita.
 
-Registrar solo hace falta para un **nombre que quieras reutilizar**. Desde 22.6.0 `color`
+Registrar solo hace falta para un **nombre que quieras reutilizar**. `color`
 acepta también un color literal escrito en el JSX — `#7c3aed`, `rgb(124 58 237)`,
 `oklch(...)`, un color con nombre de CSS — y la familia de roles se deriva igual:
 
@@ -281,13 +281,14 @@ que es retrocompatible con la forma de solo acento:
 	@include hub.hub-badge-variant-rules(
 		'brand',
 		$accent: #7c3aed,
-		$bg: #ede9fe,
 		// --hub-badge-bg
-		$fg: #5b21b6,
+		$bg: #ede9fe,
 		// --hub-badge-color
-		$border: #c4b5fd,
+		$fg: #5b21b6,
 		// --hub-badge-border-color
-		$subtle: #ede9fe // --hub-badge-accent-subtle
+		$border: #c4b5fd,
+		// --hub-badge-accent-subtle
+		$subtle: #ede9fe
 	);
 }
 ```

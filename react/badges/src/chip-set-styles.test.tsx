@@ -19,9 +19,10 @@ function shippedRules() {
 
 describe('hub-chip-set stylesheet', () => {
 	let rules: ReturnType<typeof shippedRules>;
+	/* It starts a process of its own, which a busy machine may take long to attend. */
 	beforeAll(() => {
 		rules = shippedRules();
-	});
+	}, 60_000);
 
 	it('emits no rule that escapes into the application cascade', () => {
 		expect(rules.length).toBeGreaterThan(0);

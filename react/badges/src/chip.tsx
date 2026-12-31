@@ -1,6 +1,7 @@
 import {
 	forwardRef,
 	useContext,
+	useEffect,
 	useImperativeHandle,
 	useRef,
 	type CSSProperties,
@@ -110,6 +111,17 @@ export const HubChip = forwardRef<HubChipHandle, HubChipProps>(function HubChip(
 	useHubLayoutEffect(() => {
 		if (selection) setSelected(isChipSelected(value, selection.value, selection.mode));
 	}, [selection, value]);
+
+	/*
+	 * Angular's set changes the chips that start out of step with it, and each one says so like after
+	 * any other change. This one is already painted as the set wants, so only the telling is left.
+	 */
+	const untold = useRef(selection && selected === undefined && pressed !== defaultSelected ? pressed : null);
+	useEffect(() => {
+		const atStart = untold.current;
+		untold.current = null;
+		if (atStart !== null) onSelectedChange?.(atStart);
+	}, []);
 
 	const toggle = () => {
 		onChipClick?.();
