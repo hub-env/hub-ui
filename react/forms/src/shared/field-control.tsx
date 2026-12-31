@@ -124,8 +124,13 @@ export function useFormReset(element: RefObject<HTMLElement | null>, reset: () =
 	useEffect(() => {
 		const form = element.current?.closest('form');
 		if (!form) return;
-		form.addEventListener('reset', run);
-		return () => form.removeEventListener('reset', run);
+		/* Heard at the top of the page, after the handlers of the application, which may cancel it. */
+		const top = form.getRootNode();
+		const hear = (event: Event) => {
+			if (event.target === form && !event.defaultPrevented) run();
+		};
+		top.addEventListener('reset', hear);
+		return () => top.removeEventListener('reset', hear);
 	}, [element, run]);
 }
 

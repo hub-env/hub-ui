@@ -75,3 +75,22 @@ describe('useHubAutoresize turned on later', () => {
 		}
 	});
 });
+
+describe('useHubAutoresize with a textarea painted later', () => {
+	function Late({ ready }: { ready: boolean }) {
+		const { props } = useHubAutoresize();
+		return ready ? <textarea {...props} defaultValue="text" /> : <p>Loading</p>;
+	}
+
+	it('measures it when it arrives', () => {
+		vi.useFakeTimers();
+		try {
+			const view = render(<Late ready={false} />);
+			view.rerender(<Late ready />);
+			vi.advanceTimersByTime(1);
+			expect(box(view.container).style.height).toMatch(/^\d+px$/);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});

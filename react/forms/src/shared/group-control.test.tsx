@@ -144,3 +144,22 @@ describe('useHubGroupControl', () => {
 		expect(screen.queryByRole('alert')).toBeNull();
 	});
 });
+
+describe('HubForm with a function as action', () => {
+	const prevented = (action?: () => void) => {
+		let was: boolean | undefined;
+		/* The types of React 18 take only an address as `action`. */
+		const functions = { action } as object;
+		const view = render(<HubForm {...functions} onSubmit={(event) => (was = event.defaultPrevented)} />);
+		/* Read and then stopped, so that nothing is run nor sent. */
+		view.container.addEventListener('submit', (event) => event.preventDefault());
+		fireEvent.submit(view.container.querySelector('form')!);
+		view.unmount();
+		return was;
+	};
+
+	it('lets the submission reach the function, and stops any other', () => {
+		expect(prevented()).toBe(true);
+		expect(prevented(() => undefined)).toBe(false);
+	});
+});

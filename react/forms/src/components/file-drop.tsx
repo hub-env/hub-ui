@@ -107,8 +107,15 @@ export function useHubFileDrop(scope: HubFileDropScope = 'element', options: Hub
 	});
 	const [drag] = useState(() => new FileDrag({ enabled: () => !!enabled(), active: setDragActive, dropped }));
 
+	/* The target may be painted later than the hook, after something like a spinner. */
+	const [painted, setPainted] = useState<HTMLElement | null>(null);
 	useHubLayoutEffect(() => {
-		const target: EventTarget | null = scope === 'window' ? document : element.current;
+		if (element.current !== painted) setPainted(element.current);
+	});
+	const own = scope === 'window' ? null : painted;
+
+	useHubLayoutEffect(() => {
+		const target: EventTarget | null = scope === 'window' ? document : own;
 		const listeners = {
 			dragenter: (event: Event) => drag.enter(event as DragEvent),
 			dragover: (event: Event) => drag.over(event as DragEvent),
@@ -117,7 +124,7 @@ export function useHubFileDrop(scope: HubFileDropScope = 'element', options: Hub
 		};
 		Object.entries(listeners).forEach(([name, listener]) => target?.addEventListener(name, listener));
 		return () => Object.entries(listeners).forEach(([name, listener]) => target?.removeEventListener(name, listener));
-	}, [scope, drag]);
+	}, [scope, own, drag]);
 
 	const content = (
 		<HubFileDropOverlay
@@ -134,14 +141,14 @@ export function useHubFileDrop(scope: HubFileDropScope = 'element', options: Hub
 	});
 	/* On the body when it covers the window: inside a container that scrolls it would go with it. */
 	useHubLayoutEffect(() => {
-		const parent = scope === 'window' ? document.body : element.current;
+		const parent = scope === 'window' ? document.body : own;
 		if (!overlay || !parent) return;
 		const entry = (card.current = outlet().open(latest.current, parent));
 		return () => {
 			card.current = null;
 			entry.close();
 		};
-	}, [overlay, scope, outlet]);
+	}, [overlay, scope, own, outlet]);
 
 	return {
 		props: { ref: element, className: dragActive ? 'hub-file-drop hub-file-drop--active' : 'hub-file-drop' },

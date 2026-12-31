@@ -1,6 +1,6 @@
 import { act, createEvent, fireEvent, render } from '@testing-library/react';
 import { StrictMode, useState } from 'react';
-import { HubInput, type HubColorSwatchInput, type HubInputFormat, type HubInputProps } from '../index';
+import { HubInput, type HubColorSwatchInput, type HubInputFormat, type HubInputProps, HubOtpInput } from '../index';
 
 /** What a form would send with these fields inside. */
 function sent(fields: React.ReactNode): Array<[string, FormDataEntryValue]> {
@@ -136,5 +136,24 @@ describe('HubInput while somebody writes', () => {
 		fireEvent.change(input, { target: { value: 'other' } });
 
 		expect(input.value).toBe('fixed');
+	});
+});
+
+describe('HubInput and HubOtpInput, what else they tell', () => {
+	it('tells the value when Enter is pressed alone', () => {
+		const onEnter = vi.fn();
+		const view = render(<HubInput defaultValue="hub" onEnter={onEnter} />);
+		const input = view.container.querySelector('input')!;
+		fireEvent.keyUp(input, { key: 'Enter', ctrlKey: true });
+		fireEvent.keyUp(input, { key: 'a' });
+		expect(onEnter).not.toHaveBeenCalled();
+		fireEvent.keyUp(input, { key: 'Enter' });
+		expect(onEnter.mock.calls).toEqual([['hub']]);
+	});
+
+	it('hides the characters of a secret code, in a group named by its label', () => {
+		const view = render(<HubOtpInput label="Code" secret length={4} />);
+		expect([...view.container.querySelectorAll('input[type="password"]')]).toHaveLength(4);
+		expect(view.container.querySelector('[role="group"]')!.getAttribute('aria-label')).toBe('Code');
 	});
 });

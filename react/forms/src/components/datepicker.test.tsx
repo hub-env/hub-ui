@@ -108,3 +108,19 @@ describe('HubDatepicker', () => {
 		expect(document.querySelectorAll('.hub-datepicker__overlay, .hub-datepicker__backdrop')).toHaveLength(0);
 	});
 });
+
+describe('HubDatepicker from the keyboard', () => {
+	it('moves through the days with the arrows, Home, End and the page keys', () => {
+		render(<HubDatepicker defaultValue="2026-09-16" locale="en-GB" />);
+		openIt();
+		const focused = () => days().find((one) => one.tabIndex === 0)!;
+		const press = (key: string) => {
+			fireEvent.keyDown(focused(), { key });
+			const at = new Date(Number(focused().dataset['time']));
+			return `${at.getMonth() + 1}-${at.getDate()}`;
+		};
+		expect(['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].map(press)).toEqual(['9-17', '9-24', '9-23', '9-16']);
+		expect(['Home', 'End'].map(press)).toEqual(['9-14', '9-20']);
+		expect(['PageDown', 'PageUp'].map(press)).toEqual(['10-20', '9-20']);
+	});
+});

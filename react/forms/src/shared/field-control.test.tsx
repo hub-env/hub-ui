@@ -1,6 +1,7 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { HubFormsProvider, useHubFieldControl, type HubFieldControl, type HubFieldProps } from '../index';
+import { compileString } from 'sass';
+import { HubFormsProvider, HubInput, useHubFieldControl, type HubFieldControl, type HubFieldProps } from '../index';
 import { useFieldValue } from './field-control';
 import { hostPropsOf } from './host-props';
 
@@ -186,5 +187,76 @@ describe('useHubFieldControl', () => {
 
 		expect(field().isInvalid).toBe(true);
 		expect(field().errors).toBeNull();
+	});
+});
+
+describe('a field and a reset that the application cancels', () => {
+	it('keeps what was typed, as the controls of the browser do', () => {
+		const view = render(
+			<form onReset={(event) => event.preventDefault()}>
+				<TestField />
+			</form>
+		);
+		const input = view.container.querySelector('input')!;
+		fireEvent.change(input, { target: { value: 'typed' } });
+		act(() => view.container.querySelector('form')!.reset());
+
+		expect(input.value).toBe('typed');
+	});
+});
+
+describe('what every field takes', () => {
+	it('paints the errors it is told to in its own way, and keeps the message of the rest', () => {
+		const view = render(
+			<HubInput
+				touched
+				errors={{ minlength: { requiredLength: 8 }, required: true }}
+				renderErrors={{ minlength: ({ value }) => <b>At least {value.requiredLength}</b> }}
+			/>
+		);
+		const items = [...view.container.querySelectorAll('li')];
+		expect(items.map((item) => item.querySelector('b')?.textContent ?? null)).toEqual(['At least 8', null]);
+		expect(items[1].textContent).toBe('This field is required.');
+	});
+
+	it('disables and requires its control, and puts `classlist` on its root', () => {
+		const view = render(<HubInput label="Name" classlist="wide tall" />);
+		const host = view.container.querySelector('hub-input')!;
+		const input = () => view.container.querySelector('input')!;
+		expect([input().disabled, input().required]).toEqual([false, false]);
+		expect([...host.classList]).toEqual(expect.arrayContaining(['wide', 'tall']));
+
+		view.rerender(<HubInput label="Name" disabled required />);
+		expect([input().disabled, input().required]).toEqual([true, true]);
+		expect(view.container.querySelector('.hub-field__required')).not.toBeNull();
+	});
+});
+
+describe('the theme mixins of the sheet', () => {
+	it('writes the tokens of the fields, the segmented bar and the file field', () => {
+		const { css } = compileString(
+			`@use 'projects/forms/src/lib/styles' as forms;
+			.a { @include forms.hub-forms-theme($invalid-color: red); }
+			.b { @include forms.hub-segmented-theme($selected-bg: gold); }
+			.c { @include forms.hub-file-input-theme($bg: blue); }`,
+			{ loadPaths: ['.'] }
+		);
+		expect(css).toMatch(/\.a \{\s*--hub-[\w-]+: red;/);
+		expect(css).toMatch(/\.b \{\s*--hub-segmented-[\w-]+: gold;/);
+		expect(css).toMatch(/\.c \{\s*--hub-file-input-[\w-]+: blue;/);
+	});
+});
+
+describe('the success state', () => {
+	it('shows with its message only when asked for, once the field is touched and right', () => {
+		const view = render(<HubInput showValid validFeedback="Looks good" defaultValue="hub" />);
+		expect(view.queryByRole('status')).toBeNull();
+
+		fireEvent.blur(view.container.querySelector('input')!);
+		expect(view.getByRole('status').textContent).toBe('Looks good');
+		expect(view.container.querySelector('.hub-field--valid')).not.toBeNull();
+
+		view.rerender(<HubInput validFeedback="Looks good" defaultValue="hub" />);
+		expect(view.container.querySelector('.hub-field--valid')).toBeNull();
 	});
 });

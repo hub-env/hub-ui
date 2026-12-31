@@ -170,7 +170,7 @@ A field is controlled with `value` and `onValueChange`, or keeps its own value f
 
 Errors come from one of two places:
 
-- Without `errors` or `invalid`, the field asks the browser for the validity of its native control (`required`, `type="email"`, `min`…). `HubSelect` and `HubSegmented` have no native control to ask, so pass them `errors`.
+- Without `errors` or `invalid`, the field asks the browser for the validity of its native control (`required`, `type="email"`, `min`…). `HubSelect`, `HubSegmented`, `HubOtpInput` and `HubTimepicker` have no control the browser checks `required` on, so pass them `errors`.
 - With `errors` (`{ required: true }`, or `null`) or `invalid`, you decide. Messages wait until the field is touched; `touched`, `defaultTouched` and `onTouchedChange` control that.
 
 ```tsx

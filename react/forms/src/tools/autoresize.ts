@@ -34,11 +34,14 @@ export function useHubAutoresize(enabled = true): HubAutoresize {
 
 	/* Only as the field appears. Turned on later, it waits for the next focus or keystroke, as in Angular. */
 	const [first] = useState(() => resize);
+	/* After each paint, because the textarea may arrive later than the hook. */
+	const arrived = useRef<HTMLTextAreaElement | null>(null);
 	useEffect(() => {
-		if (!element.current?.scrollHeight) return;
-		const timeout = setTimeout(first, 1);
-		return () => clearTimeout(timeout);
-	}, [first]);
+		const node = element.current;
+		if (node === arrived.current) return;
+		arrived.current = node;
+		if (node?.scrollHeight) setTimeout(first, 1);
+	});
 	useHubLayoutEffect(() => {
 		const value = element.current?.value ?? null;
 		if (measured.current !== null && measured.current !== value) resize();

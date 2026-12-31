@@ -238,7 +238,11 @@ export const HubSelect = forwardRef<HubSelectHandle, HubSelectProps>(function Hu
 		}),
 		[field.handle, setValue]
 	);
+	const hasArrived = useRef(false);
 	useEffect(() => {
+		/* Once: StrictMode runs this twice, and whoever searches outside would be asked twice. */
+		if (hasArrived.current) return;
+		hasArrived.current = true;
 		/* Before opening, so that the list comes up already narrowed. */
 		if (initialSearchTerm && searchable) engine.current?.filter(initialSearchTerm);
 		if (!autoOpen || !engine.current) return;
@@ -295,8 +299,9 @@ export const HubSelect = forwardRef<HubSelectHandle, HubSelectProps>(function Hu
 								labelForId={id}
 								items={items ?? (children ? undefined : NO_ITEMS)}
 								inputAttrs={field.required ? { 'aria-required': 'true' } : undefined}
-								dropdownAnchor={() => {
-									const host = field.element.current!;
+								dropdownAnchor={(control) => {
+									/* Asked from the control: the ref of this root may not be attached yet. */
+									const host = control.closest<HTMLElement>('hub-select')!;
 									return dropdownAnchorOf(host, host.querySelector('.hub-select__group'));
 								}}
 								{...{ bindLabel, bindValue, groupBy, searchFn, compareWith, placeholder, multiple, searchable }}

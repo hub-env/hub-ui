@@ -170,7 +170,7 @@ Un campo se controla con `value` y `onValueChange`, o guarda su propio valor a p
 
 Los errores salen de uno de dos sitios:
 
-- Sin `errors` ni `invalid`, el campo pregunta al navegador por la validez de su control nativo (`required`, `type="email"`, `min`…). `HubSelect` y `HubSegmented` no tienen control nativo al que preguntar, así que pásales `errors`.
+- Sin `errors` ni `invalid`, el campo pregunta al navegador por la validez de su control nativo (`required`, `type="email"`, `min`…). `HubSelect`, `HubSegmented`, `HubOtpInput` y `HubTimepicker` no tienen un control en el que el navegador compruebe `required`, así que pásales `errors`.
 - Con `errors` (`{ required: true }`, o `null`) o `invalid`, decides tú. Los mensajes esperan a que el campo esté tocado; `touched`, `defaultTouched` y `onTouchedChange` controlan eso.
 
 ```tsx

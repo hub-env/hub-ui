@@ -419,3 +419,75 @@ describe('hub-select with an item added after the list closed', () => {
 		expect(options().map((one) => one.getAttribute('aria-posinset'))).toEqual(['1', '2', '2']);
 	});
 });
+
+describe('hub-select under StrictMode and after it leaves', () => {
+	const cities = <HubSelect items={CITIES} bindLabel="name" autoOpen />;
+
+	it('opens on arrival in StrictMode, with one list', async () => {
+		render(<StrictMode>{cities}</StrictMode>);
+		await later();
+		expect(all('hub-select-panel')).toHaveLength(1);
+		expect(texts()).toEqual(['New York', 'London', 'Beijing']);
+	});
+
+	it('asks once for the term it arrives with', async () => {
+		const typeahead = vi.fn();
+		render(
+			<StrictMode>
+				<HubSelect items={[]} autoOpen initialSearchTerm="lon" typeahead={typeahead} />
+			</StrictMode>
+		);
+		await later();
+		expect(typeahead.mock.calls).toEqual([['lon']]);
+	});
+
+	it('tells nobody of an added item that arrives when the field is gone', async () => {
+		let added!: (item: { name: string }) => void;
+		const addTag = () => new Promise<{ name: string }>((resolve) => (added = resolve));
+		const onValueChange = vi.fn();
+		const onAdd = vi.fn();
+		const view = render(
+			<HubSelect items={CITIES} bindLabel="name" multiple addTag={addTag} onValueChange={onValueChange} onAdd={onAdd} />
+		);
+		await open();
+		fireEvent.input(search(), { target: { value: 'Oslo' } });
+		await later();
+		fireEvent.click(options()[0]);
+		view.unmount();
+		await act(async () => added({ name: 'Oslo' }));
+		expect(onValueChange).not.toHaveBeenCalled();
+		expect(onAdd).not.toHaveBeenCalled();
+	});
+});
+
+describe('hub-select, what it tells', () => {
+	it('tells when it is entered, opened, searched, added to, taken from, emptied, closed and left', async () => {
+		const told: string[] = [];
+		const tell = (name: string) => () => void told.push(name);
+		render(
+			<HubSelect
+				items={CITIES}
+				bindLabel="name"
+				multiple
+				defaultValue={[CITIES[0]]}
+				onFocus={tell('focus')}
+				onOpen={tell('open')}
+				onSearch={tell('search')}
+				onAdd={tell('add')}
+				onRemove={tell('remove')}
+				onClear={tell('clear')}
+				onClose={tell('close')}
+				onBlur={tell('blur')}
+			/>
+		);
+		await open();
+		fireEvent.input(search(), { target: { value: 'lon' } });
+		fireEvent.click(options()[0]);
+		await later();
+		fireEvent.click(document.querySelector('.hub-select__value-remove')!);
+		fireEvent.click(document.querySelector('.hub-select__clear')!);
+		act(() => search().blur());
+
+		expect([...new Set(told)]).toEqual(['focus', 'open', 'search', 'add', 'close', 'remove', 'clear', 'blur']);
+	});
+});

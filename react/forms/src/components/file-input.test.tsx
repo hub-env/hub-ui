@@ -127,3 +127,83 @@ describe('useHubFileDrop', () => {
 		expect(document.querySelectorAll('hub-file-drop-overlay')).toHaveLength(0);
 	});
 });
+
+describe('useHubFileDrop with a target painted later', () => {
+	it('takes the files and raises its card once the target is there', () => {
+		const onFilesDropped = vi.fn();
+		function Late({ ready }: { ready: boolean }) {
+			const { props } = useHubFileDrop('element', { onFilesDropped });
+			return ready ? <section {...props}>Attachments</section> : <p>Loading</p>;
+		}
+		const view = render(<Late ready={false} />);
+		view.rerender(<Late ready />);
+		const target = view.container.querySelector('section')!;
+		fireEvent.drop(target, { dataTransfer: { types: ['Files'], files: [note] } });
+
+		expect(onFilesDropped).toHaveBeenCalledWith([note]);
+		expect(target.querySelector('hub-file-drop-overlay')).not.toBeNull();
+	});
+});
+
+describe('HubFileInput, what it tells and how it is painted', () => {
+	const remove = () => fireEvent.click(document.querySelector('.hub-file-input__action--remove')!);
+
+	it('paints a file with the icon or the whole preview it is given', () => {
+		const view = render(<HubFileInput defaultValue={note} renderIcon={({ $implicit }) => <i>{$implicit.file.name}</i>} />);
+		expect(document.querySelector('.hub-file-input__thumb i')!.textContent).toBe('note.txt');
+
+		view.rerender(
+			<HubFileInput defaultValue={note} renderPreview={({ remove }) => <button onClick={remove}>Drop it</button>} />
+		);
+		fireEvent.click(document.querySelector('.hub-file-input__item button')!);
+		expect(document.querySelector('.hub-file-input__item')).toBeNull();
+	});
+
+	it('tells which picked file has been removed', () => {
+		const onFileRemoved = vi.fn();
+		render(<HubFileInput onFileRemoved={onFileRemoved} />);
+		take(note);
+		remove();
+		expect(onFileRemoved.mock.calls).toEqual([[note]]);
+	});
+
+	it('tells how each upload goes', async () => {
+		const onUploadStateChange = vi.fn();
+		render(
+			<HubFileUploaderProvider uploader={{ upload: () => Promise.resolve('ok') }}>
+				<HubFileInput onUploadStateChange={onUploadStateChange} />
+			</HubFileUploaderProvider>
+		);
+		take(note);
+		await later();
+		expect(onUploadStateChange.mock.calls.map(([items]) => items[0].status)).toEqual(['uploading', 'done']);
+	});
+
+	it('asks a phone for its camera', () => {
+		render(<HubFileInput capture="environment" />);
+		expect(control().getAttribute('capture')).toBe('environment');
+	});
+
+	it('takes nothing from a drop zone that is disabled', () => {
+		const onFilesDropped = vi.fn();
+		function Zone() {
+			return <section {...useHubFileDrop('element', { dropDisabled: true, onFilesDropped }).props} />;
+		}
+		const view = render(<Zone />);
+		fireEvent.drop(view.container.querySelector('section')!, { dataTransfer: { types: ['Files'], files: [note] } });
+		expect(onFilesDropped).not.toHaveBeenCalled();
+	});
+});
+
+describe('HubFileInput, files pasted into it', () => {
+	it('takes those that pass `accept` and tells why it refuses the rest', () => {
+		const onValueChange = vi.fn();
+		const onRejected = vi.fn();
+		const photo = new File(['png'], 'photo.png', { type: 'image/png' });
+		render(<HubFileInput accept=".txt" multiple onValueChange={onValueChange} onRejected={onRejected} />);
+		fireEvent.paste(control(), { clipboardData: { types: ['Files'], files: [note, photo] } });
+
+		expect(onValueChange.mock.calls).toEqual([[[note]]]);
+		expect(onRejected.mock.calls[0][0]).toEqual([expect.objectContaining({ file: photo, reason: 'accept' })]);
+	});
+});

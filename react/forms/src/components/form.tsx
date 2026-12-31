@@ -12,7 +12,7 @@ export interface HubFormProps extends FormHTMLAttributes<HTMLFormElement>, HubGr
  * content.
  *
  * When it is sent it stays on the page, marks every field as touched so each one shows what is wrong
- * with it, and then calls your `onSubmit`.
+ * with it, and then calls your `onSubmit`. With a function as `action`, React 19 runs it.
  *
  * ```tsx
  * <HubForm group={{ errors: passwords === repeated ? null : { equal: true } }} onSubmit={save}>…</HubForm>
@@ -30,7 +30,8 @@ export const HubForm = forwardRef<HTMLFormElement, HubFormProps>(function HubFor
 			ref={ref}
 			className={hubClassNames('hub-form-host', control.isInvalid && 'hub-form--invalid', className)}
 			onSubmit={(event) => {
-				event.preventDefault();
+				/* Preventing it would also stop the function, which never leaves the page. */
+				if (typeof rest.action !== 'function') event.preventDefault();
 				control.submit();
 				onSubmit?.(event);
 			}}

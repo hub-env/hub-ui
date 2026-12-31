@@ -13,7 +13,10 @@ import { SelectPanelOverlayManager } from '../../../../projects/forms/src/lib/se
 import type { SelectPanelCore } from '../../../../projects/forms/src/lib/select/engine/lib/select-panel/panel-core';
 import { DefaultSelectionModel } from '../../../../projects/forms/src/lib/select/engine/lib/selection-model';
 import type { SelectConfig } from '../../../../projects/forms/src/lib/select/engine/lib/services/select-config';
-import type { DropdownPosition } from '../../../../projects/forms/src/lib/select/engine/lib/types/select-engine.types';
+import type {
+	DropdownPosition,
+	SelectEngineOption
+} from '../../../../projects/forms/src/lib/select/engine/lib/types/select-engine.types';
 import { inDevelopment } from '../shared/development';
 
 /** Whoever searches the options outside of the select: a function, or a subject with `next`. */
@@ -32,7 +35,7 @@ export interface SelectOptions {
 	compareWith?: CompareWithFn;
 	disabled?: boolean;
 	/** Finds the element the open list lines up with instead of the control. Asked each time it opens. */
-	dropdownAnchor?: () => HTMLElement | null;
+	dropdownAnchor?: (control: HTMLElement) => HTMLElement | null;
 	groupBy?: string | ((value: any) => any);
 	groupValue?: (key: string | any, children: any[]) => string | any;
 	hideSelected?: boolean;
@@ -319,6 +322,11 @@ export class SelectBehaviour extends SelectCore {
 		this.#overlay?.panelPainted(panel);
 	}
 
+	/** A promise of `addTag` may settle after the field has left the page, and then nobody is told. */
+	override select(item: SelectEngineOption): void {
+		if (this.#isMounted) super.select(item);
+	}
+
 	detectChanges(): void {
 		this._markForCheck();
 	}
@@ -359,7 +367,7 @@ export class SelectBehaviour extends SelectCore {
 		const overlay = this.#overlay;
 		if (!overlay) return;
 		if (this.isOpen()) {
-			this.#origin = this.options.dropdownAnchor?.() ?? this.box ?? this.element!;
+			this.#origin = this.options.dropdownAnchor?.(this.element!) ?? this.box ?? this.element!;
 			overlay.open({
 				appendTo: this.options.appendTo ?? this.config.appendTo ?? null,
 				attach: (ref) => {
