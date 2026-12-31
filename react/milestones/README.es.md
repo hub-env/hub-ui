@@ -194,7 +194,7 @@ Cada nodo lleva además `data-state`.
 </HubMilestones>
 ```
 
-Un nodo sin `node` ni `label` muestra su número.
+Un nodo sin `node` ni `label` muestra su número. Un `node` a `false`, como en `node={done && <Check />}`, cuenta como si no lo hubiera.
 
 ### Pulso del nodo activo
 

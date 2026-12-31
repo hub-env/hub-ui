@@ -1,14 +1,5 @@
-import {
-	forwardRef,
-	useContext,
-	useImperativeHandle,
-	useRef,
-	useState,
-	type CSSProperties,
-	type HTMLAttributes,
-	type ReactNode
-} from 'react';
-import { HubHost, hubClassNames, resolveHubAccent } from 'react-hub-ui-utils';
+import { forwardRef, useContext, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
+import { HubHost, hubClassNames, resolveHubAccent, useHubHandle } from 'react-hub-ui-utils';
 import { milestoneStateText } from '../../../projects/milestones/src/lib/milestones.logic';
 import type { HubMilestoneState } from '../../../projects/milestones/src/lib/milestones.types';
 import { HUB_MILESTONES_CONFIG } from './config';
@@ -55,7 +46,14 @@ export const HubMilestone = forwardRef<HubMilestoneHandle, HubMilestoneProps>(fu
 	const index = forced ?? position;
 	const stateText = milestoneStateText(stateLabel, state, config);
 
-	useImperativeHandle(ref, () => ({ element: host.current!, setAutoIndex: setForced }), []);
+	useHubHandle(ref, {
+		get element() {
+			return host.current!;
+		},
+		setAutoIndex: setForced
+	});
+	/* `node={done && <Check />}` leaves `false` behind, which is no content of its own. */
+	const content = typeof node === 'boolean' ? undefined : node;
 
 	return (
 		<HubHost
@@ -75,7 +73,7 @@ export const HubMilestone = forwardRef<HubMilestoneHandle, HubMilestoneProps>(fu
 			}
 		>
 			<div className="hub-milestone__rail" aria-hidden="true">
-				<span className="hub-milestone__node">{node ?? (label || index + 1)}</span>
+				<span className="hub-milestone__node">{content ?? (label || index + 1)}</span>
 				{state === 'error' && <span className="hub-milestone__marker">!</span>}
 				<span className="hub-milestone__connector" />
 			</div>
