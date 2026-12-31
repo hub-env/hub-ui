@@ -229,6 +229,11 @@ export const HubPanel = forwardRef<HubPanelHandle, HubPanelProps>(function HubPa
 
 	useImperativeHandle(ref, () => record.handle, [record]);
 
+	/* A custom element that loses its `id` is left with the word "undefined" in it by React 19. */
+	useHubLayoutEffect(() => {
+		if (accordion || card) element.current?.removeAttribute('id');
+	}, [accordion, card]);
+
 	const accent = resolveHubAccent(variant) ?? undefined;
 	const locked = disabled || (group?.disabled ?? false);
 	const rootClass = classes(

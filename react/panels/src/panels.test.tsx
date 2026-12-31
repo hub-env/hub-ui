@@ -48,6 +48,102 @@ describe('panels in React', () => {
 		expect(tabs(view.container).map((tab) => tab.textContent?.trim())).toEqual(['One', 'Two', 'Three']);
 	});
 
+	it('moves the pane of a closed block behind the ones that are already waiting', async () => {
+		const view = render(
+			<HubPanels multiple defaultValue={['a', 'b']}>
+				<HubPanel heading="A" value="a">
+					first
+				</HubPanel>
+				<HubPanel heading="B" value="b">
+					second
+				</HubPanel>
+				<HubPanel heading="C" value="c">
+					third
+				</HubPanel>
+			</HubPanels>
+		);
+		await settle();
+		const waiting = () =>
+			Array.from(view.container.querySelectorAll('.hub-panels__content--multiple-parking > hub-panel')).map(
+				(panel) => panel.textContent
+			);
+		expect(waiting()).toEqual(['third']);
+
+		fireEvent.click(tabs(view.container)[0]);
+		await settle();
+		expect(waiting()).toEqual(['third', 'first']);
+	});
+
+	it('leaves no id behind on a panel that turns into an accordion row or a card', async () => {
+		const demo = (type: 'tabs' | 'accordion' | 'card') => (
+			<HubPanels type={type}>
+				<HubPanel heading="A">first</HubPanel>
+			</HubPanels>
+		);
+		const view = render(demo('tabs'));
+		await settle();
+		const panel = view.container.querySelector('hub-panel')!;
+		expect(panel.id).not.toBe('');
+
+		for (const type of ['accordion', 'tabs', 'card'] as const) {
+			view.rerender(demo(type));
+			await settle();
+			expect(panel.hasAttribute('id')).toBe(type === 'tabs');
+		}
+	});
+
+	it('offers to scroll forward as soon as `scrollable` is turned on, before anything is measured', async () => {
+		const demo = (scrollable: boolean) => (
+			<HubPanels scrollable={scrollable}>
+				<HubPanel heading="A">first</HubPanel>
+				<HubPanel heading="B">second</HubPanel>
+			</HubPanels>
+		);
+		const view = render(demo(false));
+		await settle();
+		view.rerender(demo(true));
+		await settle();
+		expect(view.container.querySelector('.hub-panels__scroll-btn--forward')).not.toBeNull();
+		expect(view.container.querySelector('.hub-panels__scroll-btn--backward')).toBeNull();
+	});
+
+	it('hands the focus to the header before the last panel, and to nothing from any other', async () => {
+		const mount = () =>
+			render(
+				<HubPanels>
+					{['One', 'Two', 'Three'].map((name) => (
+						<HubPanel key={name} heading={name} removable removeLabel={`Remove ${name}`} />
+					))}
+				</HubPanels>
+			);
+
+		const last = mount();
+		await act(async () => last.getByLabelText('Remove Three').click());
+		expect(document.activeElement).toBe(last.getByRole('tab', { name: 'Two' }));
+		last.unmount();
+
+		const first = mount();
+		await act(async () => first.getByLabelText('Remove One').click());
+		expect(document.activeElement).toBe(document.body);
+	});
+
+	it('leaves the panels where they are when `multiple` changes, until the user opens another', async () => {
+		const strip = (multiple: boolean) => (
+			<HubPanels multiple={multiple}>
+				<HubPanel heading="One">First</HubPanel>
+				<HubPanel heading="Two">Second</HubPanel>
+			</HubPanels>
+		);
+		const { container, getByRole, rerender } = render(strip(false));
+		const shown = () => [...container.querySelectorAll('.hub-panels__multiple-pane-host')].map((box) => box.textContent);
+
+		await act(async () => rerender(strip(true)));
+		expect(shown()).toEqual(['']);
+
+		await act(async () => getByRole('tab', { name: 'Two' }).click());
+		expect(shown()).toEqual(['First', 'Second']);
+	});
+
 	it('follows a controlled value and reports the choice of the user', async () => {
 		const chosen: unknown[] = [];
 		function Demo({ accept }: { accept: boolean }) {
@@ -124,5 +220,22 @@ describe('panels in React', () => {
 
 		expect(Array.from(root.children).map((child) => child.tagName)).toEqual(['HUB-SIDE-PANEL', 'DIV']);
 		expect(() => view.unmount()).not.toThrow();
+	});
+});
+
+describe('the mode of a side panel', () => {
+	it('is told on mount and whenever it changes', () => {
+		const told: string[] = [];
+		const panel = (mode: 'side' | 'over') => (
+			<HubSidePanelContainer>
+				<HubSidePanel mode={mode} onEffectiveModeChange={(now) => told.push(now)} />
+			</HubSidePanelContainer>
+		);
+		const view = render(panel('side'));
+
+		view.rerender(panel('side'));
+		view.rerender(panel('over'));
+
+		expect(told).toEqual(['side', 'over']);
 	});
 });

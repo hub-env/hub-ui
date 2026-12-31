@@ -11,7 +11,7 @@ import {
 	type KeyboardEvent,
 	type ReactNode
 } from 'react';
-import { HubHost, hubMergeRefs, useHubControlled, useHubHandle, useHubLayoutEffect } from 'react-hub-ui-utils';
+import { HubHost, hubMergeRefs, useHubControlled, useHubEvent, useHubHandle, useHubLayoutEffect } from 'react-hub-ui-utils';
 import { classes } from './classes';
 import {
 	focusSidePanel,
@@ -38,6 +38,8 @@ export interface HubSidePanelProps extends Omit<HTMLAttributes<HTMLElement>, 'ro
 	defaultOpen?: boolean;
 	/** Called when the panel opens or closes. */
 	onOpenChange?: (open: boolean) => void;
+	/** Called with the mode on screen, on mount and whenever it changes. */
+	onEffectiveModeChange?: (mode: HubSidePanelMode) => void;
 	/** Whether Escape pressed inside the panel closes it. @default true */
 	closeOnEscape?: boolean;
 	/** Width of the container below which a `side` panel floats. `0` keeps it docked. @default 768 */
@@ -76,6 +78,7 @@ export const HubSidePanel = forwardRef<HubSidePanelHandle, HubSidePanelProps>(fu
 		open: openProp,
 		defaultOpen = false,
 		onOpenChange,
+		onEffectiveModeChange,
 		closeOnEscape = true,
 		breakpoint = 768,
 		autoFocus = false,
@@ -96,6 +99,12 @@ export const HubSidePanel = forwardRef<HubSidePanelHandle, HubSidePanelProps>(fu
 	const host = useRef<HTMLElement | null>(null);
 	const returnTo = useRef<HTMLElement | null>(null);
 	const before = useRef(open);
+
+	/* A `ref` says the mode when asked; this is what lets a component paint it. */
+	const announceMode = useHubEvent((now: HubSidePanelMode) => onEffectiveModeChange?.(now));
+	useHubLayoutEffect(() => {
+		announceMode(effectiveMode);
+	}, [effectiveMode]);
 
 	/*
 	 * A panel inside a component of yours is rendered with the page content, and has to sit beside

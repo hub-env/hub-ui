@@ -31,6 +31,7 @@ export interface PanelsSettings {
 	compareWith: (a: unknown, b: unknown) => boolean;
 	onPanelChange?: (event: PanelChangeEvent) => void;
 	onValueChange?: (value: unknown) => void;
+	headerAt: (index: number) => HTMLElement | undefined;
 }
 
 /** The panels of one container and everything that changes which of them are active. */
@@ -40,8 +41,8 @@ export class PanelsController {
 	formValue: unknown[] | null = null;
 	/** Set by the container once it has made its first pass over the panels. */
 	mounted = false;
-	/** Header to focus after the next render, or `null`. */
-	focusAfterRender: number | null = null;
+	/** Leaves the panels where they are until the user opens, closes or removes one. */
+	onHold = false;
 
 	readonly #records: PanelRecord[] = [];
 	readonly #removed = new Set<PanelRecord>();
@@ -115,16 +116,25 @@ export class PanelsController {
 		this.#scheduleSync();
 	}
 
+	/**
+	 * Removes a panel and hands the focus to the header that takes its place. A strip looks for it before it
+	 * changes, like the Angular container does: the header of a removed panel leaves with it, so the focus
+	 * only finds a place there when that panel was the last one.
+	 */
 	removeAndRefocus(record: PanelRecord): void {
-		const index = this.panels().indexOf(record);
+		const panels = this.panels();
+		const index = panels.indexOf(record);
 		if (index === -1) return;
+		const focus = () => this.settings.headerAt(Math.min(index, panels.length - 2))?.focus();
+		if (!this.settings.accordion) focus();
 		this.remove(record);
-		this.focusAfterRender = Math.min(index, this.panels().length - 1);
+		if (this.settings.accordion) focus();
 	}
 
 	/** Activation from the strip: an active panel only closes under `multiple`. */
 	select(record: PanelRecord): void {
 		if (record.props.disabled || this.settings.disabled) return;
+		this.onHold = false;
 		if (this.settings.allowsMultiple) {
 			if (record.active) record.setActive(false);
 			else {
@@ -147,6 +157,7 @@ export class PanelsController {
 	/** Activation from an accordion header. */
 	toggle(record: PanelRecord): void {
 		if (record.props.disabled || this.settings.disabled) return;
+		this.onHold = false;
 		if (record.active) record.setActive(false);
 		else {
 			const previous = this.settings.allowsMultiple ? undefined : this.activePanel();
@@ -209,6 +220,7 @@ export class PanelsController {
 		queueMicrotask(() => {
 			this.#syncing = false;
 			if (!this.mounted) return;
+			this.onHold = false;
 			this.applyValue();
 			this.ensureActive();
 			this.changed();

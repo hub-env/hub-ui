@@ -1,5 +1,6 @@
 /** Attributes of an element that is the header or the footer band of a panel. */
 export interface HubPanelBandProps {
+	/** Class that makes the element the band of the panel. */
 	className: string;
 }
 

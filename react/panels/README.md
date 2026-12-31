@@ -560,21 +560,22 @@ const [open, setOpen] = useState(false);
 `HubSidePanelContainer` takes `children`. Its `ref` gives `inlineSize`, the measured width in px
 (`null` before the first measurement and on the server).
 
-| Prop             | Type                                               | Default           | Description                                            |
-| ---------------- | -------------------------------------------------- | ----------------- | ------------------------------------------------------ |
-| `mode`           | `HubSidePanelMode` (`'side' \| 'over'`)            | `'side'`          | Docked or floating.                                    |
-| `position`       | `HubSidePanelPosition` (`'start' \| 'end'`)        | `'end'`           | Inline edge of the container.                          |
-| `open`           | `boolean`                                          | `undefined`       | Whether the panel is open.                             |
-| `defaultOpen`    | `boolean`                                          | `false`           | Initial state when `open` is not set.                  |
-| `onOpenChange`   | `(open: boolean) => void`                          | —                 | The panel opens or closes.                             |
-| `closeOnEscape`  | `boolean`                                          | `true`            | Escape pressed inside the panel closes it.             |
-| `breakpoint`     | `number`                                           | `768`             | Width (px) below which `side` renders as `over`.       |
-| `autoFocus`      | `boolean`                                          | `false`           | Moves focus into the panel on open.                    |
-| `role`           | `HubSidePanelRole` (`'complementary' \| 'region'`) | `'complementary'` | Landmark role; `'region'` for a panel inside `<main>`. |
-| `ariaLabel`      | `string`                                           | —                 | Accessible name of the landmark.                       |
-| `ariaLabelledBy` | `string`                                           | —                 | Id of the element that names the landmark.             |
-| `header`         | `ReactNode`                                        | —                 | Header band.                                           |
-| `footer`         | `ReactNode`                                        | —                 | Footer band.                                           |
+| Prop                    | Type                                               | Default           | Description                                            |
+| ----------------------- | -------------------------------------------------- | ----------------- | ------------------------------------------------------ |
+| `mode`                  | `HubSidePanelMode` (`'side' \| 'over'`)            | `'side'`          | Docked or floating.                                    |
+| `position`              | `HubSidePanelPosition` (`'start' \| 'end'`)        | `'end'`           | Inline edge of the container.                          |
+| `open`                  | `boolean`                                          | `undefined`       | Whether the panel is open.                             |
+| `defaultOpen`           | `boolean`                                          | `false`           | Initial state when `open` is not set.                  |
+| `onOpenChange`          | `(open: boolean) => void`                          | —                 | The panel opens or closes.                             |
+| `onEffectiveModeChange` | `(mode: HubSidePanelMode) => void`                 | —                 | The mode on screen changes; also called on mount.      |
+| `closeOnEscape`         | `boolean`                                          | `true`            | Escape pressed inside the panel closes it.             |
+| `breakpoint`            | `number`                                           | `768`             | Width (px) below which `side` renders as `over`.       |
+| `autoFocus`             | `boolean`                                          | `false`           | Moves focus into the panel on open.                    |
+| `role`                  | `HubSidePanelRole` (`'complementary' \| 'region'`) | `'complementary'` | Landmark role; `'region'` for a panel inside `<main>`. |
+| `ariaLabel`             | `string`                                           | —                 | Accessible name of the landmark.                       |
+| `ariaLabelledBy`        | `string`                                           | —                 | Id of the element that names the landmark.             |
+| `header`                | `ReactNode`                                        | —                 | Header band.                                           |
+| `footer`                | `ReactNode`                                        | —                 | Footer band.                                           |
 
 | `ref` member    | Signature                   | Description                                      |
 | --------------- | --------------------------- | ------------------------------------------------ |

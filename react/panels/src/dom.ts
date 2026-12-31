@@ -40,11 +40,18 @@ function teach(home: Node): void {
  * Shows a panel element somewhere else.
  *
  * @param element The element React rendered.
- * @param target Where to show it: another box, `'home'` for its own place, or `null` for nowhere.
+ * @param target Where to show it: another box, `'home'` for its own place, `'last'` for the end of
+ * the box it was rendered in, which is where a panel goes when its block closes, or `null` for nowhere.
  * @param before Child of `target` to put it in front of. At the end when omitted.
  */
-export function showPanelIn(element: HTMLElement, target: Node | 'home' | null, before: Node | null = null): void {
+export function showPanelIn(element: HTMLElement, target: Node | 'home' | 'last' | null, before: Node | null = null): void {
 	let mark = marks.get(element);
+	if (target === 'last') {
+		/* The mark stays behind, so React goes on counting the panel where it rendered it. */
+		const box = mark?.parentNode;
+		if (box && element.parentNode !== box) Node.prototype.appendChild.call(box, element);
+		return;
+	}
 	if (!mark) {
 		const home = element.parentNode;
 		if (!home || target === 'home' || target === home) return;

@@ -560,21 +560,22 @@ const [open, setOpen] = useState(false);
 `HubSidePanelContainer` recibe `children`. Su `ref` da `inlineSize`, el ancho medido en px
 (`null` antes de la primera medida y en el servidor).
 
-| Prop             | Tipo                                               | Por defecto       | Descripción                                               |
-| ---------------- | -------------------------------------------------- | ----------------- | --------------------------------------------------------- |
-| `mode`           | `HubSidePanelMode` (`'side' \| 'over'`)            | `'side'`          | Acoplado o flotante.                                      |
-| `position`       | `HubSidePanelPosition` (`'start' \| 'end'`)        | `'end'`           | Borde del contenedor.                                     |
-| `open`           | `boolean`                                          | `undefined`       | Si el panel está abierto.                                 |
-| `defaultOpen`    | `boolean`                                          | `false`           | Estado inicial cuando no hay `open`.                      |
-| `onOpenChange`   | `(open: boolean) => void`                          | —                 | El panel se abre o se cierra.                             |
-| `closeOnEscape`  | `boolean`                                          | `true`            | Escape dentro del panel lo cierra.                        |
-| `breakpoint`     | `number`                                           | `768`             | Ancho (px) por debajo del cual `side` se muestra `over`.  |
-| `autoFocus`      | `boolean`                                          | `false`           | Lleva el foco al panel al abrir.                          |
-| `role`           | `HubSidePanelRole` (`'complementary' \| 'region'`) | `'complementary'` | Rol de la región; `'region'` para uno dentro de `<main>`. |
-| `ariaLabel`      | `string`                                           | —                 | Nombre accesible.                                         |
-| `ariaLabelledBy` | `string`                                           | —                 | Id del elemento que le da nombre.                         |
-| `header`         | `ReactNode`                                        | —                 | Franja superior.                                          |
-| `footer`         | `ReactNode`                                        | —                 | Franja inferior.                                          |
+| Prop                    | Tipo                                               | Por defecto       | Descripción                                               |
+| ----------------------- | -------------------------------------------------- | ----------------- | --------------------------------------------------------- |
+| `mode`                  | `HubSidePanelMode` (`'side' \| 'over'`)            | `'side'`          | Acoplado o flotante.                                      |
+| `position`              | `HubSidePanelPosition` (`'start' \| 'end'`)        | `'end'`           | Borde del contenedor.                                     |
+| `open`                  | `boolean`                                          | `undefined`       | Si el panel está abierto.                                 |
+| `defaultOpen`           | `boolean`                                          | `false`           | Estado inicial cuando no hay `open`.                      |
+| `onOpenChange`          | `(open: boolean) => void`                          | —                 | El panel se abre o se cierra.                             |
+| `onEffectiveModeChange` | `(mode: HubSidePanelMode) => void`                 | —                 | Cambia el modo que se ve; también se llama al montar.     |
+| `closeOnEscape`         | `boolean`                                          | `true`            | Escape dentro del panel lo cierra.                        |
+| `breakpoint`            | `number`                                           | `768`             | Ancho (px) por debajo del cual `side` se muestra `over`.  |
+| `autoFocus`             | `boolean`                                          | `false`           | Lleva el foco al panel al abrir.                          |
+| `role`                  | `HubSidePanelRole` (`'complementary' \| 'region'`) | `'complementary'` | Rol de la región; `'region'` para uno dentro de `<main>`. |
+| `ariaLabel`             | `string`                                           | —                 | Nombre accesible.                                         |
+| `ariaLabelledBy`        | `string`                                           | —                 | Id del elemento que le da nombre.                         |
+| `header`                | `ReactNode`                                        | —                 | Franja superior.                                          |
+| `footer`                | `ReactNode`                                        | —                 | Franja inferior.                                          |
 
 | Miembro del `ref` | Firma                       | Descripción                                        |
 | ----------------- | --------------------------- | -------------------------------------------------- |

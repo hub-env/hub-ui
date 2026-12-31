@@ -119,18 +119,6 @@ export const HubPanels = forwardRef<HubPanelsHandle, HubPanelsProps>(function Hu
 
 	const [, changed] = useReducer((count: number) => count + 1, 0);
 	const [controller] = useState(() => new PanelsController(changed));
-	controller.settings = {
-		accordion,
-		multiple,
-		allowsMultiple,
-		disabled,
-		controlled: value !== undefined,
-		bindValue,
-		compareWith,
-		onPanelChange,
-		onValueChange
-	};
-
 	const panels = controller.panels();
 	const active = controller.activePanel();
 	const single = !accordion && !card && !multiple && panels.length === 1 && !panels[0].props.removable;
@@ -155,9 +143,22 @@ export const HubPanels = forwardRef<HubPanelsHandle, HubPanelsProps>(function Hu
 		if (revealStripTab(scroller.current, index)) revealed.current = index;
 	};
 
-	const focusHeader = (index: number) => {
+	const headerAt = (index: number) => {
 		const selector = accordion ? '.hub-panels__accordion-btn' : '.hub-panels__nav-link';
-		host.current?.querySelectorAll<HTMLElement>(selector)[index]?.focus();
+		return host.current?.querySelectorAll<HTMLElement>(selector)[index];
+	};
+
+	controller.settings = {
+		accordion,
+		multiple,
+		allowsMultiple,
+		disabled,
+		controlled: value !== undefined,
+		bindValue,
+		compareWith,
+		onPanelChange,
+		onValueChange,
+		headerAt
 	};
 
 	const sizeBlocks = () => {
@@ -184,8 +185,18 @@ export const HubPanels = forwardRef<HubPanelsHandle, HubPanelsProps>(function Hu
 		if (value !== undefined) controller.write(value);
 	});
 
+	/* Going to or from the blocks of `multiple` moves no panel until the user acts, as in the Angular container. */
+	const inBlocks = strip && multiple;
+	const wereInBlocks = useRef(inBlocks);
+	useHubLayoutEffect(() => {
+		if (wereInBlocks.current !== inBlocks) controller.onHold = true;
+		wereInBlocks.current = inBlocks;
+	}, [controller, inBlocks]);
+
 	/* Puts every panel element where the current view shows it. */
 	useHubLayoutEffect(() => {
+		for (const record of controller.removed()) showPanelIn(record.element, null);
+		if (controller.onHold && !routed) return;
 		const hosts = new Map(
 			Array.from(host.current?.querySelectorAll<HTMLElement>('.hub-panels__multiple-pane-host') ?? []).map(
 				(box) => [box.dataset['panelId'], box] as const
@@ -193,15 +204,12 @@ export const HubPanels = forwardRef<HubPanelsHandle, HubPanelsProps>(function Hu
 		);
 		for (const record of controller.panels()) {
 			const block = allowsMultiple && !accordion ? hosts.get(record.id) : undefined;
-			showPanelIn(record.element, routed ? null : (block ?? 'home'));
+			showPanelIn(record.element, routed ? null : (block ?? (allowsMultiple && !accordion ? 'last' : 'home')));
 		}
-		for (const record of controller.removed()) showPanelIn(record.element, null);
 		sizeBlocks();
-		if (controller.focusAfterRender !== null) {
-			const index = controller.focusAfterRender;
-			controller.focusAfterRender = null;
-			if (index >= 0) focusHeader(index);
-		}
+	});
+
+	useHubLayoutEffect(() => {
 		if (reveal.current !== null) {
 			revealTab(reveal.current);
 			reveal.current = null;
@@ -213,9 +221,10 @@ export const HubPanels = forwardRef<HubPanelsHandle, HubPanelsProps>(function Hu
 		if (activeIndex >= 0 && !accordion) revealTab(activeIndex);
 	}, [active, activeIndex, panels.length]);
 
+	/* Turning `scrollable` on by itself measures nothing: both buttons rule until a scroll, a resize or a change of panels. */
 	useHubLayoutEffect(() => {
 		updateScrollButtons();
-	}, [panels.length, scrollable, type]);
+	}, [panels.length, type]);
 
 	useHubLayoutEffect(() => {
 		const resize = () => {
@@ -259,7 +268,7 @@ export const HubPanels = forwardRef<HubPanelsHandle, HubPanelsProps>(function Hu
 		const target = headerKeyTarget(event.key, index, panels.length, (at) => !panels[at].props.disabled, along);
 		if (target !== null) {
 			event.preventDefault();
-			focusHeader(target);
+			headerAt(target)?.focus();
 		}
 	};
 
