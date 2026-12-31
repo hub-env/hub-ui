@@ -1,5 +1,6 @@
 import { act, render } from '@testing-library/react';
-import { createRef } from 'react';
+import { createRef, type Ref } from 'react';
+import { renderToString } from 'react-dom/server';
 import type { HubNavItem } from '../../../projects/nav/src/models/nav-item.model';
 import { HubNav, type HubNavHandle, type HubNavProps } from './nav';
 
@@ -319,5 +320,60 @@ describe('HubNavComponent panels across a breakpoint round trip', () => {
 		resize(1070);
 		expect(state.panelCount).toBe(1);
 		expect(state.panelStack[0].parentItem.id).toBe('forms');
+	});
+});
+
+describe('HubNav in an application that paints again', () => {
+	const build = (): HubNavItem[] => [
+		{ id: 'a', label: 'A', type: 'dropdown', children: [{ id: 'a1', label: 'A1', type: 'link', route: '/a/1' }] },
+		{ id: 'b', label: 'B', type: 'dropdown', children: [{ id: 'b1', label: 'B1', type: 'link', route: '/b/1' }] }
+	];
+	const nav = (ref: Ref<HubNavHandle>, mode: 'accordion' | 'panel') => (
+		<HubNav
+			ref={ref}
+			items={build()}
+			url="/a/1"
+			autoOpenFromRoute
+			config={{ orientation: 'vertical', verticalExpandMode: mode }}
+		/>
+	);
+
+	it('keeps what the reader opened when the same entries come in a new array', () => {
+		const ref = createRef<HubNavHandle>();
+		const view = render(nav(ref, 'accordion'));
+		act(() => view.container.querySelector<HTMLElement>('[data-item-id="b"] button')!.click());
+		view.rerender(nav(ref, 'accordion'));
+		expect(ref.current!.state.isDropdownOpen('b')).toBe(true);
+		expect(ref.current!.state.isDropdownOpen('a')).toBe(false);
+	});
+
+	it('leaves a closed panel closed when the same entries come in a new array', async () => {
+		const ref = createRef<HubNavHandle>();
+		const view = render(nav(ref, 'panel'));
+		const link = view.container.querySelector('hub-nav-panel .hub-nav-item__link')!;
+		await act(async () => {
+			link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+			await new Promise((done) => setTimeout(done, 10));
+		});
+		view.rerender(nav(ref, 'panel'));
+		expect(ref.current!.state.panelCount).toBe(0);
+	});
+
+	it('paints the section of its url already open on the server', () => {
+		expect(renderToString(nav(null, 'accordion'))).toContain('A1');
+		expect(renderToString(nav(null, 'panel'))).toContain('hub-nav-panel__body');
+	});
+
+	it('drops the panel painted for a wide screen when the screen is narrow', () => {
+		setWidth(500);
+		const ref = createRef<HubNavHandle>();
+		render(nav(ref, 'panel'));
+		expect(ref.current!.state.collapsed).toBe(true);
+		expect(ref.current!.state.panelCount).toBe(0);
+	});
+
+	it('writes a question mark or a hash of a route segment as part of the path', () => {
+		const view = render(<HubNav items={[{ id: 'c', label: 'C', type: 'link', route: ['docs', 'c#?'] }]} />);
+		expect(view.container.querySelector('a')!.getAttribute('href')).toBe('/docs/c%23%3F');
 	});
 });

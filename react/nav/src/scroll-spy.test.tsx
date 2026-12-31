@@ -1,5 +1,6 @@
 import { act, render } from '@testing-library/react';
-import { createRef, useState } from 'react';
+import { createRef, useRef, useState } from 'react';
+import { renderToString } from 'react-dom/server';
 import { hubMergeRefs } from 'react-hub-ui-utils';
 import type { HubNavItem } from '../../../projects/nav/src/models/nav-item.model';
 import { HubNav, type HubNavHandle } from './nav';
@@ -86,5 +87,35 @@ describe('hubNavScrollSpy — bound to a nav and to a scroll container', () => {
 		await act(() => new Promise<void>((resolve) => setTimeout(resolve, 90)));
 		await scroll();
 		expect(spy.activeSectionId).toBe('api');
+	});
+
+	it('binds to a nav that appears after the spy', () => {
+		function Late({ shown }: { shown: boolean }) {
+			const nav = useRef<HubNavHandle>(null);
+			const late = useHubNavScrollSpy<HTMLDivElement>(true, { nav });
+			return (
+				<>
+					{shown && <HubNav ref={nav} items={items} />}
+					<div ref={late.ref}>
+						<Section id="usage" />
+					</div>
+				</>
+			);
+		}
+		window.scrollTo = vi.fn();
+		const view = render(<Late shown={false} />);
+		view.rerender(<Late shown />);
+		act(() => view.container.querySelector<HTMLElement>('[data-item-id="usage"] .hub-nav-item__link')!.click());
+
+		expect(window.scrollTo).toHaveBeenCalled();
+		expect(view.container.querySelector('[data-item-id="usage"]')!.classList).toContain('hub-nav-item--active');
+	});
+
+	it('paints on the server without looking for a page', () => {
+		const html = renderToString(<Page />);
+
+		expect(html).toContain('data-hub-nav-scroll-spy-section="intro"');
+		expect(spy.activeSectionId).toBeNull();
+		expect(spy.scrollTo('intro')).toBe(false);
 	});
 });

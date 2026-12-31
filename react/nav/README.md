@@ -122,7 +122,7 @@ export function Sidebar() {
 }
 ```
 
-Without `url` the nav reads the address of the page, and hears of the back and forward buttons and of changes of fragment. It does not hear of a `history.pushState` made by a router, so pass `url` when you use one.
+Without `url` the nav reads the address of the page, and hears of the back and forward buttons and of changes of fragment. It does not hear of a `history.pushState` made by a router, so pass `url` when you use one. With `url` and `autoOpenFromRoute`, a page painted on the server already has its section open.
 
 ### Side panels
 
@@ -351,6 +351,18 @@ The active entry has a soft tint of the accent. For a solid fill with white text
 	--hub-nav-item-active-color: #ffffff;
 	--hub-nav-item-hover-bg: rgba(0, 0, 0, 0.04);
 	--hub-nav-bg: #ffffff;
+}
+```
+
+### SCSS mixin
+
+`hub-nav-theme` writes several variables of one nav at once. It only writes the ones you give it.
+
+```scss
+@use 'react-hub-ui-nav/styles/index' as hub;
+
+.my-sidebar {
+	@include hub.hub-nav-theme($accent: #6d28d9, $bg: #ffffff);
 }
 ```
 

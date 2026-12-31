@@ -113,6 +113,26 @@ export interface HubNavProps extends Omit<HTMLAttributes<HTMLElement>, 'children
 /** Tells the dropdowns of one nav, which hang from the body, from those of another. */
 let overlayOwners = 0;
 
+/**
+ * What the route has to open depends on in a menu. An array written inline is a new one in every paint, and reading
+ * the route again for it would undo what the reader has just opened or closed.
+ */
+function menuShape(items: HubNavItem[]): string {
+	const shape = (list: HubNavItem[]): unknown[] =>
+		list.map((item) => [
+			item.id,
+			item.type,
+			item.route,
+			item.queryParams,
+			item.fragment,
+			item.active,
+			item.expandMode,
+			item.routerLinkActiveOptions,
+			item.children && shape(item.children)
+		]);
+	return JSON.stringify(shape(items));
+}
+
 /** Everything a nav keeps from one paint to the next. */
 function createNav() {
 	const state = createHubNavState();
@@ -130,7 +150,10 @@ function createNav() {
 		declared,
 		routeSync: new NavRouteSync(state, () => state.panelCount),
 		config: '',
-		rail: false
+		rail: false,
+		/* Whether the route has been read while painting, and whether the width still has to confirm what it opened. */
+		seeded: false,
+		unconfirmed: false
 	};
 }
 
@@ -189,6 +212,14 @@ export const HubNav = forwardRef<HubNavHandle, HubNavProps>(function HubNav(
 			state.setRail(isRail);
 		}
 		state.syncPanelsWithItems(items);
+		/* With a `url` the server and the browser paint the section of the page already open. */
+		if (!nav.seeded) {
+			nav.seeded = true;
+			if (autoOpenFromRoute && url !== undefined) {
+				nav.routeSync.sync(items, url, false);
+				nav.unconfirmed = true;
+			}
+		}
 	});
 
 	const { orientation, collapseBreakpoint } = resolved;
@@ -215,9 +246,13 @@ export const HubNav = forwardRef<HubNavHandle, HubNavProps>(function HubNav(
 		[collapseBreakpoint, orientation]
 	);
 
+	const shape = autoOpenFromRoute ? menuShape(items) : '';
 	useHubLayoutEffect(() => {
+		/* A narrow screen has no side panels, and the ones opened while painting could not know it. */
+		if (nav.unconfirmed && state.collapsed) state.closeAllPanels();
+		nav.unconfirmed = false;
 		if (autoOpenFromRoute) nav.routeSync.sync(items, route.url, state.collapsed);
-	}, [autoOpenFromRoute, items, route.url]);
+	}, [autoOpenFromRoute, shape, route.url]);
 
 	useEffect(() => {
 		const onClick = (event: MouseEvent) => {

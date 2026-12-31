@@ -39,7 +39,10 @@ export function useNavRoute(url?: string, replaced?: boolean): NavRoute {
 /** The `href` of an entry: its route, its query parameters and its fragment. */
 export function navHref(item: HubNavItem): string {
 	const segments = Array.isArray(item.route) ? item.route.join('/') : (item.route ?? '');
-	const path = encodeURI(`/${segments}`.replace(/\/{2,}/g, '/'));
+	/* A `?` or a `#` of a segment is part of its name, as for the router of Angular. */
+	const path = encodeURI(`/${segments}`.replace(/\/{2,}/g, '/'))
+		.replace(/\?/g, '%3F')
+		.replace(/#/g, '%23');
 	const query = new URLSearchParams(item.queryParams).toString();
 	const fragment = item.fragment ? `#${encodeURI(item.fragment)}` : '';
 

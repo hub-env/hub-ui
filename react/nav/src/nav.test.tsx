@@ -1,6 +1,9 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createRef } from 'react';
+import { compileString } from 'sass';
+import { hubTooltipTextOf } from 'react-hub-ui-utils';
 import type { HubNavItem } from '../../../projects/nav/src/models/nav-item.model';
+import { HUB_NAV_CONFIG } from './config';
 import { HubNav, type HubNavHandle, type HubNavProps } from './nav';
 
 /** jsdom ships no `matchMedia`, and the nav listens to one for its breakpoint. */
@@ -383,5 +386,241 @@ describe('HubNavComponent panel items follow the input', () => {
 
 		set({ items: tree(['Q1', 'Q2']) });
 		expect(labels()).toEqual(['Q1', 'Q2']);
+	});
+});
+
+describe('HubNav menu', () => {
+	const tree: HubNavItem[] = [
+		{ id: 'title', label: 'Workspace', type: 'header' },
+		{ id: 'home', label: 'Home', type: 'link', route: '/home', icon: 'i-home', badge: '3', badgeClass: 'hot' },
+		{ id: 'line', label: '', type: 'separator' },
+		{ id: 'off', label: 'Billing', type: 'link', route: '/billing', disabled: true },
+		{ id: 'action', label: 'Sign out', type: 'custom', data: { token: 7 } },
+		{
+			id: 'one',
+			label: 'One',
+			type: 'dropdown',
+			children: [
+				{
+					id: 'two',
+					label: 'Two',
+					type: 'dropdown',
+					children: [
+						{
+							id: 'three',
+							label: 'Three',
+							type: 'dropdown',
+							children: [{ id: 'four', label: 'Four', type: 'link', route: '/four' }]
+						}
+					]
+				}
+			]
+		}
+	];
+	const link = (id: string) => `[data-item-id="${id}"] .hub-nav-item__link`;
+	const open = (props: Partial<HubNavProps> = {}) => mount({ items: tree, ...props });
+	const click = (element: Element) => act(() => (element as HTMLElement).click());
+	/* The key is painted first: the focus it moves waits for the next frame. */
+	const key = async (element: Element, name: string) => {
+		act(() => void fireEvent.keyDown(element, { key: name }));
+		await act(() => new Promise<void>((done) => setTimeout(done, 40)));
+	};
+	const vertical = { orientation: 'vertical' as const };
+
+	it('paints headers, separators, badges, icons and custom entries', () => {
+		const { find } = open();
+
+		expect(find('[data-item-id="title"] .hub-nav-item__header')!.textContent).toBe('Workspace');
+		expect(find('hub-nav-separator')!.getAttribute('role')).toBe('separator');
+		expect(find(`${link('home')} .hub-nav-item__badge`)!.className).toBe('hub-nav-item__badge hot');
+		expect(find(`${link('home')} .hub-nav-item__icon`)!.getAttribute('aria-hidden')).toBe('true');
+		expect(find(link('action'))!.tagName).toBe('BUTTON');
+	});
+
+	it('keeps a disabled entry out of reach and silent, and hands the payload of the others back', () => {
+		const onItemClick = vi.fn();
+		const { find } = open({ onItemClick });
+
+		expect(find(link('off'))!.getAttribute('aria-disabled')).toBe('true');
+		expect(find(link('off'))!.tabIndex).toBe(-1);
+		click(find(link('off'))!);
+		expect(onItemClick).not.toHaveBeenCalled();
+
+		click(find(link('action'))!);
+		expect(onItemClick.mock.calls[0][0].data).toEqual({ token: 7 });
+	});
+
+	it('nests as deep as the tree goes and reports each dropdown opening and closing', () => {
+		const onDropdownOpen = vi.fn();
+		const onDropdownClose = vi.fn();
+		const { find } = open({ config: vertical, onDropdownOpen, onDropdownClose });
+
+		click(find(link('one'))!);
+		click(find(link('two'))!);
+		click(find(link('three'))!);
+		expect(find(link('four'))!.textContent).toBe('Four');
+		expect(onDropdownOpen.mock.calls.map(([item]) => item.id)).toEqual(['one', 'two', 'three']);
+
+		click(find(link('one'))!);
+		expect(find(link('two'))).toBeNull();
+		expect(onDropdownClose.mock.calls[0][0].id).toBe('one');
+	});
+
+	it('moves along the bar with the arrows, Home and End, and goes into and out of a submenu', async () => {
+		const { find } = open();
+
+		act(() => find(link('home'))!.focus());
+		await key(document.activeElement!, 'ArrowRight');
+		expect(document.activeElement).toBe(find(link('action')));
+		await key(document.activeElement!, 'End');
+		expect(document.activeElement).toBe(find(link('one')));
+		await key(document.activeElement!, 'Home');
+		expect(document.activeElement).toBe(find(link('home')));
+		await key(document.activeElement!, 'ArrowLeft');
+		expect(document.activeElement).toBe(find(link('one')));
+
+		await key(document.activeElement!, 'ArrowDown');
+		expect(document.activeElement).toBe(find(link('two')));
+		await key(document.activeElement!, 'Escape');
+		expect(find(link('two'))).toBeNull();
+		expect(document.activeElement).toBe(find(link('one')));
+	});
+
+	it('hangs a flyout beside its entry, whether the nav or the entry asks for it', () => {
+		const items: HubNavItem[] = [{ ...tree[5], expandMode: 'flyout' }];
+		const { find } = mount({ items, config: vertical });
+
+		click(find(link('one'))!);
+
+		expect(find('.hub-nav-dropdown')!.getAttribute('role')).toBe('menu');
+		expect(find('.hub-nav-accordion')).toBeNull();
+	});
+
+	it('paints an overlay dropdown in the body, and walks into it with the keyboard', async () => {
+		const { find } = open({ config: { dropdownRenderMode: 'overlay' } });
+
+		act(() => find(link('one'))!.focus());
+		await key(document.activeElement!, 'ArrowDown');
+
+		const child = document.body.querySelector<HTMLElement>(`.hub-nav-overlay-container ${link('two')}`)!;
+		expect(document.activeElement).toBe(child);
+		await key(child, 'Escape');
+		expect(document.body.querySelector('.hub-nav-overlay-container')).toBeNull();
+	});
+
+	it('opens a dropdown under the pointer when the trigger is hover', () => {
+		const { find, state } = open({ config: { dropdownTrigger: 'hover' } });
+		const wrapper = find('[data-item-id="one"]')!.parentElement!;
+
+		fireEvent.mouseEnter(wrapper);
+		expect(state.isDropdownOpen('one')).toBe(true);
+		fireEvent.mouseLeave(wrapper);
+		expect(state.isDropdownOpen('one')).toBe(false);
+	});
+
+	it('announces each step of a panel and takes the focus with it', async () => {
+		const onPanelChange = vi.fn();
+		const { find } = open({
+			config: { ...vertical, verticalExpandMode: 'panel', panelMaxVisible: 2 },
+			onPanelChange
+		});
+		const press = async (element: Element) => {
+			await act(async () => {
+				(element as HTMLElement).click();
+				await new Promise((done) => setTimeout(done, 40));
+			});
+		};
+
+		await press(find(link('one'))!);
+		expect(document.activeElement).toBe(find(`hub-nav-panel ${link('two')}`));
+		await press(document.activeElement!);
+		expect(document.activeElement).toBe(find(`hub-nav-panel ${link('three')}`));
+		await press(find('.hub-nav-panel__back')!);
+		expect(document.activeElement).toBe(find(`hub-nav-panel ${link('two')}`));
+		await key(document.activeElement!, 'Escape');
+
+		expect(onPanelChange.mock.calls.map(([event]) => event.action)).toEqual(['open', 'drill-down', 'drill-back', 'close']);
+		expect(document.activeElement).toBe(find(link('one')));
+	});
+
+	it('lets a template paint the entries and blocks sit at both ends', () => {
+		const { find } = open({
+			itemTemplate: ({ $implicit, depth }) => <b>{`${depth}:${$implicit.label}`}</b>,
+			renderStart: ({ collapsed }) => <i>{`start ${collapsed}`}</i>,
+			renderEnd: () => <u>end</u>
+		});
+
+		expect(find('[data-item-id="home"] b')!.textContent).toBe('0:Home');
+		expect(find('.hub-nav-slot--start')!.textContent).toBe('start false');
+		expect(find('.hub-nav-slot--end')!.textContent).toBe('end');
+	});
+
+	it('takes the side, the panel width, the class and the name from its configuration', () => {
+		const { find, host, press } = open({
+			navClass: 'mine',
+			config: { ...vertical, verticalExpandMode: 'panel', sidebarSide: 'right', panelWidth: '20rem' }
+		});
+
+		press('one');
+
+		expect(host.classList).toContain('hub-nav--sidebar-right');
+		expect(find('hub-nav-panel-container')!.classList).toContain('hub-nav-panel-container--right');
+		expect(find('hub-nav-panel')!.style.width).toBe('20rem');
+		expect(find('nav')!.classList).toContain('mine');
+	});
+
+	it.each(['offcanvas', 'dropdown', 'fullscreen'] as const)('collapses into a %s menu below its breakpoint', (mode) => {
+		setWidth(500);
+		const { find } = open({
+			config: { collapseMode: mode, offcanvasPosition: 'end' },
+			itemTemplate: ({ $implicit }) => <b>{$implicit.label}</b>,
+			renderStart: ({ inDrawer }) => <i>{inDrawer ? 'drawer' : 'bar'}</i>
+		});
+
+		click(find('.hub-nav-toggler__button')!);
+
+		const panel = find('hub-nav-mobile-panel')!;
+		expect(panel.classList).toContain(`hub-nav-mobile-panel--${mode}`);
+		expect(panel.classList).toContain('hub-nav-mobile-panel--end');
+		expect(panel.querySelector('.hub-nav-mobile-panel__backdrop') === null).toBe(mode === 'dropdown');
+		expect(panel.querySelector('i')!.textContent).toBe('drawer');
+		expect(panel.querySelector('[data-item-id="home"] b')!.textContent).toBe('Home');
+	});
+
+	it('names a railed entry with a tooltip and opens its group as a flyout in the body', () => {
+		const { find } = open({ config: vertical, defaultRail: true });
+		const group = find(link('one'))!;
+
+		expect(hubTooltipTextOf(group)).toBe('One');
+		click(group);
+
+		expect(document.body.querySelector(`.hub-nav-overlay-container ${link('two')}`)).not.toBeNull();
+	});
+
+	it('leaves the full label of a cut entry in the page', () => {
+		const label = 'A very long section name that the bar has no room for';
+		const { find } = mount({ items: [{ id: 'long', label, type: 'link', route: '/long' }] });
+
+		expect(find(link('long'))!.textContent).toBe(label);
+	});
+});
+
+describe('HubNav global settings', () => {
+	it('offers HUB_NAV_CONFIG, which the nav does not read', () => {
+		const { container } = render(
+			<HUB_NAV_CONFIG.Provider value={{ orientation: 'vertical' }}>
+				<HubNav items={testItems} />
+			</HUB_NAV_CONFIG.Provider>
+		);
+
+		expect(container.firstElementChild!.classList).toContain('hub-nav--horizontal');
+	});
+
+	it('writes the variables of hub-nav-theme from the styles of the package', () => {
+		const { css } = compileString("@use 'index' as hub; .a { @include hub.hub-nav-theme($accent: red); }", {
+			loadPaths: [`${__dirname}/../../../projects/nav/src/styles`]
+		});
+
+		expect(css).toContain('--hub-nav-accent: red');
 	});
 });

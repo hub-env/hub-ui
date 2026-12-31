@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefCallback, type RefObj
 import { useHubEvent, useHubLayoutEffect } from 'react-hub-ui-utils';
 import { NavScrollSpyEngine } from '../../../projects/nav/src/directives/nav-scroll-spy-engine';
 import type { HubNavHandle } from './nav';
+import type { HubNavStateStore } from './state';
 
 /** Options of {@link useHubNavScrollSpy}. */
 export interface HubNavScrollSpyOptions {
@@ -91,10 +92,20 @@ export function useHubNavScrollSpy<T extends HTMLElement = HTMLElement>(
 		};
 	}, [engine, element, enabled, offset, sectionSelector, scrollContainer]);
 
-	const handle = () => (nav && 'current' in nav ? nav.current : nav);
+	/*
+	 * A ref is read after every paint, as the nav it points to can appear later than the spy. What is bound is the
+	 * state of the nav: its handle is a new object in every paint of an application that writes the ref inline.
+	 */
+	const handle = useRef<HubNavHandle | null>(null);
+	const [bound, setBound] = useState<HubNavStateStore | null>(null);
 	useEffect(() => {
-		handle()?.setActiveItemId(activeSectionId);
-	}, [nav, activeSectionId]);
+		handle.current = nav && 'current' in nav ? nav.current : nav;
+		setBound(handle.current?.state ?? null);
+	});
+
+	useEffect(() => {
+		handle.current?.setActiveItemId(activeSectionId);
+	}, [bound, activeSectionId]);
 
 	const scrollTo = useCallback(
 		(sectionId: string, behavior?: ScrollBehavior) =>
@@ -103,16 +114,15 @@ export function useHubNavScrollSpy<T extends HTMLElement = HTMLElement>(
 	);
 
 	useEffect(() => {
-		const bound = handle();
-		if (!bound) return;
+		if (!handle.current) return;
 		/* Kept now: on the way out the nav may be gone already. */
-		const { setActiveItemId } = bound;
-		const stop = bound.subscribeItemClick((item) => scrollTo(item.fragment ?? item.id));
+		const { setActiveItemId, subscribeItemClick } = handle.current;
+		const stop = subscribeItemClick((item) => scrollTo(item.fragment ?? item.id));
 		return () => {
 			stop();
 			setActiveItemId(null);
 		};
-	}, [nav, scrollTo]);
+	}, [bound, scrollTo]);
 
 	return { ref: setElement, activeSectionId, scrollTo };
 }

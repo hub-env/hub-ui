@@ -122,7 +122,7 @@ export function Sidebar() {
 }
 ```
 
-Sin `url`, la navegación lee la dirección de la página y se entera de los botones de atrás y adelante y de los cambios de fragmento. No se entera de un `history.pushState` hecho por un enrutador, así que con uno hay que pasar `url`.
+Sin `url`, la navegación lee la dirección de la página y se entera de los botones de atrás y adelante y de los cambios de fragmento. No se entera de un `history.pushState` hecho por un enrutador, así que con uno hay que pasar `url`. Con `url` y `autoOpenFromRoute`, una página pintada en el servidor sale ya con su sección abierta.
 
 ### Paneles laterales
 
@@ -352,6 +352,18 @@ La entrada activa lleva un tinte suave del acento. Para un relleno sólido con t
 	--hub-nav-item-active-color: #ffffff;
 	--hub-nav-item-hover-bg: rgba(0, 0, 0, 0.04);
 	--hub-nav-bg: #ffffff;
+}
+```
+
+### Mixin de SCSS
+
+`hub-nav-theme` escribe de una vez varias variables de una navegación. Solo escribe las que le des.
+
+```scss
+@use 'react-hub-ui-nav/styles/index' as hub;
+
+.my-sidebar {
+	@include hub.hub-nav-theme($accent: #6d28d9, $bg: #ffffff);
 }
 ```
 
