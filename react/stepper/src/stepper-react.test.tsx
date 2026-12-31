@@ -36,6 +36,29 @@ describe('HubStepper in React', () => {
 		expect(getByTestId('count').textContent).toBe('1');
 	});
 
+	it('changes the content in one go, without leaving the panel empty', async () => {
+		const ref = createRef<HubStepperHandle>();
+		const { container } = render(
+			<HubStepper ref={ref}>
+				<HubStep title="One">First</HubStep>
+				<HubStep title="Two">Second</HubStep>
+			</HubStepper>
+		);
+		const changes: MutationRecord[] = [];
+		const observer = new MutationObserver((records) => changes.push(...records));
+		observer.observe(container.querySelector('.hub-stepper__content-panel')!, { childList: true });
+
+		act(() => ref.current!.goTo(1));
+		act(() => ref.current!.goTo(0));
+		changes.push(...observer.takeRecords());
+		observer.disconnect();
+
+		expect(changes.map((change) => [change.removedNodes.length, change.addedNodes.length])).toEqual([
+			[1, 1],
+			[1, 1]
+		]);
+	});
+
 	it('orders steps that are wrapped, added and removed by where they are written', () => {
 		const Wrapped = ({ title }: { title: string }) => <HubStep title={title}>{title}</HubStep>;
 		const stepper = (...names: string[]) => (

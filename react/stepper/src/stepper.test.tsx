@@ -49,14 +49,15 @@ describe('stepper class namespacing', () => {
 			</HubStepper>
 		);
 		const { container, rerender } = render(stepper());
-		const animated = () => container.querySelector('.hub-stepper__content--animated');
+		/* The class is read from the element each time the stepper paints. */
+		const animated = (className?: string) => {
+			rerender(stepper(className));
+			rerender(stepper(className));
+			return container.querySelector('.hub-stepper__content--animated');
+		};
 		expect(animated()).toBeNull();
-
-		rerender(stepper('stepper--animated'));
-		expect(animated()).toBeTruthy();
-
-		rerender(stepper('hub-stepper--animated'));
-		expect(animated()).toBeTruthy();
+		expect(animated('stepper--animated')).toBeTruthy();
+		expect(animated('hub-stepper--animated')).toBeTruthy();
 	});
 });
 

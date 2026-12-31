@@ -67,11 +67,14 @@ export const HubStep = forwardRef<HubStepHandle, HubStepProps>(function HubStep(
 		else box.setAttribute('aria-label', title);
 	}, [box, index, title]);
 
+	/* One content takes the place of the other. With the panel empty in between, the page could scroll by itself. */
 	useHubLayoutEffect(() => {
 		if (!client || !box || !active || !panel) return;
-		panel.appendChild(box);
-		return () => box.remove();
+		const previous = [...panel.children].find((child) => child.classList.contains('hub-step__content'));
+		if (previous) previous.replaceWith(box);
+		else panel.appendChild(box);
 	}, [client, box, active, panel]);
+	useHubLayoutEffect(() => () => box?.remove(), [box]);
 
 	useHubHandle(ref, {
 		get element() {

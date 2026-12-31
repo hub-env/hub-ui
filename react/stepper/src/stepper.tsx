@@ -201,7 +201,8 @@ export const HubStepper = forwardRef<HubStepperHandle, HubStepperProps>(function
 
 	const layout = options?.layout ?? StepperLayout.Vertical;
 	const rtl = options?.rtl ?? false;
-	const animated = /(^|\s)(hub-)?stepper--animated(\s|$)/.test(className ?? '');
+	/* Read from the element, so a class that arrives later shows the next time the stepper paints. */
+	const isAnimated = () => /(^|\s)(hub-)?stepper--animated(\s|$)/.test(host.current?.className ?? className ?? '');
 	const trackReadonly = nav === 'track' && railReadonly;
 	const orientation = layout === StepperLayout.Sidebar ? 'vertical' : 'horizontal';
 
@@ -240,7 +241,7 @@ export const HubStepper = forwardRef<HubStepperHandle, HubStepperProps>(function
 		setFocused(null);
 		cancelAnimationFrame(frame.current);
 		setAnimating(false);
-		if (animated) frame.current = requestAnimationFrame(() => setAnimating(true));
+		if (isAnimated()) frame.current = requestAnimationFrame(() => setAnimating(true));
 		(index > previous ? onNextStep : onPreviousStep)?.(index);
 	}
 
@@ -514,7 +515,7 @@ export const HubStepper = forwardRef<HubStepperHandle, HubStepperProps>(function
 					<div
 						className={hubClassNames(
 							'hub-stepper__content stepper__content',
-							both('__content--animated', animated),
+							both('__content--animated', isAnimated()),
 							both('__content--animating', animating),
 							both(`__content--${direction}`)
 						)}
