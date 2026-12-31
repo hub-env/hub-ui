@@ -177,13 +177,18 @@ function Timeline({ store }: { store: HistoryStore<Note, string> }) {
 	useHistoryStates(store); // Vuelve a renderizar tras cada cambio.
 	const { entries, pointer } = store.history('a-1');
 	const rows = entries
-		.map((entry, index) => ({ label: entry.label ?? '', date: new Date(entry.timestamp), undone: index > pointer }))
+		.map((entry, index) => ({
+			id: index,
+			label: entry.label ?? '',
+			date: new Date(entry.timestamp),
+			undone: index > pointer
+		}))
 		.sort((a, b) => b.date.getTime() - a.date.getTime());
 
 	return (
 		<HubMilestones>
 			{rows.map((row) => (
-				<HubMilestone key={row.date.getTime() + row.label} state={row.undone ? 'pending' : 'complete'}>
+				<HubMilestone key={row.id} state={row.undone ? 'pending' : 'complete'}>
 					<h4>{row.label}</h4>
 					<time dateTime={row.date.toISOString()}>{row.date.toLocaleDateString()}</time>
 				</HubMilestone>
