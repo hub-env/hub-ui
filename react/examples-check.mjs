@@ -575,6 +575,37 @@ async function open(lib, framework, where = 'examples', framesFirst = false) {
 	});
 	await page.clock.install({ time: START });
 	/*
+	 * A browser runs at once all that was left for the next frame. The stopped clock lets real frames go by between
+	 * one piece of work and the next, and on a busy machine the pointer entered what one of them had just drawn
+	 * before the other had given it the focus.
+	 */
+	await page.addInitScript(() => {
+		const ask = window.requestAnimationFrame;
+		let last = 0;
+		let asked = false;
+		const waiting = new Map();
+		window.requestAnimationFrame = (work) => {
+			waiting.set(++last, work);
+			if (!asked) {
+				asked = true;
+				ask((now) => {
+					asked = false;
+					for (const id of [...waiting.keys()]) {
+						const run = waiting.get(id);
+						waiting.delete(id);
+						try {
+							run?.(now);
+						} catch (error) {
+							reportError(error);
+						}
+					}
+				});
+			}
+			return last;
+		};
+		window.cancelAnimationFrame = (id) => void waiting.delete(id);
+	});
+	/*
 	 * A browser usually paints the frame that follows a click before it runs the timers the click has left. With
 	 * the clock stopped those timers always come first, and what Angular has not painted by then has no size yet.
 	 * The first attempt takes that order, and the later ones the one of a browser.
