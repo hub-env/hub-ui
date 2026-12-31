@@ -11,7 +11,7 @@ import {
 	type ReactNode
 } from 'react';
 import { HubHost, hubClassNames, hubMergeRefs, useHubLayoutEffect } from 'react-hub-ui-utils';
-import { watchMilestonesReveal } from '../../../projects/milestones/src/lib/milestones.logic';
+import { canWatchMilestonesReveal, watchMilestonesReveal } from '../../../projects/milestones/src/lib/milestones.logic';
 import type { HubMilestonesOrientation } from '../../../projects/milestones/src/lib/milestones.types';
 import { HUB_MILESTONES_CONFIG } from './config';
 import { HubMilestoneIndexContext } from './index-context';
@@ -56,8 +56,7 @@ export const HubMilestones = forwardRef<HTMLElement, HubMilestonesProps>(functio
 
 	// Before paint, so the full trail of the server render is never seen emptying.
 	useHubLayoutEffect(() => {
-		// Without the observer the timeline could never fill again, so it is left full.
-		if (!revealing || typeof IntersectionObserver === 'undefined') return;
+		if (!revealing || !canWatchMilestonesReveal()) return;
 		setArmed(true);
 		return watchMilestonesReveal(host.current!, () => setRevealed(true));
 	}, [revealing]);

@@ -26,6 +26,11 @@ export function milestoneStateText(
 	return config?.stateLabels?.[state] ?? DEFAULT_STATE_LABELS[state];
 }
 
+/** Whether the browser can say when the trail comes into view. Without it, an emptied trail would never fill in. */
+export function canWatchMilestonesReveal(): boolean {
+	return typeof IntersectionObserver !== 'undefined';
+}
+
 /**
  * Calls `onReveal` once, the first time a quarter of the element is in the viewport.
  * Returns the function that stops watching.

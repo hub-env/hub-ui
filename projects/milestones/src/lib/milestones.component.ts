@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { HUB_MILESTONES_CONFIG } from './hub-milestones.config';
 import { HubMilestoneComponent } from './milestone.component';
-import { watchMilestonesReveal } from './milestones.logic';
+import { canWatchMilestonesReveal, watchMilestonesReveal } from './milestones.logic';
 import type { HubMilestonesOrientation } from './milestones.types';
 
 export type { HubMilestonesOrientation } from './milestones.types';
@@ -94,7 +94,7 @@ export class HubMilestonesComponent {
 		// Browser-only (afterNextRender is a no-op on the server, so SSR/no-JS renders
 		// the full trail). Arm before paint, then fill in when scrolled into view.
 		afterNextRender(() => {
-			if (!this._revealEnabled()) return;
+			if (!this._revealEnabled() || !canWatchMilestonesReveal()) return;
 			this._armed.set(true);
 			destroyRef.onDestroy(watchMilestonesReveal(this._host.nativeElement, () => this._revealed.set(true)));
 		});

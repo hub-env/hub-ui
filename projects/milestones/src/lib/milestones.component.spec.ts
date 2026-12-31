@@ -90,4 +90,20 @@ describe('HubMilestonesComponent', () => {
 		expect(host.classList.contains('hub-milestones--horizontal')).toBe(true);
 		expect(host.classList.contains('hub-milestones--vertical')).toBe(false);
 	});
+
+	it('stays filled in where the browser has no IntersectionObserver', async () => {
+		vi.stubGlobal('IntersectionObserver', undefined);
+
+		try {
+			const plain = TestBed.createComponent(Host);
+			plain.detectChanges();
+			await plain.whenStable();
+			plain.detectChanges();
+
+			const host = plain.nativeElement.querySelector('.hub-milestones') as HTMLElement;
+			expect(host.classList.contains('hub-milestones--reveal')).toBe(false);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
 });

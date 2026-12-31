@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/milestones), the repository that now
   holds every Hub UI package. Nothing changes in how you install or use this one.
 
+### Fixed
+
+- **The trail stays filled in where there is no `IntersectionObserver`.** The reveal emptied it and then failed, so it never
+  filled again.
+
 ## [22.7.4] - 2026-12-21
 
 ### Fixed
