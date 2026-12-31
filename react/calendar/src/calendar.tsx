@@ -148,6 +148,25 @@ export interface HubCalendarProps<T = any>
 	onDateChange?: (date: Date) => void;
 }
 
+/**
+ * A key for each event of a list. An id may be repeated, as the occurrences of a series often are, or
+ * be the same number as the position of an event that has none.
+ */
+function keysOf(events: CalendarEvent[]): string[] {
+	const seen = new Map<string, number>();
+	return events.map((event, index) => {
+		const name = event.id ? `id:${event.id}` : `at:${index}`;
+		const before = seen.get(name) ?? 0;
+		seen.set(name, before + 1);
+		return `${before}:${name}`;
+	});
+}
+
+/** Whether an event started on the element itself or inside it, and not in a portal of its content. */
+function startedInside(e: { currentTarget: Element; target: EventTarget }): boolean {
+	return e.currentTarget.contains(e.target as Node);
+}
+
 /** What the `ref` of a calendar holds. */
 export interface HubCalendarHandle<T = any> {
 	/** Root element. */
@@ -229,18 +248,22 @@ export const HubCalendar = forwardRef(function HubCalendar<T>(
 		onSelectedDateChange
 	);
 	const [today] = useState(() => new Date());
-	const [focusRequest, setFocusRequest] = useState(0);
 	const element = useRef<HTMLElement>(null);
 	const dragged = useRef<CalendarEvent<T> | null>(null);
-	/* Two moves in a row, before anything is painted, start from where the first one ended. */
-	const latestDate = useRef(selected);
+	/*
+	 * Two moves in a row, before anything is painted, start from where the first one ended. Each move
+	 * paints again, so one that a parent did not take is forgotten.
+	 */
+	const latest = useRef({ view, selected });
+	const [, setMoves] = useState(0);
+	/* Cleared once it is done: React runs effects again when a suspended tree comes back. */
+	const focusWanted = useRef(false);
 	useHubLayoutEffect(() => {
-		latestDate.current = selected;
-	}, [selected]);
-
-	useHubLayoutEffect(() => {
-		if (focusRequest) element.current?.querySelector<HTMLElement>('.hub-calendar__day[tabindex="0"]')?.focus();
-	}, [focusRequest]);
+		latest.current = { view, selected };
+		if (!focusWanted.current) return;
+		focusWanted.current = false;
+		element.current?.querySelector<HTMLElement>('.hub-calendar__day[tabindex="0"]')?.focus();
+	});
 
 	const merged = { ...DEFAULT_CALENDAR_CONFIG, ...config };
 	const firstDay = weekStartsOn ?? merged.weekStartsOn;
@@ -282,16 +305,24 @@ export const HubCalendar = forwardRef(function HubCalendar<T>(
 	);
 
 	const select = (date: Date) => {
-		latestDate.current = date;
+		latest.current.selected = date;
 		changeSelected(date);
+		setMoves((count) => count + 1);
+	};
+	const showView = (next: CalendarViewType) => {
+		if (next === latest.current.view) return;
+		latest.current.view = next;
+		setView(next);
+		setMoves((count) => count + 1);
 	};
 	const goTo = (date: Date) => {
 		select(date);
 		onDateChange?.(date);
 	};
 	const goToToday = () => goTo(new Date());
-	const previous = () => goTo(shiftPeriod(view, latestDate.current, -1));
-	const next = () => goTo(shiftPeriod(view, latestDate.current, 1));
+	const shift = (step: 1 | -1) => goTo(shiftPeriod(latest.current.view, latest.current.selected, step));
+	const previous = () => shift(-1);
+	const next = () => shift(1);
 
 	const clickDay = (day: CalendarDay<T>) => {
 		select(day.date);
@@ -303,7 +334,7 @@ export const HubCalendar = forwardRef(function HubCalendar<T>(
 	};
 	const openMonth = (date: Date) => {
 		select(date);
-		setView(CalendarViewType.MONTH);
+		showView(CalendarViewType.MONTH);
 	};
 
 	const gridKeyDown = (e: KeyboardEvent<HTMLElement>, day: CalendarDay<T>) => {
@@ -317,18 +348,20 @@ export const HubCalendar = forwardRef(function HubCalendar<T>(
 		const target = gridKeyTarget(e.key, day.date, firstDay);
 		if (!target) return;
 		e.preventDefault();
-		const current = latestDate.current;
+		const current = latest.current.selected;
 		const leaves = target.getMonth() !== current.getMonth() || target.getFullYear() !== current.getFullYear();
 		if (leaves) goTo(target);
 		else select(target);
-		setFocusRequest((count) => count + 1);
+		focusWanted.current = true;
 	};
 
 	const actions: EventActions<T> = {
 		draggable: merged.dragAndDropEnabled,
-		click: (event, e: MouseEvent) => clickEvent(event, e),
+		click: (event, e: MouseEvent) => {
+			if (startedInside(e)) clickEvent(event, e);
+		},
 		keyDown: (event, e) => {
-			if (e.key !== 'Enter' && e.key !== ' ') return;
+			if ((e.key !== 'Enter' && e.key !== ' ') || !startedInside(e)) return;
 			e.preventDefault();
 			e.stopPropagation();
 			onEventClick?.(event);
@@ -380,7 +413,7 @@ export const HubCalendar = forwardRef(function HubCalendar<T>(
 		goToToday,
 		previous,
 		next,
-		setView,
+		setView: showView,
 		onEventClick: clickEvent,
 		onDayClick: clickDay,
 		getTimedEventPlacements: (day) => placeTimedEvents(day, merged),
@@ -432,9 +465,9 @@ export const HubCalendar = forwardRef(function HubCalendar<T>(
 			</div>
 		);
 
-	const allDayChip = (event: CalendarEvent<T>, index: number, date: Date, content: ReactNode) => (
+	const allDayChip = (event: CalendarEvent<T>, key: string, date: Date, content: ReactNode) => (
 		<EventChip
-			key={event.id || index}
+			key={key}
 			event={event}
 			actions={actions}
 			className={hubClassNames('hub-calendar__event', 'hub-calendar__event--all-day', eventClasses(event))}
@@ -445,30 +478,40 @@ export const HubCalendar = forwardRef(function HubCalendar<T>(
 		</EventChip>
 	);
 
-	const placedChips = (day: CalendarDay<T>, content: (event: CalendarEvent<T>) => ReactNode) => (
-		<div className="hub-calendar__day-events">
-			{placeTimedEvents(day, merged).map((placement, index) => (
-				<EventChip
-					key={placement.event.id || index}
-					event={placement.event}
-					actions={actions}
-					className={hubClassNames('hub-calendar__event', eventClasses(placement.event))}
-					style={
-						{
-							'--hub-calendar-event-offset': placement.offset,
-							'--hub-calendar-event-span': placement.span,
-							left: `${placement.left}%`,
-							right: `${placement.right}%`
-						} as CSSProperties
-					}
-					label={text.getEventAriaLabel(placement.event)}
-					tooltip={text.getEventTooltip(placement.event, day.date)}
-				>
-					{renderEvent ? renderEvent({ event: placement.event }) : content(placement.event)}
-				</EventChip>
-			))}
-		</div>
-	);
+	const allDayChips = (day: CalendarDay<T>, content: (event: CalendarEvent<T>) => ReactNode) => {
+		const events = day.events.filter((event) => event.allDay);
+		const keys = keysOf(events);
+		return events.map((event, index) => allDayChip(event, keys[index], day.date, content(event)));
+	};
+
+	const placedChips = (day: CalendarDay<T>, content: (event: CalendarEvent<T>) => ReactNode) => {
+		const placements = placeTimedEvents(day, merged);
+		const keys = keysOf(placements.map((placement) => placement.event));
+		return (
+			<div className="hub-calendar__day-events">
+				{placements.map((placement, index) => (
+					<EventChip
+						key={keys[index]}
+						event={placement.event}
+						actions={actions}
+						className={hubClassNames('hub-calendar__event', eventClasses(placement.event))}
+						style={
+							{
+								'--hub-calendar-event-offset': placement.offset,
+								'--hub-calendar-event-span': placement.span,
+								left: `${placement.left}%`,
+								right: `${placement.right}%`
+							} as CSSProperties
+						}
+						label={text.getEventAriaLabel(placement.event)}
+						tooltip={text.getEventTooltip(placement.event, day.date)}
+					>
+						{renderEvent ? renderEvent({ event: placement.event }) : content(placement.event)}
+					</EventChip>
+				))}
+			</div>
+		);
+	};
 
 	const timeColumn = (
 		<div className="hub-calendar__time-column">
@@ -551,7 +594,7 @@ export const HubCalendar = forwardRef(function HubCalendar<T>(
 								type="button"
 								className={hubClassNames('hub-calendar__btn', view === one && 'hub-calendar__btn--active')}
 								aria-pressed={view === one}
-								onClick={() => setView(one)}
+								onClick={() => showView(one)}
 							>
 								{text.label(one)}
 							</button>
@@ -616,92 +659,98 @@ export const HubCalendar = forwardRef(function HubCalendar<T>(
 										{week.weekNumber}
 									</div>
 								)}
-								{week.days.map((day) => (
-									<DayCell
-										key={day.date.getTime()}
-										className={hubClassNames(
-											'hub-calendar__day',
-											day.isToday && 'hub-calendar__day--today',
-											!day.isCurrentMonth && 'hub-calendar__day--other-month',
-											day.isWeekend && 'hub-calendar__day--weekend',
-											day.isSelected && 'hub-calendar__day--selected'
-										)}
-										role="gridcell"
-										tabIndex={day.isSelected ? 0 : -1}
-										aria-selected={day.isSelected}
-										aria-current={day.isToday ? 'date' : undefined}
-										aria-label={text.getDayCellLabel(day)}
-										tooltip={compact && day.events.length > 0 ? text.getDayEventsTooltip(day) : ''}
-										onClick={() => clickDay(day)}
-										onKeyDown={(e) => gridKeyDown(e, day)}
-										{...dropZone(day)}
-									>
-										{renderDayCell ? (
-											renderDayCell({ day })
-										) : compact ? (
-											<>
-												<span className="hub-calendar__day-number">{day.date.getDate()}</span>
-												{day.events.length > 0 && (
-													<span className="hub-calendar__day-marker" aria-hidden="true" />
-												)}
-											</>
-										) : (
-											<>
-												<span className="hub-calendar__day-number">{day.date.getDate()}</span>
-												<div className="hub-calendar__events">
-													{day.events.slice(0, MONTH_CELL_EVENT_LIMIT).map((event, index) => {
-														const time = text.getEventTime(event, day.date);
-														return (
-															<EventChip
-																key={event.id || index}
-																event={event}
-																actions={actions}
-																className={hubClassNames(
-																	'hub-calendar__event',
-																	eventClasses(event),
-																	event.allDay
-																		? 'hub-calendar__event--all-day'
-																		: 'hub-calendar__event--timed'
-																)}
-																label={text.getEventAriaLabel(event)}
-																tooltip={text.getEventTooltip(event, day.date)}
-															>
-																{renderEvent ? (
-																	renderEvent({ event })
-																) : (
-																	<>
-																		{!event.allDay && (
-																			<span
-																				className="hub-calendar__event-dot"
-																				aria-hidden="true"
-																			/>
-																		)}
-																		{titled(event)}
-																		{time && (
-																			<span className="hub-calendar__event-time">
-																				{time}
-																			</span>
-																		)}
-																	</>
-																)}
-															</EventChip>
-														);
-													})}
-													{day.events.length > MONTH_CELL_EVENT_LIMIT && (
-														<MoreChip
-															label={text.getDayEventsLabel(day)}
-															tooltip={text.getDayEventsTooltip(day)}
-														>
-															{text.getMoreEventsLabel(
-																day.events.length - MONTH_CELL_EVENT_LIMIT
-															)}
-														</MoreChip>
+								{week.days.map((day) => {
+									const shown = day.events.slice(0, MONTH_CELL_EVENT_LIMIT);
+									const keys = keysOf(shown);
+									return (
+										<DayCell
+											key={day.date.getTime()}
+											className={hubClassNames(
+												'hub-calendar__day',
+												day.isToday && 'hub-calendar__day--today',
+												!day.isCurrentMonth && 'hub-calendar__day--other-month',
+												day.isWeekend && 'hub-calendar__day--weekend',
+												day.isSelected && 'hub-calendar__day--selected'
+											)}
+											role="gridcell"
+											tabIndex={day.isSelected ? 0 : -1}
+											aria-selected={day.isSelected}
+											aria-current={day.isToday ? 'date' : undefined}
+											aria-label={text.getDayCellLabel(day)}
+											tooltip={compact && day.events.length > 0 ? text.getDayEventsTooltip(day) : ''}
+											onClick={(e) => {
+												if (startedInside(e)) clickDay(day);
+											}}
+											onKeyDown={(e) => gridKeyDown(e, day)}
+											{...dropZone(day)}
+										>
+											{renderDayCell ? (
+												renderDayCell({ day })
+											) : compact ? (
+												<>
+													<span className="hub-calendar__day-number">{day.date.getDate()}</span>
+													{day.events.length > 0 && (
+														<span className="hub-calendar__day-marker" aria-hidden="true" />
 													)}
-												</div>
-											</>
-										)}
-									</DayCell>
-								))}
+												</>
+											) : (
+												<>
+													<span className="hub-calendar__day-number">{day.date.getDate()}</span>
+													<div className="hub-calendar__events">
+														{shown.map((event, index) => {
+															const time = text.getEventTime(event, day.date);
+															return (
+																<EventChip
+																	key={keys[index]}
+																	event={event}
+																	actions={actions}
+																	className={hubClassNames(
+																		'hub-calendar__event',
+																		eventClasses(event),
+																		event.allDay
+																			? 'hub-calendar__event--all-day'
+																			: 'hub-calendar__event--timed'
+																	)}
+																	label={text.getEventAriaLabel(event)}
+																	tooltip={text.getEventTooltip(event, day.date)}
+																>
+																	{renderEvent ? (
+																		renderEvent({ event })
+																	) : (
+																		<>
+																			{!event.allDay && (
+																				<span
+																					className="hub-calendar__event-dot"
+																					aria-hidden="true"
+																				/>
+																			)}
+																			{titled(event)}
+																			{time && (
+																				<span className="hub-calendar__event-time">
+																					{time}
+																				</span>
+																			)}
+																		</>
+																	)}
+																</EventChip>
+															);
+														})}
+														{day.events.length > MONTH_CELL_EVENT_LIMIT && (
+															<MoreChip
+																label={text.getDayEventsLabel(day)}
+																tooltip={text.getDayEventsTooltip(day)}
+															>
+																{text.getMoreEventsLabel(
+																	day.events.length - MONTH_CELL_EVENT_LIMIT
+																)}
+															</MoreChip>
+														)}
+													</div>
+												</>
+											)}
+										</DayCell>
+									);
+								})}
 							</div>
 						))}
 					</div>
@@ -730,9 +779,7 @@ export const HubCalendar = forwardRef(function HubCalendar<T>(
 						<div className="hub-calendar__all-day-label">{text.label('allDay')}</div>
 						{weekDays.map((day) => (
 							<div key={day.date.getTime()} className="hub-calendar__all-day-cell" {...dropZone(day)}>
-								{day.events
-									.filter((event) => event.allDay)
-									.map((event, index) => allDayChip(event, index, day.date, titled(event)))}
+								{allDayChips(day, titled)}
 							</div>
 						))}
 					</div>
@@ -771,9 +818,7 @@ export const HubCalendar = forwardRef(function HubCalendar<T>(
 					<div className="hub-calendar__all-day">
 						<div className="hub-calendar__all-day-label">{text.label('allDay')}</div>
 						<div className="hub-calendar__all-day-cell" {...dropZone(currentDay)}>
-							{currentDay.events
-								.filter((event) => event.allDay)
-								.map((event, index) => allDayChip(event, index, currentDay.date, detailed(event)))}
+							{allDayChips(currentDay, detailed)}
 						</div>
 					</div>
 					<div className="hub-calendar__time-grid" style={gridHours}>
