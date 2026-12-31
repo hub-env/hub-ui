@@ -179,10 +179,25 @@ const prepare = ({ written, words, texts }) => {
 	};
 	const ALWAYS = /^(aria-.*|class|style|id|role|tabindex|dir|lang|hidden|inert)$/;
 
+	/**
+	 * React writes what a field holds as an attribute too, and Angular only as a property. The property is
+	 * compared below, so the attribute says nothing new. In a box, `value` is what the form sends.
+	 */
+	const mirrors = (e, attribute) => {
+		if (e.localName !== 'input') return false;
+		if (/^(checkbox|radio)$/.test(e.type)) return attribute === 'checked';
+		if (attribute !== 'value') return false;
+		/* A range rounds what it is given to its step, and a number drops what it cannot read. */
+		const field = e.cloneNode();
+		field.value = e.getAttribute('value');
+		return field.value === e.value;
+	};
 	const attributes = (e, name) => {
 		const out = [];
-		for (const a of e.attributes) {
+		/* The order in which each framework writes them would change which name is seen first. */
+		for (const a of [...e.attributes].sort((x, y) => (x.name < y.name ? -1 : 1))) {
 			if (/^(_ng|ng-|ng$)/.test(a.name)) continue;
+			if (mirrors(e, a.name)) continue;
 			if (!ALWAYS.test(a.name) && (written.tags[e.localName]?.includes(a.name) || (any.has(a.name) && !means(e, a.name))))
 				continue;
 			let value = a.value;
@@ -226,6 +241,8 @@ const prepare = ({ written, words, texts }) => {
 	};
 	/** Each framework cuts a sentence into pieces of its own, so the text is read as a whole. */
 	const inside = (parent, name, depth, out) => {
+		/* The text of a field of several lines is its value too. */
+		if (parent.localName === 'textarea') return;
 		let text = '';
 		const flush = () => {
 			const t = text.replace(/\s+/g, ' ').trim();
@@ -843,7 +860,7 @@ for (const r of results) {
 	console.log(
 		`${r.lib.padEnd(14)} examples ${String(r.examples).padStart(3)} · steps ${String(r.steps).padStart(5)} · different ${String(new Set(r.problems.map((p) => p[0])).size).padStart(3)}`
 	);
-	r.problems.forEach(([id, step, what]) => console.log(`     ${id} · ${step}: ${what.slice(0, 300)}`));
+	r.problems.forEach(([id, step, what]) => console.log(`     ${id} · ${step}: ${what.slice(0, 900)}`));
 }
 if (process.env.OUT) fs.writeFileSync(process.env.OUT, JSON.stringify(results, null, '\t'));
 if (steadied.length) console.log(`The same at another attempt: ${steadied.join(' · ')}`);
