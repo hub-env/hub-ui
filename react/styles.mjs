@@ -38,10 +38,11 @@ const NOT_FOR = {
 };
 /**
  * The rows a table paints. Whoever uses it can write others, which do not carry Angular's marker, so a
- * rule that says `*` or `tr` never reaches them nor their cells.
+ * rule that says `*` or `tr` never reaches them nor their cells. The row that says there is nothing has no
+ * class and is always alone, and asking for that first keeps the browser from looking inside every other row.
  */
 const OWN_ROWS = {
-	paginable: '.hub-table__head-row, .hub-table__filter-row, .hub-table__body-row, :has(> td > hub-state-outlet)'
+	paginable: '.hub-table__head-row, .hub-table__filter-row, .hub-table__body-row, :only-child:has(> td > hub-state-outlet)'
 };
 /** Whether the selectors go as they were written, and not with the weight they have in Angular. */
 const AS_WRITTEN = process.env.WEIGHT === '0';
@@ -329,7 +330,7 @@ for (const lib of libs) {
 				: { name: 'hub-resizable' };
 		if (!c.global && c.sheets.length && !c.hostClass) total.noClass.push(`${lib}: ${c.name} (${c.selector})`);
 		for (const s of c.sheets) {
-			const options = { loadPaths, style: 'expanded', logger: sass.Logger.silent };
+			const options = { loadPaths, style: 'expanded', charset: false, logger: sass.Logger.silent };
 			const compiled =
 				s.code === null
 					? sass.compile(s.file, options)
@@ -363,7 +364,9 @@ for (const lib of libs) {
 			sheets++;
 		}
 	if (!parts.length) continue;
-	const out = parts.join('\n\n');
+	const rules = parts.join('\n\n');
+	/* It only counts as the first thing of a file, and only a sheet with letters outside ASCII needs it. */
+	const out = /[^\x00-\x7f]/.test(rules) ? `@charset "UTF-8";\n${rules}` : rules;
 	total.left += (out.match(/:host|::ng-deep|_ngcontent|_nghost/g) ?? []).length;
 	postcss.parse(out).walkRules((rule) => {
 		if (rule.parent.type === 'atrule' && /keyframes$/.test(rule.parent.name)) return;
