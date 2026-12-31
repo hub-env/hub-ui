@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, type CSSProperties, useState } from 'react';
+import { forwardRef, useImperativeHandle, type CSSProperties } from 'react';
 import { HubHost, hubClassNames, useHubEvent } from 'react-hub-ui-utils';
 import {
 	percentBetween,
@@ -58,26 +58,9 @@ export const HubSlider = forwardRef<HubSliderHandle, HubSliderProps>(function Hu
 	const [lower, upper] = Array.isArray(value) ? value : [min, max];
 	const percent = (one: number) => percentBetween(one, min, max);
 
-	/*
-	 * A thumb pushed past the other one stays where it was left when its value does not change, and
-	 * goes back to it as soon as the value does.
-	 */
-	const [loose, setLoose] = useState<Array<{ value: number; text: string } | null>>([null, null]);
-	const textOf = (index: number, current: number) => {
-		const left = loose[index];
-		return left && left.value === current ? left.text : current;
-	};
-	if (loose.some((left, index) => left && left.value !== [lower, upper][index]))
-		setLoose(loose.map((left, index) => (left && left.value === [lower, upper][index] ? left : null)));
-
 	const setValue = useHubEvent((next: string | number) => change(+next));
 	const move = (index: 0 | 1, next: string | number) => {
-		const pair = index === 0 ? withLower(next, upper) : withUpper(next, lower);
-		const current = index === 0 ? lower : upper;
-		setLoose((all) =>
-			all.map((left, i) => (i !== index ? left : pair[index] === current ? { value: current, text: `${next}` } : null))
-		);
-		change(pair);
+		change(index === 0 ? withLower(next, upper) : withUpper(next, lower));
 	};
 	const setLower = useHubEvent((next: string | number) => move(0, next));
 	const setUpper = useHubEvent((next: string | number) => move(1, next));
@@ -88,13 +71,13 @@ export const HubSlider = forwardRef<HubSliderHandle, HubSliderProps>(function Hu
 		setUpper
 	]);
 
-	const track = (current: number, set: (value: string) => void, text: number | string = current) => ({
+	const track = (current: number, set: (value: string) => void) => ({
 		type: 'range',
 		name,
 		min,
 		max,
 		step,
-		value: text,
+		value: current,
 		disabled,
 		'aria-valuetext': `${current}`,
 		onChange: (event: { target: { value: string } }) => set(event.target.value)
@@ -131,13 +114,14 @@ export const HubSlider = forwardRef<HubSliderHandle, HubSliderProps>(function Hu
 						<>
 							<div className="hub-slider__rail" aria-hidden="true" />
 							<input
-								{...track(lower, setLower, textOf(0, lower))}
+								{...track(lower, setLower)}
 								id={field.id}
 								className="hub-slider__track hub-slider__track--lower"
+								style={lower >= max ? { zIndex: 1 } : undefined}
 								aria-label="Range start"
 							/>
 							<input
-								{...track(upper, setUpper, textOf(1, upper))}
+								{...track(upper, setUpper)}
 								className="hub-slider__track hub-slider__track--upper"
 								aria-label="Range end"
 							/>

@@ -72,7 +72,13 @@
 				is the only place left to offer it from once the block below stands down.
 			-->
 			<div class="hub-field__label-row">
-				@if ((label() || required()) && (labelType() !== _labelTypes.Floating || type() === _inputFormats.Color)) {
+				@if (
+					(label() || required()) &&
+					(labelType() !== _labelTypes.Floating ||
+						type() === _inputFormats.Color ||
+						type() === _inputFormats.Counter ||
+						type() === _inputFormats.File)
+				) {
 					<ng-container [ngTemplateOutlet]="hubFieldLabelTpl" />
 				}
 				<button
@@ -83,7 +89,13 @@
 					hubTooltipPlacement="top"
 				></button>
 			</div>
-		} @else if ((label() || required()) && (labelType() !== _labelTypes.Floating || type() === _inputFormats.Color)) {
+		} @else if (
+			(label() || required()) &&
+			(labelType() !== _labelTypes.Floating ||
+				type() === _inputFormats.Color ||
+				type() === _inputFormats.Counter ||
+				type() === _inputFormats.File)
+		) {
 			<ng-container [ngTemplateOutlet]="hubFieldLabelTpl" />
 		}
 
@@ -309,11 +321,12 @@
 							<span class="hub-input__addon hub-input__addon--prepend">{{ addon }}</span>
 						}
 
-						<span class="hub-input__affix hub-input__affix--prefix" aria-hidden="true">
+						<span class="hub-input__affix hub-input__affix--prefix">
 							<ng-content select="[hubInputPrefix]"></ng-content>
 						</span>
 
 						<input
+							#textBox
 							class="hub-field__control"
 							[class.hub-field__control--invalid]="isInvalid"
 							[class.hub-field__control--valid]="showsValid"
@@ -339,7 +352,7 @@
 						@if (showClear()) {
 							<button type="button" class="hub-input__clear" aria-label="Clear" (click)="clear()"></button>
 						}
-						<span class="hub-input__affix hub-input__affix--suffix" aria-hidden="true">
+						<span class="hub-input__affix hub-input__affix--suffix">
 							<ng-content select="[hubInputSuffix]"></ng-content>
 						</span>
 

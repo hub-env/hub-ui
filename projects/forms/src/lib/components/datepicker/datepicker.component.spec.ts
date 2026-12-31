@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { vi } from 'vitest';
+import { vi, afterEach } from 'vitest';
 import { HubDatepickerGranularity, HubDatepickerMode, HubDatepickerValueFormat } from '../../interfaces/datepicker.interface';
 import { provideHubForms } from '../../services/forms-config';
 import { HubDatepickerComponent } from './datepicker.component';
@@ -1419,5 +1419,49 @@ describe('HubDatepickerComponent', () => {
 
 			expect(document.querySelectorAll('.hub-datepicker__cell').length).toBe(42);
 		});
+	});
+});
+
+describe('HubDatepickerComponent required without a form control', () => {
+	@Component({
+		standalone: true,
+		imports: [HubDatepickerComponent],
+		template: `<hub-datepicker [required]="true" locale="en-US" />`
+	})
+	class RequiredHost {}
+
+	afterEach(() => {
+		vi.useRealTimers();
+		document.querySelectorAll('.hub-overlay-container, .hub-overlay-backdrop').forEach((el) => el.remove());
+	});
+
+	it('stops saying the date is missing as soon as one is picked', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(TODAY);
+		TestBed.configureTestingModule({ imports: [RequiredHost], providers: [provideHubForms()] });
+		const fixture = TestBed.createComponent(RequiredHost);
+		fixture.detectChanges();
+		const root: HTMLElement = fixture.nativeElement;
+		const input = root.querySelector<HTMLInputElement>('.hub-datepicker__input')!;
+		const message = () => root.querySelector('.hub-field__feedback')?.textContent?.trim() ?? '';
+		const settle = async () => {
+			fixture.detectChanges();
+			await tick0();
+			fixture.detectChanges();
+			await fixture.whenStable();
+		};
+
+		input.dispatchEvent(new FocusEvent('blur'));
+		await settle();
+		expect(message()).toBe('This field is required.');
+
+		input.click();
+		await settle();
+		const day = new Date(2026, 5, 10).getTime();
+		document.querySelector<HTMLButtonElement>(`.hub-datepicker__cell[data-time="${day}"]`)!.click();
+		await settle();
+
+		expect(input.value).not.toBe('');
+		expect(message()).toBe('');
 	});
 });

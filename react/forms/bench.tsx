@@ -119,7 +119,7 @@ const glue: Record<string, Glue> = {
 			notFoundText: () => props['notFoundText'] ?? handle.config.notFoundText,
 			fixedPlaceholder: () => ('fixedPlaceholder' in props ? props['fixedPlaceholder'] : handle.config.fixedPlaceholder),
 			/* Angular calls these by itself, and some tests do it by hand. */
-			ngOnInit: () => handle._handleKeyPresses(),
+			ngOnInit: () => {},
 			ngOnChanges: (changes: Record<string, { currentValue: any }>) =>
 				Object.entries(changes).forEach(([name, { currentValue }]) => assign(name, currentValue)),
 			setDisabledState: (value: boolean) => assign('readonly', value),

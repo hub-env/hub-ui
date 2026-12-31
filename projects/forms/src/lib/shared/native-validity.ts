@@ -6,6 +6,27 @@ export function hasNativeValidity(element: EventTarget | null | undefined): elem
 	return !!element && 'validity' in element;
 }
 
+/** Whether a value counts as missing for a required field: nothing, an empty text or an empty list. */
+export function isEmptyValue(value: unknown): boolean {
+	return value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
+}
+
+const missingValueChecks = new WeakMap<object, () => boolean>();
+
+/**
+ * Lets a field that holds its value in something the browser cannot check say when that value is
+ * missing, so `required` can report it. The check runs inside the field's error reading, so the
+ * signals it reads are tracked. A field that cannot be changed should answer `false`.
+ */
+export function reportMissingValue(field: object, isMissing: () => boolean): void {
+	missingValueChecks.set(field, isMissing);
+}
+
+/** Whether a field registered with `reportMissingValue` is missing its value. */
+export function isMissingValue(field: object): boolean {
+	return missingValueChecks.get(field)?.() ?? false;
+}
+
 /**
  * What the browser finds wrong in a control, with the keys and the payloads a validator would give,
  * so the same messages serve for both. `null` when nothing is.

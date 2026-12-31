@@ -272,3 +272,29 @@ describe('HubSegmentedComponent', () => {
 		});
 	});
 });
+
+describe('HubSegmentedComponent required without a form control', () => {
+	@Component({
+		standalone: true,
+		imports: [HubSegmentedComponent],
+		template: `<hub-segmented [options]="[{ value: 'list', label: 'List' }]" [required]="true" />`
+	})
+	class RequiredHost {}
+
+	it('says the value is missing once visited, until one is chosen', async () => {
+		const fixture = TestBed.createComponent(RequiredHost);
+		fixture.detectChanges();
+		const root: HTMLElement = fixture.nativeElement;
+		const message = () => root.querySelector('.hub-field__feedback')?.textContent?.trim() ?? '';
+
+		root.querySelector('button')!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+		fixture.detectChanges();
+		await fixture.whenStable();
+		expect(message()).toBe('This field is required.');
+
+		root.querySelector('button')!.click();
+		fixture.detectChanges();
+		await fixture.whenStable();
+		expect(message()).toBe('');
+	});
+});

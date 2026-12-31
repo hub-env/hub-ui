@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefCallback } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type RefCallback } from 'react';
 import { useHubLayoutEffect } from 'react-hub-ui-utils';
 import { fitHeight } from '../../../../projects/forms/src/lib/directives/fit-height';
 
@@ -32,15 +32,20 @@ export function useHubAutoresize(enabled = true): HubAutoresize {
 		if (enabled && element.current) fitHeight(element.current);
 	}, [enabled]);
 
-	/* Only as the field appears. Turned on later, it waits for the next focus or keystroke, as in Angular. */
-	const [first] = useState(() => resize);
+	/* Turned on with the textarea already there, it is measured at once. */
+	const latest = useRef(resize);
+	useHubLayoutEffect(() => {
+		if (latest.current === resize) return;
+		latest.current = resize;
+		resize();
+	}, [resize]);
 	/* After each paint, because the textarea may arrive later than the hook. */
 	const arrived = useRef<HTMLTextAreaElement | null>(null);
 	useEffect(() => {
 		const node = element.current;
 		if (node === arrived.current) return;
 		arrived.current = node;
-		if (node?.scrollHeight) setTimeout(first, 1);
+		if (node?.scrollHeight) setTimeout(() => latest.current(), 1);
 	});
 	useHubLayoutEffect(() => {
 		const value = element.current?.value ?? null;

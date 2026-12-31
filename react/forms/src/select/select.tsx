@@ -8,13 +8,16 @@ import {
 	isItemSelected,
 	valueAfterToggle
 } from '../../../../projects/forms/src/lib/select/inline-options';
+import { isEmptyValue } from '../../../../projects/forms/src/lib/shared/native-validity';
 import { ErrorFeedback } from '../shared/feedback';
-import { useFieldValue, useHubFieldControl, type HubFieldProps } from '../shared/field-control';
+import { useFieldValue, type HubFieldProps } from '../shared/field-control';
+import { useRequiredFieldControl } from '../shared/missing-value';
 import { Attached, FieldLabel, FieldText, LabelText, type HubFieldAddons } from '../shared/field-parts';
 import type { HubFieldHandle } from '../shared/form-control';
 import { FormValues } from '../shared/form-values';
 import { hostPropsOf } from '../shared/host-props';
 import type { HubSelectTypeahead, SelectBehaviour } from './behaviour';
+import { useHubSelectConfig } from './config';
 import { SelectEngine, type HubSelectTemplates } from './engine';
 
 export interface HubSelectProps extends Omit<HubFieldProps<any>, 'onScroll' | 'onFocus'>, HubFieldAddons, HubSelectTemplates {
@@ -150,8 +153,8 @@ function useUnsentName(host: { current: HTMLElement | null }, name: string, isUs
 export const HubSelect = forwardRef<HubSelectHandle, HubSelectProps>(function HubSelect(
 	{
 		items,
-		bindLabel,
-		bindValue,
+		bindLabel: ownBindLabel,
+		bindValue: ownBindValue,
 		groupBy,
 		searchFn,
 		compareWith,
@@ -206,9 +209,13 @@ export const HubSelect = forwardRef<HubSelectHandle, HubSelectProps>(function Hu
 	ref
 ) {
 	const { label, labelType = 'stacked', disabled = false, name } = props;
-	const field = useHubFieldControl(props);
+	const shared = useHubSelectConfig();
+	const bindLabel = ownBindLabel ?? shared.bindLabel;
+	const bindValue = ownBindValue ?? shared.bindValue;
+	const { field, useReportMissing } = useRequiredFieldControl(props);
 	const { id } = field;
 	const [value, change] = useFieldValue<any>(props, null, field);
+	useReportMissing(!readonly && isEmptyValue(value));
 	const [isFocused, setFocused] = useState(false);
 	const engine = useRef<SelectBehaviour | null>(null);
 
@@ -245,12 +252,7 @@ export const HubSelect = forwardRef<HubSelectHandle, HubSelectProps>(function Hu
 		hasArrived.current = true;
 		/* Before opening, so that the list comes up already narrowed. */
 		if (initialSearchTerm && searchable) engine.current?.filter(initialSearchTerm);
-		if (!autoOpen || !engine.current) return;
-		engine.current.open();
-		/* Angular opens it before telling the engine the value, so what is marked is the first option and not the chosen one. */
-		const { itemsList } = engine.current;
-		const first = itemsList.filteredItems.find((item) => !item.disabled);
-		if (first) itemsList.markItem(first);
+		if (autoOpen) engine.current?.open();
 	}, []);
 	useUnsentName(field.element, id, format === 'radio' || format === 'checkbox');
 

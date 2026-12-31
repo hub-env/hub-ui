@@ -12,6 +12,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/forms), the repository that now
   holds every Hub UI package. Nothing changes in how you install or use this one.
 
+### Fixed
+
+- **A fieldset with `errorTrigger="submit"` shows its errors when any form around it is sent.** Inside a plain
+  `<form>`, without `hubForm`, the errors never appeared.
+- **A form that has been reset counts as not sent.** `hubForm` and the groups inside it kept showing the errors of the
+  previous submission after a `reset`.
+- **A `required` select, segmented bar, code field or time picker says when its value is missing.** Without a
+  validator of its own on the control, or without a control at all, the empty field never reported it.
+- **A `required` date picker without a control stops saying the date is missing as soon as one is picked.** It read
+  the validity of its box before the chosen date had reached it.
+- **A button projected beside the text of `hub-input` is reachable by a screen reader.** The wrappers of
+  `hubInputPrefix` and `hubInputSuffix` were marked `aria-hidden`, which hid it. A decorative glyph now needs its own
+  `aria-hidden`.
+- **A counter or a file field with `labelType="floating"` shows its label.** Neither can float a label over its
+  content, and the label was not drawn at all.
+- **A masked field keeps in its box only what the mask takes.** Characters typed beyond the end of the pattern stayed
+  on screen while the value did not have them.
+- **An emptied number or counter field holds `null`.** It held `0`, so a `required` validator accepted an empty field.
+- **Each thumb of a range slider stops at the other one.** A thumb could be dragged or moved with the keyboard past
+  the other, which left the two of them showing something different from the value.
+- **A textarea is measured as soon as `autoresize` is turned on.** Enabled after it was drawn, it kept its height
+  until the next focus or keystroke.
+- **`bindLabel` and `bindValue` of `HubSelectConfig` reach `hub-select`.** The wrapper passed its own empty value to
+  the list, so the configured names were ignored.
+- **Changing `bindLabel` on a painted select changes what it shows.** The options and the chosen value kept the text
+  of the previous property until the items changed.
+- **A select with `autoOpen` opens with the chosen option marked.** The list opened before the value had arrived and
+  marked the first option.
+- **A select that stops having a search box picks options by the letters typed on it.** The keyboard was only listened
+  to when the select started without one.
+- **An option that appears twice in the list says its own place in each.** Both announced the position of the first
+  one, because an item added by hand was listed twice internally.
+
 ## [22.53.0] - 2026-12-27
 
 No breaking changes.

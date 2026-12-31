@@ -238,8 +238,11 @@ export class ItemsList {
 	 */
 	addItem(item: any) {
 		const option = this.mapItem(item, this._items.length);
+		// Unfiltered, both lists are the same array, and the option goes in once.
+		if (this._filteredItems !== this._items) {
+			this._filteredItems.push(option);
+		}
 		this._items.push(option);
-		this._filteredItems.push(option);
 		return option;
 	}
 

@@ -19,7 +19,8 @@ import {
 	type HubOtpMode,
 	type OtpStep
 } from '../../../../projects/forms/src/lib/components/otp/otp-code';
-import { useFieldValue, useHubFieldControl, type HubFieldProps } from '../shared/field-control';
+import { useFieldValue, type HubFieldProps } from '../shared/field-control';
+import { useRequiredFieldControl } from '../shared/missing-value';
 import { FieldFeedback, FieldLabel, FieldText } from '../shared/field-parts';
 import type { HubFieldHandle } from '../shared/form-control';
 import { FormValues } from '../shared/form-values';
@@ -80,9 +81,10 @@ export const HubOtpInput = forwardRef<HubOtpInputHandle, HubOtpInputProps>(funct
 	ref
 ) {
 	const { label, labelType = 'stacked', disabled = false, name } = props;
-	const field = useHubFieldControl(props);
+	const { field, useReportMissing } = useRequiredFieldControl(props);
 	const [given, change] = useFieldValue(props, '', field);
 	const code = toCode(given, mode, length);
+	useReportMissing(!readonly && !code);
 	const chars = cellsOf(code, length);
 	const cells = useRef<Array<HTMLInputElement | null>>([]);
 	const showsInvalid = invalid || field.isInvalid;

@@ -268,7 +268,7 @@ Proyecta un icono inicial o final **dentro** del campo, emite el término con _d
 </hub-input>
 ```
 
-- Proyecta un `<hub-icon>` (o cualquier elemento) en `hubInputPrefix` / `hubInputSuffix`; el campo lo tematiza con sus tokens `--hub-input-icon-*`.
+- Proyecta un `<hub-icon>` (o cualquier elemento) en `hubInputPrefix` / `hubInputSuffix`; el campo lo tematiza con sus tokens `--hub-input-icon-*`. Los lectores de pantalla leen lo que proyectas, así que pon `aria-hidden="true"` a un dibujo decorativo.
 - `[(indeterminate)]` pone un `checkbox` en estado mixto — la respuesta honesta para un «seleccionar todo» sobre una lista parcialmente marcada. Refleja la propiedad nativa del DOM, así que se anuncia como mixto, y es bidireccional: al pulsar un checkbox mixto se elige un lado, así que el componente lo limpia y te lo comunica. El formato `switch` lo ignora.
 - `[clearable]` pinta un botón ✕ interno cuando el campo tiene valor — limpia el control y emite un término de `search` vacío (sin cablear un suffix a mano). El glyph es el token intercambiable `--hub-input-clear-icon`.
 - El control reserva el _padding_ interior automáticamente para que su texto nunca quede bajo el afijo.

@@ -242,15 +242,13 @@ describe('HubInputComponent', () => {
 			fixture.detectChanges();
 		});
 
-		it('produces 0 for an empty numeric input', () => {
+		it('produces null for an empty numeric input', () => {
 			const input = query('input.hub-field__control') as HTMLInputElement;
 			input.value = '';
 			input.dispatchEvent(new Event('input'));
 			fixture.detectChanges();
 
-			// The native number input emits its model via `(ngModelChange)`, which yields `0`
-			// (not `null`) for an empty value through the number value accessor + `Number('')`.
-			expect(host.ctrl.value).toBe(0);
+			expect(host.ctrl.value).toBeNull();
 		});
 	});
 
@@ -1007,4 +1005,83 @@ describe('HubInputComponent', () => {
 			expect(searchHost.terms).toEqual(['a', 'ab']);
 		});
 	});
+});
+
+describe('HubInputComponent affixes, floating labels, masks and empty numbers', () => {
+	@Component({
+		standalone: true,
+		imports: [HubInputComponent, HubInputSuffixDirective],
+		template: `
+			<hub-input label="Search">
+				<button type="button" hubInputSuffix>Go</button>
+			</hub-input>
+		`
+	})
+	class ButtonAffixHost {}
+
+	@Component({
+		standalone: true,
+		imports: [HubInputComponent, ReactiveFormsModule],
+		template: `<hub-input [formControl]="ctrl" [type]="type" label="Amount" [labelType]="labelType" [mask]="mask" />`
+	})
+	class PlainHost {
+		ctrl = new FormControl<unknown>(null);
+		type: HubInputFormat = 'text';
+		labelType: 'stacked' | 'floating' = 'stacked';
+		mask = '';
+	}
+
+	async function create(set: Partial<PlainHost>) {
+		const fixture = TestBed.createComponent(PlainHost);
+		Object.assign(fixture.componentInstance, set);
+		fixture.detectChanges();
+		await fixture.whenStable();
+		const root: HTMLElement = fixture.nativeElement;
+		const type = async (text: string) => {
+			const box = root.querySelector('input')!;
+			box.value = text;
+			box.dispatchEvent(new Event('input', { bubbles: true }));
+			fixture.detectChanges();
+			await fixture.whenStable();
+		};
+		return { fixture, root, type, ctrl: fixture.componentInstance.ctrl };
+	}
+
+	it('leaves a button projected beside the text where a screen reader finds it', () => {
+		const fixture = TestBed.createComponent(ButtonAffixHost);
+		fixture.detectChanges();
+		const button: HTMLElement = fixture.nativeElement.querySelector('button');
+
+		expect(button.closest('[aria-hidden="true"]')).toBeNull();
+	});
+
+	for (const type of ['counter', 'file'] as const) {
+		it(`draws the label of a ${type} field whose label cannot float`, async () => {
+			const { root } = await create({ type, labelType: 'floating' });
+
+			expect(root.querySelector('.hub-field__label')?.textContent?.trim()).toBe('Amount');
+		});
+	}
+
+	it('keeps no more text in the box than the mask takes', async () => {
+		const { root, type, ctrl } = await create({ mask: '00' });
+
+		await type('12');
+		await type('123');
+
+		expect(root.querySelector('input')!.value).toBe('12');
+		expect(ctrl.value).toBe('12');
+	});
+
+	for (const format of ['number', 'counter'] as const) {
+		it(`holds null once a ${format} field is emptied`, async () => {
+			const { type, ctrl } = await create({ type: format });
+
+			await type('5');
+			expect(ctrl.value).toBe(5);
+			await type('');
+
+			expect(ctrl.value).toBeNull();
+		});
+	}
 });

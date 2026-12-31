@@ -171,3 +171,31 @@ describe('HubOtpInputComponent', () => {
 		expect(document.activeElement).toBe(cellInputs()[0]);
 	});
 });
+
+describe('HubOtpInputComponent required without a form control', () => {
+	@Component({
+		standalone: true,
+		imports: [HubOtpInputComponent],
+		template: `<hub-otp-input [length]="4" [required]="true" />`
+	})
+	class RequiredHost {}
+
+	it('says the code is missing once visited, until something is typed', async () => {
+		const fixture = TestBed.createComponent(RequiredHost);
+		fixture.detectChanges();
+		const root: HTMLElement = fixture.nativeElement;
+		const message = () => root.querySelector('.hub-field__feedback')?.textContent?.trim() ?? '';
+		const cell = root.querySelector('input')!;
+
+		cell.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+		fixture.detectChanges();
+		await fixture.whenStable();
+		expect(message()).toBe('This field is required.');
+
+		cell.value = '7';
+		cell.dispatchEvent(new Event('input', { bubbles: true }));
+		fixture.detectChanges();
+		await fixture.whenStable();
+		expect(message()).toBe('');
+	});
+});

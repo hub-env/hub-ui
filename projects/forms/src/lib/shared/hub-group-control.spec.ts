@@ -1,4 +1,6 @@
-import { Component, signal } from '@angular/core';
+import { HubFormComponent } from '../components/form/form.component';
+import { HubFieldsetComponent } from '../components/fieldset/fieldset.component';
+import { Component, signal, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { By } from '@angular/platform-browser';
@@ -174,5 +176,71 @@ describe('HubGroupControl', () => {
 			const cmp = create((key) => `custom:${key}`);
 			expect(cmp.getInvalidFeedbackTemplate('equal', true)).toBe('custom:equal');
 		});
+	});
+});
+
+describe('HubGroupControl and the events of the native form', () => {
+	@Component({
+		standalone: true,
+		imports: [HubFieldsetComponent],
+		template: `
+			<form>
+				<fieldset hubFieldset errorTrigger="submit" [group]="group"></fieldset>
+			</form>
+		`
+	})
+	class PlainFormHost {
+		readonly group = new FormGroup({}, { validators: () => ({ equal: true }) });
+	}
+
+	@Component({
+		standalone: true,
+		imports: [HubFormComponent, ReactiveFormsModule],
+		template: `<form [formGroup]="form" hubForm errorTrigger="submit"></form>`
+	})
+	class HubFormHost {
+		readonly form = new FormGroup({}, { validators: () => ({ equal: true }) });
+	}
+
+	async function create<T>(host: Type<T>) {
+		const fixture = TestBed.createComponent(host);
+		fixture.detectChanges();
+		await fixture.whenStable();
+		const root: HTMLElement = fixture.nativeElement;
+		const form = root.querySelector('form')!;
+		const send = async (name: 'submit' | 'reset') => {
+			form.dispatchEvent(new Event(name, { bubbles: true, cancelable: true }));
+			fixture.detectChanges();
+			await fixture.whenStable();
+		};
+		return { fixture, send, message: () => root.querySelector('.hub-field__feedback') };
+	}
+
+	it('shows the errors of a fieldset when a form that is not hub-form is sent', async () => {
+		const { send, message } = await create(PlainFormHost);
+		expect(message()).toBeNull();
+
+		await send('submit');
+
+		expect(message()?.textContent).toContain('The values do not match.');
+	});
+
+	it('stops counting a fieldset as sent after its form is reset', async () => {
+		const { send, message } = await create(PlainFormHost);
+		await send('submit');
+
+		await send('reset');
+
+		expect(message()).toBeNull();
+	});
+
+	it('stops counting hubForm as submitted after a reset', async () => {
+		const { send, message } = await create(HubFormHost);
+		await send('submit');
+		expect(message()).toBeTruthy();
+
+		await send('reset');
+
+		expect(message()).toBeNull();
 	});
 });

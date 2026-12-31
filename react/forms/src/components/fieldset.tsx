@@ -1,6 +1,6 @@
-import { forwardRef, type HTMLAttributes, type ReactNode, type Ref } from 'react';
-import { HubHost, hubClassNames } from 'react-hub-ui-utils';
-import { useHubGroupControl, type HubGroupControlOptions } from '../shared/group-control';
+import { forwardRef, useRef, type HTMLAttributes, type ReactNode, type Ref } from 'react';
+import { HubHost, hubClassNames, hubMergeRefs } from 'react-hub-ui-utils';
+import { useFormGroupControl, type HubGroupControlOptions } from '../shared/group-control';
 import { HubLegend } from './legend';
 
 export interface HubFieldsetProps extends HTMLAttributes<HTMLElement>, HubGroupControlOptions {
@@ -40,7 +40,9 @@ export const HubFieldset = forwardRef<HTMLElement, HubFieldsetProps>(function Hu
 	},
 	ref
 ) {
-	const control = useHubGroupControl({ group, groupName, errorTrigger, invalidFeedbackTemplateFn, renderErrors });
+	const element = useRef<HTMLElement | null>(null);
+	const control = useFormGroupControl({ group, groupName, errorTrigger, invalidFeedbackTemplateFn, renderErrors }, element);
+	const root = hubMergeRefs(element, ref);
 	const hostClasses = ['hub-fieldset-host', classlist, className];
 	const ownClasses = ['hub-fieldset', control.isInvalid && 'hub-fieldset--invalid'];
 	const body = (
@@ -56,12 +58,12 @@ export const HubFieldset = forwardRef<HTMLElement, HubFieldsetProps>(function Hu
 	);
 	if (as === 'fieldset')
 		return (
-			<fieldset {...rest} ref={ref as Ref<HTMLFieldSetElement>} className={hubClassNames(...hostClasses, ...ownClasses)}>
+			<fieldset {...rest} ref={root as Ref<HTMLFieldSetElement>} className={hubClassNames(...hostClasses, ...ownClasses)}>
 				{body}
 			</fieldset>
 		);
 	return (
-		<HubHost as={as} {...rest} ref={ref} className={hubClassNames(...hostClasses)}>
+		<HubHost as={as} {...rest} ref={root} className={hubClassNames(...hostClasses)}>
 			<fieldset className={hubClassNames(...ownClasses)}>{body}</fieldset>
 		</HubHost>
 	);

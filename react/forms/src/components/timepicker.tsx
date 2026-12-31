@@ -1,7 +1,8 @@
 import { forwardRef, useImperativeHandle } from 'react';
 import { HubHost, hubClassNames } from 'react-hub-ui-utils';
 import { timeOf, typedTime } from '../../../../projects/forms/src/lib/components/timepicker/time-text';
-import { useFieldValue, useHubFieldControl, type HubFieldProps } from '../shared/field-control';
+import { useFieldValue, type HubFieldProps } from '../shared/field-control';
+import { useRequiredFieldControl } from '../shared/missing-value';
 import { Attached, FieldFeedback, FieldLabel, FieldText, type HubFieldAddons } from '../shared/field-parts';
 import type { HubFieldHandle } from '../shared/form-control';
 import { hostPropsOf } from '../shared/host-props';
@@ -30,8 +31,9 @@ export const HubTimepicker = forwardRef<HubFieldHandle, HubTimepickerProps>(func
 	ref
 ) {
 	const { label, labelType = 'stacked', disabled = false, name } = props;
-	const field = useHubFieldControl(props);
+	const { field, useReportMissing } = useRequiredFieldControl(props);
 	const [given, change] = useFieldValue<string | null>(props, null, field);
+	useReportMissing(!readonly && !timeOf(given));
 	useImperativeHandle(ref, () => field.handle, [field.handle]);
 	return (
 		<HubHost as="hub-timepicker" {...hostPropsOf(props, field, 'hub-timepicker-host')}>

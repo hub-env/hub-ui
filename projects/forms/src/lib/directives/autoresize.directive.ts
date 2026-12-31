@@ -1,4 +1,4 @@
-import { booleanAttribute, DestroyRef, Directive, ElementRef, inject, input, OnInit } from '@angular/core';
+import { booleanAttribute, DestroyRef, Directive, effect, ElementRef, inject, input, OnInit, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgControl } from '@angular/forms';
 import { fitHeight } from './fit-height';
@@ -30,6 +30,19 @@ export class HubAutoresizeDirective implements OnInit {
 
 	/** Whether auto-resizing is enabled. */
 	readonly hubAutoresize = input(true, { transform: booleanAttribute });
+
+	/** Measures a textarea that is enabled after it was drawn; `ngOnInit` covers the first time. */
+	readonly #measureOnEnable = effect(() => {
+		const enabled = this.hubAutoresize();
+
+		if (enabled && this.#wasEnabled === false) {
+			untracked(() => this.resize());
+		}
+
+		this.#wasEnabled = enabled;
+	});
+
+	#wasEnabled: boolean | undefined;
 
 	onChange(): void {
 		this.resize();

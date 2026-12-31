@@ -129,8 +129,6 @@ export abstract class SelectCore implements SelectListOptions {
 
 	private _keyTimer: ReturnType<typeof setTimeout> | undefined;
 
-	private _listensToKeys = false;
-
 	private _primitive: any;
 
 	/** Last value written via `writeValue` or emitted via `_updateNgModel`; re-applied when mode/bindings change. */
@@ -953,22 +951,13 @@ export abstract class SelectCore implements SelectListOptions {
 	}
 
 	/**
-	 * Starts matching typed characters to options. Decided once, when the select begins: a
-	 * searchable one leaves the letters to its text box.
-	 *
-	 * @since 3.0.0
-	 */
-	protected _handleKeyPresses() {
-		this._listensToKeys = !this.searchable();
-	}
-
-	/**
-	 * Adds a letter to the ones being typed and looks for them after a short pause.
+	 * Adds a letter to the ones being typed and looks for them after a short pause. A searchable
+	 * select leaves the letters to its text box.
 	 *
 	 * @param letter - The letter, in lower case.
 	 */
 	private _onLetter(letter: string) {
-		if (!this._listensToKeys) {
+		if (this.searchable()) {
 			return;
 		}
 		this._pressedKeys.push(letter);

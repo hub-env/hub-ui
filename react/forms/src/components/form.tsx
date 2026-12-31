@@ -1,6 +1,6 @@
-import { forwardRef, type FormHTMLAttributes, type ReactNode } from 'react';
-import { hubClassNames } from 'react-hub-ui-utils';
-import { useHubGroupControl, type HubGroupControlOptions } from '../shared/group-control';
+import { forwardRef, useRef, type FormHTMLAttributes, type ReactNode } from 'react';
+import { hubClassNames, hubMergeRefs } from 'react-hub-ui-utils';
+import { useFormGroupControl, type HubGroupControlOptions } from '../shared/group-control';
 
 export interface HubFormProps extends FormHTMLAttributes<HTMLFormElement>, HubGroupControlOptions {
 	/** Fields and buttons of the form. */
@@ -22,12 +22,13 @@ export const HubForm = forwardRef<HTMLFormElement, HubFormProps>(function HubFor
 	{ children, group, groupName, errorTrigger, invalidFeedbackTemplateFn, renderErrors, className, onSubmit, ...rest },
 	ref
 ) {
-	const control = useHubGroupControl({ group, groupName, errorTrigger, invalidFeedbackTemplateFn, renderErrors });
+	const element = useRef<HTMLFormElement | null>(null);
+	const control = useFormGroupControl({ group, groupName, errorTrigger, invalidFeedbackTemplateFn, renderErrors }, element);
 	return (
 		<form
 			noValidate
 			{...rest}
-			ref={ref}
+			ref={hubMergeRefs(element, ref)}
 			className={hubClassNames('hub-form-host', control.isInvalid && 'hub-form--invalid', className)}
 			onSubmit={(event) => {
 				/* Preventing it would also stop the function, which never leaves the page. */

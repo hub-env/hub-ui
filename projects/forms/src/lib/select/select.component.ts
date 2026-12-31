@@ -57,6 +57,7 @@ import {
 } from './select-templates.directive';
 import { HubTooltipDirective } from 'ng-hub-ui-utils';
 import { toAddonList } from '../utils/addons';
+import { reportMissingValue } from '../shared/native-validity';
 
 /**
  * Accessible select / multiselect / autocomplete built on the select engine, with the
@@ -84,6 +85,8 @@ import { toAddonList } from '../utils/addons';
 	}
 })
 export class HubSelectComponent extends HubFieldControl {
+	readonly #reportsMissingValue: void = reportMissingValue(this, () => !this.readonly() && !this.isFilled());
+
 	/**
 	 * The app's global select configuration, read here rather than left to the engine, so a
 	 * fallback does not depend on the engine's template. See {@link placeholder}.
@@ -127,6 +130,13 @@ export class HubSelectComponent extends HubFieldControl {
 		}
 
 		if (this.autoOpen()) {
+			const engine = this._engine();
+
+			// The engine hears of the value a moment later, too late for the list to mark it.
+			if (engine && !engine.hasValue) {
+				engine.writeValue(this._value());
+			}
+
 			this.open();
 		}
 	});
@@ -277,6 +287,12 @@ export class HubSelectComponent extends HubFieldControl {
 
 	/** Property used as the bound value for object items. */
 	readonly bindValue = input<string | undefined>(undefined);
+
+	/** `bindLabel`, or the one `HubSelectConfig` gives every select. */
+	readonly #bindLabel = computed(() => this.bindLabel() ?? this._selectConfig.bindLabel);
+
+	/** `bindValue`, or the one of `HubSelectConfig`. */
+	readonly #bindValue = computed(() => this.bindValue() ?? this._selectConfig.bindValue);
 
 	/** Property (or fn) used to group items. */
 	readonly groupBy = input<string | undefined>(undefined);
@@ -562,7 +578,7 @@ export class HubSelectComponent extends HubFieldControl {
 	 * @returns The label to display.
 	 */
 	protected itemLabel(item: any): any {
-		return boundOf(item, this.bindLabel());
+		return boundOf(item, this.#bindLabel());
 	}
 
 	/**
@@ -572,7 +588,7 @@ export class HubSelectComponent extends HubFieldControl {
 	 * @returns The value stored when the item is selected.
 	 */
 	protected itemValue(item: any): any {
-		return boundOf(item, this.bindValue());
+		return boundOf(item, this.#bindValue());
 	}
 
 	/**
@@ -602,7 +618,7 @@ export class HubSelectComponent extends HubFieldControl {
 
 	/** How the formats without an engine read the value. */
 	#selection(): InlineSelection {
-		return { bindValue: this.bindValue(), multiple: this.isMulti(), clearable: this.clearable() };
+		return { bindValue: this.#bindValue(), multiple: this.isMulti(), clearable: this.clearable() };
 	}
 
 	/**

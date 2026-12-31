@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HubTextareaComponent } from './textarea.component';
@@ -165,5 +165,30 @@ describe('HubTextareaComponent', () => {
 
 		expect(query('[role="alert"].hub-field__feedback')).toBeTruthy();
 		expect(query('.hub-field--invalid')).toBeTruthy();
+	});
+});
+
+describe('HubTextareaComponent turning autoresize on', () => {
+	@Component({
+		standalone: true,
+		imports: [HubTextareaComponent],
+		template: `<hub-textarea [autoresize]="grows()" />`
+	})
+	class GrowingHost {
+		readonly grows = signal(false);
+	}
+
+	it('measures the text as soon as autoresize is turned on', async () => {
+		const fixture = TestBed.createComponent(GrowingHost);
+		fixture.detectChanges();
+		await fixture.whenStable();
+		const box: HTMLTextAreaElement = fixture.nativeElement.querySelector('textarea');
+		expect(box.style.height).toBe('');
+
+		fixture.componentInstance.grows.set(true);
+		fixture.detectChanges();
+		await fixture.whenStable();
+
+		expect(box.style.height).toMatch(/^\d+px$/);
 	});
 });

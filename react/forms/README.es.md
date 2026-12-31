@@ -170,7 +170,7 @@ Un campo se controla con `value` y `onValueChange`, o guarda su propio valor a p
 
 Los errores salen de uno de dos sitios:
 
-- Sin `errors` ni `invalid`, el campo pregunta al navegador por la validez de su control nativo (`required`, `type="email"`, `min`…). `HubSelect`, `HubSegmented`, `HubOtpInput` y `HubTimepicker` no tienen un control en el que el navegador compruebe `required`, así que pásales `errors`.
+- Sin `errors` ni `invalid`, el campo pregunta al navegador por la validez de su control nativo (`required`, `type="email"`, `min`…). `HubSelect`, `HubSegmented`, `HubOtpInput` y `HubTimepicker` no tienen un control en el que el navegador compruebe `required`, así que ellos mismos dan el error `required` mientras están vacíos.
 - Con `errors` (`{ required: true }`, o `null`) o `invalid`, decides tú. Los mensajes esperan a que el campo esté tocado; `touched`, `defaultTouched` y `onTouchedChange` controlan eso.
 
 ```tsx
@@ -282,7 +282,7 @@ Pon un icono delante o detrás **dentro** del campo, recibe el término con espe
 <HubInput label="Importe" prefixContent={<span>€</span>} />
 ```
 
-- `prefixContent` y `suffixContent` admiten cualquier nodo; el campo tematiza los iconos con sus tokens `--hub-input-icon-*`.
+- `prefixContent` y `suffixContent` admiten cualquier nodo; el campo tematiza los iconos con sus tokens `--hub-input-icon-*`. Los lectores de pantalla leen lo que pasas, así que pon `aria-hidden` a un dibujo decorativo.
 - `indeterminate` (con `onIndeterminateChange`) pone un `checkbox` en estado mixto, para un «seleccionar todo» sobre una lista marcada en parte. Al pulsarlo se quita el estado y se te avisa. El tipo `switch` lo ignora.
 - `clearable` pinta un botón ✕ cuando el campo tiene valor. Vacía el campo y llama a `onSearch('')`. El dibujo es el token `--hub-input-clear-icon`.
 - El control reserva relleno en los lados, así que el texto no queda debajo del afijo.

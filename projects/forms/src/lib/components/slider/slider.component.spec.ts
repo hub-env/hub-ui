@@ -196,3 +196,47 @@ describe('HubSliderComponent', () => {
 		});
 	});
 });
+
+describe('HubSliderComponent thumbs that meet', () => {
+	@Component({
+		standalone: true,
+		imports: [HubSliderComponent, ReactiveFormsModule],
+		template: `<hub-slider [formControl]="ctrl" [range]="true" />`
+	})
+	class RangeHost {
+		ctrl = new FormControl<unknown>([20, 80]);
+	}
+
+	function create(value: [number, number]) {
+		const fixture = TestBed.createComponent(RangeHost);
+		fixture.componentInstance.ctrl.setValue(value);
+		fixture.detectChanges();
+		const thumbs = (): HTMLInputElement[] => Array.from(fixture.nativeElement.querySelectorAll('input'));
+		const drag = (index: number, to: number) => {
+			thumbs()[index].value = String(to);
+			thumbs()[index].dispatchEvent(new Event('input', { bubbles: true }));
+			fixture.detectChanges();
+		};
+		return { fixture, thumbs, drag };
+	}
+
+	it('stops each thumb at the other one, also when the value was already there', () => {
+		const { thumbs, drag } = create([20, 80]);
+
+		drag(0, 95);
+		drag(0, 90);
+		expect(thumbs().map((thumb) => thumb.value)).toEqual(['80', '80']);
+
+		drag(1, 10);
+		expect(thumbs().map((thumb) => thumb.value)).toEqual(['80', '80']);
+	});
+
+	it('puts the lower thumb on top while both are at the end of the track', () => {
+		const { thumbs, drag } = create([20, 100]);
+		expect(thumbs()[0].style.zIndex).toBe('');
+
+		drag(0, 100);
+
+		expect(thumbs()[0].style.zIndex).toBe('1');
+	});
+});

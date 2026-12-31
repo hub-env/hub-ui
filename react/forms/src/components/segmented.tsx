@@ -17,7 +17,9 @@ import {
 	type HubSegmentedOption,
 	type HubSegmentedSize
 } from '../../../../projects/forms/src/lib/components/segmented/segmented-options';
-import { useFieldValue, useHubFieldControl, type HubFieldProps } from '../shared/field-control';
+import { isEmptyValue } from '../../../../projects/forms/src/lib/shared/native-validity';
+import { useFieldValue, type HubFieldProps } from '../shared/field-control';
+import { useRequiredFieldControl } from '../shared/missing-value';
 import { FieldFeedback, FieldLabel, FieldText } from '../shared/field-parts';
 import type { HubFieldHandle } from '../shared/form-control';
 import { FormValues } from '../shared/form-values';
@@ -79,8 +81,9 @@ export const HubSegmented = forwardRef<HubSegmentedHandle, HubSegmentedProps>(fu
 	ref
 ) {
 	const { label, labelType = 'stacked', disabled = false, name } = props;
-	const field = useHubFieldControl(props);
+	const { field, useReportMissing } = useRequiredFieldControl(props);
 	const [value, change] = useFieldValue<unknown>(props, undefined, field);
+	useReportMissing(!readonly && isEmptyValue(value));
 	const bar = useRef<HTMLDivElement | null>(null);
 	const isSelected = (option: HubSegmentedOption) => isOptionSelected(option, value, multiple);
 	const roving = rovingOption(options, value, multiple);

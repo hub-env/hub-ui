@@ -152,3 +152,51 @@ describe('HubSelectComponent dropdown text', () => {
 		expect(document.querySelector('.hub-select__panel-tag-label')?.textContent?.trim()).toBe('Añadir');
 	});
 });
+
+describe('hub-select and the properties of the items', () => {
+	const people = [{ name: 'Ada', surname: 'Lovelace', code: 'al' }];
+
+	@Component({
+		standalone: true,
+		imports: [HubSelectComponent, ReactiveFormsModule],
+		template: `<hub-select [formControl]="ctrl" [items]="items" label="Pick" />`
+	})
+	class ConfiguredHost {
+		readonly items = people;
+		readonly ctrl = new FormControl<unknown>('al');
+	}
+
+	@Component({
+		standalone: true,
+		imports: [HubSelectComponent, ReactiveFormsModule],
+		template: `<hub-select [formControl]="ctrl" [items]="items" [bindLabel]="property()" bindValue="code" label="Pick" />`
+	})
+	class ChangingHost {
+		readonly items = people;
+		readonly ctrl = new FormControl<unknown>('al');
+		readonly property = signal('name');
+	}
+
+	const shown = (fixture: { nativeElement: HTMLElement }) =>
+		fixture.nativeElement.querySelector('.hub-select__value-label')?.textContent?.trim();
+
+	it('takes bindLabel and bindValue from HubSelectConfig', async () => {
+		const { fixture } = await render(ConfiguredHost, (config) => {
+			config.bindLabel = 'surname';
+			config.bindValue = 'code';
+		});
+
+		expect(shown(fixture)).toBe('Lovelace');
+	});
+
+	it('shows the other property when bindLabel changes', async () => {
+		const { fixture } = await render(ChangingHost, () => {});
+		expect(shown(fixture)).toBe('Ada');
+
+		fixture.componentInstance.property.set('surname');
+		fixture.detectChanges();
+		await fixture.whenStable();
+
+		expect(shown(fixture)).toBe('Lovelace');
+	});
+});

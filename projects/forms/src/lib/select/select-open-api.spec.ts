@@ -1,3 +1,4 @@
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Component, provideZonelessChangeDetection, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
@@ -123,5 +124,42 @@ describe('hub-select worked from outside', () => {
 
 		expect(document.activeElement?.getAttribute('role')).toBe('combobox');
 		expect(panel(fixture)).toBe(false);
+	});
+});
+
+@Component({
+	standalone: true,
+	imports: [HubSelectComponent],
+	template: `<hub-select [items]="['Red', 'Green', 'Blue']" [autoOpen]="true" label="Pick" />`
+})
+class ArrivingHostComponent {
+	readonly select = viewChild.required(HubSelectComponent);
+}
+
+@Component({
+	standalone: true,
+	imports: [HubSelectComponent, ReactiveFormsModule],
+	template: `<hub-select [formControl]="ctrl" [items]="['Red', 'Green', 'Blue']" [autoOpen]="true" label="Pick" />`
+})
+class ArrivingWithValueHostComponent {
+	readonly ctrl = new FormControl('Green');
+}
+
+describe('hub-select that opens with a value', () => {
+	it('marks the chosen option', async () => {
+		TestBed.resetTestingModule();
+		await TestBed.configureTestingModule({
+			imports: [ArrivingWithValueHostComponent],
+			providers: [provideZonelessChangeDetection(), provideHubForms()]
+		}).compileComponents();
+		const fixture = TestBed.createComponent(ArrivingWithValueHostComponent);
+		fixture.detectChanges();
+		await fixture.whenStable();
+
+		const input: HTMLInputElement = fixture.nativeElement.querySelector('.hub-select__search input');
+		const marked = document.getElementById(input.getAttribute('aria-activedescendant')!);
+
+		expect(marked?.textContent?.trim()).toBe('Green');
+		fixture.destroy();
 	});
 });

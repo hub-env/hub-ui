@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { HubTextarea, useHubAutoresize } from '../index';
 
 function Sized({ value }: { value?: string }) {
@@ -60,15 +60,11 @@ describe('HubAutoresizeDirective with a form control', () => {
 });
 
 describe('useHubAutoresize turned on later', () => {
-	it('waits for the next keystroke or focus instead of measuring at once', () => {
+	it('measures the text at once, without a keystroke or a focus', () => {
 		vi.useFakeTimers();
 		try {
 			const { container, rerender } = render(<HubTextarea label="Message" value="" />);
 			rerender(<HubTextarea label="Message" autoresize value="" />);
-			vi.advanceTimersByTime(1);
-			expect(box(container).style.height).toBe('');
-
-			fireEvent.focus(box(container));
 			expect(box(container).style.height).toMatch(/^\d+px$/);
 		} finally {
 			vi.useRealTimers();

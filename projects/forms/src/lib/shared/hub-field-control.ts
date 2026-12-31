@@ -23,7 +23,7 @@ import { HubValidationErrorDirective } from '../directives/validation-error.dire
 import { HUB_FORMS_CONFIG } from '../services/forms-config';
 import { feedbackAnimationClasses } from './hub-error-display';
 import { HubFormControl } from './hub-form-control';
-import { hasNativeValidity, nativeErrorsOf } from './native-validity';
+import { hasNativeValidity, nativeErrorsOf, isMissingValue } from './native-validity';
 import { uuid } from '../utils/common';
 
 /**
@@ -168,7 +168,7 @@ export abstract class HubFieldControl extends HubFormControl implements ControlV
 			return !!this._control.touched && !!this._control.invalid;
 		}
 
-		return this._nativeTouched() && !!this._nativeErrors();
+		return this._nativeTouched() && !!this.#unboundErrors();
 	}
 
 	/** Whether the field is touched and valid (independent of the opt-in). */
@@ -177,7 +177,7 @@ export abstract class HubFieldControl extends HubFormControl implements ControlV
 			return !!this._control.touched && !!this._control.valid;
 		}
 
-		return this._nativeTouched() && !this._nativeErrors();
+		return this._nativeTouched() && !this.#unboundErrors();
 	}
 
 	/** Whether the opt-in success state should be displayed (touched + valid + `showValid`). */
@@ -191,7 +191,14 @@ export abstract class HubFieldControl extends HubFormControl implements ControlV
 			return this._control.errors ?? null;
 		}
 
-		return this._nativeErrors();
+		return this.#unboundErrors();
+	}
+
+	/** Errors without a control: those of the browser, and `required` for a value it cannot see. */
+	#unboundErrors(): ValidationErrors | null {
+		const errors = this._nativeErrors();
+
+		return this.required() && !this.disabled() && isMissingValue(this) ? { ...errors, required: true } : errors;
 	}
 
 	override ngAfterContentInit(): void {

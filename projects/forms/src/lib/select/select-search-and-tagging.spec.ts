@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { Component, Type, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -181,5 +182,86 @@ describe('hub-select — searching and tagging', () => {
 
 		expect(engine.clearSearchOnAdd()).toBeUndefined();
 		expect(engine.clearSearchOnAddValue()).toBe(engine.closeOnSelect());
+	});
+});
+
+describe('hub-select that stops being searchable', () => {
+	@Component({
+		standalone: true,
+		imports: [HubSelectComponent, ReactiveFormsModule],
+		template: `<hub-select [formControl]="ctrl" [items]="['Red', 'Green']" [searchable]="searchable()" label="Pick" />`
+	})
+	class SwitchingHost {
+		readonly ctrl = new FormControl<unknown>(null);
+		readonly searchable = signal(true);
+	}
+
+	it('picks by the letters typed on it', async () => {
+		TestBed.resetTestingModule();
+		await TestBed.configureTestingModule({
+			imports: [SwitchingHost],
+			providers: [provideZonelessChangeDetection(), provideHubForms()]
+		}).compileComponents();
+		const fixture = TestBed.createComponent(SwitchingHost);
+		fixture.detectChanges();
+		await fixture.whenStable();
+		fixture.componentInstance.searchable.set(false);
+		fixture.detectChanges();
+		await fixture.whenStable();
+
+		const input: HTMLInputElement = fixture.nativeElement.querySelector('.hub-select__search input');
+		input.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
+
+		await vi.waitFor(() => expect(fixture.componentInstance.ctrl.value).toBe('Green'));
+	});
+});
+
+describe('hub-select with an option added after the list closed', () => {
+	@Component({
+		standalone: true,
+		imports: [HubSelectComponent, ReactiveFormsModule],
+		template: `<hub-select [formControl]="ctrl" [items]="items" [multiple]="true" [addTag]="addTag" label="Pick" />`
+	})
+	class LateTagHost {
+		readonly ctrl = new FormControl<unknown>([]);
+		readonly items = ['urgent'];
+		added: (item: string) => void = () => {};
+		readonly addTag = () => new Promise<string>((resolve) => (this.added = resolve));
+	}
+
+	it('lists it once, in its own place', async () => {
+		TestBed.resetTestingModule();
+		await TestBed.configureTestingModule({
+			imports: [LateTagHost],
+			providers: [provideZonelessChangeDetection(), provideHubForms()]
+		}).compileComponents();
+		const fixture = TestBed.createComponent(LateTagHost);
+		fixture.detectChanges();
+		await fixture.whenStable();
+		const input: HTMLInputElement = fixture.nativeElement.querySelector('.hub-select__search input');
+		const settle = async () => {
+			fixture.detectChanges();
+			await fixture.whenStable();
+		};
+		const key = async (name: string) => {
+			input.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+			await settle();
+		};
+
+		await key('ArrowDown');
+		input.value = 'aa';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await settle();
+		await key('Enter');
+		await key('Escape');
+		fixture.componentInstance.added('aa');
+		await settle();
+		await key('ArrowDown');
+
+		const places = [...document.querySelectorAll('.hub-select__panel-option')].map((option) =>
+			option.getAttribute('aria-posinset')
+		);
+		expect(places).toEqual(['1', '2']);
+		fixture.destroy();
 	});
 });

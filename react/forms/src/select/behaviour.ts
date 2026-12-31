@@ -180,7 +180,6 @@ export class SelectBehaviour extends SelectCore {
 		if (this._itemsAreUsed) this._setItems(this.items());
 		else if (declared.length) this.declare(declared);
 		this.writeValue(options.value);
-		this._handleKeyPresses();
 	}
 
 	get config(): SelectConfig {
@@ -282,6 +281,10 @@ export class SelectBehaviour extends SelectCore {
 		if (Boolean(before.multiple) !== this.multiple()) this._adaptToMode();
 		if (before.bindValue !== now.bindValue || before.compareWith !== now.compareWith)
 			this._resyncSelectionFromWrittenValue();
+		if (before.bindLabel !== now.bindLabel && this._itemsAreUsed) {
+			this._setItems([...this.items()]);
+			this._resyncSelectionFromWrittenValue();
+		}
 		if (before.groupBy !== now.groupBy) {
 			this._setItems([...this.items()]);
 			this._markForCheck();

@@ -1,17 +1,20 @@
 import {
 	AfterContentInit,
+	afterNextRender,
 	ChangeDetectorRef,
 	computed,
 	contentChildren,
+	DestroyRef,
 	Directive,
 	effect,
+	ElementRef,
 	inject,
 	input,
 	OnDestroy,
 	signal,
 	TemplateRef
 } from '@angular/core';
-import { AbstractControl, ControlContainer, ValidationErrors } from '@angular/forms';
+import { AbstractControl, ControlContainer, FormResetEvent, ValidationErrors } from '@angular/forms';
 import { Subject, takeUntil } from 'rxjs';
 import { HubValidationErrorDirective } from '../directives/validation-error.directive';
 import { HUB_FORMS_CONFIG } from '../services/forms-config';
@@ -36,6 +39,8 @@ export abstract class HubGroupControl implements AfterContentInit, OnDestroy {
 	readonly #cdr = inject(ChangeDetectorRef);
 	private readonly _parent = inject(ControlContainer, { optional: true, skipSelf: true });
 	private readonly _self = inject(ControlContainer, { optional: true, self: true });
+	readonly #element = inject<ElementRef<Element>>(ElementRef);
+	readonly #destroyRef = inject(DestroyRef);
 
 	protected _destroy$ = new Subject<void>();
 
@@ -82,12 +87,15 @@ export abstract class HubGroupControl implements AfterContentInit, OnDestroy {
 		return this._self?.control ?? this._parent?.control ?? null;
 	});
 
-	/** Whether the owning form has been submitted (set by `hub-form`; drives the `submit` trigger). */
+	/** Whether the form around has been sent and not reset since (drives the `submit` trigger). */
 	protected readonly _submitted = signal(false);
 
 	constructor() {
 		// Keep the OnPush view in sync with the resolved control's touched/status changes.
 		effect(() => this.#subscribe(this._control()));
+
+		// Browser only, and once the element is where the page shows it.
+		afterNextRender(() => this.#followForm());
 	}
 
 	/** Whether the group's own (cross-field) errors should be displayed. */
@@ -131,14 +139,52 @@ export abstract class HubGroupControl implements AfterContentInit, OnDestroy {
 	}
 
 	/**
+	 * Hears the native form around being sent and reset, whether or not it is a `hub-form`.
+	 */
+	#followForm(): void {
+		const form = this.#element.nativeElement.closest('form');
+
+		if (!form) {
+			return;
+		}
+
+		// A reset is heard at the top, after the handlers of the application, which may cancel it.
+		const top = form.getRootNode();
+		const hear = (event: Event) => {
+			if (event.target !== form) {
+				return;
+			}
+
+			if (event.type === 'submit') {
+				this._submitted.set(true);
+			} else if (!event.defaultPrevented) {
+				this._submitted.set(false);
+			}
+		};
+
+		form.addEventListener('submit', hear);
+		top.addEventListener('reset', hear);
+		this.#destroyRef.onDestroy(() => {
+			form.removeEventListener('submit', hear);
+			top.removeEventListener('reset', hear);
+		});
+	}
+
+	/**
 	 * (Re)subscribes to the bound control's events so the OnPush view refreshes on touched/status
-	 * changes (e.g. a parent `markAllAsTouched()`).
+	 * changes (e.g. a parent `markAllAsTouched()`) and forgets the submit on a reset from code.
 	 *
 	 * @param control - The newly resolved control, if any.
 	 */
 	#subscribe(control: AbstractControl | null): void {
 		this._destroy$.next();
 
-		control?.events.pipe(takeUntil(this._destroy$)).subscribe(() => this.#cdr.markForCheck());
+		control?.events.pipe(takeUntil(this._destroy$)).subscribe((event) => {
+			if (event instanceof FormResetEvent) {
+				this._submitted.set(false);
+			}
+
+			this.#cdr.markForCheck();
+		});
 	}
 }

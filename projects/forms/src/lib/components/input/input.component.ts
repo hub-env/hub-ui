@@ -335,6 +335,9 @@ export class HubInputComponent extends HubFieldControl {
 	 */
 	readonly buttonLabel = input<string>('Choose file');
 
+	/** The box of the text-like formats. */
+	private readonly _textBox = viewChild<ElementRef<HTMLInputElement>>('textBox');
+
 	/** Reference to the hidden native file input. */
 	protected readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
 
@@ -525,8 +528,10 @@ export class HubInputComponent extends HubFieldControl {
 		const formatted = maskedValue(newValue, this.mask(), this.unmaskValue());
 		if (formatted) {
 			this._value.set(formatted.shown);
-			if (hasTarget && event.target) {
-				event.target.value = formatted.shown;
+			// What the mask leaves out does not change the value, so nothing else would rewrite the box.
+			const box = this._textBox()?.nativeElement;
+			if (box && box.value !== formatted.shown) {
+				box.value = formatted.shown;
 			}
 			this.updateNativeErrors(event?.target ?? null);
 			this.onChange?.(formatted.value);

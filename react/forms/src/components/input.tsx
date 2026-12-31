@@ -17,6 +17,7 @@ import {
 } from 'react';
 import { HubHost, hubClassNames, useHubControlled, useHubEvent, useHubLayoutEffect } from 'react-hub-ui-utils';
 import {
+	canFloatLabel,
 	fileNames,
 	isCheckable,
 	isNumeric,
@@ -260,7 +261,9 @@ function HubInputInner<Format extends HubInputFormat>(given: HubInputProps<Forma
 		const next = formatted ? formatted.value : read;
 		const nextShown = formatted ? formatted.shown : read;
 		if (isBox && indeterminate) setIndeterminate(false);
-		setWritten({ value: next, shown: nextShown, text: textOf(Object.is(nextShown, shown) ? raw : nextShown) });
+		/* A pattern decides the text. A number keeps what was typed while it stays the same one. */
+		const typedText = !formatted && Object.is(nextShown, shown) ? raw : nextShown;
+		setWritten({ value: next, shown: nextShown, text: textOf(typedText) });
 		held.current = next;
 		field.updateNativeErrors(control.current);
 		change(next);
@@ -357,7 +360,7 @@ function HubInputInner<Format extends HubInputFormat>(given: HubInputProps<Forma
 				className="hub-input__counter-btn"
 				disabled={disabled || isLocked || (min !== undefined && Number(shown) <= min)}
 				aria-label="Decrease"
-				onClick={() => setValue(stepDown(Number(shown), step, min))}
+				onClick={() => setValue(stepDown(Number(shown ?? max ?? 0), step, min))}
 			>
 				&minus;
 			</button>
@@ -373,7 +376,7 @@ function HubInputInner<Format extends HubInputFormat>(given: HubInputProps<Forma
 				className="hub-input__counter-btn"
 				disabled={disabled || isLocked || (max !== undefined && Number(shown) >= max)}
 				aria-label="Increase"
-				onClick={() => setValue(stepUp(Number(shown), step, max))}
+				onClick={() => setValue(stepUp(Number(shown ?? min ?? 0), step, max))}
 			>
 				+
 			</button>
@@ -443,7 +446,7 @@ function HubInputInner<Format extends HubInputFormat>(given: HubInputProps<Forma
 		);
 	};
 
-	const isFloating = labelType === 'floating';
+	const isFloating = labelType === 'floating' && canFloatLabel(type);
 	const showsClear = clearable && !disabled && !isLocked && text !== '';
 	const showsToggle = isPassword && passwordToggle;
 	/* What the form gets is the value, and with a pattern that is not always what the box shows. */
@@ -486,9 +489,7 @@ function HubInputInner<Format extends HubInputFormat>(given: HubInputProps<Forma
 				</>
 			}
 		>
-			<span className="hub-input__affix hub-input__affix--prefix" aria-hidden="true">
-				{affixed(prefixContent)}
-			</span>
+			<span className="hub-input__affix hub-input__affix--prefix">{affixed(prefixContent)}</span>
 			<input
 				{...writing}
 				ref={control}
@@ -505,9 +506,7 @@ function HubInputInner<Format extends HubInputFormat>(given: HubInputProps<Forma
 				autoComplete={autocomplete || undefined}
 			/>
 			{showsClear && <button type="button" className="hub-input__clear" aria-label="Clear" onClick={clear} />}
-			<span className="hub-input__affix hub-input__affix--suffix" aria-hidden="true">
-				{affixed(suffixContent)}
-			</span>
+			<span className="hub-input__affix hub-input__affix--suffix">{affixed(suffixContent)}</span>
 			{!sendsText && <FormValues name={name} disabled={disabled} values={[value]} />}
 		</Attached>
 	);
@@ -556,7 +555,7 @@ function HubInputInner<Format extends HubInputFormat>(given: HubInputProps<Forma
 							labelType={labelType}
 							htmlFor={showsSwatches ? undefined : field.id}
 							id={`${field.id}-label`}
-							markOnly={isFloating && type !== 'color'}
+							markOnly={isFloating}
 						/>
 						<div className="hub-field__body hub-input__row">{body()}</div>
 					</>

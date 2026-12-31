@@ -15,6 +15,9 @@ export const isNumeric = (type: HubInputFormat): boolean => type === 'number' ||
 export const isTextLike = (type: HubInputFormat): boolean =>
 	!isCheckable(type) && type !== 'counter' && type !== 'color' && type !== 'file';
 
+/** Whether a format has a box its label can float in. The others draw it as a stacked one. */
+export const canFloatLabel = (type: HubInputFormat): boolean => type !== 'counter' && type !== 'file' && type !== 'color';
+
 /** What the field shows for the value a form gives it. */
 export function shownValue(value: HubInputValue | undefined, type: HubInputFormat, mask: string): HubInputValue {
 	if (isCheckable(type)) return !!value;
@@ -25,7 +28,8 @@ export function shownValue(value: HubInputValue | undefined, type: HubInputForma
 }
 
 /** What is written in a numeric field, as a number, or `null` when it is not one. */
-export const numberOrNull = (raw: unknown): number | null => (isNaN(Number(raw)) ? null : Number(raw));
+export const numberOrNull = (raw: unknown): number | null =>
+	raw === null || raw === undefined || raw === '' || isNaN(Number(raw)) ? null : Number(raw);
 
 /**
  * Applies the pattern mask to what somebody has written: the field shows the formatted text while

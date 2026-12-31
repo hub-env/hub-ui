@@ -170,7 +170,7 @@ A field is controlled with `value` and `onValueChange`, or keeps its own value f
 
 Errors come from one of two places:
 
-- Without `errors` or `invalid`, the field asks the browser for the validity of its native control (`required`, `type="email"`, `min`…). `HubSelect`, `HubSegmented`, `HubOtpInput` and `HubTimepicker` have no control the browser checks `required` on, so pass them `errors`.
+- Without `errors` or `invalid`, the field asks the browser for the validity of its native control (`required`, `type="email"`, `min`…). `HubSelect`, `HubSegmented`, `HubOtpInput` and `HubTimepicker` have no control the browser checks `required` on, so they report `required` themselves while they are empty.
 - With `errors` (`{ required: true }`, or `null`) or `invalid`, you decide. Messages wait until the field is touched; `touched`, `defaultTouched` and `onTouchedChange` control that.
 
 ```tsx
@@ -282,7 +282,7 @@ Put a leading or trailing icon **inside** the field, receive a debounced term, a
 <HubInput label="Amount" prefixContent={<span>€</span>} />
 ```
 
-- `prefixContent` and `suffixContent` take any node; the field themes icons with its `--hub-input-icon-*` tokens.
+- `prefixContent` and `suffixContent` take any node; the field themes icons with its `--hub-input-icon-*` tokens. Screen readers read what you pass, so give a decorative glyph `aria-hidden`.
 - `indeterminate` (with `onIndeterminateChange`) puts a `checkbox` in the mixed state, for a "select all" over a partly selected list. Clicking a mixed checkbox clears the state and tells you. The `switch` type ignores it.
 - `clearable` renders a ✕ button once the field has a value. It empties the field and calls `onSearch('')`. The glyph is the `--hub-input-clear-icon` token.
 - The control reserves inline padding, so its text never sits under the affix.

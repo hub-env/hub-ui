@@ -395,17 +395,16 @@ describe('HubSelect', () => {
 });
 
 describe('hub-select open on arrival', () => {
-	it('marks the first option it can choose, whatever the value is', async () => {
+	it('marks the chosen option', async () => {
 		const items = [{ name: 'off', disabled: true }, { name: 'one' }, { name: 'two' }];
 		render(<HubSelect items={items} bindLabel="name" bindValue="name" value="two" autoOpen />);
 		await later();
-		expect(options().map((one) => one.className.includes('--marked'))).toEqual([false, true, false]);
+		expect(options().map((one) => one.className.includes('--marked'))).toEqual([false, false, true]);
 	});
 });
 
 describe('hub-select with an item added after the list closed', () => {
-	/* The item lands twice in the list, a fault Angular has too: both say the place of the first. */
-	it('gives both the same place, as Angular does', async () => {
+	it('gives each option its own place', async () => {
 		let added!: (item: { name: string }) => void;
 		const addTag = () => new Promise<{ name: string }>((resolve) => (added = resolve));
 		render(<HubSelect items={[{ name: 'urgent' }]} bindLabel="name" multiple addTag={addTag} />);
@@ -416,7 +415,7 @@ describe('hub-select with an item added after the list closed', () => {
 		fireEvent.keyDown(search(), { key: 'Escape' });
 		await act(async () => added({ name: 'aa' }));
 		await open();
-		expect(options().map((one) => one.getAttribute('aria-posinset'))).toEqual(['1', '2', '2']);
+		expect(options().map((one) => one.getAttribute('aria-posinset'))).toEqual(['1', '2']);
 	});
 });
 

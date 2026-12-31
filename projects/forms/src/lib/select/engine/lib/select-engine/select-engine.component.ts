@@ -408,7 +408,6 @@ export class HubSelectEngineComponent extends SelectCore implements OnChanges, O
 	 * @since 3.0.0
 	 */
 	ngOnInit() {
-		this._handleKeyPresses();
 		this._setInputAttributes();
 	}
 
@@ -427,6 +426,14 @@ export class HubSelectEngineComponent extends SelectCore implements OnChanges, O
 		if (itemsChange?.firstChange) {
 			this._itemsAreUsed = true;
 			this._setItems(itemsChange.currentValue || []);
+		}
+
+		const bindLabelChange = changes['bindLabel'];
+
+		// Not an effect: mapping the items writes `bindLabel`, which would run it again.
+		if (bindLabelChange && !bindLabelChange.firstChange && this._itemsAreUsed) {
+			this._setItems([...this.items()]);
+			this._resyncSelectionFromWrittenValue();
 		}
 
 		if (isOpenChange) {

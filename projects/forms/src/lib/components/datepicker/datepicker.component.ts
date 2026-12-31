@@ -1,5 +1,6 @@
 import { formatDate, KeyValuePipe, NgTemplateOutlet } from '@angular/common';
 import {
+	afterNextRender,
 	booleanAttribute,
 	ChangeDetectionStrategy,
 	ChangeDetectorRef,
@@ -8,6 +9,7 @@ import {
 	effect,
 	untracked,
 	inject,
+	Injector,
 	input,
 	LOCALE_ID,
 	contentChild,
@@ -119,6 +121,7 @@ export class HubDatepickerComponent extends HubFieldControl {
 	readonly #overlays = inject(OverlayService);
 	readonly #viewContainerRef = inject(ViewContainerRef);
 	readonly #destroyRef = inject(DestroyRef);
+	readonly #injector = inject(Injector);
 	readonly #changeDetector = inject(ChangeDetectorRef);
 
 	/** The field's own box: what the calendar hangs off. */
@@ -832,7 +835,8 @@ export class HubDatepickerComponent extends HubFieldControl {
 		this.valueChange.emit(value as HubDateValue<any>);
 
 		if (!this._control) {
-			this.updateNativeErrors();
+			// The browser reads the text of the box, which shows the new date only once it is painted.
+			afterNextRender(() => this.updateNativeErrors(), { injector: this.#injector });
 		}
 	}
 }

@@ -20,6 +20,7 @@ import { isPlatformBrowser, KeyValuePipe, NgTemplateOutlet } from '@angular/comm
 import { HubLabelType, HubLabelTypes } from '../../interfaces/common.interface';
 import { HubSegmentedOptionDirective } from '../../directives/segmented-option.directive';
 import { HubFieldControl } from '../../shared/hub-field-control';
+import { isEmptyValue, reportMissingValue } from '../../shared/native-validity';
 import { HubTooltipDirective, resolveHubAccent } from 'ng-hub-ui-utils';
 import { placeIndicator, watchBarLayout } from './segmented-indicator';
 import {
@@ -130,6 +131,8 @@ export class HubSegmentedComponent extends HubFieldControl {
 
 	constructor() {
 		super();
+
+		reportMissingValue(this, () => !this.readonly() && isEmptyValue(this.value()));
 
 		// The sliding indicator is a browser-only affordance (it measures rendered geometry) and
 		// applies to single mode only. Guard SSR so no DOM reads happen off the browser.

@@ -1,4 +1,4 @@
-import { useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { revealsErrors, type HubGroupErrorTrigger } from '../../../../projects/forms/src/lib/shared/group-errors';
 import { get } from '../../../../projects/forms/src/lib/utils/common';
 import { HUB_FORMS_CONFIG } from './config';
@@ -47,13 +47,43 @@ const named = (group: HubFormGroup | null | undefined, path: string): HubFormGro
  * return <section>{group.provide(children)}{group.feedback}</section>;
  * ```
  */
-export function useHubGroupControl({
+export function useHubGroupControl(options: HubGroupControlOptions = {}): HubGroupControl {
+	return useGroupState(options).control;
+}
+
+/**
+ * {@link useHubGroupControl} for a container that has an element on the page: the native form around
+ * it tells when it is sent and when it is reset.
+ */
+export function useFormGroupControl(options: HubGroupControlOptions, element: RefObject<HTMLElement | null>): HubGroupControl {
+	const { control, setSubmitted } = useGroupState(options);
+	useEffect(() => {
+		const form = element.current?.closest('form');
+		if (!form) return;
+		/* A reset is heard at the top, after the handlers of the application, which may cancel it. */
+		const top = form.getRootNode();
+		const hear = (event: Event) => {
+			if (event.target !== form) return;
+			if (event.type === 'submit') setSubmitted(true);
+			else if (!event.defaultPrevented) setSubmitted(false);
+		};
+		form.addEventListener('submit', hear);
+		top.addEventListener('reset', hear);
+		return () => {
+			form.removeEventListener('submit', hear);
+			top.removeEventListener('reset', hear);
+		};
+	}, [element, setSubmitted]);
+	return control;
+}
+
+function useGroupState({
 	group: given,
 	groupName,
 	errorTrigger = 'touched',
 	invalidFeedbackTemplateFn,
 	renderErrors
-}: HubGroupControlOptions = {}): HubGroupControl {
+}: HubGroupControlOptions) {
 	const config = useContext(HUB_FORMS_CONFIG);
 	const parent = useContext(GroupContext);
 	const fields = useRef(new Set<FieldEntry>());
@@ -82,7 +112,7 @@ export function useHubGroupControl({
 	const isInvalid = Boolean(errors) && revealsErrors(errorTrigger, group?.touched ?? touchedInside, submitted);
 	const getInvalidFeedbackTemplate = invalidFeedbackTemplateFn ?? config.invalidFeedbackTemplateFn;
 
-	return {
+	const control: HubGroupControl = {
 		isInvalid,
 		errors,
 		feedback: (
@@ -100,4 +130,5 @@ export function useHubGroupControl({
 		},
 		getInvalidFeedbackTemplate
 	};
+	return { control, setSubmitted };
 }

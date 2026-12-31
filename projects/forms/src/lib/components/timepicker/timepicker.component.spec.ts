@@ -110,3 +110,31 @@ describe('HubTimepickerComponent', () => {
 		expect(label.getAttribute('for')).toBe(field().id);
 	});
 });
+
+describe('HubTimepickerComponent required without a form control', () => {
+	@Component({
+		standalone: true,
+		imports: [HubTimepickerComponent],
+		template: `<hub-timepicker [required]="true" />`
+	})
+	class RequiredHost {}
+
+	it('says the time is missing once visited, until one is typed', async () => {
+		const fixture = TestBed.createComponent(RequiredHost);
+		fixture.detectChanges();
+		const root: HTMLElement = fixture.nativeElement;
+		const message = () => root.querySelector('.hub-field__feedback')?.textContent?.trim() ?? '';
+		const field = root.querySelector('input')!;
+
+		field.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+		fixture.detectChanges();
+		await fixture.whenStable();
+		expect(message()).toBe('This field is required.');
+
+		field.value = '09:30';
+		field.dispatchEvent(new Event('input', { bubbles: true }));
+		fixture.detectChanges();
+		await fixture.whenStable();
+		expect(message()).toBe('');
+	});
+});

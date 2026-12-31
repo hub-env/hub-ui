@@ -18,6 +18,7 @@ import { HubPrependDirective } from '../../directives/prepend.directive';
 import { HubTooltipDirective } from 'ng-hub-ui-utils';
 import { toAddonList } from '../../utils/addons';
 import { timeOf, typedTime } from './time-text';
+import { reportMissingValue } from '../../shared/native-validity';
 
 /**
  * Time field (`hub-timepicker`): a time of day, as `HH:MM`.
@@ -161,6 +162,8 @@ import { timeOf, typedTime } from './time-text';
 	styleUrl: './timepicker.component.scss'
 })
 export class HubTimepickerComponent extends HubFieldControl {
+	readonly #reportsMissingValue: void = reportMissingValue(this, () => !this.readonly() && !this.value());
+
 	protected readonly _labelTypes = HubLabelTypes;
 
 	/** Extra classes forwarded to the host, as every field of the family accepts. */

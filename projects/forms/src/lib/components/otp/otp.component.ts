@@ -26,6 +26,7 @@ import {
 	toCode,
 	typeInCell
 } from './otp-code';
+import { reportMissingValue } from '../../shared/native-validity';
 
 export type { HubOtpMode } from './otp-code';
 
@@ -148,6 +149,8 @@ export type { HubOtpMode } from './otp-code';
 	styleUrl: './otp.component.scss'
 })
 export class HubOtpInputComponent extends HubFieldControl {
+	readonly #reportsMissingValue: void = reportMissingValue(this, () => !this.readonly() && !this.#value());
+
 	protected readonly _labelTypes = HubLabelTypes;
 
 	/** Number of cells / characters in the code. */
