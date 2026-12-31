@@ -88,15 +88,29 @@ The `ref` answers without parsing the SVG.
 import { useRef } from 'react';
 import { HubSignature, type HubSignatureHandle } from 'react-hub-ui-signature';
 
-const signature = useRef<HubSignatureHandle>(null);
-const other = useRef<HubSignatureHandle>(null);
+export function CopySignature() {
+	const signature = useRef<HubSignatureHandle>(null);
+	const other = useRef<HubSignatureHandle>(null);
 
-// Validate without parsing the serialized value.
-const signed = !signature.current!.isEmpty();
+	const copy = () => {
+		// Validate without parsing the serialized value.
+		if (signature.current!.isEmpty()) return;
 
-// The geometry itself, which the SVG does not carry whole.
-const strokes = signature.current!.toStrokes(); // HubSignatureStroke[]
-other.current!.fromStrokes(strokes); // repaints; onValueChange is not called
+		// The geometry itself, which the SVG does not carry whole.
+		const strokes = signature.current!.toStrokes(); // HubSignatureStroke[]
+		other.current!.fromStrokes(strokes); // repaints; onValueChange is not called
+	};
+
+	return (
+		<>
+			<HubSignature ref={signature} />
+			<HubSignature ref={other} />
+			<button type="button" onClick={copy}>
+				Copy
+			</button>
+		</>
+	);
+}
 ```
 
 The `ref` also has `toSvg()`, `toDataUrl(type?)`, `clear()`, `undo()`, `redo()`, `resizeCanvas()`,

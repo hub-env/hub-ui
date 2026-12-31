@@ -127,7 +127,7 @@ export const HubSignature = forwardRef<HubSignatureHandle, HubSignatureProps>(fu
 
 	/* The value the strokes stand for, ahead of the one of the last render while the user draws. */
 	const held = useRef('');
-	const field = useHubFieldControl(props, () => (props.required && !held.current ? { required: true } : null));
+	const field = useHubFieldControl(props, () => (props.required && !disabled && !held.current ? { required: true } : null));
 	const [value = '', change] = useFieldValue<string>(props, '', field);
 	const texts = useSignatureLabels(labels, ariaLabel);
 	const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -181,6 +181,9 @@ export const HubSignature = forwardRef<HubSignatureHandle, HubSignatureProps>(fu
 		held.current = value ?? '';
 		pad.write(value);
 	}, [pad, value]);
+
+	/* What is missing is asked again when it changes without the user, as the validators of a form are. */
+	useHubLayoutEffect(() => field.updateNativeErrors(null), [value, props.required, disabled]);
 
 	/* A reset also forgets what `fromStrokes` drew, which never was part of the value. */
 	useFormReset(field.element, () => {
