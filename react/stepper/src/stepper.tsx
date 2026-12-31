@@ -1,6 +1,7 @@
 import {
 	Children,
 	forwardRef,
+	Fragment,
 	isValidElement,
 	useCallback,
 	useEffect,
@@ -11,6 +12,7 @@ import {
 	type CSSProperties,
 	type HTMLAttributes,
 	type KeyboardEvent,
+	type ReactElement,
 	type ReactNode
 } from 'react';
 import {
@@ -93,6 +95,8 @@ export interface HubStepperHandle {
 	readonly currentIndex: number;
 	/** The steps, in order. */
 	readonly steps: HubStepState[];
+	/** The active step, or `null` when there is none at that position. */
+	readonly currentStep: HubStepState | null;
 	/** The layout in use. */
 	layout(): StepperLayout;
 	/** Moves to the previous step. */
@@ -120,15 +124,27 @@ function Title({ className, text }: { className: string; text: string }) {
 	);
 }
 
+/**
+ * The children as a list with their keys, opening the fragments, so that steps grouped in one keep
+ * the place where each was written.
+ */
+function flatten(children: ReactNode, prefix = ''): Array<[string, ReactNode]> {
+	return Children.toArray(children).flatMap((child, at): Array<[string, ReactNode]> => {
+		const key = `${prefix}${isValidElement(child) ? child.key : at}`;
+		return isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment
+			? flatten(child.props.children, `${key}/`)
+			: [[key, child]];
+	});
+}
+
 /** The steps written as elements, which is all the server knows before any of them registers. */
 function written(children: ReactNode): Array<[string, StepRegistration]> {
-	return Children.toArray(children)
-		.filter(isValidElement<HubStepProps>)
-		.filter((child) => child.type === HubStep)
-		.map(({ key, props: { title, disabled = false, valid = null } }, slot) => [
-			String(key),
-			{ slot, title, disabled, valid }
-		]);
+	return flatten(children)
+		.filter((entry): entry is [string, ReactElement<HubStepProps>] => isValidElement(entry[1]) && entry[1].type === HubStep)
+		.map(([key, { props }], slot) => {
+			const { title, disabled = false, valid = null } = props;
+			return [key, { slot, title, disabled, valid }];
+		});
 }
 
 const Arrow = ({ forward, rtl }: { forward: boolean; rtl: boolean }) => (
@@ -254,8 +270,8 @@ export const HubStepper = forwardRef<HubStepperHandle, HubStepperProps>(function
 		const answer = beforeStepChange({ from: live.current.current, to: index });
 		if (answer instanceof Promise) {
 			answer.then(
-				/* The guard may answer long after, so the move is made by the render of that moment. */
-				(allowed) => allowed !== false && latest.current.apply(index),
+				/* The guard may answer long after: the move is made by the render of that moment, if any is left. */
+				(allowed) => allowed !== false && mounted.current && latest.current.apply(index),
 				() => undefined
 			);
 		} else if (answer !== false) {
@@ -280,6 +296,9 @@ export const HubStepper = forwardRef<HubStepperHandle, HubStepperProps>(function
 		get steps() {
 			return live.current.steps;
 		},
+		get currentStep() {
+			return live.current.steps[live.current.current] ?? null;
+		},
 		layout: () => layout,
 		goToPrevious,
 		goToNext,
@@ -290,7 +309,14 @@ export const HubStepper = forwardRef<HubStepperHandle, HubStepperProps>(function
 		complete
 	});
 
-	useEffect(() => () => cancelAnimationFrame(frame.current), []);
+	const mounted = useRef(true);
+	useEffect(() => {
+		mounted.current = true;
+		return () => {
+			mounted.current = false;
+			cancelAnimationFrame(frame.current);
+		};
+	}, []);
 
 	/* The steps register before this runs, so the first one is known by then. */
 	useHubLayoutEffect(() => {
@@ -530,8 +556,8 @@ export const HubStepper = forwardRef<HubStepperHandle, HubStepperProps>(function
 								if (event.target === event.currentTarget) setAnimating(false);
 							}}
 						>
-							{Children.toArray(children).map((child, slot) => (
-								<StepSlotContext.Provider key={isValidElement(child) ? child.key : slot} value={slot}>
+							{flatten(children).map(([key, child], slot) => (
+								<StepSlotContext.Provider key={key} value={slot}>
 									{child}
 								</StepSlotContext.Provider>
 							))}

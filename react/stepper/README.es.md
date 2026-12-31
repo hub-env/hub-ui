@@ -208,7 +208,7 @@ const wizard = useRef<HubStepperHandle>(null);
 </HubStepper>;
 ```
 
-El contexto lleva `step`, `title`, `index`, `isCurrent`, `isCompleted`, `disabled`, `visited`, `valid`, `inOrder` y `reachable`. Activar el paso es cosa tuya. Pon `role="tab"` al disparador si quieres que las flechas de la barra lo encuentren.
+El contexto lleva `step`, `title`, `index`, `isCurrent`, `isCompleted`, `disabled`, `visited`, `valid`, `inOrder` y `reachable`. Activar el paso es cosa tuya, y el teclado también: las flechas solo funcionan en los disparadores que trae la biblioteca. Pon `role="tab"` al tuyo para que la barra conserve sus pestañas.
 
 Con las dos props manda `renderNav`. La línea pinta sus propias marcas y no usa `renderStepTrigger`.
 
@@ -284,6 +284,7 @@ También admite los atributos de un elemento, como `className`, `style` o `id`. 
 | `element`                   | `HTMLElement`                | El elemento raíz                                                                                                                       |
 | `currentIndex`              | `number`                     | Posición del paso activo                                                                                                               |
 | `steps`                     | `HubStepState[]`             | Los pasos, en orden                                                                                                                    |
+| `currentStep`               | `HubStepState \| null`       | El paso activo                                                                                                                         |
 | `layout`                    | `() => StepperLayout`        | La disposición en uso                                                                                                                  |
 | `goTo`                      | `(index: number) => void`    | Activa un paso, si `canNavigateTo()` lo permite y `beforeStepChange` lo deja pasar                                                     |
 | `goToPrevious` / `goToNext` | `() => void`                 | Retrocede o avanza un paso                                                                                                             |
@@ -397,7 +398,7 @@ Cada variable se puede cambiar desde cualquier ámbito. La lista completa está 
 Todos los parámetros son opcionales, y solo se escriben los que pases:
 
 ```scss
-@use 'react-hub-ui-stepper/styles' as *;
+@use 'react-hub-ui-stepper/styles/index' as *;
 
 .checkout-stepper {
 	@include hub-stepper-theme(

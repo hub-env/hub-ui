@@ -68,12 +68,13 @@ export const HubStep = forwardRef<HubStepHandle, HubStepProps>(function HubStep(
 	}, [box, index, title]);
 
 	/* One content takes the place of the other. With the panel empty in between, the page could scroll by itself. */
+	/* Checked on every paint: a step that mounts before it has its place may have taken the panel. */
 	useHubLayoutEffect(() => {
-		if (!client || !box || !active || !panel) return;
+		if (!client || !box || !active || !panel || box.parentNode === panel) return;
 		const previous = [...panel.children].find((child) => child.classList.contains('hub-step__content'));
 		if (previous) previous.replaceWith(box);
 		else panel.appendChild(box);
-	}, [client, box, active, panel]);
+	});
 	useHubLayoutEffect(() => () => box?.remove(), [box]);
 
 	useHubHandle(ref, {

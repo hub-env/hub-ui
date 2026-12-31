@@ -208,7 +208,7 @@ const wizard = useRef<HubStepperHandle>(null);
 </HubStepper>;
 ```
 
-The context has `step`, `title`, `index`, `isCurrent`, `isCompleted`, `disabled`, `visited`, `valid`, `inOrder` and `reachable`. Activating the step is up to you. Give the trigger `role="tab"` if you want the arrow keys of the rail to find it.
+The context has `step`, `title`, `index`, `isCurrent`, `isCompleted`, `disabled`, `visited`, `valid`, `inOrder` and `reachable`. Activating the step is up to you, and so is the keyboard: the arrow keys work on the built-in triggers only. Give yours `role="tab"`, so the rail keeps its tabs.
 
 With both props, `renderNav` wins. The track draws its own markers and ignores `renderStepTrigger`.
 
@@ -284,6 +284,7 @@ It also takes the attributes of an element, such as `className`, `style` or `id`
 | `element`                   | `HTMLElement`                | The root element                                                                                                     |
 | `currentIndex`              | `number`                     | Position of the active step                                                                                          |
 | `steps`                     | `HubStepState[]`             | The steps, in order                                                                                                  |
+| `currentStep`               | `HubStepState \| null`       | The active step                                                                                                      |
 | `layout`                    | `() => StepperLayout`        | The layout in use                                                                                                    |
 | `goTo`                      | `(index: number) => void`    | Activates a step, when `canNavigateTo()` allows it and `beforeStepChange` lets it through                            |
 | `goToPrevious` / `goToNext` | `() => void`                 | Moves one step back or forward                                                                                       |
@@ -397,7 +398,7 @@ Every token can be set from any scope. The whole list is in the [styles of the d
 Every parameter is optional, and only the ones you pass are written:
 
 ```scss
-@use 'react-hub-ui-stepper/styles' as *;
+@use 'react-hub-ui-stepper/styles/index' as *;
 
 .checkout-stepper {
 	@include hub-stepper-theme(

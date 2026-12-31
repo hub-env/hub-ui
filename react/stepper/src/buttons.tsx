@@ -20,6 +20,7 @@ function stepperButton(
 		ref: Ref<HTMLButtonElement>
 	) {
 		const stepper = useStepper(name);
+		const off = disabled || disabledIn(stepper);
 		return (
 			<Tag
 				{...rest}
@@ -28,10 +29,12 @@ function stepperButton(
 					`hub-stepper__button hub-stepper__button--${modifier} stepper__button stepper__button--${modifier}`,
 					className
 				)}
-				disabled={disabled || disabledIn(stepper)}
+				/* A link or another tag given in `as` has no disabled state of its own. */
+				aria-disabled={Tag !== 'button' && off ? true : undefined}
+				disabled={off}
 				onClick={(event: Parameters<NonNullable<typeof onClick>>[0]) => {
 					onClick?.(event);
-					move(stepper);
+					if (!off) move(stepper);
 				}}
 			/>
 		);
