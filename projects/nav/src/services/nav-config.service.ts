@@ -1,9 +1,13 @@
-import { Injectable, InjectionToken, signal } from '@angular/core';
+import { inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { HubNavConfig } from '../models/nav-config.model';
 import { DEFAULT_NAV_CONFIG } from './nav-config-defaults';
 
 /**
  * Injection token for providing global nav configuration at application startup.
+ *
+ * Each option is taken from the `config` input of a nav, then from {@link HubNavConfigService.updateConfig},
+ * then from this token and last from the defaults of the library. Provide it at application level: the
+ * service that reads it is a root one.
  *
  * @example
  * ```typescript
@@ -40,8 +44,11 @@ export const HUB_NAV_CONFIG = new InjectionToken<Partial<HubNavConfig>>('HUB_NAV
 	providedIn: 'root'
 })
 export class HubNavConfigService {
+	/** The defaults of the library with what the application provides in {@link HUB_NAV_CONFIG}. */
+	readonly #initial: HubNavConfig = { ...DEFAULT_NAV_CONFIG, ...inject(HUB_NAV_CONFIG, { optional: true }) };
+
 	/** Signal containing the current global configuration. */
-	private config = signal<HubNavConfig>({ ...DEFAULT_NAV_CONFIG });
+	private config = signal<HubNavConfig>(this.#initial);
 
 	/**
 	 * Returns the current configuration as a readonly signal.
@@ -74,10 +81,10 @@ export class HubNavConfigService {
 	}
 
 	/**
-	 * Resets the configuration to factory defaults.
+	 * Goes back to the configuration the application started with: the defaults plus {@link HUB_NAV_CONFIG}.
 	 */
 	resetToDefaults(): void {
-		this.config.set({ ...DEFAULT_NAV_CONFIG });
+		this.config.set(this.#initial);
 	}
 
 	/**

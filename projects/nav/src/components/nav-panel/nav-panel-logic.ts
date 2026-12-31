@@ -1,6 +1,7 @@
 import type { HubNavItem } from '../../models/nav-item.model';
 import type { HubNavPanelState } from '../../models/nav-panel-state.model';
 import type { HubNavPanelHeaderContext } from '../../models/nav-template-context.model';
+import { isTooltipUnderPointer } from '../nav-item-list/nav-list-logic';
 
 /** Whether the focused element belongs to the panel's own list and not to a submenu of it. */
 function inDirectList(panel: Element, target: HTMLElement): boolean {
@@ -26,6 +27,11 @@ export function onNavPanelKey(
 
 	event.preventDefault();
 	event.stopPropagation();
+	// The tooltip under the pointer is the top layer, and the key has just dismissed it.
+	if (escape && isTooltipUnderPointer(host.ownerDocument)) {
+		return;
+	}
+
 	if (!escape && drillDown) {
 		actions.back();
 	} else {

@@ -39,6 +39,7 @@ export class NavIndicator {
 	private reported = false;
 	private timer?: ReturnType<typeof setTimeout>;
 	private observer?: ResizeObserver;
+	private element?: Element;
 
 	constructor(private readonly host: NavIndicatorHost) {}
 
@@ -79,6 +80,9 @@ export class NavIndicator {
 
 	/** Measures after the browser has laid the list out, never during the same frame. */
 	schedule(): void {
+		// The application can turn the mark on or off with the list already painted.
+		this.watch();
+
 		if (!this.host.enabled() || typeof requestAnimationFrame !== 'function') {
 			return;
 		}
@@ -92,7 +96,24 @@ export class NavIndicator {
 
 	/** Re-measures when the list is resized: the rail, an accordion above or a reflow. */
 	observe(element: Element): void {
-		if (!this.host.enabled() || typeof ResizeObserver !== 'function') {
+		this.element = element;
+		this.watch();
+	}
+
+	destroy(): void {
+		clearTimeout(this.timer);
+		this.element = undefined;
+		this.unwatch();
+	}
+
+	/** Follows the size of the list only while there is a mark to park on it. */
+	private watch(): void {
+		if (!this.host.enabled()) {
+			this.unwatch();
+			return;
+		}
+
+		if (this.observer || !this.element || typeof ResizeObserver !== 'function') {
 			return;
 		}
 
@@ -101,12 +122,12 @@ export class NavIndicator {
 			this.reported = true;
 			this.measure();
 		});
-		this.observer.observe(element);
+		this.observer.observe(this.element);
 	}
 
-	destroy(): void {
-		clearTimeout(this.timer);
+	private unwatch(): void {
 		this.observer?.disconnect();
+		this.observer = undefined;
 	}
 
 	/**

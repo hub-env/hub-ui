@@ -141,11 +141,11 @@
 	background: linear-gradient(to left, var(--hub-nav-active-hint-fade-color, #fff) 40%, transparent);
 }
 
-:host-context([dir='rtl']):host(.hub-nav-active-hint--horizontal.hub-nav-active-hint--before)::before {
+:host-context([dir='rtl']).hub-nav-active-hint--horizontal.hub-nav-active-hint--before::before {
 	background: linear-gradient(to left, var(--hub-nav-active-hint-fade-color, #fff) 40%, transparent);
 }
 
-:host-context([dir='rtl']):host(.hub-nav-active-hint--horizontal.hub-nav-active-hint--after)::before {
+:host-context([dir='rtl']).hub-nav-active-hint--horizontal.hub-nav-active-hint--after::before {
 	background: linear-gradient(to right, var(--hub-nav-active-hint-fade-color, #fff) 40%, transparent);
 }
 

@@ -9,6 +9,14 @@ All notable changes to this project will be documented in this file.
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/nav), the repository that now
   holds every Hub UI package. Nothing changes in how you install or use this one.
 
+### Fixed
+
+- **`HUB_NAV_CONFIG` sets the defaults of every nav.** The token was exported and documented, but nothing read it. An option now comes from the `config` input, then from `HubNavConfigService.updateConfig`, then from the token, and `resetToDefaults()` goes back to the last two.
+- **The dropdowns that hang from `body` take the colours of the theme.** The `:root` defaults of the sheet were scoped to the component and never applied, so those panels used the fallback colours, light in a dark theme.
+- **Turning `activeIndicator` or `followReplacedUrls` on or off works with the menu already painted.** Changing only those options did nothing.
+- **Escape with the pointer on a tooltip dismisses only the tooltip.** The panel or dropdown under it closed too, and the next tooltip was placed before the layout moved.
+- **The fade of the out-of-view hint turns round right to left.** The rule asked the hint itself to carry `dir="rtl"`.
+
 ## [22.23.1] - 2026-12-28
 
 ### Fixed
@@ -136,9 +144,9 @@ All notable changes to this project will be documented in this file.
 
     ```html
     <hub-nav [items]="items">
-        <ng-template hubNavItemIcon let-item>
-            <hub-icon [name]="item.icon" />
-        </ng-template>
+    	<ng-template hubNavItemIcon let-item>
+    		<hub-icon [name]="item.icon" />
+    	</ng-template>
     </hub-nav>
     ```
 
@@ -158,7 +166,7 @@ All notable changes to this project will be documented in this file.
 - **BREAKING — `HubNavPanelHistoryEntry` carries the entry it came from, not its label.**
   `parentLabel: string` is now `parentItem: HubNavItem`. Going back out of a drill-down used to
   leave the panel claiming a parent it was not showing — the id stayed on the entry drilled
-  *into* while the list was its parent's — so anything matching a panel to the menu by that id
+  _into_ while the list was its parent's — so anything matching a panel to the menu by that id
   was answering about the wrong level. See BREAKING_CHANGES.md.
 
 ### Fixed

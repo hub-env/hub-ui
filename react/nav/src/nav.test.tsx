@@ -606,14 +606,14 @@ describe('HubNav menu', () => {
 });
 
 describe('HubNav global settings', () => {
-	it('offers HUB_NAV_CONFIG, which the nav does not read', () => {
+	it('starts from HUB_NAV_CONFIG', () => {
 		const { container } = render(
 			<HUB_NAV_CONFIG.Provider value={{ orientation: 'vertical' }}>
 				<HubNav items={testItems} />
 			</HUB_NAV_CONFIG.Provider>
 		);
 
-		expect(container.firstElementChild!.classList).toContain('hub-nav--horizontal');
+		expect(container.firstElementChild!.classList).toContain('hub-nav--vertical');
 	});
 
 	it('writes the variables of hub-nav-theme from the styles of the package', () => {

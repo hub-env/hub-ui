@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ComponentRef } from '@angular/core';
 import { provideRouter, Router } from '@angular/router';
 import { HubNavComponent } from './nav.component';
+import { HUB_NAV_CONFIG } from '../../services/nav-config.service';
 import { HubNavItem } from '../../models/nav-item.model';
 
 /** Mock matchMedia for jsdom environments. */
@@ -425,5 +426,73 @@ describe('HubNavComponent', () => {
 			fixture.detectChanges();
 			expect(toggleButton()!.getAttribute('aria-label')).toBe('Plegar navegación');
 		});
+	});
+});
+
+describe('HubNavComponent global settings', () => {
+	/** Paints a nav in an application that provides its own defaults. */
+	async function render(config: Record<string, unknown> = {}): Promise<HTMLElement> {
+		mockMatchMedia();
+		await TestBed.configureTestingModule({
+			imports: [HubNavComponent],
+			providers: [
+				provideRouter([]),
+				{ provide: HUB_NAV_CONFIG, useValue: { orientation: 'vertical', sidebarSide: 'right' } }
+			]
+		}).compileComponents();
+
+		const fixture = TestBed.createComponent(HubNavComponent);
+		fixture.componentRef.setInput('items', [{ id: 'home', label: 'Home', type: 'link', route: '/home' }]);
+		fixture.componentRef.setInput('config', config);
+		fixture.detectChanges();
+		return fixture.nativeElement;
+	}
+
+	it('takes its defaults from HUB_NAV_CONFIG', async () => {
+		const nav = await render();
+
+		expect(nav.classList).toContain('hub-nav--vertical');
+		expect(nav.classList).toContain('hub-nav--sidebar-right');
+	});
+
+	it('lets the config input win over HUB_NAV_CONFIG, option by option', async () => {
+		const nav = await render({ orientation: 'horizontal' });
+
+		expect(nav.classList).toContain('hub-nav--horizontal');
+		expect(nav.classList).toContain('hub-nav--sidebar-right');
+	});
+
+	it('takes activeIndicator and followReplacedUrls when they change with the menu painted', async () => {
+		mockMatchMedia();
+		await TestBed.configureTestingModule({
+			imports: [HubNavComponent],
+			providers: [provideRouter([])]
+		}).compileComponents();
+		const fixture = TestBed.createComponent(HubNavComponent);
+		fixture.componentRef.setInput('items', [{ id: 'home', label: 'Home', type: 'link', route: '/home' }]);
+		fixture.detectChanges();
+
+		fixture.componentRef.setInput('config', { activeIndicator: true });
+		fixture.detectChanges();
+
+		const list = (fixture.nativeElement as HTMLElement).querySelector('hub-nav-item-list')!;
+		expect(list.classList).toContain('hub-nav-item-list--animated-indicator');
+
+		fixture.componentRef.setInput('config', { activeIndicator: true, followReplacedUrls: false });
+		fixture.detectChanges();
+
+		expect(fixture.componentInstance.state.followReplacedUrls()).toBe(false);
+	});
+
+	it('declares the variables on the root, so the overlays in the body inherit them', async () => {
+		await render();
+
+		const selectors = [...document.styleSheets]
+			.flatMap((sheet) => [...sheet.cssRules] as CSSStyleRule[])
+			.filter((rule) => rule.style?.getPropertyValue('--hub-nav-dropdown-bg'))
+			.flatMap((rule) => rule.selectorText.split(','))
+			.map((selector) => selector.trim());
+
+		expect(selectors).toContain(':where(:root)');
 	});
 });

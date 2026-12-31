@@ -396,3 +396,23 @@ describe('HubNavComponent outOfViewHint inside panels', () => {
 		expect(panelPills().length).toBe(0);
 	});
 });
+
+describe('HubNavActiveHintComponent right to left', () => {
+	it('turns the fade round under an ancestor that reads right to left', async () => {
+		await TestBed.configureTestingModule({
+			imports: [HubNavActiveHintComponent],
+			providers: [HubNavStateService, provideRouter([])]
+		}).compileComponents();
+		const fixture = TestBed.createComponent(HubNavActiveHintComponent);
+		fixture.componentRef.setInput('items', []);
+		fixture.detectChanges();
+
+		const selectors = [...document.styleSheets]
+			.flatMap((sheet) => [...sheet.cssRules] as CSSStyleRule[])
+			.map((rule) => rule.selectorText)
+			.filter((selector) => /dir=.?rtl/.test(selector ?? '') && selector.includes('hub-nav-active-hint--before'));
+
+		expect(selectors.length).toBeGreaterThan(0);
+		expect(selectors[0].split(',').some((part) => /dir=.?rtl.?\]\s+\S/.test(part.trim()))).toBe(true);
+	});
+});

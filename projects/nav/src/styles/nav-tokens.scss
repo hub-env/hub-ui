@@ -3,8 +3,11 @@
 // References hub-sys / hub-ref tokens from the design system.
 // ──────────────────────────────────────────────────────
 
-// Zero specificity, so `hub-nav { --hub-…: … }` in the host application wins over these defaults.
-:root,
+// Zero specificity, so `hub-nav { --hub-…: … }` or `:root { --hub-…: … }` in the host application wins over
+// these defaults. The root and themed elements are reached through `::ng-deep`, or the encapsulation of the
+// component would keep the rule from matching: the dropdowns that hang from `body` inherit from there.
+::ng-deep :where(:root),
+::ng-deep :where([data-theme]),
 :where(:host) {
 	// ── Layout ──
 	--hub-nav-height: 3.5rem;

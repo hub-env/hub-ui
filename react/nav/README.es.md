@@ -262,7 +262,7 @@ interface HubNavConfig {
 
 Los textos incluidos salen de `labels`, después de las claves `HUBUI.NAV.*` de un `HubTranslationProvider` de `react-hub-ui-utils` y, por último, del inglés. Son `toggleNavigation`, `closeNavigation`, `collapseNavigation`, `expandNavigation`, `goBack`, `closePanel`, `toggleSection`, `scrollToActive`, `navigation` y `panelNavigation`. `toggleSection`, `scrollToActive` y `panelNavigation` pueden llevar `{label}`, el nombre de la entrada. `navigation` da nombre a la región `<nav>`, salvo que `ariaLabel` diga otra cosa, y `panelNavigation`, a cada panel lateral.
 
-La configuración común a todas las navegaciones se cambia con `useHubNavConfig().updateConfig({ ... })` y se restaura con `resetToDefaults()`.
+Para dar los mismos valores de partida a todas las navegaciones, envuelve la aplicación en `<HUB_NAV_CONFIG.Provider value={{ orientation: 'vertical' }}>`. `useHubNavConfig().updateConfig({ ... })` los cambia después y `resetToDefaults()` vuelve a los del proveedor. En cada opción, la prop `config` de una navegación manda sobre los dos.
 
 ### `HubNavItem`
 

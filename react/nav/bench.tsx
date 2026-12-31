@@ -8,6 +8,7 @@ import { HubNavActiveHint } from './src/active-hint';
 import {
 	createHubNavConfig,
 	createHubNavState,
+	HUB_NAV_CONFIG,
 	HubNav,
 	HubNavItemComponent,
 	HubNavItemList,
@@ -63,6 +64,9 @@ const template = (prop: string): Glue => ({
 const glue: Record<string, Glue> = {
 	HubNavStateService: { create: () => createHubNavState(), react: useTestState },
 	HubNavConfigService: { react: useTestConfig },
+	HUB_NAV_CONFIG: {
+		provider: ([config], children) => <HUB_NAV_CONFIG.Provider value={config}>{children}</HUB_NAV_CONFIG.Provider>
+	},
 	HubNavComponent: {
 		react: Object.assign(HubNav, { name: 'HubNav' }),
 		instance: (handle: HubNavHandle) => ({

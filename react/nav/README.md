@@ -262,7 +262,7 @@ interface HubNavConfig {
 
 The built-in labels are read from `labels`, then from the `HUBUI.NAV.*` keys of a `HubTranslationProvider` of `react-hub-ui-utils`, and finally in English. They are `toggleNavigation`, `closeNavigation`, `collapseNavigation`, `expandNavigation`, `goBack`, `closePanel`, `toggleSection`, `scrollToActive`, `navigation` and `panelNavigation`. `toggleSection`, `scrollToActive` and `panelNavigation` can hold `{label}`, the name of the entry. `navigation` names the `<nav>` landmark unless `ariaLabel` says something else, and `panelNavigation` names each side panel.
 
-The configuration shared by every nav is changed with `useHubNavConfig().updateConfig({ ... })` and restored with `resetToDefaults()`.
+To give every nav the same defaults, wrap the application in `<HUB_NAV_CONFIG.Provider value={{ orientation: 'vertical' }}>`. `useHubNavConfig().updateConfig({ ... })` changes them later, and `resetToDefaults()` goes back to the ones of the provider. For each option, the `config` prop of a nav wins over both.
 
 ### `HubNavItem`
 

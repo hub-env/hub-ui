@@ -237,6 +237,8 @@ export function navConfigSignature(config: HubNavConfig): string {
 		sidebarSide: config.sidebarSide,
 		panelWidth: config.panelWidth,
 		panelCloseOnReclick: config.panelCloseOnReclick,
+		activeIndicator: config.activeIndicator,
+		followReplacedUrls: config.followReplacedUrls,
 		labels: config.labels ?? null
 	});
 }

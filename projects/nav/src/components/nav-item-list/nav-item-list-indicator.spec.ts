@@ -205,4 +205,26 @@ describe('HubNavItemListComponent travelling indicator', () => {
 
 		expect(indicator()).toBeNull();
 	});
+
+	it('follows the size of the list when the indicator is turned on after painting', async () => {
+		const observed: Element[] = [];
+		const native = globalThis.ResizeObserver;
+		globalThis.ResizeObserver = class {
+			observe(element: Element): void {
+				observed.push(element);
+			}
+			unobserve(): void {}
+			disconnect(): void {}
+		};
+
+		try {
+			await settle();
+			state.setConfig({ ...state.config(), activeIndicator: true });
+			await settle();
+
+			expect(observed).toContain(fixture.nativeElement);
+		} finally {
+			globalThis.ResizeObserver = native;
+		}
+	});
 });

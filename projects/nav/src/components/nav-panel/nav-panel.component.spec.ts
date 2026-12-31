@@ -117,6 +117,21 @@ describe('HubNavPanelComponent', () => {
 		expect(spy).toHaveBeenCalledWith('panel-1');
 	});
 
+	it('leaves the panel open on an Escape that dismisses the tooltip under the pointer', () => {
+		const tooltip = document.body.appendChild(document.createElement('span'));
+		tooltip.className = 'hub-tooltip';
+		// jsdom has no pointer, so the bubble is told that it is hovered.
+		const matches = tooltip.matches.bind(tooltip);
+		tooltip.matches = ((selector: string) => selector === ':hover' || matches(selector)) as Element['matches'];
+		const spy = vi.spyOn(component.closePanel, 'emit');
+		const link = fixture.nativeElement.querySelector('.hub-nav-item__link') as HTMLElement;
+
+		link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		tooltip.remove();
+
+		expect(spy).not.toHaveBeenCalled();
+	});
+
 	it('should render item-list with panel items', () => {
 		const itemList = fixture.nativeElement.querySelector('hub-nav-item-list');
 		expect(itemList).not.toBeNull();

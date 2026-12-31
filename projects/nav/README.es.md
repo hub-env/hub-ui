@@ -271,6 +271,16 @@ interface HubNavConfig {
 
 `labels` sobrescribe por instancia las cadenas accesibles integradas (`toggleNavigation`, `closeNavigation`, `collapseNavigation`, `expandNavigation`, `goBack`, `closePanel`, `toggleSection`, `scrollToActive`, `navigation`, `panelNavigation` — `toggleSection`, `scrollToActive` y `panelNavigation` admiten el marcador `{label}`). Sin sobrescritura, cada etiqueta se resuelve desde las claves compartidas `HUBUI.NAV.*` (`provideHubTranslationAdapter()` de `ng-hub-ui-utils`) y finalmente cae al inglés. `navigation` (por defecto `'Navigation'`) nombra el landmark `<nav>` salvo que `ariaLabel` tenga otro valor; `panelNavigation` (por defecto `'{label} navigation'`) nombra cada panel lateral.
 
+Para dar los mismos valores de partida a todas las navegaciones de la aplicación se provee `HUB_NAV_CONFIG` al arrancarla:
+
+```typescript
+bootstrapApplication(AppComponent, {
+	providers: [{ provide: HUB_NAV_CONFIG, useValue: { orientation: 'vertical', sidebarSide: 'right' } }]
+});
+```
+
+`HubNavConfigService.updateConfig({ … })` los cambia después y `resetToDefaults()` vuelve a los del arranque. En cada opción, el input `config` de una navegación manda sobre los dos.
+
 ### `HubNavItem`
 
 ```typescript

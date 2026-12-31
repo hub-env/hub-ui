@@ -371,7 +371,7 @@ export const HubNav = forwardRef<HubNavHandle, HubNavProps>(function HubNav(
 			dropdownRenderMode={dropdownRenderMode}
 			overlayOwnerClass={ownerClass}
 			overlayOrientationClass={orientationClass}
-			/* Escape closes a tooltip too, and the pointer enters what was under it before Angular takes the panel away. */
+			/* Angular takes the panel away a step after the key, and what lies under the pointer is placed the same way. */
 			onPanelClose={(panelId) => setTimeout(() => panelClose(panelId))}
 			onPanelBack={panelBack}
 			onItemClick={itemClick}

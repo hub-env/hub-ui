@@ -93,6 +93,14 @@ function findSubmenu(itemId: string, wrapper: Element | null): HTMLElement | nul
 	);
 }
 
+/**
+ * Whether the pointer rests on a tooltip. A tooltip hides itself on Escape and lets the key through,
+ * so whoever lies under it has to leave that press alone. Its `:hover` still holds at that moment.
+ */
+export function isTooltipUnderPointer(document: Document): boolean {
+	return Array.from(document.querySelectorAll('.hub-tooltip')).some((tooltip) => tooltip.matches(':hover'));
+}
+
 /** The control that opened the submenu a list lives in. */
 function parentTrigger(host: HTMLElement): HTMLElement | null {
 	const parentWrapper = host.closest('.hub-nav-item-wrapper');
@@ -160,6 +168,11 @@ export function onNavListKey(event: KeyboardEvent, list: NavListKeys): void {
 			break;
 
 		case 'Escape':
+			// The tooltip under the pointer is the top layer, and the key has just dismissed it.
+			if (isTooltipUnderPointer(host.ownerDocument)) {
+				break;
+			}
+
 			// Inside a side panel with nothing left to collapse, the key is the panel's.
 			if (!state.hasOpenDropdowns() && host.closest('.hub-nav-panel')) {
 				return;
