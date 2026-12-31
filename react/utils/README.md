@@ -242,7 +242,7 @@ export function App() {
 			fallbackLanguage="en"
 			dictionaries={{
 				en: { greeting: 'Hello {{name}}!' },
-				es: { greeting: '¡Hola {{name}}!' }
+				es: { greeting: '¡Hola, {{name}}!' }
 			}}
 		>
 			<Greeting />

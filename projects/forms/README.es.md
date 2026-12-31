@@ -971,7 +971,11 @@ bootstrapApplication(AppComponent, {
 	providers: [
 		provideHubForms({
 			showValid: true,
-			datepicker: { firstDayOfWeek: 1, displayFormat: 'dd/MM/yyyy', typeable: true }
+			datepicker: {
+				firstDayOfWeek: 1,
+				displayFormat: { day: '2-digit', month: '2-digit', year: 'numeric' },
+				typeable: true
+			}
 		})
 	]
 });

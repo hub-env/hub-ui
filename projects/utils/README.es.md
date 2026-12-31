@@ -215,8 +215,8 @@ bootstrapApplication(AppComponent, {
 			language: 'es',
 			fallbackLanguage: 'en',
 			dictionaries: {
-				en: { greeting: 'Hello {name}!' },
-				es: { greeting: '¡Hola {name}!' }
+				en: { greeting: 'Hello {{name}}!' },
+				es: { greeting: '¡Hola, {{name}}!' }
 			}
 		})
 	]
@@ -692,7 +692,7 @@ export class LanguageSwitcherComponent {
 
 	switchToSpanish() {
 		// Cambia el diccionario activo en tiempo de ejecución; el pipe `translate` se actualiza solo.
-		this.translationSvc.setTranslations({ greeting: '¡Hola {name}!' });
+		this.translationSvc.setTranslations({ greeting: '¡Hola, {{name}}!' });
 	}
 }
 ```
@@ -712,14 +712,14 @@ Pipe standalone impuro que resuelve una clave de traducción con parámetros de 
 {{ 'greeting' | translate: "{name: 'Carlos'}" }}
 ```
 
-Si una clave no tiene traducción, se devuelve la propia clave. Los tokens de interpolación usan la sintaxis `{nombreParam}` (gestionada por la utilidad `interpolateString`).
+Una clave sin traducción da una cadena vacía. Los tokens de interpolación usan la sintaxis `{{nombreParam}}` (gestionada por la utilidad `interpolateString`).
 
 ### Utilidades de apoyo
 
 Estas funciones dan soporte al sistema de i18n y se exportan para uso directo:
 
 - `getValue(target: any, key: string): any` - Lee un valor anidado mediante una clave en notación con puntos.
-- `interpolateString(text: string, params?: object): string` - Reemplaza los marcadores `{token}` en un string.
+- `interpolateString(text: string, params?: object): string` - Reemplaza los marcadores `{{token}}` en un string.
 - `equals(o1: any, o2: any): boolean` - Comprobación de igualdad profunda usada para memoizar el valor del pipe.
 
 ## 📊 API de Utilidades
@@ -760,7 +760,7 @@ Estas funciones dan soporte al sistema de i18n y se exportan para uso directo:
 ### Funciones de DOM
 
 - `closest(element: HTMLElement, selector?: string): HTMLElement | null` - Busca elemento padre por selector
-- `reflow(element: HTMLElement): DOMRect` - Fuerza reflow del navegador
+- `reflow(element: HTMLElement): DOMRect | null` - Fuerza reflow del navegador
 - `getActiveElement(root?: Document | ShadowRoot): Element | null` - Obtiene elemento activo incluyendo Shadow DOM
 
 ### Resolución de acento

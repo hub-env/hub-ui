@@ -215,8 +215,8 @@ bootstrapApplication(AppComponent, {
 			language: 'en',
 			fallbackLanguage: 'en',
 			dictionaries: {
-				en: { greeting: 'Hello {name}!' },
-				es: { greeting: '¡Hola {name}!' }
+				en: { greeting: 'Hello {{name}}!' },
+				es: { greeting: '¡Hola, {{name}}!' }
 			}
 		})
 	]
@@ -685,7 +685,7 @@ export class LanguageSwitcherComponent {
 
 	switchToSpanish() {
 		// Swap the active dictionary at runtime; the `translate` pipe updates automatically.
-		this.translationSvc.setTranslations({ greeting: '¡Hola {name}!' });
+		this.translationSvc.setTranslations({ greeting: '¡Hola, {{name}}!' });
 	}
 }
 ```
@@ -705,14 +705,14 @@ Impure standalone pipe that resolves a translation key with optional interpolati
 {{ 'greeting' | translate: "{name: 'Carlos'}" }}
 ```
 
-If a key has no matching translation, the key itself is returned. Interpolation tokens use the `{paramName}` syntax (powered by the `interpolateString` utility).
+A key with no translation gives an empty string. Interpolation tokens use the `{{paramName}}` syntax (powered by the `interpolateString` utility).
 
 ### Supporting utilities
 
 These functions back the i18n system and are exported for direct use:
 
 - `getValue(target: any, key: string): any` - Reads a nested value by dot-notation key.
-- `interpolateString(text: string, params?: object): string` - Replaces `{token}` placeholders in a string.
+- `interpolateString(text: string, params?: object): string` - Replaces `{{token}}` placeholders in a string.
 - `equals(o1: any, o2: any): boolean` - Deep equality check used to memoize the pipe value.
 
 ## 📊 Utilities API
@@ -753,7 +753,7 @@ These functions back the i18n system and are exported for direct use:
 ### DOM Functions
 
 - `closest(element: HTMLElement, selector?: string): HTMLElement | null` - Finds parent element by selector
-- `reflow(element: HTMLElement): DOMRect` - Forces browser reflow
+- `reflow(element: HTMLElement): DOMRect | null` - Forces browser reflow
 - `getActiveElement(root?: Document | ShadowRoot): Element | null` - Gets active element including Shadow DOM
 
 ### Accent Resolution
