@@ -307,6 +307,55 @@ describe('HubSelectEngineComponent', () => {
 				expect(select.isOpen()).toBe(false);
 			});
 
+			/** Presses and releases on the selected label the way a browser reports it. */
+			async function press(from: MouseEventInit = {}, to: MouseEventInit = from) {
+				const label = fixture.debugElement.query(By.css('.hub-select__value-label')).nativeElement as HTMLElement;
+				label.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, ...from }));
+				label.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, ...to }));
+				await tickAndDetectChanges(fixture);
+			}
+
+			it('should toggle the dropdown when the selected value is clicked', async () => {
+				await press();
+				expect(select.isOpen()).toBe(true);
+				await press();
+				expect(select.isOpen()).toBe(false);
+			});
+
+			it('should accept a click whose pointer trembles', async () => {
+				await press({ clientX: 10, clientY: 10 }, { clientX: 12, clientY: 11 });
+				expect(select.isOpen()).toBe(true);
+			});
+
+			it('should not toggle when the pointer drags over the selected value', async () => {
+				await press({ clientX: 10 }, { clientX: 40 });
+				expect(select.isOpen()).toBe(false);
+			});
+
+			it('should keep the dropdown open on the second click of a double click', async () => {
+				await press();
+				await press({}, { detail: 2 });
+				expect(select.isOpen()).toBe(true);
+			});
+
+			it('should not toggle on a shift click, which extends the text selection', async () => {
+				await press({ shiftKey: true });
+				expect(select.isOpen()).toBe(false);
+			});
+
+			it('should not toggle when the select is disabled', async () => {
+				select.setDisabledState(true);
+				await press();
+				expect(select.isOpen()).toBe(false);
+			});
+
+			it('should ignore a click whose press started outside the value', async () => {
+				const label = fixture.debugElement.query(By.css('.hub-select__value-label')).nativeElement as HTMLElement;
+				label.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+				await tickAndDetectChanges(fixture);
+				expect(select.isOpen()).toBe(false);
+			});
+
 			it('should still toggle dropdown when mousedown is on arrow', async () => {
 				const arrow = fixture.debugElement.query(By.css('.hub-select__arrow-wrapper')).nativeElement as HTMLElement;
 				arrow.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
