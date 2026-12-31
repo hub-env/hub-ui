@@ -1,9 +1,17 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { act, useState } from 'react';
+import { act, useContext, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { HUB_FIELD_FEEDBACK } from 'react-hub-ui-utils';
 import { vi } from 'vitest';
-import { HubSpreadsheet, type HubSpreadsheetColumn, type HubSpreadsheetPaste, type HubSpreadsheetProps } from './index';
+import {
+	HubSpreadsheet,
+	HubSpreadsheetControlsProvider,
+	type HubSpreadsheetColumn,
+	type HubSpreadsheetControlsAdapter,
+	type HubSpreadsheetPaste,
+	type HubSpreadsheetProps
+} from './index';
 
 (globalThis as Record<string, unknown>)['IS_REACT_ACT_ENVIRONMENT'] = true;
 
@@ -162,6 +170,117 @@ describe('HubSpreadsheetComponent', () => {
 
 			expect(cellFocus).not.toHaveBeenCalled();
 			expect(document.activeElement).toBe(host.querySelector('input.mine'));
+		});
+	});
+
+	describe('where the focus ends up', () => {
+		it('stays on the cell when a control inside it is pressed', async () => {
+			vi.useFakeTimers();
+
+			await render(
+				<HubSpreadsheet
+					rows={lines}
+					columns={columns}
+					rowKey={(line) => line.id}
+					renderCell={{ product: () => <button type="button">Open</button> }}
+				/>
+			);
+
+			const button = cell(1, 0).querySelector('button')!;
+
+			await act(async () => void mouse(button, 'mousedown'));
+			// What a browser does once the press has been handled.
+			await act(async () => button.focus());
+			await act(async () => void vi.runAllTimers());
+
+			expect(document.activeElement).toBe(cell(1, 0));
+			vi.useRealTimers();
+		});
+
+		it('reaches a column that a virtual sheet had not drawn yet', async () => {
+			const scrolled = new WeakMap<Element, number>();
+			const spies = [
+				vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(300),
+				vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(200),
+				vi
+					.spyOn(Element.prototype, 'getBoundingClientRect')
+					.mockReturnValue({ width: 100, height: 30, top: 0, left: 0, right: 100, bottom: 30 } as DOMRect)
+			];
+
+			Object.defineProperty(HTMLElement.prototype, 'scrollLeft', {
+				configurable: true,
+				get(this: Element) {
+					return scrolled.get(this) ?? 0;
+				},
+				set(this: Element, value: number) {
+					scrolled.set(this, value);
+				}
+			});
+
+			const wide: HubSpreadsheetColumn<Line>[] = Array.from({ length: 40 }, (_, at) => ({
+				key: `c${at}`,
+				header: `C${at}`,
+				cell: (row) => ({ value: row.product })
+			}));
+
+			await render(<HubSpreadsheet rows={lines} columns={wide} rowKey={(line) => line.id} virtual />);
+			await act(async () => void mouse(cell(0, 0), 'mousedown'));
+			expect(cell(0, 39)).toBeNull();
+
+			await act(async () => void cell(0, 0).dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true })));
+
+			expect(document.activeElement).toBe(cell(0, 39));
+			delete (HTMLElement.prototype as { scrollLeft?: number }).scrollLeft;
+			spies.forEach((spy) => spy.mockRestore());
+		});
+	});
+
+	describe('a control adapter', () => {
+		it('paints in the outlet it is given, which reads the contexts of the sheet', async () => {
+			const Probe = () => <em>{useContext(HUB_FIELD_FEEDBACK)}</em>;
+			const adapter: HubSpreadsheetControlsAdapter = {
+				create(container, _config, outlet) {
+					const entry = outlet!.open(<Probe />, container);
+
+					return { setValue: () => {}, destroy: () => entry.close() };
+				}
+			};
+			const listed: HubSpreadsheetColumn<Line>[] = [
+				{ ...columns[0], kind: 'select', options: [{ value: 'Tornillo', label: 'Tornillo' }] }
+			];
+
+			await render(
+				<HubSpreadsheetControlsProvider adapter={adapter}>
+					<HubSpreadsheet rows={lines} columns={listed} rowKey={(line) => line.id} />
+				</HubSpreadsheetControlsProvider>
+			);
+			await act(async () => void mouse(cell(0, 0), 'mousedown'));
+			await act(async () => void mouse(cell(0, 0), 'dblclick'));
+
+			expect(host.querySelector('em')?.textContent).toBe('tooltip');
+		});
+	});
+
+	describe('the contexts of the render props', () => {
+		it('give the value and the column under their own names', async () => {
+			await render(
+				<HubSpreadsheet
+					rows={lines}
+					columns={columns}
+					rowKey={(line) => line.id}
+					renderCell={{ product: ({ value }) => <b>{String(value)}</b> }}
+					renderHeader={{ product: ({ column }) => <i>{column.header}</i> }}
+					renderEditor={{ product: ({ value }) => <input className="mine" defaultValue={String(value)} /> }}
+				/>
+			);
+
+			expect(host.querySelector('b')!.textContent).toBe('Tornillo');
+			expect(host.querySelector('i')!.textContent).toBe('Producto');
+
+			await act(async () => void mouse(cell(1, 0), 'mousedown'));
+			await act(async () => void mouse(cell(1, 0), 'dblclick'));
+
+			expect(host.querySelector<HTMLInputElement>('input.mine')!.value).toBe('Arandela');
 		});
 	});
 });

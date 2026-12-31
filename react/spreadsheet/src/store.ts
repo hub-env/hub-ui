@@ -196,28 +196,40 @@ function initialState(): SheetState {
 /**
  * A value worked out from the view, and again only when something it read last time has changed.
  * What it read is noted as it goes, so there is no list of dependencies to keep by hand.
+ *
+ * Every cell asks for several of these on every paint, so between two writes the answer is the last
+ * one without looking at anything.
+ *
+ * @param written How many times something of the view has been written.
  */
-function derived<V extends object, T>(view: V, compute: (view: V) => T): () => T {
-	let last: { readonly reads: [keyof V, unknown][]; readonly value: T } | null = null;
+function derived<V extends object, T>(view: V, written: () => number, compute: (view: V) => T): () => T {
+	let last: { readonly reads: ReadonlyMap<keyof V, unknown>; readonly value: T; at: number } | null = null;
 
 	return () => {
-		if (last && last.reads.every(([key, value]) => Object.is(view[key], value))) {
+		const now = written();
+
+		if (last && (last.at === now || [...last.reads].every(([key, value]) => Object.is(view[key], value)))) {
+			last.at = now;
+
 			return last.value;
 		}
 
-		const reads: [keyof V, unknown][] = [];
+		const reads = new Map<keyof V, unknown>();
 		const noted = new Proxy(view, {
 			get: (target, key) => {
-				const value = target[key as keyof V];
+				const name = key as keyof V;
 
-				reads.push([key as keyof V, value]);
+				/* Once each: what is read for every row would otherwise be looked at again for every row. */
+				if (!reads.has(name)) {
+					reads.set(name, target[name]);
+				}
 
-				return value;
+				return reads.get(name);
 			}
 		});
 		const value = compute(noted);
 
-		last = { reads, value };
+		last = { reads, value, at: now };
 
 		return value;
 	};
@@ -266,6 +278,8 @@ export class SheetStore<TRow> {
 	private readonly own: Record<string, unknown> = {};
 	/** What was written since the last paint, which the props do not show yet. */
 	private told: Record<string, unknown> = {};
+	/** Counts the writes to anything the view shows. */
+	private written = 0;
 	/** The filters the kept rows belong to: other filters start a new set. */
 	private keptFor: unknown;
 
@@ -290,6 +304,7 @@ export class SheetStore<TRow> {
 		this.hasControls = hasControls;
 		this.labelOf = labelOf;
 		this.told = {};
+		this.written++;
 		this.due.push(...this.queued.splice(0));
 	}
 
@@ -341,6 +356,7 @@ export class SheetStore<TRow> {
 
 			if (!same) {
 				state[name] = value;
+				this.written++;
 				changed = true;
 			}
 		}
@@ -359,6 +375,7 @@ export class SheetStore<TRow> {
 			}
 
 			this.told[name] = value;
+			this.written++;
 
 			if (this.props[name] === undefined) {
 				this.own[name] = value;
@@ -388,7 +405,8 @@ export class SheetStore<TRow> {
 		sources['hasControls'] = () => this.hasControls;
 
 		const view = {} as SheetView<TRow>;
-		const names = derived(view, (from) =>
+		const written = () => this.written;
+		const names = derived(view, written, (from) =>
 			formulaNamesOf(from.names, (message) => {
 				if (!isProduction()) {
 					console.warn(message);
@@ -407,10 +425,10 @@ export class SheetStore<TRow> {
 		};
 
 		const memo = <K extends keyof SheetView<TRow>>(name: K, compute: (from: SheetView<TRow>) => SheetView<TRow>[K]) => {
-			sources[name as string] = derived(view, compute);
+			sources[name as string] = derived(view, written, compute);
 		};
 
-		sources['keys'] = steadyKeys(derived(view, keysOf), () => view.rows);
+		sources['keys'] = steadyKeys(derived(view, written, keysOf), () => view.rows);
 		memo('bounds', boundsOf);
 		memo('spanMap', (from) => buildSpanMap(from.spans));
 		memo('grid', (from) => gridOf(from, names));
@@ -465,6 +483,9 @@ export class SheetStore<TRow> {
 			tokens: () => this.root?.querySelector<HTMLElement>('.hub-spreadsheet__tokens') ?? null,
 			afterRender: (callback) => {
 				this.queued.push(callback);
+				// The scroll just asked for is not announced before the next paint, and that paint has to
+				// draw the columns it brings into view: the work waiting for it may need one of them.
+				if (this.view.virtual) this.sheet.measure.viewportScroll();
 				this.repaint();
 			},
 			translate: (key) => this.labelOf(key)

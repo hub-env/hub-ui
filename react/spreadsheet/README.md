@@ -743,7 +743,8 @@ import { HubSpreadsheetControlsProvider } from 'react-hub-ui-spreadsheet';
 
 The adapter is declared by this library and satisfied structurally, so nothing here imports the
 package that provides it — the same bargain `react-hub-ui-paginable` strikes for its table controls.
-Any object with a `create(container, config)` that returns `{ setValue, destroy }` will do.
+Any object with a `create(container, config, outlet)` that returns `{ setValue, destroy }` will do.
+Paint with `outlet.open(content, container)` and your control reads the contexts of the sheet.
 Register none and the native list stays. A column in `renderEditor` still wins: a
 rule for every column loses to one written for this one.
 
@@ -852,7 +853,7 @@ Or in one include, which is the same thing said in Sass:
 Every parameter is optional and only what you pass is emitted, so the rest keep falling through the
 chain. Reach for it for what a table theme does not already cover, rather than to restate it.
 
-Full catalogue: [`docs/css-variables-reference.md`](https://github.com/hub-env/hub-ui/blob/main/libraries/projects/spreadsheet/docs/css-variables-reference.md).
+Full catalogue: [`docs/css-variables-reference.md`](https://github.com/hub-env/hub-ui/blob/main/projects/spreadsheet/docs/css-variables-reference.md).
 
 ## Glass
 
@@ -879,6 +880,6 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). Iss
 ## 📄 Support & License
 
 - Issues: https://github.com/hub-env/hub-ui/issues
-- Docs: https://hubui.dev/en/spreadsheet/overview/
+- Docs: https://hubui.dev/en/spreadsheet/overview/?framework=react
 
 MIT © Carlos Morcillo Fernández. See [LICENSE](./LICENSE).

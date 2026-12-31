@@ -14,6 +14,7 @@ import {
 } from 'react';
 import {
 	HUB_FIELD_FEEDBACK,
+	HubOutletScope,
 	HUB_TRANSLATION_PREFIX,
 	HubHost,
 	hubClassNames,
@@ -284,159 +285,166 @@ function HubSpreadsheetInner<TRow>(props: HubSpreadsheetProps<TRow>, ref: Forwar
 	return (
 		<HUB_TRANSLATION_PREFIX.Provider value="HUBUI.SPREADSHEET">
 			<HUB_FIELD_FEEDBACK.Provider value="tooltip">
-				<HubHost
-					as="hub-spreadsheet"
-					{...attributes}
-					ref={hubMergeRefs<HTMLElement>(host, (element) => {
-						store.root = element;
-					})}
-					className={hubClassNames(
-						'hub-spreadsheet',
-						view.readonly && 'hub-spreadsheet--readonly',
-						view.editing && 'hub-spreadsheet--editing',
-						view.writingFormula && 'hub-spreadsheet--formula',
-						view.virtual && 'hub-spreadsheet--virtual',
-						view.rtl && 'hub-spreadsheet--rtl',
-						move !== null && 'hub-spreadsheet--moving',
-						className
-					)}
-					dir={view.direction === 'auto' ? undefined : view.direction}
-					style={
-						{
-							...style,
-							...(move && { '--move-size': `${move.size}px`, '--move-travel': `${move.travel}px` })
-						} as CSSProperties
-					}
-					onPointerDown={(event) => {
-						setPressing(true);
-						onPointerDown?.(event);
-					}}
-				>
-					{/* A browser only sends `paste` to something editable: the shortcut parks the focus here. */}
-					<textarea
-						className="hub-spreadsheet__sink"
-						tabIndex={-1}
-						aria-hidden="true"
-						readOnly
-						onPaste={(event) => sheet.clipboard.onPaste(event)}
-					/>
-					<div className="hub-spreadsheet__status" role="status" aria-live="polite" aria-atomic="true">
-						{view.announcement}
-					</div>
-					<div
-						className="hub-spreadsheet__viewport"
-						ref={(element) => {
-							store.scroller = element;
+				<HubOutletScope>
+					<HubHost
+						as="hub-spreadsheet"
+						{...attributes}
+						ref={hubMergeRefs<HTMLElement>(host, (element) => {
+							store.root = element;
+						})}
+						className={hubClassNames(
+							'hub-spreadsheet',
+							view.readonly && 'hub-spreadsheet--readonly',
+							view.editing && 'hub-spreadsheet--editing',
+							view.writingFormula && 'hub-spreadsheet--formula',
+							view.virtual && 'hub-spreadsheet--virtual',
+							view.rtl && 'hub-spreadsheet--rtl',
+							move !== null && 'hub-spreadsheet--moving',
+							className
+						)}
+						dir={view.direction === 'auto' ? undefined : view.direction}
+						style={
+							{
+								...style,
+								...(move && { '--move-size': `${move.size}px`, '--move-travel': `${move.travel}px` })
+							} as CSSProperties
+						}
+						onPointerDown={(event) => {
+							setPressing(true);
+							onPointerDown?.(event);
 						}}
-						onScroll={() => sheet.measure.viewportScroll()}
 					>
-						<table
-							className="hub-spreadsheet__table"
-							role="grid"
-							aria-rowcount={view.bounds.rows}
-							aria-colcount={view.bounds.cols}
-							aria-readonly={view.readonly || undefined}
-							onKeyDown={(event) => isInside(event) && sheet.keyboard.onKeydown(keyEventOf(event))}
-							onCopy={(event) => sheet.clipboard.onCopy(event, false)}
-							onCut={(event) => sheet.clipboard.onCopy(event, true)}
+						{/* A browser only sends `paste` to something editable: the shortcut parks the focus here. */}
+						<textarea
+							className="hub-spreadsheet__sink"
+							tabIndex={-1}
+							aria-hidden="true"
+							readOnly
+							onPaste={(event) => sheet.clipboard.onPaste(event)}
+						/>
+						<div className="hub-spreadsheet__status" role="status" aria-live="polite" aria-atomic="true">
+							{view.announcement}
+						</div>
+						<div
+							className="hub-spreadsheet__viewport"
+							ref={(element) => {
+								store.scroller = element;
+							}}
+							onScroll={() => sheet.measure.viewportScroll()}
 						>
-							<thead className="hub-spreadsheet__head">
-								<tr role="row">
-									{columnWindow.before > 0 && spacerHeader(columnWindow.before)}
-									{drawnColumns.map((col) => (
-										<SheetHeader
-											key={columnKey(col)}
-											store={store}
-											col={col}
-											grouped={groupedColumns.has(col)}
-										/>
-									))}
-									{columnWindow.after > 0 && spacerHeader(columnWindow.after)}
-								</tr>
-							</thead>
-							<tbody className="hub-spreadsheet__body">
-								{rowWindow.before > 0 && spacerRow(rowWindow.before)}
-								{drawnRows.length ? (
-									drawnRows.map((row) => (
-										<Fragment key={view.keys[row] ?? String(row)}>
-											{band(row)}
-											<tr
-												key="row"
-												className={hubClassNames(
-													'hub-spreadsheet__row',
-													isFrozenRowOf(view, row) && 'hub-spreadsheet__row--frozen',
-													isRowEdgeOf(view, row) && 'hub-spreadsheet__row--frozen-edge',
-													isMoveSourceOf(view, 'row', row) && 'hub-spreadsheet__move-source',
-													moveShiftOf(view, 'row', row) === 'back' && 'hub-spreadsheet__move-back',
-													moveShiftOf(view, 'row', row) === 'forward' &&
-														'hub-spreadsheet__move-forward'
-												)}
-												role="row"
-												aria-rowindex={row + 1}
-											>
-												{columnWindow.before > 0 && (
-													<td
-														className="hub-spreadsheet__spacer"
-														role="presentation"
-														aria-hidden="true"
-													/>
-												)}
-												{drawnColumns.map((col) =>
-													/* A cell swallowed by a merge is not drawn: its block already takes the place. */
-													isHiddenCellOf(view, row, col) ? null : (
-														<SheetCell
-															key={columnKey(col)}
-															store={store}
-															row={row}
-															col={col}
-															grouped={groupedColumns.has(col) || groupedRows.has(row)}
-															onSuppliedEditor={setSuppliedEditor}
-														/>
-													)
-												)}
-												{columnWindow.after > 0 && (
-													<td
-														className="hub-spreadsheet__spacer"
-														role="presentation"
-														aria-hidden="true"
-													/>
-												)}
-											</tr>
-											{view.hasExpansion && isExpandedOf(view, row) && (
-												<tr key="expansion" className="hub-spreadsheet__expansion" role="row">
-													<td
-														className="hub-spreadsheet__expansion-cell"
-														role="gridcell"
-														colSpan={cellCount}
-													>
-														{props.expansion!(
-															expansionContextOf(view, row, () => store.closeExpansion())
-														)}
-													</td>
-												</tr>
-											)}
-										</Fragment>
-									))
-								) : (
-									<tr className="hub-spreadsheet__row hub-spreadsheet__row--empty" role="row">
-										<td className="hub-spreadsheet__empty" role="gridcell" colSpan={view.bounds.cols || 1}>
-											{` ${props.emptyText ?? ''} `}
-										</td>
+							<table
+								className="hub-spreadsheet__table"
+								role="grid"
+								aria-rowcount={view.bounds.rows}
+								aria-colcount={view.bounds.cols}
+								aria-readonly={view.readonly || undefined}
+								onKeyDown={(event) => isInside(event) && sheet.keyboard.onKeydown(keyEventOf(event))}
+								onCopy={(event) => sheet.clipboard.onCopy(event, false)}
+								onCut={(event) => sheet.clipboard.onCopy(event, true)}
+							>
+								<thead className="hub-spreadsheet__head">
+									<tr role="row">
+										{columnWindow.before > 0 && spacerHeader(columnWindow.before)}
+										{drawnColumns.map((col) => (
+											<SheetHeader
+												key={columnKey(col)}
+												store={store}
+												col={col}
+												grouped={groupedColumns.has(col)}
+											/>
+										))}
+										{columnWindow.after > 0 && spacerHeader(columnWindow.after)}
 									</tr>
-								)}
-								{rowWindow.after > 0 && spacerRow(rowWindow.after)}
-							</tbody>
-						</table>
-					</div>
-					{view.writingFormula && <Coords store={store} />}
-					{view.expandToggle && view.hasExpansion && <ExpansionToggles store={store} />}
-					{!move && !pressing && <MoveGrips store={store} />}
-					{view.rowGroupToggles.length > 0 && <GroupToggles store={store} axis="row" />}
-					{view.columnToggles.length > 0 && <GroupToggles store={store} axis="column" />}
-					{view.suggesting && <Suggestions store={store} />}
-					{view.menuAt && <ContextMenu store={store} />}
-					{view.filterOpen && view.columns[view.filterOpen.col] && <FilterPanel store={store} />}
-				</HubHost>
+								</thead>
+								<tbody className="hub-spreadsheet__body">
+									{rowWindow.before > 0 && spacerRow(rowWindow.before)}
+									{drawnRows.length ? (
+										drawnRows.map((row) => (
+											<Fragment key={view.keys[row] ?? String(row)}>
+												{band(row)}
+												<tr
+													key="row"
+													className={hubClassNames(
+														'hub-spreadsheet__row',
+														isFrozenRowOf(view, row) && 'hub-spreadsheet__row--frozen',
+														isRowEdgeOf(view, row) && 'hub-spreadsheet__row--frozen-edge',
+														isMoveSourceOf(view, 'row', row) && 'hub-spreadsheet__move-source',
+														moveShiftOf(view, 'row', row) === 'back' &&
+															'hub-spreadsheet__move-back',
+														moveShiftOf(view, 'row', row) === 'forward' &&
+															'hub-spreadsheet__move-forward'
+													)}
+													role="row"
+													aria-rowindex={row + 1}
+												>
+													{columnWindow.before > 0 && (
+														<td
+															className="hub-spreadsheet__spacer"
+															role="presentation"
+															aria-hidden="true"
+														/>
+													)}
+													{drawnColumns.map((col) =>
+														/* A cell swallowed by a merge is not drawn: its block already takes the place. */
+														isHiddenCellOf(view, row, col) ? null : (
+															<SheetCell
+																key={columnKey(col)}
+																store={store}
+																row={row}
+																col={col}
+																grouped={groupedColumns.has(col) || groupedRows.has(row)}
+																onSuppliedEditor={setSuppliedEditor}
+															/>
+														)
+													)}
+													{columnWindow.after > 0 && (
+														<td
+															className="hub-spreadsheet__spacer"
+															role="presentation"
+															aria-hidden="true"
+														/>
+													)}
+												</tr>
+												{view.hasExpansion && isExpandedOf(view, row) && (
+													<tr key="expansion" className="hub-spreadsheet__expansion" role="row">
+														<td
+															className="hub-spreadsheet__expansion-cell"
+															role="gridcell"
+															colSpan={cellCount}
+														>
+															{props.expansion!(
+																expansionContextOf(view, row, () => store.closeExpansion())
+															)}
+														</td>
+													</tr>
+												)}
+											</Fragment>
+										))
+									) : (
+										<tr className="hub-spreadsheet__row hub-spreadsheet__row--empty" role="row">
+											<td
+												className="hub-spreadsheet__empty"
+												role="gridcell"
+												colSpan={view.bounds.cols || 1}
+											>
+												{` ${props.emptyText ?? ''} `}
+											</td>
+										</tr>
+									)}
+									{rowWindow.after > 0 && spacerRow(rowWindow.after)}
+								</tbody>
+							</table>
+						</div>
+						{view.writingFormula && <Coords store={store} />}
+						{view.expandToggle && view.hasExpansion && <ExpansionToggles store={store} />}
+						{!move && !pressing && <MoveGrips store={store} />}
+						{view.rowGroupToggles.length > 0 && <GroupToggles store={store} axis="row" />}
+						{view.columnToggles.length > 0 && <GroupToggles store={store} axis="column" />}
+						{view.suggesting && <Suggestions store={store} />}
+						{view.menuAt && <ContextMenu store={store} />}
+						{view.filterOpen && view.columns[view.filterOpen.col] && <FilterPanel store={store} />}
+					</HubHost>
+				</HubOutletScope>
 			</HUB_FIELD_FEEDBACK.Provider>
 		</HUB_TRANSLATION_PREFIX.Provider>
 	);

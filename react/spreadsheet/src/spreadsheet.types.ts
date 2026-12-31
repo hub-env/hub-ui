@@ -1,9 +1,9 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import type { HubGridCoords, HubGridRange, HubGridSpan } from 'react-hub-ui-utils';
 import type {
-	HubSpreadsheetCellContext,
-	HubSpreadsheetEditorContext,
-	HubSpreadsheetHeaderContext
+	HubSpreadsheetCellContext as CellContext,
+	HubSpreadsheetEditorContext as EditorContext,
+	HubSpreadsheetHeaderContext as HeaderContext
 } from '../../../projects/spreadsheet/src/lib/components/spreadsheet/sheet-contexts';
 import type { HubFormulaNames } from '../../../projects/spreadsheet/src/lib/formulas/formula-names';
 import type { HubSpreadsheetFilters } from '../../../projects/spreadsheet/src/lib/models/row-filters';
@@ -21,6 +21,24 @@ import type {
 	HubSpreadsheetExpansionContext,
 	HubSpreadsheetPaste
 } from '../../../projects/spreadsheet/src/lib/models/spreadsheet.types';
+
+/** What `renderCell` draws a cell with. */
+export interface HubSpreadsheetCellContext<TRow> extends CellContext<TRow> {
+	/** What the cell holds. */
+	readonly value: CellContext<TRow>['$implicit'];
+}
+
+/** What `renderEditor` draws an editor with. */
+export interface HubSpreadsheetEditorContext<TRow> extends EditorContext<TRow> {
+	/** The value the cell holds, ready to be edited. */
+	readonly value: EditorContext<TRow>['$implicit'];
+}
+
+/** What `renderHeader` draws the title of a header with. */
+export interface HubSpreadsheetHeaderContext<TRow> extends HeaderContext<TRow> {
+	/** The column the header belongs to. */
+	readonly column: HeaderContext<TRow>['$implicit'];
+}
 
 /** A move of a row or a column, with the order it leaves. */
 export interface HubSpreadsheetMove {

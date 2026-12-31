@@ -751,7 +751,8 @@ import { HubSpreadsheetControlsProvider } from 'react-hub-ui-spreadsheet';
 
 El adaptador lo declara esta biblioteca y se cumple por forma, así que aquí no se importa nada del
 paquete que lo proporciona: el mismo trato que hace `react-hub-ui-paginable` con los controles de su
-tabla. Vale cualquier objeto con un `create(container, config)` que devuelva `{ setValue, destroy }`.
+tabla. Vale cualquier objeto con un `create(container, config, outlet)` que devuelva `{ setValue, destroy }`.
+Pinta con `outlet.open(contenido, container)` y tu control leerá los contextos de la hoja.
 Si no se registra ninguno, se queda la lista nativa. Y una columna en `renderEditor`
 sigue mandando: una regla para todas pierde contra una escrita para esa.
 
@@ -863,7 +864,7 @@ O en un solo include, que es lo mismo dicho en Sass:
 Todos los parámetros son opcionales y solo se emite lo que se pasa, así que el resto siguen cayendo
 por la cadena. Úsalo para lo que un tema de tabla no cubra ya, no para repetirlo.
 
-Catálogo completo: [`docs/css-variables-reference.md`](https://github.com/hub-env/hub-ui/blob/main/libraries/projects/spreadsheet/docs/css-variables-reference.md).
+Catálogo completo: [`docs/css-variables-reference.md`](https://github.com/hub-env/hub-ui/blob/main/projects/spreadsheet/docs/css-variables-reference.md).
 
 ## Cristal
 

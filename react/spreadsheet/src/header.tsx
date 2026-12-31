@@ -73,7 +73,7 @@ export function SheetHeader<TRow>({ store, col, grouped }: SheetHeaderProps<TRow
 			}}
 		>
 			{own ? (
-				own(headerContextOf(view, col))
+				own({ ...headerContextOf(view, col), column })
 			) : (
 				<span className={column.headerHidden ? 'hub-spreadsheet__header-text--hidden' : undefined}>
 					{` ${column.header} `}

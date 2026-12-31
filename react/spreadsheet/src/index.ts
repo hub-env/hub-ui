@@ -19,11 +19,6 @@ export {
 	serialiseClipboardTable
 } from '../../../projects/spreadsheet/src/lib/clipboard/clipboard-table';
 export * from '../../../projects/spreadsheet/src/lib/models/spreadsheet-structure';
-export type {
-	HubSpreadsheetCellContext,
-	HubSpreadsheetEditorContext,
-	HubSpreadsheetHeaderContext
-} from '../../../projects/spreadsheet/src/lib/components/spreadsheet/sheet-contexts';
 export { displayValue, isTruthy, optionFor, parseForColumn } from '../../../projects/spreadsheet/src/lib/columns/cell-values';
 
 /* Formulas: the parser, the evaluator and running a whole sheet of them in dependency order. */

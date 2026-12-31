@@ -3,14 +3,22 @@
  * it comes from.
  */
 import { createContext, useContext, useRef, useState, type ReactNode, type RefCallback } from 'react';
-import { useHubLayoutEffect } from 'react-hub-ui-utils';
+import { useHubLayoutEffect, useHubOutletScope, type HubOutlet } from 'react-hub-ui-utils';
 import type {
 	HubSpreadsheetControlConfig,
-	HubSpreadsheetControlsShape
+	HubSpreadsheetControlHandle
 } from '../../../projects/spreadsheet/src/lib/editors/editor-adapter.shapes';
 
 /** Draws the list of a cell with your own component. */
-export type HubSpreadsheetControlsAdapter = HubSpreadsheetControlsShape<Element>;
+export interface HubSpreadsheetControlsAdapter {
+	/**
+	 * Creates a control inside `container`.
+	 *
+	 * @param outlet Paints in the tree of the sheet, so what is opened in it reads the contexts there.
+	 * @returns A handle to update or destroy it.
+	 */
+	create(container: Element, config: HubSpreadsheetControlConfig, outlet?: HubOutlet): HubSpreadsheetControlHandle;
+}
 
 /** The control adapter in force, or `null` to draw the native list. */
 export const HUB_SPREADSHEET_CONTROLS = createContext<HubSpreadsheetControlsAdapter | null>(null);
@@ -38,6 +46,7 @@ export function useHubSpreadsheetControl<E extends Element = HTMLElement>(
 	hubSpreadsheetControl: HubSpreadsheetControlConfig
 ): { ref: RefCallback<E> } {
 	const adapter = useContext(HUB_SPREADSHEET_CONTROLS);
+	const outlet = useHubOutletScope();
 	const [container, ref] = useState<E | null>(null);
 	const config = useRef(hubSpreadsheetControl);
 	/* Read when the element appears: an adapter written inline is a new object on every paint. */
@@ -50,7 +59,7 @@ export function useHubSpreadsheetControl<E extends Element = HTMLElement>(
 			return;
 		}
 
-		const handle = creator.current?.create(container, config.current);
+		const handle = creator.current?.create(container, config.current, outlet);
 
 		return () => handle?.destroy();
 	}, [container]);

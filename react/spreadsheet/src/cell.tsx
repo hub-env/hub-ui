@@ -48,6 +48,13 @@ export function isInside(event: { readonly currentTarget: Element; readonly targ
 	return event.currentTarget.contains(event.target as Node);
 }
 
+/** A context as `renderCell` and `renderEditor` get it, with the value under its own name too. */
+function withValue<TContext extends { readonly $implicit: unknown }>(
+	context: TContext
+): TContext & { readonly value: TContext['$implicit'] } {
+	return { ...context, value: context.$implicit };
+}
+
 /** A box of the sheet: a yes/no cell, the whole column or a value of a filter. */
 export function SheetCheckbox({
 	checked,
@@ -286,11 +293,13 @@ export function SheetCell<TRow>({ store, row, col, grouped, onSuppliedEditor }: 
 				return (
 					<SuppliedEditor key="custom" onElement={onSuppliedEditor}>
 						{custom(
-							editorContextOf(view, row, col, {
-								commit: (value) => sheet.editing.commitFromEditor(value),
-								cancel: () => sheet.editing.cancelEdit(),
-								draft: (value) => sheet.editing.hold(value)
-							})
+							withValue(
+								editorContextOf(view, row, col, {
+									commit: (value) => sheet.editing.commitFromEditor(value),
+									cancel: () => sheet.editing.cancelEdit(),
+									draft: (value) => sheet.editing.hold(value)
+								})
+							)
 						)}
 					</SuppliedEditor>
 				);
@@ -330,7 +339,7 @@ export function SheetCell<TRow>({ store, row, col, grouped, onSuppliedEditor }: 
 					/>
 				)}
 				{own
-					? own(cellContextOf(view, row, col, () => sheet.cursor.openCell(row, col)))
+					? own(withValue(cellContextOf(view, row, col, () => sheet.cursor.openCell(row, col))))
 					: column.kind !== 'boolean' && (
 							<>
 								<span className="hub-spreadsheet__value">{unsaved ?? displayOf(cell, column)}</span>
@@ -432,7 +441,18 @@ export function SheetCell<TRow>({ store, row, col, grouped, onSuppliedEditor }: 
 				insetBlockStart: rowOffsetOf(view, row) ?? undefined
 			}}
 			data-state={state}
-			onMouseDown={(event) => isInside(event) && sheet.pointer.onMouseDown(event, row, col)}
+			onMouseDown={(event) => {
+				if (!isInside(event)) return;
+				sheet.pointer.onMouseDown(event, row, col);
+
+				// The page gives a pressed control the focus after this handler, and the keyboard belongs
+				// to the cell: it is asked for again once the press has had its effect.
+				const pressed = (event.target as Element).closest('a[href], button, input, select, textarea, [tabindex]');
+
+				if (event.button === 0 && !event.defaultPrevented && pressed !== event.currentTarget) {
+					setTimeout(() => sheet.cursor.focusActive());
+				}
+			}}
 			onMouseUp={(event) => isInside(event) && sheet.pointer.onMouseUp(event, row, col)}
 			onDoubleClick={(event) => isInside(event) && sheet.editing.startEdit(undefined)}
 			onContextMenu={(event) => isInside(event) && sheet.pointer.onContextMenu(event, row, col)}
