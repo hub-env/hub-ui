@@ -257,6 +257,24 @@ describe('HubSignatureComponent', () => {
 		expect(host.ends).toHaveLength(1);
 	});
 
+	it('leaves every button but the main one to the browser', () => {
+		const fixture = TestBed.createComponent(HostSignatureComponent);
+		fixture.detectChanges();
+		const { starts } = fixture.componentInstance;
+		const press = (button: number) => {
+			const event = { ...pointerEvent(), button, preventDefault: vi.fn() } as unknown as PointerEvent;
+			fixture.componentInstance.signature().startStroke(event);
+			return event;
+		};
+
+		expect(press(2).preventDefault).not.toHaveBeenCalled();
+		press(1);
+		expect(starts.length).toBe(0);
+
+		press(0);
+		expect(starts.length).toBe(1);
+	});
+
 	it('does not emit drawStart while readonly', () => {
 		const fixture = TestBed.createComponent(HostSignatureComponent);
 		fixture.componentInstance.readonlyMode.set(true);

@@ -80,9 +80,10 @@ export class SignaturePad {
 		private readonly cells: SignatureCells
 	) {}
 
-	/** Starts a stroke for an active pointer. */
+	/** Starts a stroke for an active pointer: a finger, a pen or the main button of the mouse. */
 	startStroke(event: PointerEvent): void {
-		if (this.host.isLocked()) return;
+		// The other buttons open menus or move the page, and the rubber of a pen does not write.
+		if (this.host.isLocked() || event.button > 0) return;
 		event.preventDefault();
 		this.host.canvas().setPointerCapture(event.pointerId);
 		this.beginStroke(this.getPoint(event), event);

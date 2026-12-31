@@ -7,6 +7,11 @@
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/signature), the repository that now
   holds every Hub UI package. Nothing changes in how you install or use this one.
 
+### Fixed
+
+- **Only the main button of the mouse signs.** The right and middle buttons drew a stroke too, and kept their menu from
+  opening.
+
 ## [22.10.0] - 2026-11-19
 
 ### Changed
