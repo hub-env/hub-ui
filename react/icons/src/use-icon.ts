@@ -1,5 +1,5 @@
 import { useContext, useRef, useState, type RefCallback } from 'react';
-import { paintIcon } from '../../../projects/icons/src/lib/directives/icon-painter';
+import { NOTHING_PAINTED, paintIcon } from '../../../projects/icons/src/lib/directives/icon-painter';
 import { useHubLayoutEffect } from '../../utils/src/hooks';
 import { HubIconsErrorContext } from './config';
 import { useHubIconRegistry } from './registry';
@@ -51,7 +51,7 @@ export function useHubIcon<T extends HTMLElement = HTMLElement>(
 	const source = useHubIconRegistry();
 	const onError = useContext(HubIconsErrorContext);
 	const [element, setElement] = useState<T | null>(null);
-	const applied = useRef<string[]>([]);
+	const applied = useRef(NOTHING_PAINTED);
 	const reference = name || hubIcon;
 
 	useHubLayoutEffect(() => {
@@ -61,7 +61,7 @@ export function useHubIcon<T extends HTMLElement = HTMLElement>(
 
 	/* A new `className` on the element replaces the whole attribute, pack classes included. */
 	useHubLayoutEffect(() => {
-		if (applied.current.length) element?.classList.add(...applied.current);
+		element?.classList.add(...applied.current.classes);
 	});
 
 	return {

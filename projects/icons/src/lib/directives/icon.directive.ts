@@ -1,6 +1,6 @@
 import { Directive, effect, ElementRef, ErrorHandler, inject, input } from '@angular/core';
 import { HubIconRegistry } from '../services/icon-registry.service';
-import { paintIcon } from './icon-painter';
+import { NOTHING_PAINTED, paintIcon } from './icon-painter';
 
 /**
  * Decorates a host element (`<i>`, `<span>`…) so it renders an icon from any
@@ -9,8 +9,8 @@ import { paintIcon } from './icon-painter';
  * delegating the icon rendering.
  *
  * The icon name comes from `[hubIcon]` or the `name` input (which wins). The
- * directive keeps the host's own classes intact, only adding/removing the
- * pack-resolved ones across changes.
+ * directive keeps the host's own classes and variables intact, only adding and
+ * removing the ones of the pack across changes.
  *
  * Accessibility follows {@link HubIconComponent}: decorative unless `label` is
  * set. The host therefore owns `role`, `aria-label` and `aria-hidden` — write
@@ -59,8 +59,8 @@ export class HubIconDirective {
 	 */
 	readonly label = input<string>();
 
-	/** Pack-resolved classes applied on the previous render, removed before the next. */
-	#applied: string[] = [];
+	/** What the previous render left on the host, taken off before the next. */
+	#applied = NOTHING_PAINTED;
 
 	constructor() {
 		effect(() => {

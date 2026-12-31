@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/icons), the repository that now
   holds every Hub UI package. Nothing changes in how you install or use this one.
 
+### Fixed
+
+- **`hubIcon` takes the variables of a pack away with it.** Changing to another pack left the ones of the first on the
+  element. A variable the element already had comes back.
+
 ## [22.4.0] - 2026-09-23
 
 ### Changed

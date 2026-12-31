@@ -108,6 +108,27 @@ describe('HubIconDirective', () => {
 		expect(el().querySelector('svg[data-testid="star"]')).toBeTruthy();
 	});
 
+	it('takes the variables of a pack away with it, and gives back the ones the host had', () => {
+		const variable = () => el().style.getPropertyValue('--themed-color');
+
+		setInput('pack', 'themed');
+		fixture.detectChanges();
+		expect(variable()).toBe('var(--hub-icon-color)');
+
+		setInput('pack', 'fa');
+		fixture.detectChanges();
+		expect(variable()).toBe('');
+
+		el().style.setProperty('--themed-color', 'red');
+		setInput('pack', 'themed');
+		fixture.detectChanges();
+		expect(variable()).toBe('var(--hub-icon-color)');
+
+		setInput('pack', 'fa');
+		fixture.detectChanges();
+		expect(variable()).toBe('red');
+	});
+
 	it('applies the pack cssVars bridge when the pack comes from the shorthand', () => {
 		setInput('name', 'themed:house');
 		fixture.detectChanges();

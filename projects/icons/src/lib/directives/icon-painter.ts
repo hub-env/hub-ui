@@ -9,31 +9,44 @@ export interface IconSource {
 	cssVars(pack?: string, name?: string): Readonly<Record<string, string>> | undefined;
 }
 
+/** What an icon leaves on an element that belongs to somebody else. */
+export interface PaintedIcon {
+	/** The classes added. */
+	readonly classes: readonly string[];
+	/** The variables written, each with the inline value it had before, empty when it had none. */
+	readonly variables: readonly (readonly [name: string, before: string])[];
+}
+
+/** What there is on an element no icon has been drawn in. */
+export const NOTHING_PAINTED: PaintedIcon = { classes: [], variables: [] };
+
 /** What to draw, where the icons come from and who hears about a failure. */
 export interface IconPaint {
 	source: IconSource;
 	reference: string;
 	pack?: string;
 	variant?: string;
-	/** Classes added by the previous call, which are removed before the new ones are added. */
-	applied: readonly string[];
+	/** What the previous call left on the element, which is taken off before drawing again. */
+	applied: PaintedIcon;
 	onError: (error: unknown) => void;
 }
 
 /**
  * Draws an icon into an element somebody else owns, leaving its own classes in place.
  *
- * @returns The classes it added, to be handed back on the next call.
+ * @returns What it left on the element, to be handed back on the next call.
  */
-export function paintIcon(el: HTMLElement, { source, reference, pack, variant, applied, onError }: IconPaint): string[] {
-	// Remove classes we added last time, leaving the host's own intact.
-	if (applied.length) {
-		el.classList.remove(...applied);
+export function paintIcon(el: HTMLElement, { source, reference, pack, variant, applied, onError }: IconPaint): PaintedIcon {
+	// Take off what we left last time, leaving the host's own intact.
+	el.classList.remove(...applied.classes);
+
+	for (const [name, before] of applied.variables) {
+		el.style.setProperty(name, before);
 	}
 
 	if (!reference) {
 		el.textContent = '';
-		return [];
+		return NOTHING_PAINTED;
 	}
 
 	let spec: HubIconRenderSpec;
@@ -43,13 +56,17 @@ export function paintIcon(el: HTMLElement, { source, reference, pack, variant, a
 	} catch (error) {
 		onError(error);
 		el.textContent = '';
-		return [];
+		return NOTHING_PAINTED;
 	}
 
 	// The active pack's optional CSS-variable bridge.
-	for (const [key, value] of Object.entries(source.cssVars(pack, reference) ?? {})) {
-		el.style.setProperty(key, value);
-	}
+	const variables = Object.entries(source.cssVars(pack, reference) ?? {}).map(([name, value]) => {
+		const before = el.style.getPropertyValue(name);
+
+		el.style.setProperty(name, value);
+
+		return [name, before] as const;
+	});
 
 	switch (spec.kind) {
 		case 'classes': {
@@ -58,7 +75,7 @@ export function paintIcon(el: HTMLElement, { source, reference, pack, variant, a
 				el.classList.add(...classes);
 			}
 			el.textContent = spec.text ?? '';
-			return classes;
+			return { classes, variables };
 		}
 		case 'svg':
 			el.innerHTML = spec.svg;
@@ -93,5 +110,5 @@ export function paintIcon(el: HTMLElement, { source, reference, pack, variant, a
 		}
 	}
 
-	return [];
+	return { classes: [], variables };
 }
