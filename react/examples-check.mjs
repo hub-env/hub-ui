@@ -199,12 +199,17 @@ const prepare = ({ written, words, texts }) => {
 		field.value = e.getAttribute('value');
 		return field.value === e.value;
 	};
+	/** Angular numbers the options whose value is not a text («0: 10») to find them again. The number is its own. */
+	const held = (e, value) =>
+		/^(select|option)$/.test(e.localName) && /^\d+: /.test(value) ? value.replace(/^\d+: (null$|undefined$)?/, '') : value;
 	const attributes = (e, name) => {
 		const out = [];
 		/* The order in which each framework writes them would change which name is seen first. */
 		for (const a of [...e.attributes].sort((x, y) => (x.name < y.name ? -1 : 1))) {
-			if (/^(_ng|ng-|ng$)/.test(a.name)) continue;
+			if (/^(_ng|ng-|ng$|ngskiphydration$)/.test(a.name)) continue;
 			if (mirrors(e, a.name)) continue;
+			/* Neither is valid below 1, so the browser takes no notice, and React does not write it. */
+			if (/^(rows|cols)$/.test(a.name) && Number(a.value) < 1) continue;
 			if (!ALWAYS.test(a.name) && (written.tags[e.localName]?.includes(a.name) || (any.has(a.name) && !means(e, a.name))))
 				continue;
 			let value = a.value;
@@ -222,7 +227,10 @@ const prepare = ({ written, words, texts }) => {
 					.join(';');
 				if (!value) continue;
 			} else if (REFERS.has(a.name)) value = value.split(/\s+/).filter(Boolean).map(name).join(' ');
-			else if (a.name === 'href' && value.startsWith('#')) value = `#${name(value.slice(1))}`;
+			else if (a.name === 'href' && /^#./.test(value)) value = `#${name(value.slice(1))}`;
+			/* React refuses a link that runs code. Both of these go nowhere, and the page would say if one did. */
+			else if (a.name === 'href' && value === 'javascript:void(0)') value = '#';
+			else if (a.name === 'value') value = held(e, value);
 			else if (/^data-.*-(owner|key|id)$/.test(a.name))
 				value = value
 					.split(':')
@@ -239,7 +247,7 @@ const prepare = ({ written, words, texts }) => {
 				typeof e[p] !== 'object' &&
 				!(p === 'value' && ['LI', 'BUTTON', 'PROGRESS', 'METER'].includes(e.tagName))
 			)
-				out.push(`.${p}=${e[p]}`);
+				out.push(`.${p}=${p === 'value' ? held(e, e[p]) : e[p]}`);
 		return out.sort().join(' ');
 	};
 	const write = (node, name, depth, out) => {
@@ -353,6 +361,20 @@ const prepare = ({ written, words, texts }) => {
 		tabs: () => document.querySelectorAll('.hub-playground__tab').length,
 		tab: (i) => document.querySelectorAll('.hub-playground__tab')[i]?.click(),
 		reset: () => document.querySelector('.hub-playground__reset')?.click(),
+		/**
+		 * The tree takes the number of a field from its attribute, which only React writes, where a browser
+		 * takes it from the field. While the tree is read, both have it.
+		 */
+		spin: (on) => {
+			for (const e of document.querySelectorAll('input[type=number]'))
+				if (on && e.value && !e.hasAttribute('value')) {
+					e.setAttribute('value', e.value);
+					e.dataset.spin = '';
+				} else if (!on && 'spin' in e.dataset) {
+					e.removeAttribute('value');
+					delete e.dataset.spin;
+				}
+		},
 		/** `[control, value]` of everything the playground lets the reader change. */
 		values: () =>
 			[...document.querySelectorAll('.hub-playground__controls .hub-playground__field')].flatMap((field, i) => {
@@ -595,6 +617,8 @@ async function open(lib, framework, where = 'examples') {
 		still.textContent =
 			/* At the end of the page, what leaves takes the scroll back with it, and how far depends on who repaints first. */
 			'body::after{content:"";display:block;height:200vh}' +
+			/* The browser corrects the scroll of the page for what comes or goes on it, and how much depends on that too. */
+			'html{overflow-anchor:none}' +
 			'.library-page__header-content>*,.library-page__content :is(h2,h3,h4,p)[class*=library-page__],.example-viewer-title p{white-space:nowrap!important;overflow:hidden!important}' +
 			'*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important;scroll-behavior:auto!important}';
 		document.head.append(still);
@@ -620,6 +644,31 @@ const settle = async (page, jumps = [20, 243]) => {
 };
 /** The same, a frame at a time, for a second look. */
 const settleCarefully = (page) => settle(page, [20, 20, 20, 20, 20, 163]);
+/**
+ * A frame goes by between pressing and letting go, and between one key and the next, as with a person. With
+ * the clock stopped they would come together, and what a page does after the first would never be seen.
+ */
+const breathe = async (page) => {
+	await page.evaluate(() => window.__frame());
+	await page.clock.runFor(20);
+};
+const press = async (page, { x, y }) => {
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await breathe(page);
+	await page.mouse.up();
+};
+const strike = async (page, key) => {
+	await page.keyboard.down(key);
+	await breathe(page);
+	await page.keyboard.up(key);
+};
+const type = async (page, text) => {
+	for (const key of text) {
+		await strike(page, key);
+		await breathe(page);
+	}
+};
 /** The same value, allowing for the hundredths of a pixel the browser loses when a sentence comes in several pieces. */
 const alike = (a = '', b = '', margin = /px/.test(a) ? 0.05 : 0) => {
 	if (a === b) return true;
@@ -756,14 +805,15 @@ async function compareLibrary({ lib, ids: given, where, attempt }) {
 			await calm(p);
 		});
 		if (!(await isThere(id)) || !(await compare(id, 'at the start', true))) continue;
-		const [names, otherNames] = await both(async (p) =>
-			(
-				await p
-					.locator(`example-viewer[id="${id}"] .example-viewer-body`)
-					.ariaSnapshot()
-					.catch((e) => String(e).split('\n')[0])
-			).replace(/blob:\S+/g, 'blob:')
-		);
+		const [names, otherNames] = await both(async (p) => {
+			await p.evaluate(() => window.__hub.spin(true));
+			const tree = await p
+				.locator(`example-viewer[id="${id}"] .example-viewer-body`)
+				.ariaSnapshot()
+				.catch((e) => String(e).split('\n')[0]);
+			await p.evaluate(() => window.__hub.spin(false));
+			return tree.replace(/blob:\S+/g, 'blob:').replaceAll('javascript:void(0)', '"#"');
+		});
 		if (names !== otherNames) {
 			problems.push([id, 'accessibility tree', firstDifference(names.split('\n'), otherNames.split('\n'))]);
 			continue;
@@ -781,18 +831,17 @@ async function compareLibrary({ lib, ids: given, where, attempt }) {
 				...(m.link || m.file
 					? []
 					: [
-							['press', (p) => p.mouse.click(m.x, m.y)],
-							['Escape after pressing', (p) => p.keyboard.press('Escape')]
+							['press', (p) => press(p, m)],
+							['Escape after pressing', (p) => strike(p, 'Escape')]
 						]),
 				['focus', (p) => p.evaluate(([one, n]) => window.__hub.focus(one, n), [id, i])],
-				...(m.typing ? [['type', (p) => p.keyboard.type('1a')]] : []),
+				...(m.typing ? [['type', (p) => type(p, '1a')]] : []),
 				...(m.link || m.file
 					? []
 					: ['ArrowDown', 'ArrowRight', 'Home', 'End', 'Enter', 'Space', 'Escape'].map((key) => [
 							key,
 							/* The focus may have gone to a link, and then the key would leave the page. */
-							async (p) =>
-								(key === 'Enter' && (await p.evaluate(() => window.__hub.onLink()))) || p.keyboard.press(key)
+							async (p) => (key === 'Enter' && (await p.evaluate(() => window.__hub.onLink()))) || strike(p, key)
 						])),
 				['leave', (p) => p.mouse.move(2, 2)]
 			];
