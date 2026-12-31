@@ -241,7 +241,12 @@ export const HubSelect = forwardRef<HubSelectHandle, HubSelectProps>(function Hu
 	useEffect(() => {
 		/* Before opening, so that the list comes up already narrowed. */
 		if (initialSearchTerm && searchable) engine.current?.filter(initialSearchTerm);
-		if (autoOpen) engine.current?.open();
+		if (!autoOpen || !engine.current) return;
+		engine.current.open();
+		/* Angular opens it before telling the engine the value, so what is marked is the first option and not the chosen one. */
+		const { itemsList } = engine.current;
+		const first = itemsList.filteredItems.find((item) => !item.disabled);
+		if (first) itemsList.markItem(first);
 	}, []);
 	useUnsentName(field.element, id, format === 'radio' || format === 'checkbox');
 

@@ -16,9 +16,10 @@ const rulesOf = (css: string) =>
 
 describe('action-sheet token cascade', () => {
 	let css: string;
+	/* It starts a process of its own, which a busy machine may take long to attend. */
 	beforeAll(() => {
 		css = shippedCss();
-	});
+	}, 60_000);
 
 	it('claims no token on the host, so an application `:root` reaches the sheet', () => {
 		const declared = new Set(

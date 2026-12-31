@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, type RefCallback } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefCallback } from 'react';
 import { useHubLayoutEffect } from 'react-hub-ui-utils';
 import { fitHeight } from '../../../../projects/forms/src/lib/directives/fit-height';
 
@@ -32,11 +32,13 @@ export function useHubAutoresize(enabled = true): HubAutoresize {
 		if (enabled && element.current) fitHeight(element.current);
 	}, [enabled]);
 
+	/* Only as the field appears. Turned on later, it waits for the next focus or keystroke, as in Angular. */
+	const [first] = useState(() => resize);
 	useEffect(() => {
 		if (!element.current?.scrollHeight) return;
-		const timeout = setTimeout(resize, 1);
+		const timeout = setTimeout(first, 1);
 		return () => clearTimeout(timeout);
-	}, [resize]);
+	}, [first]);
 	useHubLayoutEffect(() => {
 		const value = element.current?.value ?? null;
 		if (measured.current !== null && measured.current !== value) resize();

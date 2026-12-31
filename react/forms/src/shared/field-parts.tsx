@@ -47,8 +47,8 @@ export function LabelText({ field, label }: PartProps & { label?: string }) {
 export function FieldLabel({ field, label, labelType, htmlFor, id, markOnly }: FieldLabelProps) {
 	const text = !markOnly && (label || field.required) && (
 		<label
-			htmlFor={htmlFor}
 			id={id}
+			htmlFor={htmlFor}
 			className={hubClassNames(
 				'hub-field__label',
 				labelType === 'visually-hidden' && 'hub-field__label--visually-hidden'

@@ -137,7 +137,7 @@ import { hubFormControlAdapter } from 'react-hub-ui-forms';
 </HubPaginableFormControlsProvider>;
 ```
 
-`hubFormControlAdapter.create(container, config)` returns `{ setValue, destroy }`.
+`hubFormControlAdapter.create(container, config, outlet)` returns `{ setValue, destroy }`. The `outlet` is optional: it is the one of `HubOutletScope`, from `react-hub-ui-utils`, and with it the control reads the contexts of the component that asks for it.
 
 ---
 

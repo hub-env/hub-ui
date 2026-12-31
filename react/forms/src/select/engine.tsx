@@ -172,9 +172,6 @@ function Panel({ select, repaint, ...props }: PanelProps) {
 	}, [select]);
 
 	const { filteredItems: found, markedItem } = itemsList;
-	const start = found.indexOf(viewPortItems[0]);
-	const placeOf = (item: SelectEngineOption, index: number) =>
-		found[start + index] === item ? start + index : found.indexOf(item);
 	const close = () => select.close();
 	return (
 		<SelectPanel
@@ -216,7 +213,8 @@ function Panel({ select, repaint, ...props }: PanelProps) {
 					key={index}
 					{...{ select, item, searchTerm }}
 					render={item.children ? props.renderOptgroup : props.renderOption}
-					position={placeOf(item, index) + 1}
+					/* The first place of an item, as Angular counts it, also for one that is twice in the list. */
+					position={found.indexOf(item) + 1}
 					total={found.length}
 					label={item.label}
 					classes={item.classes}
