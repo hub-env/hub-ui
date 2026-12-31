@@ -80,6 +80,30 @@ describe('useHubOverlay', () => {
 	});
 });
 
+describe('a package that carries its own copy of the outlet', () => {
+	it('paints in the provider of the application, in its tree', async () => {
+		vi.resetModules();
+		const copy = await import('./outlet');
+		expect(copy.hubOutlet).not.toBe(hubOutlet);
+
+		let fromContext!: () => InstanceType<typeof copy.HubOutlet>;
+		const Asks = () => ((fromContext = copy.useHubOutlet()), null);
+		const { unmount } = render(
+			<Name.Provider value="Ana">
+				<HubOutletProvider>
+					<Asks />
+				</HubOutletProvider>
+			</Name.Provider>
+		);
+		const container = place();
+		expect(fromContext()).toBe(copy.hubOutlet());
+		act(() => void copy.hubOutlet().open(<Greeting />, container));
+		expect(container.textContent).toBe('Hello, Ana');
+		unmount();
+		expect(container.textContent).toBe('');
+	});
+});
+
 describe('HubOutletScope', () => {
 	it('paints in the tree of a component what an adapter draws for it', () => {
 		let scope: ReturnType<typeof useHubOutletScope>;

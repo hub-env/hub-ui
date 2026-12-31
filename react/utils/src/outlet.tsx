@@ -1,4 +1,13 @@
-import { createContext, Fragment, useCallback, useContext, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+	createContext,
+	Fragment,
+	useCallback,
+	useContext,
+	useState,
+	useSyncExternalStore,
+	type Context,
+	type ReactNode
+} from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { useHubLayoutEffect } from './hooks';
@@ -53,6 +62,26 @@ export class HubOutlet {
 	}
 }
 
+interface Outlets {
+	/** The outlet of the closest provider. */
+	readonly context: Context<HubOutlet | null>;
+	/** Those of the page, the last one first in line. */
+	readonly mounted: HubOutlet[];
+	/** One with a tree of its own, for when there is none. */
+	fallback: HubOutlet | null;
+}
+
+/*
+ * More than one package carries this file, because some of them depend on no other. The outlets are
+ * kept on the page and not in the module, so a single provider serves them all.
+ */
+const page = globalThis as { [key: symbol]: Outlets | undefined };
+const shared = (page[Symbol.for('hub-ui.outlet')] ??= {
+	context: createContext<HubOutlet | null>(null),
+	mounted: [],
+	fallback: null
+});
+
 function OutletPortals({ outlet }: { outlet: HubOutlet }) {
 	const entries = useSyncExternalStore(outlet.subscribe, outlet.entries, outlet.entries);
 	return entries.map(({ id, container, content }) => (
@@ -66,30 +95,24 @@ function OutletPortals({ outlet }: { outlet: HubOutlet }) {
  */
 function Register({ outlet }: { outlet: HubOutlet }) {
 	useHubLayoutEffect(() => {
-		mounted.push(outlet);
-		return () => void mounted.splice(mounted.indexOf(outlet), 1);
+		shared.mounted.push(outlet);
+		return () => void shared.mounted.splice(shared.mounted.indexOf(outlet), 1);
 	}, [outlet]);
 	return null;
 }
-
-const OutletContext = createContext<HubOutlet | null>(null);
-
-/* The outlets of the page, the last one first in line, and one with a tree of its own for when there is none. */
-const mounted: HubOutlet[] = [];
-let fallback: HubOutlet | null = null;
 
 /**
  * The outlet to use where there is no component to ask: the last {@link HubOutletProvider} of the
  * page or, without any, one in a separate tree, whose content cannot read the contexts of yours.
  */
 export function hubOutlet(): HubOutlet {
-	const last = mounted.at(-1);
+	const last = shared.mounted.at(-1);
 	if (last) return last;
-	if (!fallback) {
-		fallback = new HubOutlet();
-		createRoot(document.createElement('div')).render(<OutletPortals outlet={fallback} />);
+	if (!shared.fallback) {
+		shared.fallback = new HubOutlet();
+		createRoot(document.createElement('div')).render(<OutletPortals outlet={shared.fallback} />);
 	}
-	return fallback;
+	return shared.fallback;
 }
 
 /**
@@ -101,11 +124,11 @@ export function hubOutlet(): HubOutlet {
 export function HubOutletProvider({ children }: { /** Your application. */ children?: ReactNode }) {
 	const [outlet] = useState(() => new HubOutlet());
 	return (
-		<OutletContext.Provider value={outlet}>
+		<shared.context.Provider value={outlet}>
 			<Register outlet={outlet} />
 			{children}
 			<OutletPortals outlet={outlet} />
-		</OutletContext.Provider>
+		</shared.context.Provider>
 	);
 }
 
@@ -133,6 +156,6 @@ export function useHubOutletScope(): HubOutlet | undefined {
 
 /** The outlet of the closest {@link HubOutletProvider}, or a function that finds one when it is needed. */
 export function useHubOutlet(): () => HubOutlet {
-	const outlet = useContext(OutletContext);
+	const outlet = useContext(shared.context);
 	return useCallback(() => outlet ?? hubOutlet(), [outlet]);
 }
