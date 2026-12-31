@@ -3,6 +3,7 @@ import { hubOutlet, useHubOutlet, type HubOutlet, type HubOutletEntry } from 're
 import type { HubLoadingConfig, HubLoadingOptions } from '../../../projects/loading/src/lib/models/loading.types';
 import { HubLoadingCounter } from '../../../projects/loading/src/lib/services/loading-counter';
 import { HUB_LOADING_CONFIG, HUB_LOADING_DEFAULT_CONFIG } from './config';
+import { onServer, useHubHydratingRender } from './internal';
 import { HubLoading } from './loading';
 
 /** Drives the fullscreen overlay of the application. */
@@ -65,7 +66,12 @@ export class LoadingOverlay {
 export const commonOverlay = new LoadingOverlay();
 export const LoadingOverlayContext = createContext(commonOverlay);
 
-export function loadingApi(overlay: LoadingOverlay, config: HubLoadingConfig, outlet: () => HubOutlet): HubLoadingApi {
+export function loadingApi(
+	overlay: LoadingOverlay,
+	config: HubLoadingConfig,
+	outlet: () => HubOutlet,
+	isLoading: () => boolean = overlay.isLoading
+): HubLoadingApi {
 	const counter = () => {
 		overlay.config = config;
 		overlay.outlet = outlet;
@@ -73,7 +79,7 @@ export function loadingApi(overlay: LoadingOverlay, config: HubLoadingConfig, ou
 	};
 	return {
 		get isLoading() {
-			return overlay.isLoading();
+			return isLoading();
 		},
 		show: (options) => counter().show(options),
 		hide: () => counter().hide(),
@@ -96,6 +102,10 @@ export function useHubLoading(): HubLoadingApi {
 	const overlay = useContext(LoadingOverlayContext);
 	const outlet = useHubOutlet();
 	/* Whoever reads `isLoading` while painting has to paint again when it changes. */
-	useSyncExternalStore(overlay.subscribe, overlay.isLoading, overlay.isLoading);
-	return useMemo(() => loadingApi(overlay, config, outlet), [overlay, config, outlet]);
+	useSyncExternalStore(overlay.subscribe, overlay.isLoading, onServer(overlay.isLoading, false));
+	const hydrating = useHubHydratingRender();
+	return useMemo(
+		() => loadingApi(overlay, config, outlet, () => !hydrating() && overlay.isLoading()),
+		[overlay, config, outlet, hydrating]
+	);
 }

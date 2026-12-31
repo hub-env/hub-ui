@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, useRef, useSyncExternalStore } from
 import { HUB_LOADING_BAR_DEFAULT_CONFIG } from '../../../projects/loading/src/lib/loading-bar-defaults';
 import type { HubLoadingBarConfig } from '../../../projects/loading/src/lib/models/loading-bar.types';
 import { HubLoadingBarEngine } from '../../../projects/loading/src/lib/services/loading-bar-engine';
+import { onServer, useHubHydratingRender } from './internal';
 
 /** Drives the loading bar of the page. Callers are counted, so each `start()` needs its `complete()`. */
 export interface HubLoadingBarApi {
@@ -60,17 +61,19 @@ export class LoadingBarState {
 export const commonBar = new LoadingBarState();
 export const LoadingBarContext = createContext(commonBar);
 
-function barApi(state: LoadingBarState, progress = state.progress): HubLoadingBarApi {
+type BarReads = Pick<LoadingBarState, 'progress' | 'isVisible' | 'isActive'>;
+
+function barApi(state: LoadingBarState, reads: BarReads = state): HubLoadingBarApi {
 	const { start, complete, completeAll, set, inc, reset } = state.engine;
 	return {
 		get progress() {
-			return progress();
+			return reads.progress();
 		},
 		get isVisible() {
-			return state.isVisible();
+			return reads.isVisible();
 		},
 		get isActive() {
-			return state.isActive();
+			return reads.isActive();
 		},
 		start,
 		complete,
@@ -96,13 +99,18 @@ export function useHubLoadingBar(): HubLoadingBarApi {
 	const state = useContext(LoadingBarContext);
 	const followsProgress = useRef(false);
 	const snapshot = () => `${state.isActive()} ${state.isVisible()} ${followsProgress.current ? state.progress() : ''}`;
-	useSyncExternalStore(state.subscribe, snapshot, snapshot);
+	useSyncExternalStore(state.subscribe, snapshot, onServer(snapshot, 'false false '));
+	const hydrating = useHubHydratingRender();
 	return useMemo(
 		() =>
-			barApi(state, () => {
-				followsProgress.current = true;
-				return state.progress();
+			barApi(state, {
+				progress: () => {
+					followsProgress.current = true;
+					return hydrating() ? 0 : state.progress();
+				},
+				isVisible: () => !hydrating() && state.isVisible(),
+				isActive: () => !hydrating() && state.isActive()
 			}),
-		[state]
+		[state, hydrating]
 	);
 }

@@ -4,13 +4,14 @@ import {
 	useContext,
 	useEffect,
 	useMemo,
+	useRef,
 	useState,
 	useSyncExternalStore,
 	type CSSProperties,
 	type HTMLAttributes,
 	type ReactNode
 } from 'react';
-import { HubHost, hubClassNames, resolveHubAccent } from 'react-hub-ui-utils';
+import { HubHost, hubClassNames, resolveHubAccent, useHubLayoutEffect } from 'react-hub-ui-utils';
 import { hubLoadingBarModifiers } from '../../../projects/loading/src/lib/components/loading-bar/loading-bar-classes';
 import { HUB_LOADING_BAR_DEFAULT_CONFIG, hubLoadingBarTrickle } from '../../../projects/loading/src/lib/loading-bar-defaults';
 import type {
@@ -19,6 +20,7 @@ import type {
 	HubLoadingBarPlacement
 } from '../../../projects/loading/src/lib/models/loading-bar.types';
 import { LoadingBarContext, LoadingBarState } from './bar-service';
+import { onServer, withGiven } from './internal';
 
 export { HUB_LOADING_BAR_DEFAULT_CONFIG, hubLoadingBarTrickle };
 
@@ -45,15 +47,23 @@ export function HubLoadingBarProvider({ children, isolated = false, ...overrides
 	const shared = useContext(LoadingBarContext);
 	const [own] = useState(() => new LoadingBarState());
 	const state = isolated ? own : shared;
-	const config = { ...(isolated ? inherited : HUB_LOADING_BAR_DEFAULT_CONFIG), ...overrides };
+	const config = withGiven(isolated ? inherited : HUB_LOADING_BAR_DEFAULT_CONFIG, overrides);
 	/* Nothing can stop the timers of a bar once its provider is gone. */
 	useEffect(() => () => own.engine.dispose(), [own]);
 	/* Written while rendering too: a child may start the bar in an effect, which runs before ours. */
 	useMemo(() => (state.config = config), [state, config]);
-	useEffect(() => {
-		state.config = config;
-		return () => void (state.config = HUB_LOADING_BAR_DEFAULT_CONFIG);
+	/* Before any effect of a child, and without going back to the defaults in between. */
+	const written = useRef(config);
+	useHubLayoutEffect(() => {
+		state.config = written.current = config;
 	}, [state, config]);
+	/* A provider that replaces this one has written its own by now, which stays. */
+	useEffect(
+		() => () => {
+			if (state.config === written.current) state.config = HUB_LOADING_BAR_DEFAULT_CONFIG;
+		},
+		[state]
+	);
 	const provided = <HUB_LOADING_BAR_CONFIG.Provider value={config}>{children}</HUB_LOADING_BAR_CONFIG.Provider>;
 	return <LoadingBarContext.Provider value={state}>{provided}</LoadingBarContext.Provider>;
 }
@@ -92,8 +102,8 @@ export const HubLoadingBar = forwardRef<HTMLElement, HubLoadingBarProps>(functio
 	} = props;
 
 	const state = useContext(LoadingBarContext);
-	const followed = useSyncExternalStore(state.subscribe, state.progress, state.progress);
-	const followedVisible = useSyncExternalStore(state.subscribe, state.isVisible, state.isVisible);
+	const followed = useSyncExternalStore(state.subscribe, state.progress, onServer(state.progress, 0));
+	const followedVisible = useSyncExternalStore(state.subscribe, state.isVisible, onServer(state.isVisible, false));
 
 	const manual = progress !== undefined;
 	const value = manual ? (progress ?? 0) : followed;

@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { act } from 'react';
+import { compileString } from 'sass';
 import { createHubLoading } from './index';
 
 /* Angular reads the rules it injects and looks for its own scope markers. React ships a stylesheet
@@ -113,5 +114,70 @@ describe('hub-loading-bar stylesheet', () => {
 			)
 		).toBe(true);
 		expect(halves.some((half) => /^\[dir=["']?rtl["']?\]\s+\.hub-loading-bar$/.test(half))).toBe(true);
+	});
+});
+
+describe('the variables of the stylesheets', () => {
+	const own = [
+		'accent',
+		'size',
+		'speed',
+		'gap',
+		'text-color',
+		'font-size',
+		'backdrop-bg',
+		'backdrop-blur',
+		'z-index',
+		'image-size',
+		'thickness'
+	];
+	const bar = [
+		'accent',
+		'height',
+		'track-bg',
+		'radius',
+		'speed',
+		'fade',
+		'easing',
+		'glow-color',
+		'glow-blur',
+		'glow-spread',
+		'indeterminate-speed',
+		'offset',
+		'z-index'
+	];
+	const text = (component: 'hub-loading' | 'hub-loading-bar') =>
+		rulesOf(component)
+			.map(({ body }) => body)
+			.join('');
+
+	it.each(own)('reads --hub-loading-%s in the indicator', (name) => {
+		expect(text('hub-loading')).toContain(`var(--hub-loading-${name}`);
+	});
+
+	it.each(bar)('reads --hub-loading-bar-%s in the bar', (name) => {
+		expect(text('hub-loading-bar')).toContain(`var(--hub-loading-bar-${name}`);
+	});
+
+	it('calms the animations for who asks for less motion', () => {
+		const reduced = sheet.split('@media (prefers-reduced-motion: reduce)').slice(1).join('');
+
+		expect(reduced).toContain('--hub-loading-speed');
+		expect(reduced).toContain('--hub-loading-bar-indeterminate-speed');
+	});
+
+	it.each([
+		['hub-loading-theme', '$accent: red, $size: 3rem', ['--hub-loading-accent: red', '--hub-loading-size: 3rem']],
+		[
+			'hub-loading-bar-theme',
+			'$accent: red, $height: 2px',
+			['--hub-loading-bar-accent: red', '--hub-loading-bar-height: 2px']
+		]
+	])('ships the %s mixin, which sets only what it is given', (mixin, given, expected) => {
+		const { css } = compileString(`@use 'styles/index' as hub; .shell { @include hub.${mixin}(${given}); }`, {
+			loadPaths: ['dist/react/loading']
+		});
+
+		expect(css.match(/--hub-[\w-]+: [^;]+/g)).toEqual(expected);
 	});
 });

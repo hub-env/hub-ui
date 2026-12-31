@@ -64,7 +64,7 @@ export const HubLoading = forwardRef<HTMLElement, HubLoadingProps>(function HubL
 	/* The server writes it in place; the move happens in the browser. */
 	const selector = mode === 'fullscreen' ? appendTo : null;
 	const [target, setTarget] = useState<Element | null>(null);
-	useHubLayoutEffect(() => setTarget(selector ? document.querySelector(selector) : null), [selector]);
+	useHubLayoutEffect(() => setTarget(selector ? find(selector) : null), [selector]);
 
 	const accent = resolveHubAccent(color);
 	const element = (
@@ -104,6 +104,15 @@ export const HubLoading = forwardRef<HTMLElement, HubLoadingProps>(function HubL
 	);
 	return selector && target ? createPortal(element, target) : element;
 });
+
+/** `querySelector` throws on text that is not a selector, which would take the whole page down. */
+function find(selector: string): Element | null {
+	try {
+		return document.querySelector(selector);
+	} catch {
+		return null;
+	}
+}
 
 /** Number of animated nodes of the variants that have them. */
 const PARTS: Partial<Record<HubLoadingVariant, [name: string, count: number]>> = { dots: ['dot', 3], bars: ['bar', 4] };

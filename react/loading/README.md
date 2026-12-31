@@ -334,7 +334,7 @@ When the percentage is real, pass it:
 
 ### `HubLoading`
 
-| Input            | Type                                                 | Default     | Description                                                                                                                                                                                                                                                             |
+| Prop             | Type                                                 | Default     | Description                                                                                                                                                                                                                                                             |
 | ---------------- | ---------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mode`           | `'inline' \| 'overlay' \| 'fullscreen'`              | `'inline'`  | Where the block paints. `overlay` is absolutely positioned over the parent (which needs `position: relative`); `fullscreen` is fixed to the viewport.                                                                                                                   |
 | `variant`        | `'spinner' \| 'dots' \| 'bars' \| 'pulse' \| 'ring'` | `'spinner'` | Which pure-CSS indicator to draw. Ignored when `image` is set.                                                                                                                                                                                                          |
@@ -343,7 +343,7 @@ When the percentage is real, pass it:
 | `message`        | `string \| null`                                     | `null`      | Text rendered under the indicator.                                                                                                                                                                                                                                      |
 | `size`           | `'sm' \| 'md' \| 'lg'`                               | `'md'`      | Indicator scale; maps onto `--hub-loading-size`, which always overrides it.                                                                                                                                                                                             |
 | `color`          | `string \| null`                                     | `null`      | Accent colour: semantic name, hex, `rgb()`, `oklch()` or `var(...)`. Resolved with `resolveHubAccent()`.                                                                                                                                                                |
-| `backdrop`       | `boolean`                                            | `true`      | Translucent layer behind the indicator. Applies to `overlay` and `fullscreen` only. Read with `booleanAttribute`, so the bare `backdrop` attribute also works.                                                                                                          |
+| `backdrop`       | `boolean`                                            | `true`      | Translucent layer behind the indicator. Applies to `overlay` and `fullscreen` only.                                                                                                                                                                                     |
 | `ariaLabel`      | `string`                                             | `'Loading'` | Accessible name of the status region.                                                                                                                                                                                                                                   |
 | `appendTo`       | `string \| null`                                     | `'body'`    | CSS selector of the element a `fullscreen` indicator is re-parented to, so it is not trapped by an ancestor's containment or stacking context. `null` keeps it where it is declared; a selector that matches nothing does the same. Ignored for `inline` and `overlay`. |
 
@@ -378,12 +378,12 @@ Takes any key of `HubLoadingConfig` as a prop. `HUB_LOADING_CONFIG` is the conte
 
 ### `HubLoadingBar`
 
-| Input           | Type                               | Default     | Description                                                                                                                                                                                                   |
+| Prop            | Type                               | Default     | Description                                                                                                                                                                                                   |
 | --------------- | ---------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mode`          | `'inline' \| 'overlay' \| 'fixed'` | `'inline'`  | Where the strip sits. `inline` reserves its own row in the flow; `overlay` is absolutely positioned against the nearest positioned ancestor; `fixed` is pinned to the viewport at `--hub-loading-bar-offset`. |
 | `placement`     | `'top' \| 'bottom'`                | `'top'`     | Edge the `overlay` and `fixed` modes attach to. `inline` ignores it.                                                                                                                                          |
 | `progress`      | `number \| null \| undefined`      | `undefined` | Three meanings. Unbound: follow `useHubLoadingBar()`. A number (0–100): drive the bar directly, and publish it as `aria-valuenow`. `null`: hide the bar.                                                      |
-| `indeterminate` | `boolean`                          | `false`     | Sweep a fragment across instead of filling. Read with `booleanAttribute`, so the bare attribute works.                                                                                                        |
+| `indeterminate` | `boolean`                          | `false`     | Sweep a fragment across instead of filling.                                                                                                                                                                   |
 | `glow`          | `boolean`                          | `true`      | Soft glow trailing the leading edge.                                                                                                                                                                          |
 | `color`         | `string \| null`                   | `null`      | Accent for the fill: semantic name, hex, `oklch()` or `var(...)`. Resolved with `resolveHubAccent()`.                                                                                                         |
 | `ariaLabel`     | `string`                           | `'Loading'` | Accessible name of the progressbar.                                                                                                                                                                           |
@@ -414,7 +414,7 @@ Takes any key of `HubLoadingBarConfig` as a prop. The page has one bar, so put i
 </HubLoadingBarProvider>
 ```
 
-`HUB_LOADING_BAR_CONFIG` is the context it fills and `HUB_LOADING_BAR_DEFAULT_CONFIG` the built-in values, which stay for every key you leave out.
+`HUB_LOADING_BAR_CONFIG` is the context it fills (filled by hand it reaches the look and the label of the bars, not their pace) and `HUB_LOADING_BAR_DEFAULT_CONFIG` the built-in values, which stay for every key you leave out.
 
 ### `HubLoadingBarConfig`
 
@@ -566,7 +566,7 @@ against rather than structure you have to reach into:
 | `.hub-loading-bar--top` · `--bottom`                 | Placement modifiers; emitted only by the two positioned modes, so they can never reach an inline bar.                            |
 | `.hub-loading-bar--visible`                          | Present only while the bar is painted. The fill transition is scoped to it, so a rewind between cycles never animates backwards. |
 | `.hub-loading-bar--indeterminate`                    | The sweep is running instead of a fill.                                                                                          |
-| `.hub-loading-bar--glow`                             | The leading-edge glow is on — the shipped default, unless `[glow]="false"` or a re-based `HubLoadingBarProvider()` turns it off. |
+| `.hub-loading-bar--glow`                             | The leading-edge glow is on — the shipped default, unless `glow={false}` or a re-based `HubLoadingBarProvider` turns it off.     |
 | `.hub-loading-bar__indicator`                        | The fill itself; its `::after` paints the glow.                                                                                  |
 
 ### Right-to-left
