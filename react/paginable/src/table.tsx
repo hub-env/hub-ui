@@ -74,6 +74,7 @@ import { HUB_PAGINABLE_FORM_CONTROLS, useHubPaginableControl, type HubPaginableC
 import type { PaginableActionButton, PaginableTableDropdown, PaginableTableHeader } from './interfaces';
 import { HubPaginator } from './paginator';
 import { useHubPaginable, useHubPaginableDefaults } from './services';
+import { useHubFormReset } from './form-reset';
 import { HubPaginableStateOutlet } from './state-outlet';
 import { HubPaginableTableDropdown } from './table-dropdown';
 import { FilterCell, HeaderCell, SortOptions, type ColumnResizeHandlers } from './table-head';
@@ -101,6 +102,22 @@ function explains(): boolean {
 	} catch {
 		return false;
 	}
+}
+
+/**
+ * A key for each column that stays with it when others are hidden or reordered. Columns of buttons
+ * have no property, and two columns may show the same one.
+ */
+function columnKeys(headers: PaginableTableHeader[]): Map<PaginableTableHeader, string> {
+	const seen = new Map<string, number>();
+	return new Map(
+		headers.map((header) => {
+			const name = header.property ?? '';
+			const times = seen.get(name) ?? 0;
+			seen.set(name, times + 1);
+			return [header, `${times}:${name}`];
+		})
+	);
 }
 
 const sameList = (one: ReadonlyArray<unknown>, other: ReadonlyArray<unknown>) =>
@@ -152,18 +169,25 @@ function useHiddenColumns(headers: PaginableTableHeader[]): (header: PaginableTa
 		/* A column that once answered later is not asked again: each call would start another request. */
 		let entry = later.get(header);
 		if (!entry) {
+			/* Definitions written in the JSX are new on every render, so the last answer of the column stands. */
+			const before = [...later].find(([known]) => known.property === header.property)?.[1];
 			const answer: any = header.hidden();
 			if (!isHubSubscribable(answer) && !(answer instanceof Promise)) {
 				found.set(header, !!answer);
 				continue;
 			}
-			later.set(header, (entry = { source: answer, hidden: false }));
+			later.set(header, (entry = { source: answer, hidden: before?.hidden ?? false }));
 		}
 		found.set(header, entry.hidden);
 	}
 
 	useHubLayoutEffect(() => {
-		for (const entry of later.values()) {
+		for (const [header, entry] of later) {
+			if (!headers.includes(header)) {
+				entry.stop?.();
+				later.delete(header);
+				continue;
+			}
 			if (entry.stop) continue;
 			const tell = (value: unknown) => {
 				if (entry.hidden === !!value) return;
@@ -312,7 +336,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 		compareFn,
 		form: {} as Record<string, any>,
 		names: null as string | null,
-		readFilters: null as unknown,
+		readFilters: null as string | null,
 		publishedFilters: null as unknown,
 		query: null as string | null,
 		headers: [] as Array<PaginableTableHeader | string>,
@@ -325,6 +349,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 	const headers = useMemo(() => fixTableHeaders<PaginableTableHeader>(writtenHeaders), [writtenHeaders]);
 	const hidden = useHiddenColumns(headers);
 	const columns = headers.filter((header) => !hidden(header));
+	const keys = columnKeys(headers);
 	const headerFilters = headers.filter((header) => header.filter);
 	const hasColumnFilters = headerFilters.some(({ filter }) => filter?.mode !== 'menu');
 	const hasMenuFilters = headerFilters.some(({ filter }) => filter?.mode === 'menu');
@@ -390,13 +415,15 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 
 	/* The fields of the filters: one for each filterable column, empty when the columns change. */
 	const names = headerFilters.map(filterName).join('\n');
-	let patch = filters !== model.readFilters && filters !== model.publishedFilters;
+	/* By content: an object written in the JSX is new on every render and would undo what is being typed. */
+	const writtenFilters = JSON.stringify(filters ?? null);
+	let patch = writtenFilters !== model.readFilters && filters !== model.publishedFilters;
 	if (names !== model.names) {
 		patch ||= model.names === null || model.names === '';
 		model.names = names;
 		model.form = Object.fromEntries(headerFilters.map((header) => [filterName(header), null]));
 	}
-	model.readFilters = filters;
+	model.readFilters = writtenFilters;
 	if (patch) {
 		for (const key of Object.keys(model.form))
 			if (filters && key in filters) model.form[key] = (filters as Record<string, unknown>)[key];
@@ -530,6 +557,8 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 		},
 		[]
 	);
+	/* A term written from outside wins over the keystrokes still waiting to be published. */
+	useHubLayoutEffect(() => clearTimeout(searchTimer.current), [searchTerm]);
 	const publishTerm = useHubEvent((term: string) => changed(searchTerm, term, setSearchTerm));
 	const type = (term: string) => {
 		setDraft(term);
@@ -621,6 +650,15 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 		if (selecting) return toggle(row);
 		clickFn?.({ ...row, event: event as MouseEvent });
 	};
+
+	useHubFormReset(host, () => {
+		if (givenValue === undefined) {
+			model.value = selectionValues(defaultValue);
+			markSelected();
+		}
+		/* The browser has put its fields back to how they were first painted. */
+		repaint();
+	});
 
 	const actionAccent = (action: PaginableActionButton) => {
 		const color = actionColor(action);
@@ -868,6 +906,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 						row={row}
 						index={index}
 						headers={columns}
+						keys={keys}
 						cards={cards}
 						collapsedActions={actionsCollapsed}
 						selectable={!!selectable}
@@ -964,7 +1003,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 												.filter((header) => !hidden(header))
 												.map((header) => (
 													<SortOptions
-														key={header.property}
+														key={keys.get(header)}
 														header={header}
 														t={(key) => hubTranslate(labels, key, undefined, PREFIX)}
 													/>
@@ -1026,7 +1065,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 										{!!selectable && <col className="hub-table__col--utility" />}
 										{columns.map((header) => (
 											<col
-												key={header.property}
+												key={keys.get(header)}
 												style={{ width: columnCssWidth(header, dragging) ?? undefined }}
 											/>
 										))}
@@ -1062,7 +1101,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 										)}
 										{columns.map((header) => (
 											<HeaderCell
-												key={header.property}
+												key={keys.get(header)}
 												header={header}
 												cards={cards}
 												filtersOpen={filtersOpen}
@@ -1099,11 +1138,11 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 													data-col="__hub_select"
 												/>
 											)}
-											{columns.map((header, index) => {
+											{columns.map((header) => {
 												const key = filterName(header);
 												return (
 													<FilterCell
-														key={index}
+														key={keys.get(header)}
 														header={header}
 														cards={cards}
 														active={key in model.form && isFilterSet(model.form[key])}
@@ -1130,7 +1169,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 
 						{name &&
 							(multipleSelectable ? model.value : model.value.slice(0, 1)).map((value, index) => (
-								<input key={index} type="hidden" name={name} value={String(value)} />
+								<input key={index} type="hidden" name={name} value={String(value)} disabled={disabled} />
 							))}
 					</HubHost>
 				</HubOutletScope>

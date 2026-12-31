@@ -4,6 +4,7 @@ import { HUB_FIELD_FEEDBACK } from 'react-hub-ui-utils';
 import {
 	HubPaginableFormControlsProvider,
 	HubPaginableList,
+	HubDropdown,
 	HubPaginableProvider,
 	HubTable,
 	type HubPaginableControlConfig,
@@ -646,5 +647,137 @@ describe('HubTable dropdown filter', () => {
 			data: PEOPLE
 		});
 		expect(one('select.hub-table__filter-control option')!.getAttribute('value')).toBe('undefined');
+	});
+});
+
+describe('HubTable in a React application', () => {
+	afterEach(() => vi.useRealTimers());
+
+	it('keys columns of buttons and columns that share a property apart', () => {
+		const error = vi.spyOn(console, 'error');
+		const actions = (label: string) => ({ buttons: [{ label }] }) as unknown as PaginableTableHeader;
+		paint({ headers: ['id', 'name', 'name', actions('Edit'), actions('Delete')], data: PEOPLE });
+
+		expect(error).not.toHaveBeenCalled();
+		error.mockRestore();
+	});
+
+	it('leaves the decimals of a number filter while they are typed', () => {
+		const table = paint({ headers: [{ property: 'id', filter: { type: 'number' } }], data: PEOPLE });
+		const input = table.one<HTMLInputElement>('.hub-table__filter-control')!;
+		fireEvent.change(input, { target: { value: '1.0' } });
+
+		expect(input.value).toBe('1.0');
+	});
+
+	it('keeps what is being typed when filters written in the JSX are given again', () => {
+		vi.useFakeTimers();
+		const headers: PaginableTableHeader[] = [{ property: 'name', filter: { type: 'text' } }];
+		const props = () => ({ headers, data: PEOPLE, filters: { name: '' }, debounce: 300 });
+		const table = paint(props());
+		const input = table.one<HTMLInputElement>('.hub-table__filter-control')!;
+		fireEvent.change(input, { target: { value: 'Ad' } });
+		table.update(props());
+
+		expect(input.value).toBe('Ad');
+	});
+
+	it('drops the keystrokes still waiting when the term is written from outside', () => {
+		vi.useFakeTimers();
+		const onSearchTermChange = vi.fn();
+		const table = paint({ data: PEOPLE, searchTerm: '', debounce: 300, onSearchTermChange });
+		const input = table.one<HTMLInputElement>('.hub-table__search-input')!;
+		fireEvent.change(input, { target: { value: 'Ad' } });
+		table.update({ searchTerm: 'Gr' });
+		act(() => vi.advanceTimersByTime(400));
+
+		expect(input.value).toBe('Gr');
+		expect(onSearchTermChange).not.toHaveBeenCalled();
+	});
+
+	it('leaves a disabled selection out of the form', () => {
+		const table = paint({ data: PEOPLE, selectable: true, name: 'person', defaultValue: PEOPLE[0], disabled: true });
+
+		expect(table.one<HTMLInputElement>('input[type="hidden"]')!.disabled).toBe(true);
+	});
+
+	it('takes the selection back to its first one when the form is reset', async () => {
+		const view = render(
+			<form>
+				<HubTable data={PEOPLE} headers={COLUMNS} selectable multiple name="person" bindValue="id" defaultValue={[2]} />
+			</form>,
+			{ wrapper: HubPaginableProvider }
+		);
+		const boxes = () => [...view.container.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]')];
+		const sent = () => [...view.container.querySelectorAll<HTMLInputElement>('input[type="hidden"]')].map((i) => i.value);
+		fireEvent.click(boxes()[0]);
+		await act(async () => view.container.querySelector('form')!.reset());
+
+		expect(boxes().map((box) => box.checked)).toEqual([false, true]);
+		expect(sent()).toEqual(['2']);
+	});
+
+	it('does not open the record on a click inside a menu painted elsewhere', () => {
+		const clickFn = vi.fn();
+		const menu = () => (
+			<HubDropdown
+				button="More"
+				content={
+					<li>
+						<button className="inside">Rename</button>
+					</li>
+				}
+			/>
+		);
+		const table = paint({ data: [PEOPLE[0]], headers: COLUMNS, clickFn, renderCell: { name: menu } });
+		fireEvent.click(table.one('.hub-dropdown__toggle')!);
+		clickFn.mockClear();
+		fireEvent.click(document.querySelector('.inside')!);
+
+		expect(clickFn).not.toHaveBeenCalled();
+	});
+
+	it('stops following the columns that new definitions replace', () => {
+		let followed = 0;
+		const hidden = () => ({
+			subscribe: (next: (value: boolean) => void) => {
+				followed++;
+				next(false);
+				return { unsubscribe: () => void followed-- };
+			}
+		});
+		const headers = () => [{ property: 'name', hidden }] as unknown as PaginableTableHeader[];
+		const table = paint({ data: PEOPLE, headers: headers() });
+		table.update({ headers: headers() });
+		table.update({ headers: headers() });
+
+		expect(followed).toBe(1);
+	});
+});
+
+describe('HubTable render props and switches', () => {
+	it('draws the rows of the application with renderRow', () => {
+		const table = paint({
+			headers: COLUMNS,
+			data: PEOPLE,
+			renderRow: ({ row, index }) => (
+				<tr className="own-row">
+					<td>{`${index}:${(row.data as Row).name}`}</td>
+				</tr>
+			)
+		});
+
+		expect(table.all('tr.own-row').map((row) => row.textContent)).toEqual(['0:Ada', '1:Grace']);
+		expect(table.rows()).toHaveLength(0);
+	});
+
+	it('pins the expander column with stickyActions', () => {
+		const pinned = (stickyActions: boolean) =>
+			paint({ headers: COLUMNS, data: PEOPLE, stickyActions, renderExpandingRow: () => null })
+				.one('td.hub-table__cell--expander')!
+				.classList.contains('sticky-end');
+
+		expect(pinned(true)).toBe(true);
+		expect(pinned(false)).toBe(false);
 	});
 });

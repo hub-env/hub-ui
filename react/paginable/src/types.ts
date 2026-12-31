@@ -5,7 +5,8 @@ import type { PaginableStateContext } from '../../../projects/paginable/src/lib/
 
 /**
  * Imports a state component the first time it is needed. It is told apart from a component by its
- * name, which React requires to start with a capital letter and a loader must not.
+ * name, which React requires to start with a capital letter and a loader must not. A minifier renames
+ * functions, so a lowercase one that answers with no promise is taken for the component after all.
  */
 export type PaginableStateComponentLoader = () => Promise<ComponentType<any>>;
 

@@ -1,4 +1,5 @@
 import { act, render } from '@testing-library/react';
+import { useState } from 'react';
 import { createHubPaginable, createHubPaginableDefaults, HubPaginableStateOutlet, normalizeStateDefault } from './index';
 import type { PaginableTableConfig } from './index';
 
@@ -130,5 +131,44 @@ describe('HubPaginableStateOutlet', () => {
 
 		await act(async () => undefined);
 		expect(container.innerHTML).toContain('instance');
+	});
+});
+
+describe('a state after a minifier has renamed it', () => {
+	/* A minified build calls a component `n` as readily as anything else. */
+	const n = () => <span className="minified">minified</span>;
+	const hooked = () => {
+		const [text] = useState('hooked');
+		return <span className="hooked">{text}</span>;
+	};
+
+	it('paints a component taken for a loader', async () => {
+		const view = render(<HubPaginableStateOutlet instanceDefault={n} fallback="fallback" />);
+		await act(async () => {});
+
+		expect(view.container.querySelector('.minified')).not.toBeNull();
+	});
+
+	it('paints one that uses hooks', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const view = render(<HubPaginableStateOutlet instanceDefault={hooked} fallback="fallback" />);
+		await act(async () => {});
+		error.mockRestore();
+
+		expect(view.container.querySelector('.hooked')).not.toBeNull();
+	});
+
+	it('gives it to the application defaults too', async () => {
+		const service = defaultsWith({ states: { loading: n } });
+		await service.preload();
+
+		expect(service.loading()?.component).toBe(n);
+	});
+
+	it('still loads a loader that a minifier has given a capital', () => {
+		/* The text a build leaves: the runner of these tests rewrites `import()` in its own. */
+		const Loader = Object.assign(() => Promise.resolve(Lazy), { toString: () => '()=>import("./state.js")' });
+
+		expect(normalizeStateDefault(Loader)).toEqual({ loader: Loader });
 	});
 });

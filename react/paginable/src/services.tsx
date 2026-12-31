@@ -10,7 +10,24 @@ import type { PaginableStateDefault, PaginableTableConfig, ResolvedStateDefault 
 /** A component as React tells them apart: an object (`memo`, `lazy`, `forwardRef`) or a capitalised function. */
 function isStateComponent(value: unknown): boolean {
 	if (typeof value === 'object') return !!value && '$$typeof' in value;
-	return typeof value === 'function' && /^[A-Z]/.test(value.name);
+	/* A minifier may give a loader declared on its own a capital, but it keeps its `import()`. */
+	return typeof value === 'function' && /^[A-Z]/.test(value.name) && !/\bimport\(/.test(String(value));
+}
+
+/**
+ * Runs a loader. A minifier renames functions, so what was taken for one may be a component: it
+ * answers with no promise, or throws for using hooks outside React, and then it is the component.
+ */
+export function loadStateComponent(
+	loader: () => Promise<ResolvedStateDefault['component']>
+): Promise<ResolvedStateDefault['component']> {
+	try {
+		const answer = loader();
+		if (typeof answer?.then === 'function') return answer;
+	} catch {
+		/* A component that uses hooks. */
+	}
+	return Promise.resolve(loader as unknown as ResolvedStateDefault['component']);
 }
 
 /** Reduces every way of declaring a default state to one shape. */
@@ -81,7 +98,7 @@ export function createHubPaginableDefaults(paginable: HubPaginable = createHubPa
 		preload: async () => {
 			await Promise.all(
 				pending.map(async ([key, { loader, inputs }]) => {
-					if (loader && !resolved[key]) publish(key, await loader(), inputs);
+					if (loader && !resolved[key]) publish(key, await loadStateComponent(loader), inputs);
 				})
 			);
 		},

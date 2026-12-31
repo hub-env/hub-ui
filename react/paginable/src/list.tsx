@@ -84,6 +84,7 @@ import type { PaginableTableOptions } from '../../../projects/paginable/src/lib/
 import { actionClasses } from '../../../projects/paginable/src/lib/utils/action-classes';
 import { readPaginableSource } from '../../../projects/paginable/src/lib/utils/paginable-source';
 import type { PaginableActionButton, PaginableTableDropdown } from './interfaces';
+import { useHubFormReset } from './form-reset';
 import { buildNodes, NODE_ROWS, type ListNode } from './list-nodes';
 import { HubPaginator } from './paginator';
 import { useHubPaginable, useHubPaginableDefaults } from './services';
@@ -547,6 +548,15 @@ function HubPaginableListInner<T>(props: HubPaginableListProps<T>, ref: Ref<HubP
 		if (row?.isConnected && row.ownerDocument.activeElement !== row) row.focus();
 	});
 
+	useHubFormReset(host, () => {
+		if (givenValue === undefined) {
+			model.selected = asSelectionList(defaultValue);
+			select();
+		}
+		/* The browser has put its fields back to how they were first painted. */
+		repaint();
+	});
+
 	useHubHandle(ref, {
 		get element() {
 			return host.current;
@@ -731,6 +741,8 @@ function HubPaginableListInner<T>(props: HubPaginableListProps<T>, ref: Ref<HubP
 	};
 
 	const onRowClick = (event: MouseEvent<HTMLElement>, node: ListNode, depth: number, index: number) => {
+		/* A menu painted elsewhere sends its clicks up through React, and they are not clicks on the row. */
+		if (!event.nativeEvent.composedPath().includes(event.currentTarget)) return;
 		/* A child row lives inside its parent, so the innermost one claims the click. */
 		if (handled.current.has(event.nativeEvent)) return;
 		handled.current.add(event.nativeEvent);

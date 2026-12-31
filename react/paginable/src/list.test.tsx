@@ -1,6 +1,13 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { createRef } from 'react';
-import { HubPaginableList, SelectionTypes, type HubPaginableListHandle, type HubPaginableListProps } from './index';
+import {
+	HubDropdown,
+	HubPaginableList,
+	SelectionTypes,
+	type HubPaginableListHandle,
+	type HubPaginableListProps,
+	HubPaginableProvider
+} from './index';
 
 interface Row {
 	id: number;
@@ -185,5 +192,125 @@ describe('HubListComponent', () => {
 			expect(onPageChange).toHaveBeenLastCalledWith(1);
 			expect(list.labels()).toEqual(['First item']);
 		});
+	});
+});
+
+describe('HubPaginableList in a React application', () => {
+	it('does not click the row from a menu painted elsewhere', () => {
+		const clickFn = vi.fn();
+		const view = render(
+			<HubPaginableList
+				items={items()}
+				clickFn={clickFn}
+				renderItem={({ index }) => (
+					<HubDropdown
+						className={`menu-${index}`}
+						button="More"
+						content={
+							<li>
+								<button className="inside">Rename</button>
+							</li>
+						}
+					/>
+				)}
+			/>
+		);
+		fireEvent.click(view.container.querySelector('.menu-0 .hub-dropdown__toggle')!);
+		clickFn.mockClear();
+		fireEvent.click(document.querySelector('.inside')!);
+
+		expect(clickFn).not.toHaveBeenCalled();
+	});
+
+	it('takes the selection back to its first one when the form is reset', async () => {
+		const view = render(
+			<form>
+				<HubPaginableList
+					items={items()}
+					selectable={SelectionTypes.Multiple}
+					bindValue="id"
+					name="item"
+					defaultValue={[2]}
+				/>
+			</form>
+		);
+		const boxes = () => [...view.container.querySelectorAll<HTMLInputElement>('.hub-list__checkbox')];
+		const sent = () => [...view.container.querySelectorAll<HTMLInputElement>('input[type="hidden"]')].map((i) => i.value);
+		fireEvent.click(boxes()[0]);
+		await act(async () => view.container.querySelector('form')!.reset());
+
+		expect(boxes().map((box) => box.checked)).toEqual([false, true]);
+		expect(sent()).toEqual(['2']);
+	});
+});
+
+describe('HubPaginableList pages, actions and drags', () => {
+	const many = () => Array.from({ length: 5 }, (_, index) => ({ id: index + 1, label: `Item ${index + 1}` }));
+	const labels = (root: Element) => [...root.querySelectorAll('.hub-list__label')].map((each) => each.textContent?.trim());
+
+	it('splits the root items in pages and moves between them', () => {
+		const view = render(<HubPaginableList items={many()} paginate defaultPerPage={2} />);
+		expect(labels(view.container)).toEqual(['Item 1', 'Item 2']);
+		fireEvent.click(view.container.querySelector('.hub-paginator__icon--angle-right')!.closest('button')!);
+
+		expect(labels(view.container)).toEqual(['Item 3', 'Item 4']);
+	});
+
+	it('runs a batch action on the selection', () => {
+		const handler = vi.fn();
+		const view = render(
+			<HubPaginableList
+				items={many()}
+				selectable={SelectionTypes.Multiple}
+				bindValue="id"
+				batchActions={[{ label: 'Delete', handler }]}
+			/>
+		);
+		const action = view.container.querySelector<HTMLButtonElement>('.hub-list__batch-action-btn')!;
+		expect(action.disabled).toBe(true);
+		fireEvent.click(view.container.querySelectorAll('.hub-list__checkbox')[1]);
+		fireEvent.click(action);
+
+		expect(handler).toHaveBeenCalledWith([2]);
+	});
+
+	it('reorders with the keyboard and announces each step', () => {
+		const rows = many();
+		const onSorted = vi.fn();
+		const view = render(<HubPaginableList items={rows} sortable keyboardSortable onSorted={onSorted} />, {
+			wrapper: HubPaginableProvider
+		});
+		const first = () => view.container.querySelector<HTMLElement>('.hub-list__item')!;
+		const row = first();
+		fireEvent.keyDown(row, { key: ' ' });
+		fireEvent.keyDown(row, { key: 'ArrowDown' });
+		fireEvent.keyDown(row, { key: ' ' });
+
+		expect(labels(view.container).slice(0, 2)).toEqual(['Item 2', 'Item 1']);
+		expect(rows[1].label).toBe('Item 1');
+		expect(onSorted).toHaveBeenCalledTimes(1);
+		expect(view.container.querySelector('[role="status"]')!.textContent).not.toBe('');
+	});
+
+	it('takes an item dragged from another list of its group', () => {
+		const left = many().slice(0, 2);
+		const right = many().slice(2, 3);
+		const onSorted = vi.fn();
+		const view = render(
+			<>
+				<HubPaginableList className="left" items={left} sortable dragGroup="shelf" />
+				<HubPaginableList className="right" items={right} sortable dragGroup="shelf" onSorted={onSorted} />
+			</>
+		);
+		const row = view.container.querySelector('.left .hub-list__item')!;
+		const target = view.container.querySelector('.right .hub-list__item')!;
+		fireEvent.pointerDown(row, { pointerType: 'mouse' });
+		fireEvent.dragStart(row);
+		fireEvent.dragOver(target);
+		fireEvent.drop(target);
+
+		expect(left.map((each) => each.id)).toEqual([2]);
+		expect(right.map((each) => each.id).sort()).toEqual([1, 3]);
+		expect(onSorted).toHaveBeenCalledTimes(1);
 	});
 });

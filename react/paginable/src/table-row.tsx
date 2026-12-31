@@ -157,6 +157,8 @@ export interface RecordRowProps {
 	index: number;
 	/** Columns on screen. */
 	headers: PaginableTableHeader[];
+	/** Key of each column. */
+	keys: ReadonlyMap<PaginableTableHeader, string>;
 	/** Whether the table is drawn as cards. */
 	cards: boolean;
 	/** Whether the row actions are folded. */
@@ -200,6 +202,7 @@ export function RecordRow({
 	row,
 	index,
 	headers,
+	keys,
 	cards,
 	collapsedActions,
 	selectable,
@@ -237,7 +240,10 @@ export function RecordRow({
 				rowClass
 			)}
 			role={cards ? 'row' : undefined}
-			onClick={(event) => activate(event.nativeEvent, row)}
+			onClick={(event) => {
+				/* A menu painted elsewhere sends its clicks up through React, and they are not clicks on the row. */
+				if (event.nativeEvent.composedPath().includes(event.currentTarget)) activate(event.nativeEvent, row);
+			}}
 			onKeyDown={onKeyDown}
 			tabIndex={clickable ? 0 : undefined}
 		>
@@ -267,10 +273,10 @@ export function RecordRow({
 					{card({ data: row.data, index })}
 				</td>
 			)}
-			{headers.map((header, at) =>
+			{headers.map((header) =>
 				!card || header.buttons || header.onlyButtons ? (
 					<DataCell
-						key={at}
+						key={keys.get(header)}
 						header={header}
 						row={row}
 						cards={cards}

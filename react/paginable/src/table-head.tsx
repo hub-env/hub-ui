@@ -383,7 +383,8 @@ function FilterField({ header, value, onValueChange, t }: Pick<FilterCellProps, 
 					className="hub-table__filter-control"
 					placeholder={filter.placeholder || ''}
 					aria-label={label}
-					{...(checkbox ? { checked: !!value } : { value: chosen })}
+					/* A number is given as one, so that React leaves «1.0» alone while it is being typed. */
+					{...(checkbox ? { checked: !!value } : { value: filter.type === 'number' ? (value ?? '') : chosen })}
 					onChange={({ target }) => {
 						if (checkbox) return onValueChange(target.checked);
 						if (filter.type !== 'number') return onValueChange(target.value);

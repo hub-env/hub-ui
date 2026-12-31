@@ -1131,7 +1131,8 @@ the props it receives:
 ```
 
 A function that imports a component is told apart from a component by its name, which must not start with a capital
-letter. `HubPaginableStateOutlet` picks between the render prop and those components.
+letter. A minified build renames functions, so write the loader where it is used, as above; a component it has
+renamed is still painted as one. `HubPaginableStateOutlet` picks between the render prop and those components.
 
 ## 🧩 Styling
 

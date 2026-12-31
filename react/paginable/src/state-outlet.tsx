@@ -1,6 +1,6 @@
 import { createElement, useEffect, useState, type ReactNode } from 'react';
 import type { PaginableStateContext } from '../../../projects/paginable/src/lib/interfaces/paginable-state-context';
-import { normalizeStateDefault } from './services';
+import { loadStateComponent, normalizeStateDefault } from './services';
 import type { PaginableStateDefault, ResolvedStateDefault } from './types';
 
 /** Props of {@link HubPaginableStateOutlet}. */
@@ -34,7 +34,7 @@ export function HubPaginableStateOutlet({
 	useEffect(() => {
 		let current = true;
 		setLoaded(null);
-		loader?.().then((component) => current && setLoaded(() => component));
+		if (loader) loadStateComponent(loader).then((component) => current && setLoaded(() => component));
 		return () => void (current = false);
 	}, [source]);
 

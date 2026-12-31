@@ -1131,6 +1131,8 @@ cualquiera de los dos con las props que recibe:
 ```
 
 Una función que importa un componente se distingue de un componente por su nombre, que no puede empezar por mayúscula.
+Una compilación minificada cambia el nombre de las funciones, así que escribe la carga donde se usa, como arriba; un
+componente al que le haya cambiado el nombre se sigue pintando como componente.
 `HubPaginableStateOutlet` elige entre la render prop y esos componentes.
 
 ## 🧩 Estilos
