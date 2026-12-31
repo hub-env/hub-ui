@@ -163,18 +163,18 @@ describe('HubSkeleton in React', () => {
 	});
 });
 
+let sheet = '';
+
+// The sheet is built by another process, which takes a while on a busy machine.
+beforeAll(() => {
+	execFileSync('node', ['react/styles.mjs', 'skeleton'], { stdio: 'ignore' });
+	sheet = readFileSync('dist/react/skeleton/styles.css', 'utf8');
+}, 60_000);
+
 describe('the stylesheet of the skeleton', () => {
-	let sheet = '';
-
-	// The sheet is built by another process, which takes a while on a busy machine.
-	beforeAll(() => {
-		execFileSync('node', ['react/styles.mjs', 'skeleton'], { stdio: 'ignore' });
-		sheet = readFileSync('dist/react/skeleton/styles.css', 'utf8');
-	}, 60_000);
-
-	it.each(['bg', 'highlight', 'radius', 'gap', 'animation-duration'])('declares and reads --hub-skeleton-%s', (token) => {
-		expect(sheet).toMatch(new RegExp(`--hub-skeleton-${token}\\s*:`));
-		expect(sheet).toMatch(new RegExp(`var\\(--hub-skeleton-${token}[,)]`));
+	it.each(['bg', 'highlight', 'radius', 'gap', 'animation-duration'])('leaves to the page --hub-skeleton-%s', (token) => {
+		expect(sheet).toMatch(new RegExp(`var\\(--hub-skeleton-${token},`));
+		expect(sheet).not.toMatch(new RegExp(`--hub-skeleton-${token}\\s*:`));
 	});
 
 	it('writes only the tokens it is given with the theming mixin', () => {
@@ -184,5 +184,12 @@ describe('the stylesheet of the skeleton', () => {
 		expect(css).toContain('--hub-skeleton-bg: red');
 		expect(css).toContain('--hub-skeleton-radius: 1px');
 		expect(css).not.toContain('--hub-skeleton-gap');
+	});
+});
+
+describe('HubSkeletonComponent drawing', () => {
+	it('leaves its variables for the page to set, in every tone', () => {
+		expect(sheet).toContain('.hub-skeleton--contrast');
+		expect(sheet).not.toMatch(/--hub-skeleton-(bg|highlight|radius|gap|animation-duration)\s*:/);
 	});
 });

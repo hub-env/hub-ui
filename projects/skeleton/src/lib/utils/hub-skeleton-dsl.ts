@@ -25,7 +25,11 @@ const BREAKPOINT_WIDTHS: Record<Exclude<HubSkeletonBreakpoint, 'base'>, number> 
 class HubSkeletonDslParser {
 	private index = 0;
 
-	constructor(private readonly source: string) {}
+	/** @param fewest The smallest number of times a node can be repeated. */
+	constructor(
+		private readonly source: string,
+		private readonly fewest: 0 | 1
+	) {}
 
 	/**
 	 * Parses the full source string into sibling root nodes.
@@ -84,7 +88,7 @@ class HubSkeletonDslParser {
 			this.index += 1;
 			const rawRepeat = this.readUntilDelimiter(['+', '>', ')']).trim();
 			repeat = Number.parseInt(rawRepeat, 10);
-			if (!Number.isFinite(repeat) || repeat < 1) {
+			if (!Number.isFinite(repeat) || repeat < this.fewest) {
 				throw new Error(`Invalid repeat value "${rawRepeat}" near position ${this.index}.`);
 			}
 		}
@@ -210,10 +214,14 @@ class HubSkeletonDslParser {
  * Parses a DSL string into a raw AST.
  *
  * @param dsl Source template string.
+ * @param options.allowNone Takes `*0` as a node drawn no times, which is what a count that comes from data may say.
  * @returns Parsed root nodes.
  */
-export function parseHubSkeletonDsl(dsl: string): readonly HubSkeletonAstNode[] {
-	return new HubSkeletonDslParser(dsl).parse();
+export function parseHubSkeletonDsl(
+	dsl: string,
+	{ allowNone = false }: { readonly allowNone?: boolean } = {}
+): readonly HubSkeletonAstNode[] {
+	return new HubSkeletonDslParser(dsl, allowNone ? 0 : 1).parse();
 }
 
 /**
@@ -326,17 +334,14 @@ export function resolveHubSkeletonNodes(
 
 		if (BUILTIN_NODE_TYPES.has(node.name)) {
 			const props = resolveProps(node.props, options.breakpoint);
-			const builtNode: HubSkeletonRenderNode = {
+
+			// Each copy is resolved on its own, so that its children get identifiers nobody else has.
+			return Array.from({ length: node.repeat }, () => ({
 				id: `hub-skeleton-node-${counter.value++}`,
 				type: node.name as HubSkeletonRenderNode['type'],
 				props,
 				children: resolveNodes(node.children, runtimeParams, runtimeVariant),
 				isSurface: node.name === 'line' || node.name === 'block' || node.name === 'circle'
-			};
-
-			return Array.from({ length: node.repeat }, () => builtNode).map((entry, index) => ({
-				...entry,
-				id: `${entry.id}-${index}`
 			}));
 		}
 
@@ -354,10 +359,9 @@ export function resolveHubSkeletonNodes(
 		};
 		const presetTemplate = variantDef?.template ?? preset.template;
 		const presetDsl = interpolateHubSkeletonParams(resolveTemplateDsl(presetTemplate, options.breakpoint), presetParams);
-		const presetAst = parseHubSkeletonDsl(presetDsl);
-		const resolvedPresetNodes = resolveNodes(presetAst, presetParams, activeVariant);
+		const presetAst = parseHubSkeletonDsl(presetDsl, { allowNone: true });
 
-		return Array.from({ length: node.repeat }, () => resolvedPresetNodes).flat();
+		return Array.from({ length: node.repeat }, () => resolveNodes(presetAst, presetParams, activeVariant)).flat();
 	};
 
 	const resolveNodes = (

@@ -382,6 +382,21 @@ describe('resolveHubSkeletonNodes', () => {
 		expect(new Set(rendered.map((node) => node.id)).size).toBe(4);
 	});
 
+	it('gives an id of its own to everything inside each copy', () => {
+		const registry = createRegistryStub([{ name: 'person', template: 'circle+line' }]);
+		const rendered = resolveHubSkeletonNodes(parseHubSkeletonDsl('stack>person*2+line'), { ...baseOptions, registry });
+		const twice = resolveHubSkeletonNodes(parseHubSkeletonDsl('grid*2'), baseOptions);
+		const nested = resolveHubSkeletonNodes(parseHubSkeletonDsl('grid>stack>line*3'), baseOptions);
+		const idsOf = (nodes: typeof rendered): string[] => nodes.flatMap((node) => [node.id, ...idsOf(node.children)]);
+
+		for (const tree of [rendered, twice, nested]) {
+			const ids = idsOf(tree);
+			expect(new Set(ids).size).toBe(ids.length);
+		}
+
+		expect(idsOf(rendered)).toHaveLength(6);
+	});
+
 	it('expands large multipliers', () => {
 		const rendered = resolveHubSkeletonNodes(parseHubSkeletonDsl('stack>line*250'), baseOptions);
 

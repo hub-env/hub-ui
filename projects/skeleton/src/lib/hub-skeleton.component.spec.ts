@@ -126,6 +126,48 @@ describe('HubSkeletonComponent', () => {
 		});
 	});
 
+	describe('drawing', () => {
+		let fixture: ComponentFixture<HubSkeletonComponent>;
+
+		const nodes = (type: string): HTMLElement[] =>
+			Array.from(fixture.nativeElement.querySelectorAll(`.hub-skeleton__node--${type}`));
+
+		beforeEach(() => {
+			fixture = TestBed.createComponent(HubSkeletonComponent);
+		});
+
+		it('reads a width without a unit as pixels, like the other sizes', () => {
+			fixture.componentRef.setInput('template', 'line(width:120,height:10)+line(width:40%)');
+			fixture.detectChanges();
+
+			expect(nodes('line').map((line) => line.style.getPropertyValue('--hub-skeleton-node-width'))).toEqual([
+				'120px',
+				'40%'
+			]);
+		});
+
+		it('leaves its variables for the page to set, in every tone', () => {
+			fixture.componentRef.setInput('template', 'line');
+			fixture.detectChanges();
+
+			const styles = Array.from(document.querySelectorAll('style'), (style) => style.textContent ?? '').join('\n');
+
+			for (const token of ['bg', 'highlight', 'radius', 'gap', 'animation-duration']) {
+				expect(styles).toMatch(new RegExp(`var\\(--hub-skeleton-${token},`));
+				expect(styles).not.toMatch(new RegExp(`--hub-skeleton-${token}\\s*:`));
+			}
+		});
+
+		it('draws no line where a preset is asked for none', () => {
+			fixture.componentRef.setInput('preset', 'card');
+			fixture.componentRef.setInput('params', { rows: 0 });
+			fixture.detectChanges();
+
+			expect(nodes('block').length).toBe(1);
+			expect(nodes('line').length).toBe(2);
+		});
+	});
+
 	describe('accessibility', () => {
 		let fixture: ComponentFixture<HubSkeletonComponent>;
 

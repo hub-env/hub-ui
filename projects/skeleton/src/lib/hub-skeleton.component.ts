@@ -71,23 +71,22 @@ import { hubSkeletonNodeStyles, resolveHubSkeletonView } from './utils/hub-skele
 			}
 
 			.hub-skeleton {
-				--hub-skeleton-bg: rgba(148, 163, 184, 0.18);
-				--hub-skeleton-highlight: rgba(255, 255, 255, 0.52);
-				--hub-skeleton-radius: 12px;
-				--hub-skeleton-gap: 12px;
-				--hub-skeleton-animation-duration: 1.35s;
+				/* The public variables are read and never declared here, so one set on the element, or on
+				 * anything around it, wins over the tone. */
+				--hub-skeleton-tone-bg: rgba(148, 163, 184, 0.18);
+				--hub-skeleton-tone-highlight: rgba(255, 255, 255, 0.52);
 				display: block;
 				width: 100%;
 			}
 
 			.hub-skeleton--subtle {
-				--hub-skeleton-bg: rgba(148, 163, 184, 0.12);
-				--hub-skeleton-highlight: rgba(255, 255, 255, 0.38);
+				--hub-skeleton-tone-bg: rgba(148, 163, 184, 0.12);
+				--hub-skeleton-tone-highlight: rgba(255, 255, 255, 0.38);
 			}
 
 			.hub-skeleton--contrast {
-				--hub-skeleton-bg: rgba(71, 85, 105, 0.28);
-				--hub-skeleton-highlight: rgba(255, 255, 255, 0.28);
+				--hub-skeleton-tone-bg: rgba(71, 85, 105, 0.28);
+				--hub-skeleton-tone-highlight: rgba(255, 255, 255, 0.28);
 			}
 
 			.hub-skeleton__node {
@@ -98,18 +97,18 @@ import { hubSkeletonNodeStyles, resolveHubSkeletonView } from './utils/hub-skele
 			.hub-skeleton__node--surface {
 				background: linear-gradient(
 					90deg,
-					var(--hub-skeleton-bg) 0%,
-					var(--hub-skeleton-bg) 32%,
-					var(--hub-skeleton-highlight) 50%,
-					var(--hub-skeleton-bg) 68%,
-					var(--hub-skeleton-bg) 100%
+					var(--hub-skeleton-bg, var(--hub-skeleton-tone-bg)) 0%,
+					var(--hub-skeleton-bg, var(--hub-skeleton-tone-bg)) 32%,
+					var(--hub-skeleton-highlight, var(--hub-skeleton-tone-highlight)) 50%,
+					var(--hub-skeleton-bg, var(--hub-skeleton-tone-bg)) 68%,
+					var(--hub-skeleton-bg, var(--hub-skeleton-tone-bg)) 100%
 				);
 				background-size: 220% 100%;
-				border-radius: var(--hub-skeleton-node-radius, var(--hub-skeleton-radius));
+				border-radius: var(--hub-skeleton-node-radius, var(--hub-skeleton-radius, 12px));
 			}
 
 			.hub-skeleton--animated .hub-skeleton__node--surface {
-				animation: hub-skeleton-shimmer var(--hub-skeleton-animation-duration) ease-in-out infinite;
+				animation: hub-skeleton-shimmer var(--hub-skeleton-animation-duration, 1.35s) ease-in-out infinite;
 			}
 
 			.hub-skeleton__node--line,
@@ -128,7 +127,7 @@ import { hubSkeletonNodeStyles, resolveHubSkeletonView } from './utils/hub-skele
 			.hub-skeleton__node--stack {
 				display: flex;
 				flex-direction: column;
-				gap: var(--hub-skeleton-node-gap, var(--hub-skeleton-gap));
+				gap: var(--hub-skeleton-node-gap, var(--hub-skeleton-gap, 12px));
 				align-items: var(--hub-skeleton-node-align, stretch);
 				justify-content: var(--hub-skeleton-node-justify, flex-start);
 			}
@@ -140,7 +139,7 @@ import { hubSkeletonNodeStyles, resolveHubSkeletonView } from './utils/hub-skele
 			.hub-skeleton__node--grid {
 				display: grid;
 				grid-template-columns: repeat(var(--hub-skeleton-node-columns, 2), minmax(0, 1fr));
-				gap: var(--hub-skeleton-node-gap, var(--hub-skeleton-gap));
+				gap: var(--hub-skeleton-node-gap, var(--hub-skeleton-gap, 12px));
 				align-items: var(--hub-skeleton-node-align, stretch);
 			}
 

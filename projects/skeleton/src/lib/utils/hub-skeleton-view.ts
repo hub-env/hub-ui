@@ -61,7 +61,7 @@ export function resolveHubSkeletonView(
 	const { template, params, variant } = resolveRequest(request, registry);
 	const dsl = interpolateHubSkeletonParams(resolveTemplateDsl(template, breakpoint), params);
 
-	return resolveHubSkeletonNodes(parseHubSkeletonDsl(dsl), {
+	return resolveHubSkeletonNodes(parseHubSkeletonDsl(dsl, { allowNone: true }), {
 		breakpoint,
 		params,
 		registry,
@@ -78,7 +78,7 @@ export function resolveHubSkeletonView(
 export function hubSkeletonNodeStyles(node: HubSkeletonRenderNode): Record<string, string | null> {
 	const props = node.props;
 	return {
-		'--hub-skeleton-node-width': props['width'] ?? null,
+		'--hub-skeleton-node-width': toCssSize(props['width']),
 		'--hub-skeleton-node-height': toCssSize(props['height']),
 		'--hub-skeleton-node-size': toCssSize(props['size']),
 		'--hub-skeleton-node-radius': toCssSize(props['radius']),

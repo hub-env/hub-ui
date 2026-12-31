@@ -7,6 +7,16 @@
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/skeleton), the repository that now
   holds every Hub UI package. Nothing changes in how you install or use this one.
 
+### Fixed
+
+- **`--hub-skeleton-*` variables set on `hub-skeleton`, or on anything around it, are applied.** The component declared them
+  again inside, so the example of this README changed nothing. They also win over the tone of `appearance`.
+- **A `width` without a unit is in pixels.** `line(width:120)` wrote a value that is no width, while `height`, `size`,
+  `radius` and `gap` already took it as pixels.
+- **A count of zero draws nothing.** `[params]="{ rows: 0 }"` on the `card` preset failed with an error.
+- **Repeated nodes no longer share identifiers.** Repeating a preset or a container gave the copies the same ones, and Angular
+  warned about it.
+
 ## [22.3.4] - 2026-09-28
 
 ### Changed
