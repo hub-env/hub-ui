@@ -29,6 +29,13 @@ export interface HubTabNavHandle {
 	select: (item: HubTabNavItem) => void;
 }
 
+/*
+ * A tab keeps its button when the list is reordered. An object has no text of its own to tell it
+ * apart, and one written in the JSX is new on every render, so those go by position.
+ */
+const tabKey = (value: unknown, index: number) =>
+	typeof value === 'object' && value !== null ? index : `${typeof value}:${String(value)}`;
+
 /** A strip of tabs with no content of its own: you draw the view from the selected value. */
 export const HubTabNav = forwardRef<HubTabNavHandle, HubTabNavProps>(function HubTabNav(
 	{
@@ -67,7 +74,7 @@ export const HubTabNav = forwardRef<HubTabNavHandle, HubTabNavProps>(function Hu
 		event.preventDefault();
 		const item = items[target];
 		if (!item || item.disabled) return;
-		setActive(item.value);
+		select(item);
 		host.current?.querySelectorAll<HTMLElement>('.hub-tab-nav__nav-link')[target]?.focus();
 	};
 
@@ -93,7 +100,7 @@ export const HubTabNav = forwardRef<HubTabNavHandle, HubTabNavProps>(function Hu
 					const off = Boolean(item.disabled);
 					return (
 						<li
-							key={String(item.value)}
+							key={tabKey(item.value, index)}
 							className={classes('hub-tab-nav__nav-item', {
 								'hub-tab-nav__nav-item--active': selected,
 								'hub-tab-nav__nav-item--disabled': off

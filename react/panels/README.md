@@ -650,7 +650,7 @@ instead of a list of custom properties. Every parameter is optional and only the
 you pass are emitted.
 
 ```scss
-@use 'react-hub-ui-panels/styles' as panels;
+@use 'react-hub-ui-panels/styles/index' as panels;
 
 .settings {
 	@include panels.hub-panels-theme($accent: var(--hub-sys-color-brand), $border-radius: 0.75rem);

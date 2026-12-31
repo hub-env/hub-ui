@@ -159,7 +159,10 @@ export const HubSidePanel = forwardRef<HubSidePanelHandle, HubSidePanelProps>(fu
 
 	const escape = (event: KeyboardEvent<HTMLElement>) => {
 		onKeyDown?.(event);
-		if (event.key !== 'Escape' || !open || !closeOnEscape || event.nativeEvent.defaultPrevented) return;
+		const { key, altKey, ctrlKey, metaKey, shiftKey, nativeEvent, currentTarget } = event;
+		if (key !== 'Escape' || altKey || ctrlKey || metaKey || shiftKey) return;
+		/* A layer rendered in a portal bubbles its keys here though it is not inside the panel. */
+		if (!open || !closeOnEscape || nativeEvent.defaultPrevented || !currentTarget.contains(event.target as Node)) return;
 		event.preventDefault();
 		setOpen(false);
 	};

@@ -11,10 +11,10 @@ import {
 } from 'react';
 import { HubHost, hubMergeRefs, resolveHubAccent, useHubControlled, useHubId, useHubLayoutEffect } from 'react-hub-ui-utils';
 import { classes } from './classes';
-import { panelQueryString, panelRoute } from '../../../projects/panels/src/lib/utils/panel-route';
+import { panelRoute } from '../../../projects/panels/src/lib/utils/panel-route';
 import { PanelsContext } from './context';
 import type { PanelRecord } from './controller';
-import { goTo } from './location';
+import { goTo, routeQuery } from './location';
 import type { HubPanelAppearance, HubPanelVariant } from './types';
 
 /** Props of {@link HubPanel}. */
@@ -94,7 +94,7 @@ function createRecord(): PanelRecord {
 	record.navigate = () => {
 		const route = panelRoute(record.props.routerLink);
 		if (!route) return;
-		const query = panelQueryString(record.props.queryParams);
+		const query = routeQuery(record.props.queryParams);
 		goTo(query ? `${route}?${query}` : route);
 	};
 	record.handle = {

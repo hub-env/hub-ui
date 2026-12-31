@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { HubHost, hubMergeRefs, resolveHubAccent, useHubEvent, useHubLayoutEffect } from 'react-hub-ui-utils';
 import { classes } from './classes';
-import { panelHeaderGroups } from '../../../projects/panels/src/lib/utils/panel-selection';
+import { fromPanelSelection, panelHeaderGroups } from '../../../projects/panels/src/lib/utils/panel-selection';
 import { headerKeyTarget } from '../../../projects/panels/src/lib/utils/roving-index';
 import {
 	headerStackHeight,
@@ -343,7 +343,7 @@ export const HubPanels = forwardRef<HubPanelsHandle, HubPanelsProps>(function Hu
 
 	const spacer = !justified && type !== 'pills' && <div className="hub-panels__spacer" />;
 	const contentClass = { 'hub-panels__content--pills': type === 'pills' };
-	const selected = panels.filter((record) => record.active).map((record) => record.handle.value);
+	const selected = fromPanelSelection(controller.values(), true, compareWith) as unknown[];
 
 	return (
 		<HubHost

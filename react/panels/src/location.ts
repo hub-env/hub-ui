@@ -44,6 +44,25 @@ export function watchAddress(listener: Listener): Listener {
 	};
 }
 
+/* What the Angular router leaves readable in a query. */
+const encodeQuery = (text: string) =>
+	encodeURIComponent(text).replace(/%(40|3A|24|2C|3B)/g, (code) => decodeURIComponent(code));
+
+/**
+ * Query of a route, written as the Angular router writes it: encoded, an array as one entry per item
+ * and nothing for `null` or `undefined`.
+ */
+export function routeQuery(params: Record<string, unknown> | null | undefined): string {
+	return Object.entries(params ?? {})
+		.flatMap(([name, value]) =>
+			[value]
+				.flat()
+				.filter((item) => item !== null && item !== undefined)
+				.map((item) => `${encodeQuery(name)}=${encodeQuery(String(item))}`)
+		)
+		.join('&');
+}
+
 /**
  * Goes to a route without reloading. The `popstate` it sends is what routers listen to in order
  * to draw the new screen.

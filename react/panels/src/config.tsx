@@ -18,7 +18,11 @@ export interface HubPanelsConfigProviderProps {
 /** Changes the defaults of the panels containers inside it. */
 export function HubPanelsConfigProvider({ config, children }: HubPanelsConfigProviderProps) {
 	const inherited = useContext(HubPanelsConfigContext);
-	const value = useMemo(() => ({ ...inherited, ...config }), [inherited, config]);
+	/* An option left `undefined`, as a forwarded prop is, keeps the value from above. */
+	const value = useMemo(() => {
+		const given = Object.fromEntries(Object.entries(config).filter(([, own]) => own !== undefined));
+		return { ...inherited, ...given };
+	}, [inherited, config]);
 	return <HubPanelsConfigContext.Provider value={value}>{children}</HubPanelsConfigContext.Provider>;
 }
 

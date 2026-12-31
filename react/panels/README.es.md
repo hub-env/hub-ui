@@ -650,7 +650,7 @@ Para los ajustes más habituales hay un mixin SCSS de una sola llamada, así un 
 solo se emiten los que pasas.
 
 ```scss
-@use 'react-hub-ui-panels/styles' as panels;
+@use 'react-hub-ui-panels/styles/index' as panels;
 
 .settings {
 	@include panels.hub-panels-theme($accent: var(--hub-sys-color-brand), $border-radius: 0.75rem);

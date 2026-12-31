@@ -1,6 +1,20 @@
 import { act, fireEvent, render } from '@testing-library/react';
-import { createRef, StrictMode, useState } from 'react';
-import { HubPanel, HubPanels, HubSidePanel, HubSidePanelContainer, useHubPanelHeader, type HubPanelsHandle } from './index';
+import { createRef, forwardRef, StrictMode, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { vi } from 'vitest';
+import {
+	HubPanel,
+	HubPanels,
+	HubPanelsConfigProvider,
+	HubSidePanel,
+	HubSidePanelContainer,
+	HubTabNav,
+	useHubPanelHeader,
+	type HubPanelHandle,
+	type HubPanelProps,
+	type HubPanelsHandle,
+	type HubPanelsProps
+} from './index';
 
 const tabs = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLButtonElement>('.hub-panels__nav-link'));
 const settle = () => act(async () => undefined);
@@ -237,5 +251,368 @@ describe('the mode of a side panel', () => {
 		view.rerender(panel('over'));
 
 		expect(told).toEqual(['side', 'over']);
+	});
+});
+
+const openRows = (root: HTMLElement) =>
+	[...root.querySelectorAll('.hub-panels__accordion-btn')].map((button) => button.getAttribute('aria-expanded') === 'true');
+
+function Rows({ second, ...props }: Partial<HubPanelsProps> & { second?: Partial<HubPanelProps> }) {
+	return (
+		<HubPanels type="accordion" {...props}>
+			<HubPanel heading="A" value="a" />
+			<HubPanel heading="B" value="b" {...second} />
+			<HubPanel heading="C" value="c" />
+		</HubPanels>
+	);
+}
+
+describe('a value written to the accordion', () => {
+	it('is read with the `multiple` of the moment', async () => {
+		const view = render(<Rows value="a" />);
+		view.rerender(<Rows multiple value="a" />);
+		view.rerender(<Rows multiple value={['a', 'b']} />);
+		await settle();
+		expect(openRows(view.container)).toEqual([true, true, false]);
+
+		view.rerender(<Rows value={['b', 'c']} />);
+		await settle();
+		expect(openRows(view.container)).toEqual([false, true, false]);
+
+		view.rerender(<Rows multiple value={['b', 'c']} />);
+		await settle();
+		expect(openRows(view.container)).toEqual([false, true, true]);
+	});
+
+	it('leaves a disabled panel closed', async () => {
+		const view = render(<Rows value="b" second={{ disabled: true }} />);
+		await settle();
+		expect(openRows(view.container)).toEqual([false, false, false]);
+	});
+
+	it('opens the first of two panels that share it when only one may be open', async () => {
+		const view = render(<Rows value="a" second={{ value: 'a' }} />);
+		await settle();
+		expect(openRows(view.container)).toEqual([true, false, false]);
+	});
+
+	it('asks a panel with its own `active` once, and accepts a refusal', async () => {
+		const asked: boolean[] = [];
+		const view = render(<Rows value="b" second={{ active: false, onActiveChange: (next) => asked.push(next) }} />);
+		await settle();
+		expect(openRows(view.container)).toEqual([false, false, false]);
+		expect(asked).toEqual([true]);
+	});
+});
+
+describe('what reaches the page from React', () => {
+	it('sends in a form the value narrowed by `bindValue`', async () => {
+		const view = render(
+			<form>
+				<HubPanels name="section" bindValue="key" value="x">
+					<HubPanel heading="A" value={{ key: 'x' }} />
+					<HubPanel heading="B" value={{ key: 'y' }} />
+				</HubPanels>
+			</form>
+		);
+		await settle();
+		expect(new FormData(view.container.querySelector('form')!).getAll('section')).toEqual(['x']);
+	});
+
+	it('encodes the query of a routed panel', async () => {
+		const view = render(
+			<HubPanels>
+				<HubPanel heading="A" routerLink="/a" queryParams={{ q: 'x&y=1', none: null, tag: ['1', '2'] }} />
+				<HubPanel heading="B" routerLink="/b" />
+			</HubPanels>
+		);
+		await settle();
+		fireEvent.click(tabs(view.container)[0]);
+		await settle();
+		expect(window.location.search).toBe('?q=x%26y%3D1&tag=1&tag=2');
+		view.unmount();
+		window.history.replaceState(null, '', '/');
+	});
+
+	it('reports no change when a key lands on the selected tab of a tab nav', () => {
+		const changes: unknown[] = [];
+		const view = render(
+			<HubTabNav defaultActive={1} onActiveChange={(next) => changes.push(next)} items={[{ value: 1, label: 'One' }]} />
+		);
+		fireEvent.keyDown(view.getByRole('tab'), { key: 'Home' });
+		expect(changes).toEqual([]);
+	});
+
+	it('draws the tabs of a tab nav whose values are objects', () => {
+		const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		render(
+			<HubTabNav
+				items={[
+					{ value: { id: 1 }, label: 'One' },
+					{ value: { id: 2 }, label: 'Two' }
+				]}
+			/>
+		);
+		expect(errors).not.toHaveBeenCalled();
+		errors.mockRestore();
+	});
+
+	it('names a side panel as a region by the element it points at', () => {
+		const view = render(<HubSidePanel role="region" ariaLabelledBy="title" header={<h2 id="title">Assistant</h2>} />);
+		expect(view.getByRole('region', { name: 'Assistant' })).not.toBeNull();
+	});
+
+	it('closes a side panel only on a plain Escape pressed inside it', () => {
+		const view = render(
+			<HubSidePanelContainer>
+				<HubSidePanel defaultOpen>
+					<input aria-label="near" />
+					{createPortal(<input aria-label="far" />, document.body)}
+				</HubSidePanel>
+			</HubSidePanelContainer>
+		);
+		const panel = view.container.querySelector('hub-side-panel')!;
+
+		fireEvent.keyDown(view.getByLabelText('far'), { key: 'Escape' });
+		fireEvent.keyDown(view.getByLabelText('near'), { key: 'Escape', shiftKey: true });
+		expect(panel.classList).toContain('hub-side-panel--open');
+
+		fireEvent.keyDown(view.getByLabelText('near'), { key: 'Escape' });
+		expect(panel.classList).not.toContain('hub-side-panel--open');
+	});
+
+	it('tells each activation once in StrictMode and gives the handle to a function ref', async () => {
+		const told: string[] = [];
+		let handle: HubPanelsHandle | null = null;
+		const view = render(
+			<StrictMode>
+				<HubPanels ref={(given) => void (handle = given)}>
+					{['A', 'B'].map((name) => (
+						<HubPanel
+							key={name}
+							heading={name}
+							onSelectPanel={() => told.push(`select ${name}`)}
+							onDeselectPanel={() => told.push(`deselect ${name}`)}
+						/>
+					))}
+				</HubPanels>
+			</StrictMode>
+		);
+		await settle();
+		fireEvent.click(tabs(view.container)[1]);
+		await settle();
+		expect(told).toEqual(['select A', 'deselect A', 'select B']);
+		expect(handle!.element.tagName).toBe('HUB-PANELS');
+	});
+});
+
+const links = (root: HTMLElement) => tabs(root).map((tab) => tab.getAttribute('aria-selected') === 'true');
+
+const Three = forwardRef<HubPanelsHandle, Partial<HubPanelsProps> & { each?: Partial<HubPanelProps> }>(function Three(
+	{ each, ...props },
+	ref
+) {
+	return (
+		<HubPanels ref={ref} {...props}>
+			{['One', 'Two', 'Three'].map((name) => (
+				<HubPanel key={name} heading={name} {...each} />
+			))}
+		</HubPanels>
+	);
+});
+
+describe('the headers of a strip', () => {
+	it('walk with the arrows, Home and End, and remove with Delete', async () => {
+		const view = render(<Three each={{ removable: true }} />);
+		await settle();
+		const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+		const focused = () => document.activeElement!.textContent!.trim();
+		tabs(view.container)[0].focus();
+
+		press('ArrowRight');
+		expect(focused()).toBe('Two');
+		press('End');
+		expect(focused()).toBe('Three');
+		press('ArrowRight');
+		expect(focused()).toBe('One');
+		press('Home');
+		press('ArrowLeft');
+		expect(focused()).toBe('Three');
+
+		await act(async () => void press('Delete'));
+		expect(tabs(view.container).map((tab) => tab.textContent!.trim())).toEqual(['One', 'Two']);
+	});
+
+	it('ignore every key with `isKeysAllowed` off', async () => {
+		const view = render(<Three isKeysAllowed={false} each={{ removable: true }} />);
+		await settle();
+		tabs(view.container)[0].focus();
+
+		fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
+		fireEvent.keyDown(document.activeElement!, { key: 'Delete' });
+
+		expect(document.activeElement).toBe(tabs(view.container)[0]);
+		expect(tabs(view.container).length).toBe(3);
+	});
+
+	it('take their defaults from the provider above', async () => {
+		const view = render(
+			<HubPanelsConfigProvider config={{ type: 'pills', ariaLabel: 'Sections' }}>
+				<Three />
+			</HubPanelsConfigProvider>
+		);
+		await settle();
+		expect(view.getByRole('tablist', { name: 'Sections' }).classList).toContain('hub-panels__nav--pills');
+	});
+});
+
+describe('the provider of the defaults', () => {
+	it('keeps the value from above for an option given as `undefined`', async () => {
+		const view = render(
+			<HubPanelsConfigProvider config={{ type: undefined, ariaLabel: undefined }}>
+				<Three />
+			</HubPanelsConfigProvider>
+		);
+		await settle();
+		expect(view.getByRole('tablist', { name: 'Tabs' }).classList).toContain('hub-panels__nav--tabs');
+	});
+});
+
+describe('the methods of the container', () => {
+	it('select, toggle and remove panels, and report the change with the previous one', async () => {
+		const given: HubPanelHandle[] = [];
+		const removed: ReactNode[] = [];
+		const changes: ReactNode[][] = [];
+		const handle = createRef<HubPanelsHandle>();
+		const view = render(
+			<HubPanels ref={handle} onPanelChange={({ prev, current }) => changes.push([prev?.heading, current.heading])}>
+				{['One', 'Two', 'Three', 'Four'].map((name, index) => (
+					<HubPanel
+						key={name}
+						heading={name}
+						ref={(panel) => void (panel && (given[index] = panel))}
+						onRemoved={(panel) => removed.push(panel.heading)}
+					/>
+				))}
+			</HubPanels>
+		);
+		await settle();
+
+		await act(async () => handle.current!.selectPanel(given[1]));
+		expect(links(view.container)).toEqual([false, true, false, false]);
+		expect(changes).toEqual([['One', 'Two']]);
+
+		await act(async () => handle.current!.togglePanel(given[1]));
+		expect(links(view.container)).toEqual([false, false, false, false]);
+
+		await act(async () => handle.current!.removePanel(given[0]));
+		expect(removed).toEqual(['One']);
+		expect(tabs(view.container).length).toBe(3);
+
+		await act(async () => handle.current!.removePanelAndRefocus(given[3]));
+		expect(removed).toEqual(['One', 'Four']);
+		expect(document.activeElement).toBe(tabs(view.container)[1]);
+	});
+
+	it('leaves a controlled panel to its owner', async () => {
+		function Demo() {
+			const [active, setActive] = useState(true);
+			return (
+				<>
+					<button onClick={() => setActive((own) => !own)}>flip</button>
+					<HubPanels type="accordion">
+						<HubPanel heading="One" active={active} onActiveChange={setActive} />
+					</HubPanels>
+				</>
+			);
+		}
+		const view = render(<Demo />);
+		await settle();
+		expect(openRows(view.container)).toEqual([true]);
+
+		fireEvent.click(view.getByText('flip'));
+		await settle();
+		expect(openRows(view.container)).toEqual([false]);
+
+		fireEvent.click(view.getByRole('button', { name: 'One' }));
+		await settle();
+		expect(openRows(view.container)).toEqual([true]);
+	});
+});
+
+describe('what a panel takes', () => {
+	it('matches the value of a form with `compareWith`', async () => {
+		const view = render(
+			<HubPanels
+				type="accordion"
+				value={{ id: 2 }}
+				compareWith={(a, b) => (a as { id: number }).id === (b as { id?: number }).id}
+			>
+				<HubPanel heading="A" value={{ id: 1 }} />
+				<HubPanel heading="B" value={{ id: 2 }} />
+			</HubPanels>
+		);
+		await settle();
+		expect(openRows(view.container)).toEqual([false, true]);
+	});
+
+	it('pairs the header and the content by its `id`, and keeps a collapsed row inert', async () => {
+		const view = render(
+			<HubPanels type="accordion">
+				<HubPanel id="faq" heading={<em>Rich</em>}>
+					Answer
+				</HubPanel>
+			</HubPanels>
+		);
+		await settle();
+		const header = view.getByRole('button', { name: 'Rich' });
+		const region = view.container.querySelector('#faq')!;
+		expect(header.querySelector('em')).not.toBeNull();
+		expect(header.id).toBe('faq-link');
+		expect(header.getAttribute('aria-controls')).toBe('faq');
+		expect(header.getAttribute('aria-expanded')).toBe('false');
+		expect(region.getAttribute('aria-labelledby')).toBe('faq-link');
+		expect(region.hasAttribute('inert')).toBe(true);
+
+		fireEvent.click(header);
+		await settle();
+		expect(header.getAttribute('aria-expanded')).toBe('true');
+		expect(region.hasAttribute('inert')).toBe(false);
+	});
+
+	it('adds `customClass` to the tab and to the pane', async () => {
+		const view = render(<Three each={{ customClass: 'mine' }} />);
+		await settle();
+		expect(view.container.querySelectorAll('.hub-panels__nav-item.mine').length).toBe(3);
+		expect(view.container.querySelectorAll('hub-panel.mine').length).toBe(3);
+	});
+
+	it('tints, flushes and fills a card', () => {
+		const view = render(<HubPanel variant="success" flush fill />);
+		const card = view.container.querySelector<HTMLElement>('hub-panel')!;
+		expect(card.classList).toContain('hub-panels__panel--flush');
+		expect(card.classList).toContain('hub-panels__panel--fill');
+		expect(card.getAttribute('data-variant')).toBe('success');
+		expect(card.style.getPropertyValue('--hub-panels-card-accent')).toContain('--hub-sys-color-success');
+	});
+
+	it('compares the query of the address only under `pathMatch="full"`', async () => {
+		window.history.replaceState(null, '', '/a?tab=2');
+		const view = render(
+			<HubPanels>
+				<HubPanel heading="One" routerLink="/a" queryParams={{ tab: '1' }} pathMatch="full" />
+				<HubPanel heading="Two" routerLink="/a" queryParams={{ tab: '2' }} pathMatch="full" />
+			</HubPanels>
+		);
+		await settle();
+		expect(links(view.container)).toEqual([false, true]);
+		view.unmount();
+		window.history.replaceState(null, '', '/');
+	});
+
+	it('gives a tab of a tab nav the `id` of its item', () => {
+		const view = render(<HubTabNav justified items={[{ value: 'a', label: 'A', id: 'first' }]} />);
+		expect(view.getByRole('tab').id).toBe('first');
+		expect(view.getByRole('tablist').classList).toContain('hub-tab-nav__nav--justified');
 	});
 });
