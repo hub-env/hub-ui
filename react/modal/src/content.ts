@@ -71,6 +71,18 @@ function followMarkers(parent: Node, markers: Marker[]): void {
 }
 
 /**
+ * Whether an element is a piece of a component of the house, such as the buttons row of a stepper. The
+ * selectors share out what the content writes, and those pieces stay in their component.
+ */
+function isPiece(element: Element, body: Element): boolean {
+	for (let up = element.parentElement; up && up !== body; up = up.parentElement) {
+		const prefix = `${up.localName}__`;
+		if (prefix.startsWith('hub-') && [...element.classList].some((name) => name.startsWith(prefix))) return true;
+	}
+	return false;
+}
+
+/**
  * Binds the triggers of the content of a window and moves what the selectors match to the header,
  * the top of the body and the footer. It runs once, when React has painted the content.
  *
@@ -88,8 +100,14 @@ export function arrangeModalContent(
 
 	const document = body.ownerDocument;
 	const selectors = [options.headerSelector, options.footerSelector, options.bodySelector].filter(Boolean) as string[];
-	const markers = selectors
-		.flatMap((selector) => Array.from(body.querySelectorAll(selector)))
+	const matches = selectors.flatMap((selector) => Array.from(body.querySelectorAll(selector)));
+	/* Out of the way while the content is shared out, and back in its place after. */
+	const pieces = matches
+		.filter((element) => isPiece(element, body))
+		.map((element) => ({ element, place: document.createComment('') }));
+	pieces.forEach(({ element, place }) => element.replaceWith(place));
+	const markers = matches
+		.filter((element) => !pieces.some((piece) => piece.element === element))
 		.map((element): Marker => {
 			const marker = {
 				element,
@@ -108,6 +126,7 @@ export function arrangeModalContent(
 	heading?.append(...headerNodes);
 	body.append(...bodyNodes);
 	footer?.append(...footerNodes);
+	pieces.forEach(({ element, place }) => place.replaceWith(element));
 
 	markers.forEach(followChildren);
 	const parents = new Set([body, ...markers.map((marker) => marker.parent)]);

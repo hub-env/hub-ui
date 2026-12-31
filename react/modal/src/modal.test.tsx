@@ -1,6 +1,6 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { StrictMode, useContext, useState } from 'react';
-import { HubOutletProvider } from 'react-hub-ui-utils';
+import { HubHost, HubOutletProvider } from 'react-hub-ui-utils';
 import { HUB_MODAL_DATA, useHubActiveModal } from './active-modal';
 import { useHubModal, type HubModal } from './modal';
 
@@ -67,6 +67,26 @@ describe('content that changes while the modal is open', () => {
 
 		act(() => update(0));
 		expect(find('.hub-modal__heading').textContent).toBe('Step 0');
+	});
+});
+
+describe('a component of the house inside a modal', () => {
+	it('keeps the pieces it draws, and only what the content writes goes to the footer', () => {
+		mount();
+		const content = (
+			<HubHost as="hub-stepper">
+				<div className="hub-stepper__controls">Back</div>
+				<div className="controls">Save</div>
+			</HubHost>
+		);
+		act(
+			() =>
+				void modal
+					.open(content, { ...slots, footerSelector: '.hub-stepper__controls, .controls' })
+					.result.catch(() => {})
+		);
+		expect(find('.hub-modal__body .hub-stepper__controls').textContent).toBe('Back');
+		expect(find('.hub-modal__footer').textContent).toBe('Save');
 	});
 });
 
