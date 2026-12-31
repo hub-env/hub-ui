@@ -344,7 +344,7 @@ function FilterField({ header, value, onValueChange, t }: Pick<FilterCellProps, 
 				>
 					{!!filter.placeholder && <option value="">{filter.placeholder}</option>}
 					{(options ?? []).map((option: any, index: number) => (
-						<option key={index} value={option[filter.bindValue || 'id']}>
+						<option key={index} value={String(option[filter.bindValue || 'id'])}>
 							{option[filter.bindLabel || 'name']}
 						</option>
 					))}

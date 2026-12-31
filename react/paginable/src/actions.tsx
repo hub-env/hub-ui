@@ -1,5 +1,5 @@
 import { createContext, useContext, useRef, useState, type ReactNode, type RefCallback } from 'react';
-import { useHubLayoutEffect } from 'react-hub-ui-utils';
+import { useHubLayoutEffect, useHubOutletScope, type HubOutlet } from 'react-hub-ui-utils';
 import {
 	actionsConfig,
 	buttonSources,
@@ -25,8 +25,12 @@ export type * from '../../../projects/paginable/src/lib/actions/actions.model';
  * `react-hub-ui-buttons` is one.
  */
 export interface HubPaginableActionsAdapter {
-	/** Draws the actions of one row inside `container`, which is left to it. */
-	create(container: Element, config: HubPaginableActionsConfig): HubPaginableActionsHandle;
+	/**
+	 * Draws the actions of one row inside `container`, which is left to it.
+	 *
+	 * @param outlet Paints in the tree of the table, so what is opened in it reads the contexts there.
+	 */
+	create(container: Element, config: HubPaginableActionsConfig, outlet?: HubOutlet): HubPaginableActionsHandle;
 }
 
 /** The actions adapter in force, or `null` to draw the built-in buttons. */
@@ -104,6 +108,7 @@ export function useHubPaginableActions<T = any, E extends Element = HTMLElement>
 	options: HubPaginableActionsOptions<T> = {}
 ): { ref: RefCallback<E> } {
 	const adapter = useContext(HUB_PAGINABLE_ACTIONS);
+	const outlet = useHubOutletScope();
 	const [container, ref] = useState<E | null>(null);
 	const handle = useRef<HubPaginableActionsHandle | null>(null);
 	const { row, collapsed = false, moreLabel, placement, invoke, disabled = false } = options;
@@ -126,7 +131,7 @@ export function useHubPaginableActions<T = any, E extends Element = HTMLElement>
 				const described = parts.map((part) => part.build(values.slice(at, (at += part.sources.length))));
 				const config = actionsConfig(described, { collapsed, moreLabel, placement });
 				if (handle.current) handle.current.update(config);
-				else handle.current = adapter.create(container, config);
+				else handle.current = adapter.create(container, config, outlet);
 			}
 		);
 	}, [adapter, container, actions, row, collapsed, moreLabel, placement, invoke, disabled]);

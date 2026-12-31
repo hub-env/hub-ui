@@ -1369,6 +1369,9 @@ and `labelType: 'visually-hidden'` in the `HubPaginableControlConfig`. A label e
 page and answers to voice control. An adapter that ignores it does not leave the control without a name: the table looks
 at what it got back and sets `ariaLabel` itself.
 
+`create` also receives an `outlet`. An adapter that draws with React paints with `outlet.open(content, container)`, and
+its controls read the contexts of the table.
+
 ```ts
 const myAdapter: HubPaginableFormControlsAdapter = {
 	create(container, config: HubPaginableControlConfig) {

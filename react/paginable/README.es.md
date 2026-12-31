@@ -1370,6 +1370,9 @@ vea, con `label` y `labelType: 'visually-hidden'` en el `HubPaginableControlConf
 traducción de la página y responde al control por voz. Un adaptador que no le haga caso no deja el control sin nombre:
 la tabla mira lo que ha recibido y pone ella misma `ariaLabel`.
 
+`create` recibe también un `outlet`. Un adaptador que pinta con React usa `outlet.open(contenido, container)` y sus
+controles leen los contextos de la tabla.
+
 ```ts
 const myAdapter: HubPaginableFormControlsAdapter = {
 	create(container, config: HubPaginableControlConfig) {

@@ -261,6 +261,7 @@ function ActionLabel({ label }: { label: PaginableActionButton['label'] }) {
 	return <>{text}</>;
 }
 
+/** The list behind `HubPaginableList`, kept apart so that the export can carry its type argument. */
 function HubPaginableListInner<T>(props: HubPaginableListProps<T>, ref: Ref<HubPaginableListHandle<T>>) {
 	const config = useHubPaginable().config.defaults ?? {};
 	const {

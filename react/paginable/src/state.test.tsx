@@ -69,6 +69,11 @@ describe('HubPaginableDefaultsService', () => {
 const fallback = <span className="fallback">fallback</span>;
 
 describe('HubPaginableStateOutlet', () => {
+	it('holds whatever it paints in an element of its own', () => {
+		const { container } = render(<HubPaginableStateOutlet fallback={fallback} />);
+		expect(container.firstElementChild!.tagName).toBe('HUB-STATE-OUTLET');
+	});
+
 	it('renders the built-in fallback when nothing is provided', () => {
 		const { container } = render(<HubPaginableStateOutlet fallback={fallback} />);
 		expect(container.innerHTML).toContain('fallback');

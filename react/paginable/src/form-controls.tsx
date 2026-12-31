@@ -1,5 +1,5 @@
 import { createContext, useContext, useRef, useState, type ReactNode, type RefCallback } from 'react';
-import { useHubControlled, useHubEvent, useHubLayoutEffect } from 'react-hub-ui-utils';
+import { useHubControlled, useHubEvent, useHubLayoutEffect, useHubOutletScope, type HubOutlet } from 'react-hub-ui-utils';
 import { nameAdapterControl } from '../../../projects/paginable/src/lib/form-controls/control-name';
 import type {
 	HubPaginableControlConfig,
@@ -13,8 +13,12 @@ export type * from '../../../projects/paginable/src/lib/form-controls/form-contr
 
 /** Draws the inputs and selects of a table with a component library. */
 export interface HubPaginableFormControlsAdapter {
-	/** Creates one control inside `container`, which is left to it. */
-	create(container: Element, config: HubPaginableControlConfig): HubPaginableControlHandle;
+	/**
+	 * Creates one control inside `container`, which is left to it.
+	 *
+	 * @param outlet Paints in the tree of the table, so what is opened in it reads the contexts there.
+	 */
+	create(container: Element, config: HubPaginableControlConfig, outlet?: HubOutlet): HubPaginableControlHandle;
 }
 
 /** The form controls adapter in force, or `null` to draw native controls. */
@@ -69,6 +73,7 @@ export function useHubPaginableControl<E extends Element = HTMLElement>(
 	options: HubPaginableControlOptions = {}
 ): { ref: RefCallback<E> } {
 	const adapter = useContext(HUB_PAGINABLE_FORM_CONTROLS);
+	const outlet = useHubOutletScope();
 	const [container, ref] = useState<E | null>(null);
 	const [value, setValue] = useHubControlled<unknown>(options.value, options.defaultValue ?? '', options.onValueChange);
 	const handle = useRef<HubPaginableControlHandle | null>(null);
@@ -89,7 +94,7 @@ export function useHubPaginableControl<E extends Element = HTMLElement>(
 			cssClass = '',
 			options: choices = []
 		} = options;
-		handle.current = adapter.create(container, {
+		const config: HubPaginableControlConfig = {
 			kind,
 			value,
 			type: controlType,
@@ -100,7 +105,8 @@ export function useHubPaginableControl<E extends Element = HTMLElement>(
 			cssClass,
 			options: choices,
 			onValueChange: change
-		});
+		};
+		handle.current = adapter.create(container, config, outlet);
 
 		const name = ariaLabel || label;
 		let observer: MutationObserver | null = null;

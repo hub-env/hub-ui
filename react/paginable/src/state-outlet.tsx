@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { createElement, useEffect, useState, type ReactNode } from 'react';
 import type { PaginableStateContext } from '../../../projects/paginable/src/lib/interfaces/paginable-state-context';
 import { normalizeStateDefault } from './services';
 import type { PaginableStateDefault, ResolvedStateDefault } from './types';
@@ -38,14 +38,17 @@ export function HubPaginableStateOutlet({
 		return () => void (current = false);
 	}, [source]);
 
-	if (template) return <>{template}</>;
+	/* The element a stylesheet or a test finds the state by. */
+	const host = (content: ReactNode) => createElement('hub-state-outlet', null, content);
+
+	if (template) return host(template);
 
 	const component = normalized?.component ?? (loader ? loaded : null);
 	const chosen: ResolvedStateDefault | null | undefined = component
 		? { component, inputs: normalized?.inputs }
 		: globalDefault;
-	if (!chosen) return <>{fallback}</>;
+	if (!chosen) return host(fallback);
 
 	const Chosen = chosen.component;
-	return <Chosen {...chosen.inputs?.(context)} />;
+	return host(<Chosen {...chosen.inputs?.(context)} />);
 }

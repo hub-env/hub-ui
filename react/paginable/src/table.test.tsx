@@ -613,3 +613,38 @@ describe('controls built through the adapter carry an accessible name', () => {
 		expect(label!.getAttribute('for')).toBeNull();
 	});
 });
+
+describe('what an adapter paints in the outlet it is given', () => {
+	const seen: string[] = [];
+	function Probe() {
+		seen.push(String(useContext(HUB_FIELD_FEEDBACK)));
+		return null;
+	}
+
+	it('reads the contexts of the table', () => {
+		const painted: HubPaginableFormControlsAdapter = {
+			create(container, _config, outlet) {
+				const entry = outlet!.open(<Probe />, container);
+				return { setValue: () => {}, destroy: () => entry.close() };
+			}
+		};
+		render(
+			<HubPaginableFormControlsProvider adapter={painted}>
+				<HubTable searchable flushFields />
+			</HubPaginableFormControlsProvider>,
+			{ wrapper: HubPaginableProvider }
+		);
+
+		expect(seen.at(-1)).toBe('tooltip');
+	});
+});
+
+describe('HubTable dropdown filter', () => {
+	it('gives an option without an id the value the DOM would write', () => {
+		const { one } = paint({
+			headers: [{ property: 'name', filter: { type: 'dropdown', mode: 'row', options: ['Office'] } }],
+			data: PEOPLE
+		});
+		expect(one('select.hub-table__filter-control option')!.getAttribute('value')).toBe('undefined');
+	});
+});
