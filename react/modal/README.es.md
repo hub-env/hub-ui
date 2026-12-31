@@ -571,7 +571,7 @@ import { HubModalConfigProvider } from 'react-hub-ui-modal';
 
 ## Glass
 
-Con la capa glass de `ng-hub-ui-ds` activa (un ancestro con `data-hub-glass` o `data-theme="glass"`), el diálogo toma un fondo translúcido, un destello, un desenfoque del fondo y un borde de luz, y el pie deja ver el tinte del diálogo en lugar de añadir el suyo. Sin la capa no cambia nada. La capa viene de `ng-hub-ui-ds`; `useHubGlassLight()` de `react-hub-ui-utils` hace que el destello siga al puntero.
+Con la capa glass de `ng-hub-ui-ds` activa (un ancestro con `data-hub-glass` o `data-theme="glass"`), el diálogo toma un fondo translúcido, un destello, un desenfoque del fondo y un borde de luz, y el pie deja ver el tinte del diálogo en lugar de añadir el suyo. Sin la capa no cambia nada. La capa viene de `ng-hub-ui-ds`; `HubGlassLightProvider` de `react-hub-ui-utils` hace que el destello siga al puntero.
 
 ## Estilos
 

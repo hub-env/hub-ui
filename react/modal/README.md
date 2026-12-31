@@ -577,7 +577,7 @@ import { HubModalConfigProvider } from 'react-hub-ui-modal';
 
 ## Glass
 
-With the glass layer of `ng-hub-ui-ds` on (an ancestor with `data-hub-glass` or `data-theme="glass"`), the dialog takes a translucent background, a sheen, a backdrop blur and a light rim, and the footer lets the dialog's tint show through instead of adding its own. Without the layer nothing changes. The layer comes from `ng-hub-ui-ds`; `useHubGlassLight()` from `react-hub-ui-utils` makes the sheen follow the pointer.
+With the glass layer of `ng-hub-ui-ds` on (an ancestor with `data-hub-glass` or `data-theme="glass"`), the dialog takes a translucent background, a sheen, a backdrop blur and a light rim, and the footer lets the dialog's tint show through instead of adding its own. Without the layer nothing changes. The layer comes from `ng-hub-ui-ds`; `HubGlassLightProvider` from `react-hub-ui-utils` makes the sheen follow the pointer.
 
 ## Styling
 
