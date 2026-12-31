@@ -40,7 +40,7 @@ import {
 	isMoveSourceOf,
 	moveShiftOf
 } from '../../../projects/spreadsheet/src/lib/components/spreadsheet/sheet-panel-view';
-import { isInside, SheetCell } from './cell';
+import { isInside, sheetCell } from './cell';
 import { HUB_SPREADSHEET_CONTROLS } from './controls';
 import { SheetHeader } from './header';
 import { keyEventOf } from './native';
@@ -386,16 +386,15 @@ function HubSpreadsheetInner<TRow>(props: HubSpreadsheetProps<TRow>, ref: Forwar
 													)}
 													{drawnColumns.map((col) =>
 														/* A cell swallowed by a merge is not drawn: its block already takes the place. */
-														isHiddenCellOf(view, row, col) ? null : (
-															<SheetCell
-																key={columnKey(col)}
-																store={store}
-																row={row}
-																col={col}
-																grouped={groupedColumns.has(col) || groupedRows.has(row)}
-																onSuppliedEditor={setSuppliedEditor}
-															/>
-														)
+														isHiddenCellOf(view, row, col)
+															? null
+															: sheetCell(
+																	store,
+																	row,
+																	col,
+																	groupedColumns.has(col) || groupedRows.has(row),
+																	setSuppliedEditor
+																)
 													)}
 													{columnWindow.after > 0 && (
 														<td

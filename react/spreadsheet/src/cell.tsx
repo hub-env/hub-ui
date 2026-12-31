@@ -1,5 +1,5 @@
 /** One cell of the grid, with whatever it is showing or being edited with. */
-import { Fragment, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, memo, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { hubClassNames, hubMergeRefs, useHubTooltip } from 'react-hub-ui-utils';
 import {
 	affordanceOf,
@@ -36,6 +36,7 @@ import {
 	showsAffordanceOf,
 	tabIndexOf
 } from '../../../projects/spreadsheet/src/lib/components/spreadsheet/sheet-cell-view';
+import type { SheetEngine } from '../../../projects/spreadsheet/src/lib/components/spreadsheet/sheet-engine';
 import { isMoveSourceOf, moveShiftOf } from '../../../projects/spreadsheet/src/lib/components/spreadsheet/sheet-panel-view';
 import { tokenizeFormula } from '../../../projects/spreadsheet/src/lib/formulas/formula-tokens';
 import type { HubSpreadsheetControlConfig } from '../../../projects/spreadsheet/src/lib/editors/editor-adapter.shapes';
@@ -251,151 +252,314 @@ function HostedEditor({
 	return <div className="hub-spreadsheet__custom-editor" ref={hubMergeRefs(control.ref, onElement)} />;
 }
 
-/** Props of {@link SheetCell}. */
-interface SheetCellProps<TRow> {
-	/** The sheet. */
-	store: SheetStore<TRow>;
+/** Calls what the owner draws a cell with in a component of its own, so it may use hooks. */
+function OwnCell({ draw }: { /** Draws the cell. */ draw: () => ReactNode }) {
+	return <>{draw()}</>;
+}
+
+/** Props of {@link CellBox}. All of them values, but for what is not drawn as plain text. */
+interface CellBoxProps {
+	/** The logic of the sheet, for the listeners. */
+	sheet: SheetEngine<any>;
 	/** Row of the cell, by its place in the data. */
 	row: number;
 	/** Column of the cell. */
 	col: number;
-	/** Whether it belongs to a foldable group. */
-	grouped: boolean;
-	/** Told the box of a supplied editor as it comes and goes. */
-	onSuppliedEditor: (element: HTMLDivElement | null) => void;
+	/** Classes of the cell. */
+	className?: string;
+	/** Its place in the tab order. */
+	tabIndex: number;
+	/** How many rows it takes, when more than one. */
+	rowSpan?: number;
+	/** How many columns it takes, when more than one. */
+	colSpan?: number;
+	/** Whether it belongs to the selection. */
+	selected: boolean;
+	/** Whether it can be typed into. */
+	editable: boolean;
+	/** The keys it answers beyond the usual ones. */
+	shortcuts?: string;
+	/** Whether what it holds is wrong. */
+	invalid?: true;
+	/** How its saving goes. */
+	state?: string;
+	/** Where it sits when its column is frozen. */
+	inlineStart?: number;
+	/** Where it sits when its row is frozen. */
+	blockStart?: number;
+	/** What its tooltip says. */
+	tooltip: string;
+	/** Whether it holds a formula, with the button that opens it. */
+	formula: boolean;
+	/** The editor, while the cell is open. */
+	editor?: ReactNode;
+	/** What the owner draws in place of the value. */
+	own?: ReactNode;
+	/** Whether the box of a yes/no cell is ticked. Not given in the other kinds. */
+	checked?: boolean;
+	/** The accessible name of that box. */
+	checkLabel?: string;
+	/** The value as text. */
+	text?: string;
+	/** The appended value as text, or the label of its column while there is none. */
+	appendText?: string;
+	/** Whether that text stands for a value still to be chosen. */
+	appendHint?: boolean;
+	/** Whether pressing it opens its list. */
+	appendEditable?: boolean;
+	/** The list of the appended value, while it is open. */
+	appendList?: ReactNode;
+	/** What an empty cell hints at. */
+	placeholder?: string;
+	/** The arrow of a list or a date. */
+	affordance?: 'date' | 'list';
+	/** The second line. */
+	secondary?: string | null;
+	/** Whether it carries the handle that fills the cells beside it. */
+	fillHandle?: boolean;
 }
 
-/** One cell of the grid. */
-export function SheetCell<TRow>({ store, row, col, grouped, onSuppliedEditor }: SheetCellProps<TRow>) {
+/**
+ * The cell on the page. Each move of the cursor paints the whole sheet, and a cell that is given the
+ * same as the last time is left alone. It is not handed the store: a value read from there could
+ * change without this cell being told.
+ */
+const CellBox = memo(function CellBox(props: CellBoxProps) {
+	const { sheet, row, col, editable, editor, text, placeholder } = props;
+	const tooltip = useHubTooltip<HTMLTableCellElement>(props.tooltip);
+
+	return (
+		<td
+			ref={tooltip.ref}
+			className={props.className}
+			role="gridcell"
+			data-cell={`${row}-${col}`}
+			tabIndex={props.tabIndex}
+			aria-colindex={col + 1}
+			rowSpan={props.rowSpan}
+			colSpan={props.colSpan}
+			aria-rowspan={props.rowSpan}
+			aria-colspan={props.colSpan}
+			aria-selected={props.selected}
+			aria-readonly={!editable || undefined}
+			aria-keyshortcuts={props.shortcuts}
+			aria-invalid={props.invalid}
+			aria-busy={props.state === 'saving' || undefined}
+			style={{ insetInlineStart: props.inlineStart, insetBlockStart: props.blockStart }}
+			data-state={props.state}
+			onMouseDown={(event) => {
+				if (!isInside(event)) return;
+				sheet.pointer.onMouseDown(event, row, col);
+
+				// The page gives a pressed control the focus after this handler, and the keyboard belongs
+				// to the cell: it is asked for again once the press has had its effect.
+				const pressed = (event.target as Element).closest('a[href], button, input, select, textarea, [tabindex]');
+
+				if (event.button === 0 && !event.defaultPrevented && pressed !== event.currentTarget) {
+					setTimeout(() => sheet.cursor.focusActive());
+				}
+			}}
+			onMouseUp={(event) => isInside(event) && sheet.pointer.onMouseUp(event, row, col)}
+			onDoubleClick={(event) => isInside(event) && sheet.editing.startEdit(undefined)}
+			onContextMenu={(event) => isInside(event) && sheet.pointer.onContextMenu(event, row, col)}
+		>
+			{editor ?? (
+				<>
+					{props.checked !== undefined && (
+						<SheetCheckbox
+							key="check"
+							className="hub-spreadsheet__check"
+							checked={props.checked}
+							disabled={!editable}
+							aria-label={props.checkLabel}
+							onChange={() => sheet.editing.toggleBoolean(row, col)}
+							onClick={(event) => event.stopPropagation()}
+						/>
+					)}
+					{props.own}
+					{text !== undefined && <span className="hub-spreadsheet__value">{text}</span>}
+					{props.appendList}
+					{props.appendText !== undefined && (
+						<span
+							className={hubClassNames(
+								'hub-spreadsheet__append',
+								props.appendHint && 'hub-spreadsheet__append--hint',
+								props.appendEditable && 'hub-spreadsheet__append--editable'
+							)}
+							aria-hidden={props.appendHint ? 'true' : undefined}
+							onMouseDown={(event) => sheet.append.onAppendDown(event, row, col)}
+							onMouseUp={(event) => event.stopPropagation()}
+						>
+							{` ${props.appendText}`}
+						</span>
+					)}
+					{placeholder && (
+						<span className="hub-spreadsheet__placeholder" aria-hidden="true">
+							{` ${placeholder} `}
+						</span>
+					)}
+					{props.affordance && (
+						<span
+							className={hubClassNames(
+								'hub-spreadsheet__affordance',
+								props.affordance === 'date' && 'hub-spreadsheet__affordance--date'
+							)}
+							aria-hidden="true"
+							onMouseDown={(event) => sheet.editing.onAffordanceDown(event, row, col)}
+						/>
+					)}
+					{props.secondary && <small className="hub-spreadsheet__secondary">{props.secondary}</small>}
+					{props.fillHandle && (
+						<span
+							className="hub-spreadsheet__fill-handle"
+							aria-hidden="true"
+							onMouseDown={(event) => sheet.fill.onFillHandleDown(event)}
+						/>
+					)}
+				</>
+			)}
+			{props.formula && (
+				<button
+					key="fx"
+					className={hubClassNames('hub-spreadsheet__fx', editable && 'hub-spreadsheet__fx--editable')}
+					type="button"
+					tabIndex={-1}
+					aria-hidden="true"
+					onMouseDown={(event) => sheet.editing.editFormula(row, col, event)}
+				/>
+			)}
+		</td>
+	);
+});
+
+/** What the cell being edited holds. */
+function editorOf<TRow>(
+	store: SheetStore<TRow>,
+	row: number,
+	col: number,
+	onSuppliedEditor: (element: HTMLDivElement | null) => void
+): ReactElement {
+	const { view, sheet, parts, props } = store;
+	const column = view.columns[col];
+	const custom = templateOf(props.renderEditor, column.key);
+
+	if (custom) {
+		return (
+			<SuppliedEditor key="custom" onElement={onSuppliedEditor}>
+				{custom(
+					withValue(
+						editorContextOf(view, row, col, {
+							commit: (value) => sheet.editing.commitFromEditor(value),
+							cancel: () => sheet.editing.cancelEdit(),
+							draft: (value) => sheet.editing.hold(value)
+						})
+					)
+				)}
+			</SuppliedEditor>
+		);
+	}
+
+	const hosted = hostedControlOf(view, parts, row, col, (value) => sheet.editing.commitFromEditor(value));
+
+	if (hosted) {
+		return <HostedEditor key="hosted" config={hosted} onElement={onSuppliedEditor} />;
+	}
+
+	if (column.kind === 'select') {
+		return (
+			<Fragment key="list">
+				<List store={store} row={row} col={col} />
+				<span className="hub-spreadsheet__affordance hub-spreadsheet__affordance--open" aria-hidden="true" />
+			</Fragment>
+		);
+	}
+
+	/* Each in a place of its own, so the coloured copy coming and going never takes the field with it. */
+	return (
+		<Fragment key="field">
+			{view.writingFormula && <Tokens key="tokens" draft={view.draft} />}
+			<Field key="field" store={store} col={col} />
+		</Fragment>
+	);
+}
+
+/** What a cell shows while nobody is editing it. */
+function restOf<TRow>(store: SheetStore<TRow>, row: number, col: number): Partial<CellBoxProps> {
 	const { view, sheet, parts, props } = store;
 	const column = view.columns[col];
 	const cell = view.grid[row][col];
+	const own = templateOf(props.renderCell, column.key);
+	const rest: Partial<CellBoxProps> = {
+		secondary: cell.secondary,
+		affordance: showsAffordanceOf(view, parts, row, col) ? (column.kind === 'date' ? 'date' : 'list') : undefined,
+		fillHandle: hasFillHandleOf(view, row, col)
+	};
+
+	if (column.kind === 'boolean') {
+		rest.checked = isOnOf(cell);
+		rest.checkLabel = view.headers[col];
+	}
+
+	if (own) {
+		rest.own = (
+			<OwnCell draw={() => own(withValue(cellContextOf(view, row, col, () => sheet.cursor.openCell(row, col))))} />
+		);
+	} else if (column.kind !== 'boolean') {
+		const unsaved = view.invalidDrafts[cellKeyOf(view, row, col)];
+		const shown = displayOf(cell, column);
+		const part = appendOf(view, row, col);
+
+		rest.text = unsaved ?? shown;
+		rest.placeholder = unsaved === undefined && !shown ? (cell.placeholder ?? column.placeholder ?? undefined) : undefined;
+
+		if (part && view.appendOpen?.row === row && view.appendOpen?.col === col) {
+			rest.appendList = <AppendList store={store} row={row} col={col} />;
+		} else if (part && (part.label || part.editable)) {
+			rest.appendText = part.label || column.append!.label;
+			rest.appendHint = !part.label;
+			rest.appendEditable = part.editable;
+		}
+	}
+
+	return rest;
+}
+
+/**
+ * One cell of the grid, with everything about it worked out from the sheet as it is now.
+ *
+ * @param store The sheet.
+ * @param row Row of the cell, by its place in the data.
+ * @param col Column of the cell.
+ * @param grouped Whether it belongs to a foldable group.
+ * @param onSuppliedEditor Told the box of a supplied editor as it comes and goes.
+ */
+export function sheetCell<TRow>(
+	store: SheetStore<TRow>,
+	row: number,
+	col: number,
+	grouped: boolean,
+	onSuppliedEditor: (element: HTMLDivElement | null) => void
+): ReactElement {
+	const { view, sheet, parts } = store;
+	const column = view.columns[col];
+	const cell = view.grid[row][col];
 	const key = cellKeyOf(view, row, col);
-	const state = view.states[key];
 	const unsaved = view.invalidDrafts[key];
 	const error = unsaved === undefined ? view.errors[key] : sheet.cursor.say('INVALID_DRAFT', { text: unsaved });
 	const editable = canEditOf(view, row, col);
 	const active = isActiveOf(view, row, col);
 	const editing = view.editing && active;
-	const hosted = editing ? hostedControlOf(view, parts, row, col, (value) => sheet.editing.commitFromEditor(value)) : null;
 	const corner = cornerOf(view, row, col);
 	const selected = isSelectedOf(view, row, col);
 	const formula = isFormulaCellOf(view, row, col);
-	const rowSpan = rowSpanOf(view, row, col) ?? undefined;
-	const colSpan = colSpanOf(view, row, col) ?? undefined;
-	const tooltip = useHubTooltip<HTMLTableCellElement>(error ?? cell.title ?? '');
-
-	function content(): ReactNode {
-		if (editing) {
-			const custom = templateOf(props.renderEditor, column.key);
-
-			if (custom) {
-				return (
-					<SuppliedEditor key="custom" onElement={onSuppliedEditor}>
-						{custom(
-							withValue(
-								editorContextOf(view, row, col, {
-									commit: (value) => sheet.editing.commitFromEditor(value),
-									cancel: () => sheet.editing.cancelEdit(),
-									draft: (value) => sheet.editing.hold(value)
-								})
-							)
-						)}
-					</SuppliedEditor>
-				);
-			}
-
-			if (hosted) {
-				return <HostedEditor key="hosted" config={hosted} onElement={onSuppliedEditor} />;
-			}
-
-			if (column.kind === 'select') {
-				return (
-					<Fragment key="list">
-						<List store={store} row={row} col={col} />
-						<span className="hub-spreadsheet__affordance hub-spreadsheet__affordance--open" aria-hidden="true" />
-					</Fragment>
-				);
-			}
-
-			return null;
-		}
-
-		const own = templateOf(props.renderCell, column.key);
-		const part = column.kind === 'boolean' || own ? null : appendOf(view, row, col);
-		const placeholder = cell.placeholder ?? column.placeholder;
-
-		return (
-			<>
-				{column.kind === 'boolean' && (
-					<SheetCheckbox
-						key="check"
-						className="hub-spreadsheet__check"
-						checked={isOnOf(cell)}
-						disabled={!editable}
-						aria-label={view.headers[col]}
-						onChange={() => sheet.editing.toggleBoolean(row, col)}
-						onClick={(event) => event.stopPropagation()}
-					/>
-				)}
-				{own
-					? own(withValue(cellContextOf(view, row, col, () => sheet.cursor.openCell(row, col))))
-					: column.kind !== 'boolean' && (
-							<>
-								<span className="hub-spreadsheet__value">{unsaved ?? displayOf(cell, column)}</span>
-								{part &&
-									(view.appendOpen?.row === row && view.appendOpen?.col === col ? (
-										<AppendList store={store} row={row} col={col} />
-									) : (
-										(part.label || part.editable) && (
-											<span
-												className={hubClassNames(
-													'hub-spreadsheet__append',
-													!part.label && 'hub-spreadsheet__append--hint',
-													part.editable && 'hub-spreadsheet__append--editable'
-												)}
-												aria-hidden={part.label ? undefined : 'true'}
-												onMouseDown={(event) => sheet.append.onAppendDown(event, row, col)}
-												onMouseUp={(event) => event.stopPropagation()}
-											>
-												{` ${part.label || column.append!.label}`}
-											</span>
-										)
-									))}
-								{unsaved === undefined && placeholder && !displayOf(cell, column) && (
-									<span className="hub-spreadsheet__placeholder" aria-hidden="true">
-										{` ${placeholder} `}
-									</span>
-								)}
-							</>
-						)}
-				{showsAffordanceOf(view, parts, row, col) && (
-					<span
-						className={hubClassNames(
-							'hub-spreadsheet__affordance',
-							column.kind === 'date' && 'hub-spreadsheet__affordance--date'
-						)}
-						aria-hidden="true"
-						onMouseDown={(event) => sheet.editing.onAffordanceDown(event, row, col)}
-					/>
-				)}
-				{cell.secondary && <small className="hub-spreadsheet__secondary">{cell.secondary}</small>}
-				{hasFillHandleOf(view, row, col) && (
-					<span
-						className="hub-spreadsheet__fill-handle"
-						aria-hidden="true"
-						onMouseDown={(event) => sheet.fill.onFillHandleDown(event)}
-					/>
-				)}
-			</>
-		);
-	}
-
-	const plainField = editing && !templateOf(props.renderEditor, column.key) && !hosted && column.kind !== 'select';
+	const shift = moveShiftOf(view, 'column', col);
 
 	return (
-		<td
-			ref={tooltip.ref}
+		<CellBox
+			key={column.key}
+			sheet={sheet}
+			row={row}
+			col={col}
 			className={hubClassNames(
 				'hub-spreadsheet__cell',
 				grouped && 'hub-spreadsheet__grouped',
@@ -419,58 +583,23 @@ export function SheetCell<TRow>({ store, row, col, grouped, onSuppliedEditor }: 
 				isColumnEdgeOf(view, col) && 'hub-spreadsheet__cell--frozen-col-edge',
 				isRowEdgeOf(view, row) && 'hub-spreadsheet__cell--frozen-row-edge',
 				isMoveSourceOf(view, 'column', col) && 'hub-spreadsheet__move-source',
-				moveShiftOf(view, 'column', col) === 'back' && 'hub-spreadsheet__move-back',
-				moveShiftOf(view, 'column', col) === 'forward' && 'hub-spreadsheet__move-forward',
+				shift === 'back' && 'hub-spreadsheet__move-back',
+				shift === 'forward' && 'hub-spreadsheet__move-forward',
 				((active && view.invalid) || !!error || hasFormulaErrorOf(view, row, col)) && 'hub-spreadsheet__cell--invalid'
 			)}
-			role="gridcell"
-			data-cell={`${row}-${col}`}
 			tabIndex={tabIndexOf(view, row, col)}
-			aria-colindex={col + 1}
-			rowSpan={rowSpan}
-			colSpan={colSpan}
-			aria-rowspan={rowSpan}
-			aria-colspan={colSpan}
-			aria-selected={selected}
-			aria-readonly={!editable || undefined}
-			aria-keyshortcuts={keyShortcutsOf(view, parts, row, col) ?? undefined}
-			aria-invalid={(active && view.invalid) || error ? true : undefined}
-			aria-busy={state === 'saving' || undefined}
-			style={{
-				insetInlineStart: columnOffsetOf(view, col) ?? undefined,
-				insetBlockStart: rowOffsetOf(view, row) ?? undefined
-			}}
-			data-state={state}
-			onMouseDown={(event) => {
-				if (!isInside(event)) return;
-				sheet.pointer.onMouseDown(event, row, col);
-
-				// The page gives a pressed control the focus after this handler, and the keyboard belongs
-				// to the cell: it is asked for again once the press has had its effect.
-				const pressed = (event.target as Element).closest('a[href], button, input, select, textarea, [tabindex]');
-
-				if (event.button === 0 && !event.defaultPrevented && pressed !== event.currentTarget) {
-					setTimeout(() => sheet.cursor.focusActive());
-				}
-			}}
-			onMouseUp={(event) => isInside(event) && sheet.pointer.onMouseUp(event, row, col)}
-			onDoubleClick={(event) => isInside(event) && sheet.editing.startEdit(undefined)}
-			onContextMenu={(event) => isInside(event) && sheet.pointer.onContextMenu(event, row, col)}
-		>
-			{content()}
-			{/* A place of its own, so the coloured copy coming and going never takes the field with it. */}
-			{plainField && view.writingFormula && <Tokens key="tokens" draft={view.draft} />}
-			{plainField && <Field key="field" store={store} col={col} />}
-			{formula && (
-				<button
-					key="fx"
-					className={hubClassNames('hub-spreadsheet__fx', editable && 'hub-spreadsheet__fx--editable')}
-					type="button"
-					tabIndex={-1}
-					aria-hidden="true"
-					onMouseDown={(event) => sheet.editing.editFormula(row, col, event)}
-				/>
-			)}
-		</td>
+			rowSpan={rowSpanOf(view, row, col) ?? undefined}
+			colSpan={colSpanOf(view, row, col) ?? undefined}
+			selected={selected}
+			editable={editable}
+			shortcuts={keyShortcutsOf(view, parts, row, col) ?? undefined}
+			invalid={(active && view.invalid) || error ? true : undefined}
+			state={view.states[key]}
+			inlineStart={columnOffsetOf(view, col) ?? undefined}
+			blockStart={rowOffsetOf(view, row) ?? undefined}
+			tooltip={error ?? cell.title ?? ''}
+			formula={formula}
+			{...(editing ? { editor: editorOf(store, row, col, onSuppliedEditor) } : restOf(store, row, col))}
+		/>
 	);
 }
