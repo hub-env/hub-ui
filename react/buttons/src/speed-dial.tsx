@@ -1,4 +1,4 @@
-import { forwardRef, useRef, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useReducer, useRef, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
 import { HubHost, hubClassNames, hubMergeRefs, resolveHubAccent, useHubControlled, useHubHandle } from 'react-hub-ui-utils';
 import type { HubFabPosition, HubFabSize, HubSemanticColor } from '../../../projects/buttons/src/lib/models/button.types';
 import { useHubButtonColor } from './config';
@@ -73,10 +73,13 @@ export const HubSpeedDial = forwardRef<HubSpeedDialHandle, HubSpeedDialProps>(fu
 	/* Several calls may arrive before the next render. */
 	const current = useRef(isOpen);
 	current.current = isOpen;
+	/* Whoever controls the dial may refuse a change, and only a new render says what it really is. */
+	const [, resync] = useReducer((count: number) => count + 1, 0);
 	const change = (value: boolean) => {
 		if (current.current === value) return;
 		current.current = value;
 		setOpen(value);
+		resync();
 	};
 	const open = () => {
 		change(true);

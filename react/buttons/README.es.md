@@ -299,7 +299,7 @@ Título de un grupo, en mayúsculas.
 
 ### `hubActionsAdapter`
 
-Una librería anfitriona describe lo que ofrece una fila (iconos, textos, `disabled`, las acciones de un menú) y este adaptador lo pinta con estos componentes. Ningún paquete importa al otro. `create(element, config)` pinta las acciones dentro de un elemento vacío y devuelve `update(config)` y `destroy()`.
+Una librería anfitriona describe lo que ofrece una fila (iconos, textos, `disabled`, las acciones de un menú) y este adaptador lo pinta con estos componentes. Ningún paquete importa al otro. `create(element, config, outlet)` pinta las acciones dentro de un elemento vacío y devuelve `update(config)` y `destroy()`. El `outlet` es opcional: es el de `HubOutletScope`, de `react-hub-ui-utils`, y con él las acciones leen los contextos de la anfitriona.
 
 ### `HubActionsCell`
 
@@ -344,7 +344,7 @@ Con la capa de cristal de `ng-hub-ui-ds` activada (un antecesor con `data-hub-gl
 - `outline`, `soft` y `ghost` pasan a ser translúcidos; `outline` recibe un velo esmerilado. `solid` sigue opaco.
 - `solid`, `outline` y `soft` tienen brillo, reflejo y un borde de luz, que cede ante el anillo de foco. `ghost` tiene brillo y reflejo con el puntero encima. `link` queda fuera.
 - Los botones no desenfocan lo que hay detrás. El panel del dropdown sí.
-- `useHubGlassLight()` de `react-hub-ui-utils` hace que el reflejo siga al puntero.
+- `HubGlassLightProvider`, de `react-hub-ui-utils`, hace que el reflejo siga al puntero.
 
 ## Personalización con CSS
 

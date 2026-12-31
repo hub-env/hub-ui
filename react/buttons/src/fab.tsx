@@ -76,6 +76,9 @@ export const HubFab = forwardRef<HTMLElement, HubFabProps>(function HubFab(
 		};
 	}, [collapseOnScroll]);
 
+	/* Turned off while collapsed, nothing would ever expand it again. */
+	const folded = collapseOnScroll && collapsed;
+
 	/* `pointer-events: none` is only a style: a call to `click()` still arrives here. */
 	const click = (event: MouseEvent<HTMLElement>) => {
 		onClick?.(event);
@@ -99,7 +102,7 @@ export const HubFab = forwardRef<HTMLElement, HubFabProps>(function HubFab(
 				`hub-fab-${color}`,
 				`hub-fab-${size}`,
 				`hub-fab-${position}`,
-				extended && !collapsed && 'hub-fab-extended',
+				extended && !folded && 'hub-fab-extended',
 				disabled && 'hub-fab-disabled',
 				className
 			)}
@@ -111,7 +114,7 @@ export const HubFab = forwardRef<HTMLElement, HubFabProps>(function HubFab(
 			onKeyDown={keyDown}
 		>
 			{icon}
-			{extended && !collapsed ? <span className="hub-fab__label">{label}</span> : !extended ? children : null}
+			{extended && !folded ? <span className="hub-fab__label">{label}</span> : !extended ? children : null}
 		</HubHost>
 	);
 });

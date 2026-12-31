@@ -292,7 +292,7 @@ Title of a group, in capitals.
 
 ### `hubActionsAdapter`
 
-A host library describes what a row offers (icons, labels, `disabled`, the actions of a menu) and this adapter draws it with these components. Neither package imports the other. `create(element, config)` paints the actions inside an empty element and returns `update(config)` and `destroy()`.
+A host library describes what a row offers (icons, labels, `disabled`, the actions of a menu) and this adapter draws it with these components. Neither package imports the other. `create(element, config, outlet)` paints the actions inside an empty element and returns `update(config)` and `destroy()`. The `outlet` is optional: it is the one of `HubOutletScope`, from `react-hub-ui-utils`, and with it the actions read the contexts of the host.
 
 ### `HubActionsCell`
 
@@ -337,7 +337,7 @@ With the glass layer of `ng-hub-ui-ds` on (an ancestor with `data-hub-glass` or 
 - `outline`, `soft` and `ghost` become translucent; `outline` gets a frosted veil. `solid` stays opaque.
 - `solid`, `outline` and `soft` take a gloss, a sheen and a light rim, which gives way to the focus ring. `ghost` takes gloss and sheen on hover. `link` is left out.
 - Buttons do not blur what is behind them. The dropdown panel does.
-- `useHubGlassLight()` from `react-hub-ui-utils` makes the sheen follow the pointer.
+- `HubGlassLightProvider`, from `react-hub-ui-utils`, makes the sheen follow the pointer.
 
 ## CSS Customisation
 
