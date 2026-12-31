@@ -1,4 +1,4 @@
-import { createContext, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { defaultHubIconsConfig } from '../../../projects/icons/src/lib/models/default-icons-config';
 import type { HubIconsConfig } from '../../../projects/icons/src/lib/models/icons-config';
 
@@ -11,7 +11,7 @@ export const HubIconsErrorContext = createContext<(error: unknown) => void>((err
 export interface HubIconsProviderProps extends HubIconsConfig {
 	/**
 	 * Receives the error of an icon whose pack is missing or cannot draw it, to send it wherever the
-	 * application reports its errors.
+	 * application reports its errors. Without it, the one of an outer provider is kept.
 	 *
 	 * @default console.error
 	 */
@@ -20,18 +20,18 @@ export interface HubIconsProviderProps extends HubIconsConfig {
 	children?: ReactNode;
 }
 
-const logError = (error: unknown) => console.error(error);
-
 /**
  * Registers the icon packs for the icons inside it. It replaces the packs of an outer provider.
  *
  * Keep `packs` outside the component that renders this, or the icons resolve again on every render.
  */
-export function HubIconsProvider({ packs, defaultPack, onError = logError, children }: HubIconsProviderProps) {
+export function HubIconsProvider({ packs, defaultPack, onError, children }: HubIconsProviderProps) {
+	/* Where errors go belongs to the application, so a provider added only for its packs leaves it be. */
+	const outer = useContext(HubIconsErrorContext);
 	const config = useMemo(() => ({ ...defaultHubIconsConfig, packs, defaultPack }), [packs, defaultPack]);
 	return (
 		<HUB_ICONS_CONFIG.Provider value={config}>
-			<HubIconsErrorContext.Provider value={onError}>{children}</HubIconsErrorContext.Provider>
+			<HubIconsErrorContext.Provider value={onError ?? outer}>{children}</HubIconsErrorContext.Provider>
 		</HUB_ICONS_CONFIG.Provider>
 	);
 }

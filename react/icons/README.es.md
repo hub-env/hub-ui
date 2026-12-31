@@ -185,8 +185,8 @@ gana la tuya sea cual sea el orden:
 Sin adapter: basta pasar un `<HubIcon>` como hijo. Por ejemplo, dentro de un botón de `react-hub-ui-buttons` el lado del icono sigue el orden del marcado:
 
 ```tsx
-<HubButton><HubIcon name="floppy-disk" /> Guardar</HubButton>
-<HubButton>Siguiente <HubIcon name="arrow-right" /></HubButton>
+<HubButton as="button"><HubIcon name="floppy-disk" /> Guardar</HubButton>
+<HubButton as="button">Siguiente <HubIcon name="arrow-right" /></HubButton>
 ```
 
 ## 🔧 API
@@ -206,11 +206,11 @@ Sin adapter: basta pasar un `<HubIcon>` como hijo. Por ejemplo, dentro de un bot
 
 ### `<HubIconsProvider>`
 
-| Prop          | Tipo                          | Por defecto     | Descripción                                           |
-| ------------- | ----------------------------- | --------------- | ----------------------------------------------------- |
-| `packs`       | `Record<string, HubIconPack>` | —               | Packs registrados, por el nombre con el que se piden. |
-| `defaultPack` | `string`                      | —               | Pack que se usa cuando falta `pack`.                  |
-| `onError`     | `(error: unknown) => void`    | `console.error` | Recibe el error de un icono que no se puede resolver. |
+| Prop          | Tipo                          | Por defecto     | Descripción                                                                                                      |
+| ------------- | ----------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `packs`       | `Record<string, HubIconPack>` | —               | Packs registrados, por el nombre con el que se piden.                                                            |
+| `defaultPack` | `string`                      | —               | Pack que se usa cuando falta `pack`.                                                                             |
+| `onError`     | `(error: unknown) => void`    | `console.error` | Recibe el error de un icono que no se puede resolver. Un proveedor anidado que no lo lleve conserva el de fuera. |
 
 ### Registro
 

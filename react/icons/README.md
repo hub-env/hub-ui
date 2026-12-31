@@ -184,8 +184,8 @@ every rule this library writes on the icon element is zero-specificity, so yours
 No adapter needed: pass a `<HubIcon>` as a child. Inside a `react-hub-ui-buttons` button, for example, the side of the icon follows the order of the markup:
 
 ```tsx
-<HubButton><HubIcon name="floppy-disk" /> Save</HubButton>
-<HubButton>Next <HubIcon name="arrow-right" /></HubButton>
+<HubButton as="button"><HubIcon name="floppy-disk" /> Save</HubButton>
+<HubButton as="button">Next <HubIcon name="arrow-right" /></HubButton>
 ```
 
 ## 🔧 API
@@ -205,11 +205,11 @@ No adapter needed: pass a `<HubIcon>` as a child. Inside a `react-hub-ui-buttons
 
 ### `<HubIconsProvider>`
 
-| Prop          | Type                          | Default         | Description                                            |
-| ------------- | ----------------------------- | --------------- | ------------------------------------------------------ |
-| `packs`       | `Record<string, HubIconPack>` | —               | Registered packs, by the name used to ask for them.    |
-| `defaultPack` | `string`                      | —               | Pack used when `pack` is omitted.                      |
-| `onError`     | `(error: unknown) => void`    | `console.error` | Receives the error of an icon that cannot be resolved. |
+| Prop          | Type                          | Default         | Description                                                                                              |
+| ------------- | ----------------------------- | --------------- | -------------------------------------------------------------------------------------------------------- |
+| `packs`       | `Record<string, HubIconPack>` | —               | Registered packs, by the name used to ask for them.                                                      |
+| `defaultPack` | `string`                      | —               | Pack used when `pack` is omitted.                                                                        |
+| `onError`     | `(error: unknown) => void`    | `console.error` | Receives the error of an icon that cannot be resolved. A nested provider without it keeps the outer one. |
 
 ### Registry
 
