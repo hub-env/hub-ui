@@ -9,6 +9,7 @@ import {
 import { hubDropdownPositions } from '../../../projects/buttons/src/lib/directives/dropdown-positions';
 import type { HubDropdownPlacement } from '../../../projects/buttons/src/lib/models/button.types';
 import { useHubElementEvents, useHubEscape } from './dom';
+import { DROPDOWN_CONTEXT } from './dropdown-context';
 
 /** Options of {@link useHubDropdown}. */
 export interface HubDropdownOptions {
@@ -24,7 +25,7 @@ export interface HubDropdownOptions {
 	offsetY?: number;
 	/** Extra class of the overlay that holds the panel. @default '' */
 	panelClass?: string;
-	/** State of the dropdown, when you follow it. Changing it does not open or remove the panel. */
+	/** State of the dropdown, when you control it: changing it opens or closes the panel. */
 	isOpen?: boolean;
 	/** State the dropdown starts with. @default false */
 	defaultIsOpen?: boolean;
@@ -102,15 +103,9 @@ export function useHubDropdown<T extends HTMLElement = HTMLElement>(
 		latest.current = { ...options, placement, trigger, closeOnSelect, disabled, offsetY, panelClass };
 	});
 
-	const [isOpen, setIsOpen] = useState(controlled ?? defaultIsOpen);
-	/* Several calls may arrive before the next render. */
-	const openRef = useRef(isOpen);
-	useHubLayoutEffect(() => {
-		if (controlled === undefined) return;
-		openRef.current = controlled;
-		setIsOpen(controlled);
-	}, [controlled]);
-
+	const [isOpen, setIsOpen] = useState(false);
+	/* Whether `defaultIsOpen` still asks for the panel. */
+	const startOpen = useRef(defaultIsOpen);
 	const [box, setBox] = useState<{ element: HTMLElement; key: number } | null>(null);
 	const overlay = useRef<OverlayRef | null>(null);
 	const openings = useRef(0);
@@ -118,15 +113,17 @@ export function useHubDropdown<T extends HTMLElement = HTMLElement>(
 	const self = useRef<{ close(): void }>({ close: () => undefined });
 	const [interactions] = useState(() => new DropdownInteractions(() => self.current.close()));
 
+	/* Who controls the state is not told what it has just said itself. */
 	const set = (value: boolean) => {
-		openRef.current = value;
 		setIsOpen(value);
-		latest.current.onIsOpenChange?.(value);
+		if (value !== latest.current.isOpen) latest.current.onIsOpenChange?.(value);
 	};
 
 	const open = useHubEvent(() => {
 		const now = latest.current;
-		if (now.disabled || openRef.current || !element.current) return;
+		if (overlay.current || !element.current) return;
+		/* Asked to open through `isOpen`, it says it stayed closed. */
+		if (now.disabled) return set(false);
 
 		claimOpenDropdown(self.current);
 
@@ -153,7 +150,9 @@ export function useHubDropdown<T extends HTMLElement = HTMLElement>(
 	const close = useHubEvent(() => {
 		/* Before the guard: a pending countdown would otherwise fire into the next opening. */
 		interactions.stop();
-		if (!openRef.current) return;
+		startOpen.current = false;
+		/* What says whether there is something to close is the overlay, not the state. */
+		if (!overlay.current) return;
 
 		releaseOpenDropdown(self.current);
 		dispose();
@@ -163,10 +162,10 @@ export function useHubDropdown<T extends HTMLElement = HTMLElement>(
 	});
 	self.current.close = close as () => void;
 
-	const toggle = useHubEvent(() => (openRef.current ? close() : open()));
+	const toggle = useHubEvent(() => (overlay.current ? close() : open()));
 
 	useHubEscape(
-		() => openRef.current,
+		() => overlay.current !== null,
 		() => close()
 	);
 
@@ -182,13 +181,16 @@ export function useHubDropdown<T extends HTMLElement = HTMLElement>(
 		return () => {
 			releaseOpenDropdown(self.current);
 			interactions.stop();
-			if (overlay.current) {
-				openRef.current = false;
-				lost.current = true;
-			}
+			if (overlay.current) lost.current = true;
 			dispose();
 		};
 	}, [interactions]);
+
+	/* After the effect above, so that a panel it has just reported as lost can be opened again. */
+	useHubLayoutEffect(() => {
+		if (controlled ?? startOpen.current) open();
+		else if (controlled === false) close();
+	}, [controlled]);
 
 	const hover = useHubElementEvents<T>({
 		mouseenter: () => {
@@ -229,7 +231,9 @@ export function useHubDropdown<T extends HTMLElement = HTMLElement>(
 					if (latest.current.closeOnSelect) interactions.closeOnSelect(box.element);
 				}}
 			>
-				{typeof content === 'function' ? content({ close: close as () => void }) : content}
+				<DROPDOWN_CONTEXT.Provider value={{ closeOnSelect, close: close as () => void }}>
+					{typeof content === 'function' ? content({ close: close as () => void }) : content}
+				</DROPDOWN_CONTEXT.Provider>
 			</Painted>,
 			box.element,
 			String(box.key)

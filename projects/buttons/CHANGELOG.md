@@ -7,6 +7,13 @@
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/buttons), the repository that now
   holds every Hub UI package. Nothing changes in how you install or use this one.
 
+### Fixed
+
+- **Changing `isOpen` from outside opens and closes a `hubDropdown`.** The value changed and the panel stayed as it was, and with the menu open the next opening left the previous panel on the page.
+- **`close()` always closes an open panel.** With `isOpen` already `false` it returned before removing it.
+- **A panel opened from another control stays open.** The click that opened it from code went on to the page and was taken for a click outside.
+- **The content of the panel can inject `DROPDOWN_CONTEXT`.** The token was documented and nothing provided it.
+
 ## [22.21.0] - 2026-12-28
 
 No breaking changes.

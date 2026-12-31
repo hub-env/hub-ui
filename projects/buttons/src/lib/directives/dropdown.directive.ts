@@ -3,15 +3,18 @@ import {
 	DestroyRef,
 	Directive,
 	ElementRef,
+	Injector,
 	PLATFORM_ID,
 	TemplateRef,
 	ViewContainerRef,
 	booleanAttribute,
+	effect,
 	inject,
 	input,
 	model,
 	output,
-	signal
+	signal,
+	untracked
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent } from 'rxjs';
@@ -19,6 +22,7 @@ import { filter } from 'rxjs/operators';
 import { OverlayService } from 'ng-hub-ui-utils';
 import type { OverlayRef } from 'ng-hub-ui-utils';
 import { HubDropdownPlacement } from '../models/button.types';
+import { DROPDOWN_CONTEXT } from '../tokens/dropdown.token';
 import { DropdownInteractions, claimOpenDropdown, releaseOpenDropdown } from './dropdown-interactions';
 import { hubDropdownPositions } from './dropdown-positions';
 
@@ -29,6 +33,9 @@ import { hubDropdownPositions } from './dropdown-positions';
  *
  * Only one dropdown is open at a time: opening one closes whichever was already open,
  * however it was opened.
+ *
+ * `isOpen` works both ways: setting it opens or closes the panel. The content of the panel can
+ * inject {@link DROPDOWN_CONTEXT} to reach its dropdown.
  */
 @Directive({
 	selector: '[hubDropdown]',
@@ -79,11 +86,18 @@ export class HubDropdownDirective {
 	private readonly _document = inject(DOCUMENT);
 
 	constructor() {
-		// Escape-to-close relies on DOM events; inert on the server (SSR/prerender).
+		// The overlay and the Escape listener need a page: inert on the server (SSR/prerender).
 		if (isPlatformBrowser(inject(PLATFORM_ID))) {
+			// What `isOpen` says is what is on screen, whoever wrote it.
+			effect(() => {
+				const wanted = this.isOpen();
+
+				untracked(() => (wanted ? this.open() : this.close()));
+			});
+
 			fromEvent<KeyboardEvent>(this._document, 'keydown')
 				.pipe(
-					filter((e) => e.key === 'Escape' && this.isOpen()),
+					filter((e) => e.key === 'Escape' && !!this._overlayRef),
 					takeUntilDestroyed(this._destroyRef)
 				)
 				.subscribe(() => this.close());
@@ -106,7 +120,13 @@ export class HubDropdownDirective {
 
 	/** Open the dropdown and mount the overlay, closing whichever one was open. */
 	open(): void {
-		if (this.disabled() || this.isOpen()) return;
+		if (this._overlayRef) return;
+
+		if (this.disabled()) {
+			// A disabled dropdown asked to open through `isOpen` says it stayed closed.
+			this.isOpen.set(false);
+			return;
+		}
 
 		claimOpenDropdown(this);
 
@@ -120,7 +140,14 @@ export class HubDropdownDirective {
 
 		this._overlayRef = this._overlay.create({ positionStrategy, panelClass: panelClasses });
 
-		const panelEl = this._overlayRef.attach(this.tpl(), this._vcr);
+		// The view of a template takes its injector from where it was declared, which is not under
+		// this directive, so the context has to be handed to the view as it is created.
+		const injector = Injector.create({ providers: [{ provide: DROPDOWN_CONTEXT, useValue: this }] });
+		const views = {
+			createEmbeddedView: (template: TemplateRef<unknown>) =>
+				this._vcr.createEmbeddedView(template, undefined, { injector })
+		} as unknown as ViewContainerRef;
+		const panelEl = this._overlayRef.attach(this.tpl(), views);
 
 		if (this.closeOnSelect() && panelEl) {
 			this._interactions.closeOnSelect(panelEl);
@@ -158,12 +185,16 @@ export class HubDropdownDirective {
 		// The listeners hold the panel that is about to be detached.
 		this._interactions.stop();
 
-		if (!this.isOpen()) return;
+		// What says whether there is something to close is the overlay: `isOpen` may already be false.
+		if (!this._overlayRef) {
+			this.isOpen.set(false);
+			return;
+		}
 		// Released before the overlay goes, so a listener that closes on the way out
 		// cannot find this one still recorded as the open one.
 		releaseOpenDropdown(this);
-		this._overlayRef?.detach();
-		this._overlayRef?.dispose();
+		this._overlayRef.detach();
+		this._overlayRef.dispose();
 		this._overlayRef = null;
 		this.isOpen.set(false);
 		this.closed.emit();
@@ -171,7 +202,7 @@ export class HubDropdownDirective {
 
 	/** Toggle between open and closed. */
 	toggle(): void {
-		this.isOpen() ? this.close() : this.open();
+		this._overlayRef ? this.close() : this.open();
 	}
 
 	protected _onHostClick(): void {

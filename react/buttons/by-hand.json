@@ -1,4 +1,5 @@
 [
+	"HubDropdownDirective with isOpen bound from outside provides DROPDOWN_CONTEXT to the content of its panel",
 	"only one dropdown open at a time forgets a menu destroyed while it was open",
 	"actions cell folded behind one trigger opens the folded menu from its end edge by default and honours a requested placement",
 	"the hub-fab stylesheet exception dresses the speed dial trigger, which lives in another component view",

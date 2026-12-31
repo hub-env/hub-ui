@@ -68,11 +68,16 @@ export class DropdownInteractions {
 	 * @param isAttached Whether the overlay is still on the page.
 	 */
 	closeOnOutsideClick(page: Document, trigger: HTMLElement, panel: HTMLElement | null, isAttached: () => boolean): void {
+		// The click that opens the panel from another control is still on its way to the page. It never
+		// went past this capture listener, so it is not taken for a click outside.
+		let seen: Event | null = null;
+		const unwatch = this.listen(page, 'click', (event) => (seen = event), true);
 		const remove = this.listen(page, 'click', (event) => {
 			const target = event.target as Node;
-			if (trigger.contains(target) || panel?.contains(target) || !isAttached()) {
+			if (event !== seen || trigger.contains(target) || panel?.contains(target) || !isAttached()) {
 				return;
 			}
+			unwatch();
 			remove();
 			this.close();
 		});
@@ -109,9 +114,9 @@ export class DropdownInteractions {
 		this.removers = [];
 	}
 
-	private listen(target: EventTarget, type: string, listener: (event: Event) => void): () => void {
-		target.addEventListener(type, listener);
-		const remove = () => target.removeEventListener(type, listener);
+	private listen(target: EventTarget, type: string, listener: (event: Event) => void, capture = false): () => void {
+		target.addEventListener(type, listener, capture);
+		const remove = () => target.removeEventListener(type, listener, capture);
 		this.removers.push(remove);
 		return remove;
 	}

@@ -9,7 +9,8 @@ export interface DropdownContext {
 }
 
 /**
- * Context for panels of your own that need to reach their dropdown. The components of this
- * package do not read it, and {@link useHubDropdown} does not fill it.
+ * What a dropdown offers to the content of its panel. {@link useHubDropdown} provides it, so a
+ * component of yours inside can close the dropdown without it being passed down. The components of
+ * this package do not need it: the dropdown listens for the click itself.
  */
 export const DROPDOWN_CONTEXT = createContext<DropdownContext | null>(null);

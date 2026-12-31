@@ -1,6 +1,7 @@
 import { act, fireEvent, render, renderHook } from '@testing-library/react';
-import { Suspense } from 'react';
+import { Suspense, useContext, useState } from 'react';
 import {
+	DROPDOWN_CONTEXT,
 	HubActionsCell,
 	HubDropdownDivider,
 	HubDropdownHeader,
@@ -203,5 +204,43 @@ describe('hubActionsAdapter', () => {
 		await act(async () => handle.destroy());
 		expect(container.childElementCount).toBe(0);
 		container.remove();
+	});
+});
+
+describe('HubDropdownDirective with isOpen bound from outside', () => {
+	it('provides DROPDOWN_CONTEXT to the content of its panel', () => {
+		function Closer() {
+			const dropdown = useContext(DROPDOWN_CONTEXT);
+			return (
+				<button type="button" className="closer" onClick={() => dropdown?.close()}>
+					Done
+				</button>
+			);
+		}
+		const changed = vi.fn();
+		function Menu() {
+			const [open, setOpen] = useState(true);
+			const menu = useHubDropdown(<Closer />, {
+				closeOnSelect: false,
+				isOpen: open,
+				onIsOpenChange: (value) => {
+					changed(value);
+					setOpen(value);
+				}
+			});
+			return (
+				<>
+					<button {...menu.props}>Menu</button>
+					{menu.panel}
+				</>
+			);
+		}
+		const { unmount } = render(<Menu />);
+
+		fireEvent.click(document.querySelector('.closer')!);
+
+		expect(document.querySelector('.closer')).toBeNull();
+		expect(changed.mock.calls).toEqual([[false]]);
+		unmount();
 	});
 });

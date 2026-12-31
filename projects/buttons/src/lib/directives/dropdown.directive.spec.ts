@@ -1,8 +1,9 @@
-import { Component } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { OverlayRef } from 'ng-hub-ui-utils';
 import { HubDropdownDirective } from './dropdown.directive';
+import { DROPDOWN_CONTEXT } from '../tokens/dropdown.token';
 
 @Component({
 	standalone: true,
@@ -84,5 +85,106 @@ describe('HubDropdownDirective', () => {
 			directive.close();
 			onBackdropClick.mockRestore();
 		});
+	});
+});
+
+@Component({
+	selector: 'app-closer',
+	standalone: true,
+	template: `<button type="button" class="closer" (click)="dropdown.close()">Done</button>`
+})
+class CloserComponent {
+	readonly dropdown = inject(DROPDOWN_CONTEXT);
+}
+
+@Component({
+	standalone: true,
+	imports: [HubDropdownDirective, CloserComponent],
+	template: `
+		<button type="button" class="outside" (click)="open.set(true)">From outside</button>
+		<button type="button" class="trigger" [hubDropdown]="tpl" [(isOpen)]="open" [closeOnSelect]="false">Menu</button>
+		<ng-template #tpl>
+			<div class="panel"><app-closer /></div>
+		</ng-template>
+	`
+})
+class BoundHostComponent {
+	readonly open = signal(false);
+}
+
+describe('HubDropdownDirective with isOpen bound from outside', () => {
+	let fixture: ComponentFixture<BoundHostComponent>;
+	let directive: HubDropdownDirective;
+
+	/** Panels on the page, orphaned ones included. */
+	const panels = () => document.body.querySelectorAll('.panel').length;
+
+	/** Writes the bound value and lets the page follow it. */
+	async function bind(open: boolean): Promise<void> {
+		fixture.componentInstance.open.set(open);
+		fixture.detectChanges();
+		await fixture.whenStable();
+	}
+
+	beforeEach(async () => {
+		await TestBed.configureTestingModule({ imports: [BoundHostComponent] }).compileComponents();
+		fixture = TestBed.createComponent(BoundHostComponent);
+		fixture.detectChanges();
+		directive = fixture.debugElement.query(By.directive(HubDropdownDirective)).injector.get(HubDropdownDirective);
+	});
+
+	afterEach(() => fixture.destroy());
+
+	it('opens and closes the panel as the value changes', async () => {
+		await bind(true);
+		expect(panels()).toBe(1);
+
+		await bind(false);
+		expect(panels()).toBe(0);
+	});
+
+	it('leaves no panel behind after being closed from outside while open', async () => {
+		directive.open();
+		fixture.detectChanges();
+
+		await bind(false);
+		directive.open();
+		fixture.detectChanges();
+
+		expect(panels()).toBe(1);
+	});
+
+	it('closes on close() whatever isOpen says, and tells once the panel is gone', () => {
+		const closed: number[] = [];
+		directive.closed.subscribe(() => closed.push(panels()));
+		directive.open();
+		directive.isOpen.set(false);
+
+		directive.close();
+
+		expect(panels()).toBe(0);
+		expect(closed).toEqual([0]);
+	});
+
+	it('stays open after the click of the control that opened it', async () => {
+		(fixture.nativeElement.querySelector('.outside') as HTMLElement).addEventListener('click', () => {
+			fixture.componentInstance.open.set(true);
+			fixture.detectChanges();
+		});
+
+		(fixture.nativeElement.querySelector('.outside') as HTMLElement).click();
+		await fixture.whenStable();
+
+		expect(panels()).toBe(1);
+	});
+
+	it('provides DROPDOWN_CONTEXT to the content of its panel', async () => {
+		await bind(true);
+
+		(document.body.querySelector('.closer') as HTMLElement).click();
+		fixture.detectChanges();
+
+		expect(panels()).toBe(0);
+		expect(fixture.componentInstance.open()).toBe(false);
 	});
 });
