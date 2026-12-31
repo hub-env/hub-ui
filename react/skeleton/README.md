@@ -53,9 +53,11 @@ import 'react-hub-ui-skeleton/styles.css';
 ```tsx
 import { HubSkeleton } from 'react-hub-ui-skeleton';
 
-<HubSkeleton preset="card" />
-<HubSkeleton preset="list-item" />
-<HubSkeleton preset="dashboard-widget" />
+<>
+	<HubSkeleton preset="card" />
+	<HubSkeleton preset="list-item" />
+	<HubSkeleton preset="dashboard-widget" />
+</>;
 ```
 
 Bundled preset names: `card`, `list-item`, `table-row`, `detail-view`, `form-section`, `dashboard-widget`, `stat-card`, `chart-panel`, `profile-summary`, `master-detail`, `kanban-card`, `feed-item`, `search-result`, `table-toolbar`, `filter-bar`, `empty-state-skeleton`.
@@ -73,8 +75,10 @@ A template definition object also works (see Responsive templates).
 Presets have `{{param}}` placeholders. What you pass in `params` goes on top of the preset defaults.
 
 ```tsx
-<HubSkeleton preset="card" params={{ rows: 4, radius: 8 }} />
-<HubSkeleton preset="table-row" params={{ columns: 6 }} />
+<>
+	<HubSkeleton preset="card" params={{ rows: 4, radius: 8 }} />
+	<HubSkeleton preset="table-row" params={{ columns: 6 }} />
+</>
 ```
 
 ### Variants
@@ -82,8 +86,10 @@ Presets have `{{param}}` placeholders. What you pass in `params` goes on top of 
 `card` and `list-item` have a `compact` variant.
 
 ```tsx
-<HubSkeleton preset="card" variant="compact" />
-<HubSkeleton template="card@compact" />
+<>
+	<HubSkeleton preset="card" variant="compact" />
+	<HubSkeleton template="card@compact" />
+</>
 ```
 
 ### Responsive templates
@@ -193,13 +199,13 @@ stack(gap:16)>block(height:180,radius:18)+line(height:18,width:56%)+stack(gap:10
 | ------------ | ---------------------------------- | ----------------------- | --------------------------------------------- |
 | `preset`     | `string \| null`                   | `null`                  | Bundled or registered preset                  |
 | `template`   | `HubSkeletonTemplateInput \| null` | `null`                  | DSL string or definition object               |
-| `params`     | `HubSkeletonParams`                | `{}`                    | Values for the `{{{{param}}}}` placeholders   |
+| `params`     | `HubSkeletonParams`                | `{}`                    | Values for the `{{param}}` placeholders       |
 | `variant`    | `string \| null`                   | `null`                  | Named preset variant                          |
 | `animated`   | `boolean`                          | `true`                  | Shimmer animation                             |
 | `appearance` | `HubSkeletonAppearance`            | `'default'`             | `'default' \| 'subtle' \| 'contrast'`         |
 | `ariaLabel`  | `string`                           | `'Loading placeholder'` | Accessible name of the `role="status"` region |
 
-`preset` or `template` is required; without them, or with an unknown preset, the component throws. Other attributes and the `ref` go to the root element. It has no events.
+`preset` or `template` is required; without them, with an unknown preset or with a template that cannot be read, the error is logged to the console and the last drawing that worked stays (none, the first time). Other attributes and the `ref` go to the root element. It has no events.
 
 ### `HubSkeletonPresetsProvider`
 
@@ -220,7 +226,7 @@ Prop `presets` adds custom presets for what it wraps. Providers add up and the i
 
 ## Styling / CSS Variables
 
-The variables are declared on the `.hub-skeleton` element inside the root, so override them there.
+The variables are declared on the `.hub-skeleton` element inside the root, so override them there, with a selector stronger than `.hub-skeleton.hub-skeleton`, which is the one of the stylesheet.
 
 | Variable                            | Default                     | Description             |
 | ----------------------------------- | --------------------------- | ----------------------- |
@@ -231,7 +237,7 @@ The variables are declared on the `.hub-skeleton` element inside the root, so ov
 | `--hub-skeleton-animation-duration` | `1.35s`                     | Shimmer duration        |
 
 ```scss
-hub-skeleton .hub-skeleton {
+hub-skeleton .hub-skeleton.hub-skeleton {
 	--hub-skeleton-bg: rgba(0, 0, 0, 0.08);
 	--hub-skeleton-highlight: rgba(255, 255, 255, 0.6);
 	--hub-skeleton-radius: 8px;

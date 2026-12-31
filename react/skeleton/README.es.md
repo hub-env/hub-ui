@@ -53,9 +53,11 @@ import 'react-hub-ui-skeleton/styles.css';
 ```tsx
 import { HubSkeleton } from 'react-hub-ui-skeleton';
 
-<HubSkeleton preset="card" />
-<HubSkeleton preset="list-item" />
-<HubSkeleton preset="dashboard-widget" />
+<>
+	<HubSkeleton preset="card" />
+	<HubSkeleton preset="list-item" />
+	<HubSkeleton preset="dashboard-widget" />
+</>;
 ```
 
 Nombres de los presets incluidos: `card`, `list-item`, `table-row`, `detail-view`, `form-section`, `dashboard-widget`, `stat-card`, `chart-panel`, `profile-summary`, `master-detail`, `kanban-card`, `feed-item`, `search-result`, `table-toolbar`, `filter-bar`, `empty-state-skeleton`.
@@ -73,8 +75,10 @@ También vale un objeto de definición de plantilla (ver Plantillas responsive).
 Los presets tienen huecos `{{param}}`. Lo que pasas en `params` se aplica sobre los valores por defecto del preset.
 
 ```tsx
-<HubSkeleton preset="card" params={{ rows: 4, radius: 8 }} />
-<HubSkeleton preset="table-row" params={{ columns: 6 }} />
+<>
+	<HubSkeleton preset="card" params={{ rows: 4, radius: 8 }} />
+	<HubSkeleton preset="table-row" params={{ columns: 6 }} />
+</>
 ```
 
 ### Variantes
@@ -82,8 +86,10 @@ Los presets tienen huecos `{{param}}`. Lo que pasas en `params` se aplica sobre 
 `card` y `list-item` tienen una variante `compact`.
 
 ```tsx
-<HubSkeleton preset="card" variant="compact" />
-<HubSkeleton template="card@compact" />
+<>
+	<HubSkeleton preset="card" variant="compact" />
+	<HubSkeleton template="card@compact" />
+</>
 ```
 
 ### Plantillas responsive
@@ -199,7 +205,7 @@ stack(gap:16)>block(height:180,radius:18)+line(height:18,width:56%)+stack(gap:10
 | `appearance` | `HubSkeletonAppearance`            | `'default'`             | `'default' \| 'subtle' \| 'contrast'`         |
 | `ariaLabel`  | `string`                           | `'Loading placeholder'` | Nombre accesible de la región `role="status"` |
 
-Hace falta `preset` o `template`; sin ellos, o con un preset desconocido, el componente lanza un error. El resto de atributos y la `ref` van al elemento raíz. No tiene eventos.
+Hace falta `preset` o `template`; sin ellos, con un preset desconocido o con una plantilla que no se puede leer, el error sale en la consola y se queda el último dibujo que funcionó (ninguno, la primera vez). El resto de atributos y la `ref` van al elemento raíz. No tiene eventos.
 
 ### `HubSkeletonPresetsProvider`
 
@@ -220,7 +226,7 @@ La prop `presets` añade presets propios a lo que envuelve. Los proveedores se s
 
 ## Estilos / Variables CSS
 
-Las variables se declaran en el elemento `.hub-skeleton`, dentro de la raíz, así que hay que sobrescribirlas ahí.
+Las variables se declaran en el elemento `.hub-skeleton`, dentro de la raíz, así que hay que sobrescribirlas ahí, con un selector más fuerte que `.hub-skeleton.hub-skeleton`, que es el de la hoja.
 
 | Variable                            | Por defecto                 | Descripción                  |
 | ----------------------------------- | --------------------------- | ---------------------------- |
@@ -231,7 +237,7 @@ Las variables se declaran en el elemento `.hub-skeleton`, dentro de la raíz, as
 | `--hub-skeleton-animation-duration` | `1.35s`                     | Duración del brillo          |
 
 ```scss
-hub-skeleton .hub-skeleton {
+hub-skeleton .hub-skeleton.hub-skeleton {
 	--hub-skeleton-bg: rgba(0, 0, 0, 0.08);
 	--hub-skeleton-highlight: rgba(255, 255, 255, 0.6);
 	--hub-skeleton-radius: 8px;
