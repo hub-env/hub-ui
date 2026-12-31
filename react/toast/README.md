@@ -142,6 +142,8 @@ Every prop is optional and is merged over the built-in defaults.
 | `autoDismiss`          | `boolean`                                   | `false`             | Auto-remove the oldest toast on screen when `maxOpened` is reached — which, the cap being global, may be one in another corner. |
 | `preventDuplicates`    | `boolean`                                   | `false`             | Drop new toasts with a matching visible message.                                                                                |
 
+A toast with `disableTimeOut` (`true` or `'timeOut'`) or `timeOut: 0` stays until somebody closes it, also after the pointer has been over it. To have it count down once the pointer leaves, set `extendedTimeOut` in the same call.
+
 ## API Reference
 
 ### Public exports

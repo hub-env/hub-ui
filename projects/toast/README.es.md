@@ -122,7 +122,7 @@ Todas las opciones son opcionales y se fusionan sobre los valores por defecto in
 | Opción | Tipo | Por defecto | Descripción |
 |---|---|---|---|
 | `timeOut` | `number` | `5000` | Tiempo antes del auto-dismiss (ms). `0` = persistente. |
-| `extendedTimeOut` | `number` | `2500` | Ms extra mientras el usuario tiene el cursor encima. |
+| `extendedTimeOut` | `number` | `2500` | Tiempo (ms) que queda cuando el cursor sale del toast. |
 | `closeButton` | `boolean` | `true` | Mostrar botón × de cierre. |
 | `closeButtonAriaLabel` | `string` | `'Close'` | Nombre accesible del botón de cierre. Tradúcelo en aplicaciones que no estén en inglés. |
 | `progressBar` | `boolean` | `false` | Mostrar barra de progreso de countdown. |
@@ -133,6 +133,8 @@ Todas las opciones son opcionales y se fusionan sobre los valores por defecto in
 | `maxOpened` | `number` | `0` | Máximo de toasts simultáneos, **contando todas las posiciones**, no por esquina (`0` = ilimitado). |
 | `autoDismiss` | `boolean` | `false` | Eliminar el toast más antiguo en pantalla al alcanzar `maxOpened`; como el límite es global, puede ser uno de otra esquina. |
 | `preventDuplicates` | `boolean` | `false` | Ignorar nuevos toasts con un mensaje ya visible. |
+
+Un toast con `disableTimeOut` (`true` o `'timeOut'`) o con `timeOut: 0` se queda hasta que alguien lo cierra, también después de pasar el cursor por encima. Para que empiece a contar cuando el cursor salga, hay que indicar `extendedTimeOut` en la misma llamada.
 
 ---
 

@@ -4,7 +4,7 @@ import type { HubToastConfig, HubToastType } from '../../../projects/toast/src/l
 import { admitHubToast, insertHubToast } from '../../../projects/toast/src/lib/services/toast-stack';
 import { createHubToastConfig, HUB_TOAST_CONFIG } from './config';
 import { MountedToastContainer } from './container';
-import { commonToastStack, tellShown, ToastStackContext, type ToastStack } from './stack';
+import { commonToastStack, ToastStackContext, type ToastStack } from './stack';
 import type { HubToastData, HubToastEvent, HubToastRef } from './types';
 
 /** Shows and removes toasts. */
@@ -67,15 +67,14 @@ function toastRef(stack: ToastStack, { toastId, onShown$, onHidden$, onTap$ }: H
 	};
 }
 
-/** Puts in the body the container of a corner, the first time a toast asks for it. Says whether it did. */
-function mountContainer(stack: ToastStack, position: string, outlet: () => HubOutlet): boolean {
-	if (typeof document === 'undefined' || stack.containers.get(position)?.isConnected) return false;
+/** Puts in the body the container of a corner, the first time a toast asks for it. */
+function mountContainer(stack: ToastStack, position: string, outlet: () => HubOutlet): void {
+	if (typeof document === 'undefined' || stack.containers.get(position)?.isConnected) return;
 	const host = document.createElement('hub-toast-container');
 	host.className = `hub-toast-container ${position}`;
 	document.body.appendChild(host);
 	stack.containers.set(position, host);
 	outlet().open(<MountedToastContainer stack={stack} position={position} host={host} />, host);
-	return true;
 }
 
 export function toastApi(stack: ToastStack, override: Partial<HubToastConfig>, outlet: () => HubOutlet): HubToastApi {
@@ -99,11 +98,7 @@ export function toastApi(stack: ToastStack, override: Partial<HubToastConfig>, o
 			restartToken: 0
 		};
 		stack.set(insertHubToast(stack.toasts(), data, resolved.newestOnTop));
-		/*
-		 * In a corner that is already on the page, the toast is shown before this returns, as in Angular:
-		 * nobody has been able to subscribe, and only the first toast of each corner is heard.
-		 */
-		if (!mountContainer(stack, resolved.positionClass, outlet)) tellShown(data.onShown$);
+		mountContainer(stack, resolved.positionClass, outlet);
 		return toastRef(stack, data);
 	};
 

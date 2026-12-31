@@ -70,7 +70,10 @@ export class HubToastComponent implements OnDestroy {
 		});
 
 		effect(() => {
-			this.data().onShown$.next();
+			const { onShown$ } = this.data();
+			// In a corner already on the page this runs inside show(), before the caller has the ref to
+			// subscribe to. Waiting for the call to return lets every toast be heard.
+			queueMicrotask(() => onShown$.next());
 		});
 	}
 

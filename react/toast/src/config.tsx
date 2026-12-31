@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { HubToastConfig } from '../../../projects/toast/src/lib/models/toast-config.types';
 import { HUB_TOAST_DEFAULT_CONFIG } from '../../../projects/toast/src/lib/services/toast-defaults';
+import { resolveHubToastConfig } from '../../../projects/toast/src/lib/services/toast-stack';
 
 export { HUB_TOAST_DEFAULT_CONFIG };
 
@@ -35,9 +36,10 @@ export interface HubToastConfigApi {
 export function createHubToastConfig(override: Partial<HubToastConfig> = {}): HubToastConfigApi {
 	return {
 		get defaults() {
-			return { ...HUB_TOAST_DEFAULT_CONFIG, ...override };
+			const set = Object.entries(override).filter(([, value]) => value !== undefined);
+			return { ...HUB_TOAST_DEFAULT_CONFIG, ...Object.fromEntries(set) };
 		},
-		resolve: (perCall = {}) => ({ ...HUB_TOAST_DEFAULT_CONFIG, ...override, ...perCall })
+		resolve: (perCall) => resolveHubToastConfig(HUB_TOAST_DEFAULT_CONFIG, override, perCall)
 	};
 }
 

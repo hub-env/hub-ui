@@ -142,6 +142,8 @@ Todas las props son opcionales y se suman a los valores de serie.
 | `autoDismiss`          | `boolean`                                   | `false`             | Eliminar el toast más antiguo en pantalla al alcanzar `maxOpened`; como el límite es global, puede ser uno de otra esquina.            |
 | `preventDuplicates`    | `boolean`                                   | `false`             | Ignorar nuevos toasts con un mensaje ya visible.                                                                                       |
 
+Un toast con `disableTimeOut` (`true` o `'timeOut'`) o con `timeOut: 0` se queda hasta que alguien lo cierra, también después de pasar el cursor por encima. Para que empiece a contar cuando el cursor salga, hay que indicar `extendedTimeOut` en la misma llamada.
+
 ## Referencia de API
 
 ### Exportaciones públicas

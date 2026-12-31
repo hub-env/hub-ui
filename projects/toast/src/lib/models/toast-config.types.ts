@@ -22,7 +22,11 @@ export type HubToastPosition =
 export interface HubToastConfig {
 	/** Duration in ms before auto-dismiss. 0 = persistent. @default 5000 */
 	timeOut: number;
-	/** Extra ms added while the user hovers. @default 2500 */
+	/**
+	 * Time in ms left once the pointer leaves the toast. A toast that does not close by itself only counts
+	 * it down when the call that opens it sets this option.
+	 * @default 2500
+	 */
 	extendedTimeOut: number;
 	/** Show a close button. @default true */
 	closeButton: boolean;

@@ -1,6 +1,7 @@
 import { inject, Injectable, InjectionToken, Provider } from '@angular/core';
 import type { HubToastConfig } from '../models/toast.types';
 import { HUB_TOAST_DEFAULT_CONFIG } from './toast-defaults';
+import { resolveHubToastConfig } from './toast-stack';
 
 export { HUB_TOAST_DEFAULT_CONFIG } from './toast-defaults';
 
@@ -34,7 +35,8 @@ export class HubToastConfigService {
 
 	/** Returns the merged global config (default ← provider override). */
 	get defaults(): HubToastConfig {
-		return { ...HUB_TOAST_DEFAULT_CONFIG, ...this._override };
+		const set = Object.entries(this._override).filter(([, value]) => value !== undefined);
+		return { ...HUB_TOAST_DEFAULT_CONFIG, ...Object.fromEntries(set) };
 	}
 
 	/**
@@ -44,6 +46,6 @@ export class HubToastConfigService {
 	 * @returns Fully resolved config for one toast.
 	 */
 	resolve(perCall: Partial<HubToastConfig> = {}): HubToastConfig {
-		return { ...this.defaults, ...perCall };
+		return resolveHubToastConfig(HUB_TOAST_DEFAULT_CONFIG, this._override, perCall);
 	}
 }

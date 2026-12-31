@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **A toast that does not close by itself stays after the pointer has been over it.** With `disableTimeOut` or
+  `timeOut: 0` it used to close `extendedTimeOut` later. It only does so now when the same call sets `extendedTimeOut`.
+- **`onShown` fires once for every toast.** Only the first toast of each corner could be heard, because the others were
+  already shown by the time `show()` returned their handle.
+- **An option left `undefined` keeps its default.** `timeOut: undefined` in `provideToast` or in a call used to erase
+  the default value.
+
 ### Changed
 
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/toast), the repository that now

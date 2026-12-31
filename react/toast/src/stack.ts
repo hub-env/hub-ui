@@ -4,11 +4,14 @@ import type { HubToastData, HubToastEvent } from './types';
 
 const told = new WeakSet<HubToastEvent>();
 
-/** Tells that a toast is on the page, only the first time it is asked to. */
+/**
+ * Tells that a toast is on the page, only the first time it is asked to. It waits for the running code to
+ * finish, so whoever opened the toast can subscribe first.
+ */
 export function tellShown(onShown: HubToastEvent): void {
 	if (told.has(onShown)) return;
 	told.add(onShown);
-	onShown.next();
+	queueMicrotask(() => onShown.next());
 }
 
 /** The open toasts of a page, and the corners that already have a container in it. */

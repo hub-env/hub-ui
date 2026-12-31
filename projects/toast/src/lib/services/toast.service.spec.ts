@@ -3,6 +3,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { firstValueFrom } from 'rxjs';
 import { HubToastService } from './toast.service';
 import { provideToast } from './toast-config.service';
+import type { HubToastConfig } from '../models/toast.types';
 
 describe('HubToastService', () => {
 	let service: HubToastService;
@@ -231,6 +232,74 @@ describe('HubToastService', () => {
 			ref.resetTimeout();
 
 			expect(service.toasts()).toHaveLength(2);
+		});
+	});
+
+	it('tells every toast that it is shown, also the ones that share a corner', async () => {
+		const first = vi.fn();
+		const second = vi.fn();
+		service.success('First', '', { timeOut: 0 }).onShown.subscribe(first);
+		await vi.waitFor(() => expect(first).toHaveBeenCalled());
+
+		service.success('Second', '', { timeOut: 0 }).onShown.subscribe(second);
+
+		await vi.waitFor(() => expect(second).toHaveBeenCalledTimes(1));
+		expect(first).toHaveBeenCalledTimes(1);
+	});
+
+	it('keeps the default of an option that a call leaves undefined', () => {
+		service.success('Hello', '', { timeOut: undefined, closeButton: undefined });
+
+		expect(service.toasts()[0].config.timeOut).toBe(5000);
+		expect(service.toasts()[0].config.closeButton).toBe(true);
+	});
+
+	it('keeps the default of an option that provideToast leaves undefined', () => {
+		TestBed.resetTestingModule();
+		TestBed.configureTestingModule({
+			providers: [provideToast({ timeOut: undefined }), provideAnimationsAsync()]
+		});
+		const configured = TestBed.inject(HubToastService);
+
+		configured.success('Hello');
+
+		expect(configured.toasts()[0].config.timeOut).toBe(5000);
+	});
+
+	describe('a toast that stays, after the pointer has been over it', () => {
+		/** Both pairs of events, so whatever listens for either of them hears it. */
+		function pointerOverAndAway(element: Element): void {
+			for (const type of ['mouseenter', 'mouseover', 'mouseleave', 'mouseout']) {
+				element.dispatchEvent(new MouseEvent(type, { bubbles: type === 'mouseover' || type === 'mouseout' }));
+			}
+		}
+
+		async function hover(config: Partial<HubToastConfig>): Promise<void> {
+			service.success('Stays', '', config);
+			await vi.waitFor(() => expect(document.querySelector('.hub-toast__body')).not.toBeNull());
+			vi.useFakeTimers();
+			pointerOverAndAway(document.querySelector('.hub-toast__body')!);
+			vi.advanceTimersByTime(60_000);
+			vi.useRealTimers();
+		}
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		it('stays with disableTimeOut', async () => {
+			await hover({ disableTimeOut: true });
+			expect(service.toasts()).toHaveLength(1);
+		});
+
+		it('stays with a timeOut of 0', async () => {
+			await hover({ timeOut: 0 });
+			expect(service.toasts()).toHaveLength(1);
+		});
+
+		it('counts down when the same call asks for an extendedTimeOut', async () => {
+			await hover({ timeOut: 0, extendedTimeOut: 1000 });
+			expect(service.toasts()).toHaveLength(0);
 		});
 	});
 });

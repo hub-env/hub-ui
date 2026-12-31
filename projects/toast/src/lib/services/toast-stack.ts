@@ -20,6 +20,28 @@ interface ToastSources {
 /** Whether a new call opens a toast, and which one has to make room for it. */
 export type HubToastAdmission<T> = { open: true; evict?: T } | { open: false; existing?: T };
 
+/** The options that carry a value. One left `undefined` must not erase the default under it. */
+function definedOptions(options: Partial<HubToastConfig>): Partial<HubToastConfig> {
+	return Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined));
+}
+
+/**
+ * The options of one toast: the defaults, what the application sets over them and what the call asks for.
+ *
+ * A toast that does not close by itself gets no `extendedTimeOut` unless its own call asks for one,
+ * so that passing the pointer over it does not start a countdown.
+ */
+export function resolveHubToastConfig(
+	defaults: HubToastConfig,
+	override: Partial<HubToastConfig>,
+	perCall: Partial<HubToastConfig> = {}
+): HubToastConfig {
+	const asked = definedOptions(perCall);
+	const config = { ...defaults, ...definedOptions(override), ...asked };
+	const stays = config.disableTimeOut === true || config.disableTimeOut === 'timeOut' || config.timeOut <= 0;
+	return stays && asked.extendedTimeOut === undefined ? { ...config, extendedTimeOut: 0 } : config;
+}
+
 /** The open toast that says the same with the same type. */
 export function findHubToast<T extends HubToastIdentity>(toasts: readonly T[], message: string, type: string): T | undefined {
 	return toasts.find((toast) => toast.message === message && toast.type === type);

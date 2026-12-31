@@ -125,7 +125,7 @@ All options are optional and merge over the built-in defaults.
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `timeOut` | `number` | `5000` | Auto-dismiss delay (ms). `0` = persistent. |
-| `extendedTimeOut` | `number` | `2500` | Extra ms added while the user hovers. |
+| `extendedTimeOut` | `number` | `2500` | Time (ms) left once the pointer leaves the toast. |
 | `closeButton` | `boolean` | `true` | Show a × close button. |
 | `closeButtonAriaLabel` | `string` | `'Close'` | Accessible name of the close button. Translate it for non-English applications. |
 | `progressBar` | `boolean` | `false` | Show a countdown progress bar. |
@@ -136,6 +136,8 @@ All options are optional and merge over the built-in defaults.
 | `maxOpened` | `number` | `0` | Max simultaneous toasts, **counted across every position**, not per corner (`0` = unlimited). |
 | `autoDismiss` | `boolean` | `false` | Auto-remove the oldest toast on screen when `maxOpened` is reached — which, the cap being global, may be one in another corner. |
 | `preventDuplicates` | `boolean` | `false` | Drop new toasts with a matching visible message. |
+
+A toast with `disableTimeOut` (`true` or `'timeOut'`) or `timeOut: 0` stays until somebody closes it, also after the pointer has been over it. To have it count down once the pointer leaves, set `extendedTimeOut` in the same call.
 
 ---
 
