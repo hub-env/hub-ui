@@ -50,6 +50,8 @@
 		},
 		"./styles.css": "./styles.css",
 		"./styles": "./styles/index.scss",
+		"./styles/index.scss": "./styles/index.scss",
+		"./styles/mixins/board-theme": "./styles/mixins/_board-theme.scss",
 		"./package.json": "./package.json"
 	},
 	"peerDependencies": {

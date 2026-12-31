@@ -1,7 +1,14 @@
 /** The behaviour of the board seen from outside: what it paints, what it reports and where the focus goes. */
 import { act, fireEvent, render } from '@testing-library/react';
-import { createRef } from 'react';
-import { HubBoard, type Board, type CardDragDropEvent, type HubBoardHandle, type HubBoardProps } from './index';
+import { createRef, StrictMode } from 'react';
+import {
+	HubBoard,
+	HubBoardProvider,
+	type Board,
+	type CardDragDropEvent,
+	type HubBoardHandle,
+	type HubBoardProps
+} from './index';
 
 /* jsdom has no DragEvent, and a plain Event would lose the position of the pointer. */
 globalThis.DragEvent ??= class extends MouseEvent {} as unknown as typeof DragEvent;
@@ -445,5 +452,119 @@ describe('HubBoardComponent empty-column template', () => {
 		const markers = view.all('.empty-marker');
 		expect(markers).toHaveLength(1);
 		expect(markers[0].textContent).toContain('Nothing in Filled');
+	});
+});
+
+describe('HubBoard options', () => {
+	it('draws the preview of a dragged card and of a dragged column, and removes it when the drag ends', async () => {
+		const view = setup({
+			renderCardDragPreview: ({ card, column }) => (
+				<b className="preview">
+					{card.title} from {column.title}
+				</b>
+			),
+			renderColumnDragPreview: ({ column }) => <b className="preview">{column.title}</b>
+		});
+		const holder = view.host().querySelector('.hub-board__drag-preview-container')!;
+
+		for (const [element, text] of [
+			[view.cards()[0], 'Card 1 from Column 1'],
+			[view.containers()[1], 'Column 2']
+		] as const) {
+			const data = transfer();
+			fireEvent.dragStart(element, { dataTransfer: data });
+			expect(data.setDragImage).toHaveBeenCalledWith(holder.firstElementChild, 0, 0);
+			expect(holder.textContent).toBe(text);
+			await frame();
+			await act(async () => void fireEvent.dragEnd(element));
+			expect(holder.childElementCount).toBe(0);
+		}
+	});
+
+	it('paints the card placeholder where the card would land, with its content', async () => {
+		const view = setup({ renderCardPlaceholder: ({ card, column }) => `${card.title} to ${column.title}` });
+		await pick(view.cards()[0]);
+		fireEvent.dragOver(view.bodies()[1], { clientY: 500 });
+		expect(view.all('.hub-board__card-placeholder').map((slot) => slot.textContent)).toEqual(['Card 1 to Column 2']);
+		fireEvent.dragLeave(view.bodies()[1]);
+		expect(view.all('.hub-board__card-placeholder')).toHaveLength(0);
+	});
+
+	it('paints the column placeholder where the column would land, with its content', async () => {
+		const view = setup({ renderColumnPlaceholder: ({ column }) => `Here goes ${column.title}` });
+		await pick(view.containers()[0]);
+		place(view.containers());
+		fireEvent.dragOver(view.host().querySelector('.hub-board__drop-list')!, { clientX: 500 });
+		expect(view.all('.hub-board__column-placeholder').map((slot) => slot.textContent)).toEqual(['Here goes Column 1']);
+		expect(view.ref.current!.shouldShowColumnDropIndicator(2)).toBe(true);
+	});
+
+	it.each(['ghost', 'hide', 'collapse'] as const)('marks what is dragged as the %s drag behavior', async (behavior) => {
+		const view = setup({ dragBehavior: behavior });
+		await pick(view.cards()[0]);
+		expect(view.cards()[0].classList).toContain(`hub-board__card--dragging-${behavior}`);
+	});
+
+	it('does not let the columns be dragged with columnSortingDisabled', () => {
+		const view = setup({ columnSortingDisabled: true });
+		expect(view.containers().map((column) => column.getAttribute('draggable'))).toEqual(['false', 'false']);
+		expect(fireEvent.dragStart(view.containers()[0], { dataTransfer: transfer() })).toBe(false);
+		expect(view.cards()[0].getAttribute('draggable')).toBe('true');
+	});
+
+	it('takes the heading level of its provider, and the prop over it', () => {
+		const titles = (level?: 4) => {
+			const { container, unmount } = render(
+				<HubBoardProvider headingLevel={3}>
+					<HubBoard board={structuredClone(mockBoard)} headingLevel={level} />
+				</HubBoardProvider>
+			);
+			const found = container.querySelector('.hub-board__column-header-title')!.getAttribute('aria-level');
+			unmount();
+			return found;
+		};
+		expect([titles(), titles(4)]).toEqual(['3', '4']);
+	});
+
+	it('works the same in StrictMode, with no warning from React', async () => {
+		const error = vi.spyOn(console, 'error');
+		const onCardMoved = vi.fn();
+		const board = structuredClone(mockBoard);
+		const view = render(
+			<StrictMode>
+				<HubBoard board={board} onCardMoved={onCardMoved} renderCardDragPreview={({ card }) => <b>{card.title}</b>} />
+			</StrictMode>
+		);
+		const card = view.container.querySelector<HTMLElement>('.hub-board__card')!;
+		await pick(card);
+		key(card, ' ');
+		key(card, 'ArrowDown');
+		key(document.activeElement!, 'Enter');
+		view.unmount();
+
+		expect(onCardMoved).toHaveBeenCalledTimes(1);
+		expect(ids(board, 0)).toEqual([102, 101]);
+		expect(error).not.toHaveBeenCalled();
+		error.mockRestore();
+	});
+
+	it('keeps apart a column without id from one whose id is its position', () => {
+		const error = vi.spyOn(console, 'error');
+		const view = setup(
+			{},
+			{
+				title: 'Mixed',
+				columns: [
+					{ id: 1, title: 'Saved', cards: [] },
+					{ title: 'New', cards: [] }
+				]
+			}
+		);
+		view.board.columns!.reverse();
+		view.rerender({});
+
+		expect(view.all('.hub-board__column-header-title').map((title) => title.textContent)).toEqual(['New', 'Saved']);
+		expect(error).not.toHaveBeenCalled();
+		error.mockRestore();
 	});
 });

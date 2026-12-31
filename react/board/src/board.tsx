@@ -473,7 +473,8 @@ function HubBoardInner<T>(
 	function columnElement(column: BoardColumn<T>, index: number): ReactElement {
 		const empty = !column.cards.length && !!renderColumnEmpty;
 		return (
-			<Fragment key={columnKey(index, column)}>
+			// A column without id must not take the key of the one whose id is its position.
+			<Fragment key={column.id ?? `at-${index}`}>
 				{columnSlot(index)}
 				<div
 					className={hubClassNames(
