@@ -1888,7 +1888,13 @@ describe('SortableDirective', () => {
 
 @Component({
 	template: `
-		<ul [hubSortable]="source" draggable=".item" [autoUpdateArray]="!manualSource" (remove)="onRemove()" class="source-list">
+		<ul
+			[hubSortable]="source"
+			draggable=".item"
+			[autoUpdateArray]="!manualSource"
+			(remove)="onRemove()"
+			class="source-list"
+		>
 			<li class="heading">Source</li>
 			@for (item of source; track item) {
 				<li class="item">{{ item }}</li>
