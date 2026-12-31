@@ -68,7 +68,7 @@ npm install ng-hub-ui-ds
 
 ### 2. Add the provider
 
-Optional. It sets the defaults of every toast and imports the stylesheet once.
+Optional. It sets the defaults of every toast. The stylesheet is imported once.
 
 ```tsx
 import { HubToastProvider } from 'react-hub-ui-toast';
@@ -130,7 +130,7 @@ Every prop is optional and is merged over the built-in defaults.
 | Option                 | Type                                        | Default             | Description                                                                                                                     |
 | ---------------------- | ------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `timeOut`              | `number`                                    | `5000`              | Auto-dismiss delay (ms). `0` = persistent.                                                                                      |
-| `extendedTimeOut`      | `number`                                    | `2500`              | Extra ms added while the user hovers.                                                                                           |
+| `extendedTimeOut`      | `number`                                    | `2500`              | Time (ms) left once the pointer leaves the toast.                                                                               |
 | `closeButton`          | `boolean`                                   | `true`              | Show a × close button.                                                                                                          |
 | `closeButtonAriaLabel` | `string`                                    | `'Close'`           | Accessible name of the close button. Translate it for non-English applications.                                                 |
 | `progressBar`          | `boolean`                                   | `false`             | Show a countdown progress bar.                                                                                                  |
@@ -240,7 +240,7 @@ hub-toast-container.toast-bottom-center {
 
 ## Glass
 
-With the glass layer of `ng-hub-ui-ds` on (an ancestor with `data-hub-glass` or `data-theme="glass"`), the toast gets a translucent background, a sheen, a backdrop blur and a light rim. Without the layer nothing changes. `HubGlassLight` of `react-hub-ui-utils` makes the sheen follow the pointer.
+With the glass layer of `ng-hub-ui-ds` on (an ancestor with `data-hub-glass` or `data-theme="glass"`), the toast gets a translucent background, a sheen, a backdrop blur and a light rim. Without the layer nothing changes. `HubGlassLightProvider` of `react-hub-ui-utils` makes the sheen follow the pointer.
 
 ## 🎨 Styling
 

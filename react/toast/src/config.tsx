@@ -14,7 +14,13 @@ export interface HubToastProviderProps extends Partial<HubToastConfig> {
 
 /** Sets the default options of the toasts opened inside it, over {@link HUB_TOAST_DEFAULT_CONFIG}. */
 export function HubToastProvider({ children, ...config }: HubToastProviderProps) {
-	return <HUB_TOAST_CONFIG.Provider value={config}>{children}</HUB_TOAST_CONFIG.Provider>;
+	/* By content, so the service stays the same while the values do, and a prop left `undefined` keeps its default. */
+	const key = JSON.stringify(config);
+	const value = useMemo<Partial<HubToastConfig>>(
+		() => Object.fromEntries(Object.entries(config).filter(([, option]) => option !== undefined)),
+		[key]
+	);
+	return <HUB_TOAST_CONFIG.Provider value={value}>{children}</HUB_TOAST_CONFIG.Provider>;
 }
 
 /** Reads and merges toast options. */

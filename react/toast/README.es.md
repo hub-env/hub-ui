@@ -130,7 +130,7 @@ Todas las props son opcionales y se suman a los valores de serie.
 | Opción                 | Tipo                                        | Por defecto         | Descripción                                                                                                                            |
 | ---------------------- | ------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `timeOut`              | `number`                                    | `5000`              | Tiempo antes del auto-dismiss (ms). `0` = persistente.                                                                                 |
-| `extendedTimeOut`      | `number`                                    | `2500`              | Ms extra mientras el usuario tiene el cursor encima.                                                                                   |
+| `extendedTimeOut`      | `number`                                    | `2500`              | Tiempo (ms) que queda cuando el cursor sale del toast.                                                                                 |
 | `closeButton`          | `boolean`                                   | `true`              | Mostrar botón × de cierre.                                                                                                             |
 | `closeButtonAriaLabel` | `string`                                    | `'Close'`           | Nombre accesible del botón de cierre. Tradúcelo en aplicaciones que no estén en inglés.                                                |
 | `progressBar`          | `boolean`                                   | `false`             | Mostrar barra de progreso de countdown.                                                                                                |
@@ -240,7 +240,7 @@ hub-toast-container.toast-bottom-center {
 
 ## Glass
 
-Con la capa de cristal de `ng-hub-ui-ds` activada (un antecesor con `data-hub-glass` o `data-theme="glass"`), el toast toma un fondo translúcido, un brillo, un desenfoque del fondo y un borde claro. Sin la capa no cambia nada. `HubGlassLight` de `react-hub-ui-utils` hace que el brillo siga al puntero.
+Con la capa de cristal de `ng-hub-ui-ds` activada (un antecesor con `data-hub-glass` o `data-theme="glass"`), el toast toma un fondo translúcido, un brillo, un desenfoque del fondo y un borde claro. Sin la capa no cambia nada. `HubGlassLightProvider` de `react-hub-ui-utils` hace que el brillo siga al puntero.
 
 ## 🎨 Estilos
 
