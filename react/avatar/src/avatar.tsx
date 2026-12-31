@@ -1,7 +1,6 @@
 import {
 	forwardRef,
 	useEffect,
-	useImperativeHandle,
 	useMemo,
 	useRef,
 	useState,
@@ -12,7 +11,7 @@ import {
 	type KeyboardEvent,
 	type ReactNode
 } from 'react';
-import { HubHost, hubClassNames, resolveHubAccent, useHubEvent, useHubLayoutEffect } from 'react-hub-ui-utils';
+import { HubHost, hubClassNames, resolveHubAccent, useHubEvent, useHubHandle, useHubLayoutEffect } from 'react-hub-ui-utils';
 import { DEFAULT_AVATAR_PIXELS, resolveAvatarSize } from '../../../projects/avatar/src/lib/avatar-size';
 import { configuredDisableSrcCache } from '../../../projects/avatar/src/lib/avatar-settings';
 import { defaultDisableSrcCache } from '../../../projects/avatar/src/lib/avatar-defaults';
@@ -99,12 +98,12 @@ export interface HubAvatarHandle {
 
 const NO_STYLE: CSSProperties = {};
 
-/* The styles are shared with code that writes CSS names and bare numbers, which React reads otherwise. */
+/* The styles may carry names written as in CSS, which React does not read. Numbers stay as React reads them. */
 const toReactStyle = (style: StyleObject): CSSProperties =>
 	Object.fromEntries(
 		Object.entries(style).map(([name, value]) => [
 			name.startsWith('--') ? name : name.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase()),
-			typeof value === 'number' ? String(value) : value
+			value
 		])
 	) as CSSProperties;
 
@@ -240,16 +239,12 @@ export const HubAvatar = forwardRef<HubAvatarHandle, HubAvatarProps>(function Hu
 				textual ? avatarInitialsStyle(look, () => service.getRandomColor(current.sourceId)) : avatarImageStyle(look)
 			);
 
-	useImperativeHandle(
-		ref,
-		() => ({
-			get element() {
-				return host.current!;
-			},
-			fetchAvatarSource: () => void fetchAvatarSource()
-		}),
-		[fetchAvatarSource]
-	);
+	useHubHandle(ref, {
+		get element() {
+			return host.current!;
+		},
+		fetchAvatarSource: () => void fetchAvatarSource()
+	});
 
 	const select = () => onClickOnAvatar?.(current);
 	const onKeyDown = (event: KeyboardEvent) => {
@@ -271,6 +266,8 @@ export const HubAvatar = forwardRef<HubAvatarHandle, HubAvatarProps>(function Hu
 			height={pixels}
 			referrerPolicy={referrerpolicy ?? undefined}
 			loading="lazy"
+			/* The address may depend on the screen or be new each time, and the server cannot guess it. */
+			suppressHydrationWarning
 		/>
 	);
 	const painted = () => {

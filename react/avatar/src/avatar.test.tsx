@@ -1,4 +1,8 @@
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { useState } from 'react';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
+import { compileString } from 'sass';
 import { contrastRatio } from 'react-hub-ui-utils';
 import {
 	AvatarSource,
@@ -9,6 +13,7 @@ import {
 	HubAvatar,
 	HubAvatarProvider,
 	type AvatarConfig,
+	type HubAvatarHandle,
 	type HubAvatarProps,
 	type HubAvatarServiceOverride
 } from './index';
@@ -223,5 +228,151 @@ describe('AvatarDisableCache', () => {
 	it('should return the default disable custom source cache settings when no settings are provided in the avatar configuration', () => {
 		expect(defaultDisableSrcCache).toBe(false);
 		expect(addressWith({})).toBe('https://images.example/a.png');
+	});
+});
+
+describe('HubAvatar props', () => {
+	const paint = (props: HubAvatarProps) => render(<HubAvatar {...props} />).container;
+	const host = (container: HTMLElement) => container.querySelector<HTMLElement>('hub-avatar')!;
+	const box = (container: HTMLElement) => container.querySelector<HTMLElement>('.avatar-container')!;
+	const painted = (container: HTMLElement) => container.querySelector<HTMLElement>('.avatar-content')!;
+
+	it('asks Facebook for the picture of a facebookId', () => {
+		expect(image(paint({ facebookId: '1234' }))!.src).toContain('graph.facebook.com/1234/picture');
+	});
+
+	it('asks Gravatar for the hash of a gravatarId', () => {
+		expect(image(paint({ gravatarId: 'someone@example.com' }))!.src).toMatch(/gravatar\.com\/avatar\/[a-f0-9]{32}\?/);
+	});
+
+	it('paints a value as it is, and shortens a name to initialsSize letters', () => {
+		expect(paint({ value: '+25' }).textContent).toBe('+25');
+		expect(paint({ name: 'Ada Byron King', initialsSize: 2 }).textContent).toBe('AB');
+	});
+
+	it('sends the referrerpolicy with the picture', () => {
+		const picture = image(paint({ src: '/a.png', referrerpolicy: 'no-referrer' }))!;
+		expect(picture.getAttribute('referrerpolicy')).toBe('no-referrer');
+	});
+
+	it('shows projected content instead of any source', () => {
+		const container = paint({ name: 'Ada', children: <i className="icon" /> });
+		expect(box(container).classList).toContain('hub-avatar--custom');
+		expect(container.querySelector('.icon')).not.toBeNull();
+		expect(painted(container)).toBeNull();
+	});
+
+	it('paints the placeholder when nothing else can be, and drops it if it fails', () => {
+		const container = paint({ placeholder: '/nobody.png' });
+		expect(image(container)!.getAttribute('src')).toBe('/nobody.png');
+		fireEvent.error(image(container)!);
+		expect(image(container)).toBeNull();
+	});
+
+	it('moves to the next source when a picture fails to load', () => {
+		const container = paint({ src: '/broken-once.png', name: 'Ada Byron' });
+		fireEvent.error(image(container)!);
+		expect(container.textContent).toBe('AB');
+	});
+
+	it('shapes the box with size, round and cornerRadius, and the initials with textSizeRatio', () => {
+		const square = paint({ name: 'Ada', size: 90, round: false, cornerRadius: 8, textSizeRatio: 2 });
+		expect(box(square).style.width).toBe('90px');
+		expect(box(square).style.borderRadius).toBe('8px');
+		expect(painted(square).style.fontSize).toBe('45px');
+		expect(box(paint({ name: 'Ada' })).style.borderRadius).toBe('50%');
+	});
+
+	it('paints the initials with bgColor, fgColor and borderColor', () => {
+		const style = painted(paint({ name: 'Ada', bgColor: '#000000', fgColor: '#ff0000', borderColor: '#00ff00' })).style;
+		expect([style.backgroundColor, style.color, style.borderColor]).toEqual([
+			'rgb(0, 0, 0)',
+			'rgb(255, 0, 0)',
+			'rgb(0, 255, 0)'
+		]);
+	});
+
+	it('gives the painted element the style as React reads it, or as CSS text', () => {
+		const object = painted(paint({ name: 'Ada', style: { marginTop: 8, letterSpacing: 2, lineHeight: 2 } })).style;
+		expect([object.marginTop, object.letterSpacing, object.lineHeight]).toEqual(['8px', '2px', '2']);
+		expect(painted(paint({ name: 'Ada', style: 'margin-top: 3px' })).style.marginTop).toBe('3px');
+	});
+
+	it('keeps the class of a colour variant on the root', () => {
+		expect(host(paint({ name: 'Ada', className: 'hub-avatar--success' })).classList).toContain('hub-avatar--success');
+	});
+
+	it('is a button that answers to a click, Enter and Space only when interactive', () => {
+		const onClickOnAvatar = vi.fn();
+		const container = paint({ name: 'Ada', interactive: true, onClickOnAvatar });
+		const button = box(container);
+		expect([button.getAttribute('role'), button.tabIndex]).toEqual(['button', 0]);
+		fireEvent.click(button);
+		fireEvent.keyDown(button, { key: 'Enter' });
+		expect(fireEvent.keyDown(button, { key: ' ' })).toBe(false);
+		fireEvent.keyDown(button, { key: 'Enter', ctrlKey: true });
+		expect(onClickOnAvatar).toHaveBeenCalledTimes(3);
+		expect(onClickOnAvatar.mock.calls[0][0].sourceId).toBe('Ada');
+		expect(box(paint({ name: 'Ada' })).hasAttribute('role')).toBe(false);
+	});
+
+	it('paints a dot hidden from screen readers, or a labelled badge, in its colour', () => {
+		const dot = paint({ name: 'Ada', badge: true, badgeColor: 'success' });
+		expect(dot.querySelector('.hub-avatar__badge--dot')!.getAttribute('aria-hidden')).toBe('true');
+		expect(host(dot).getAttribute('data-badge-color')).toBe('success');
+		expect(paint({ name: 'Ada', badge: '4k' }).querySelector('.hub-avatar__badge--label')!.textContent).toBe('4k');
+	});
+
+	it('takes the colours and the priority of the sources from its provider', () => {
+		const { container } = render(
+			<HubAvatarProvider colors={['#123456']} sourcePriorityOrder={[AvatarSource.INITIALS]}>
+				<HubAvatar src="/a.png" name="Ada" />
+			</HubAvatarProvider>
+		);
+		expect(image(container)).toBeNull();
+		expect(painted(container).style.backgroundColor).toBe('rgb(18, 52, 86)');
+	});
+
+	it('can keep its handle in the state of a parent that writes the ref inline', () => {
+		function Parent() {
+			const [handle, setHandle] = useState<HubAvatarHandle | null>(null);
+			return (
+				<>
+					<HubAvatar name="Ada" ref={(next) => setHandle(next)} />
+					<output>{handle?.element.tagName}</output>
+				</>
+			);
+		}
+		expect(render(<Parent />).container.querySelector('output')!.textContent).toBe('HUB-AVATAR');
+	});
+
+	it('hydrates a picture whose address is another in the browser without a mismatch', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		const avatar = (
+			<HubAvatarProvider disableSrcCache>
+				<HubAvatar src="/a.png" />
+			</HubAvatarProvider>
+		);
+		const container = document.body.appendChild(document.createElement('div'));
+		container.innerHTML = renderToString(avatar);
+		/* React 18 complains of layout effects here, where `window` exists; only hydration counts. */
+		error.mockClear();
+		const root = await act(async () => hydrateRoot(container, avatar));
+		expect(error).not.toHaveBeenCalled();
+		act(() => root.unmount());
+		container.remove();
+		error.mockRestore();
+	});
+});
+
+describe('the Sass theming of an avatar', () => {
+	it('writes a rule for each colour variant asked for', () => {
+		const { css } = compileString(
+			"@use 'avatar-theme' as avatar; @include avatar.hub-avatar-color-variants(('brand': #00d4aa));",
+			{ loadPaths: ['projects/avatar/src/lib/styles/mixins'] }
+		);
+
+		expect(css).toContain('hub-avatar.hub-avatar--brand');
+		expect(css).toContain('--hub-avatar-accent: #00d4aa;');
 	});
 });
