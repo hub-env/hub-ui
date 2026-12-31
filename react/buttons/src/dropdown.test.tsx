@@ -1,4 +1,5 @@
 import { act, fireEvent, render, renderHook } from '@testing-library/react';
+import { Suspense } from 'react';
 import {
 	HubActionsCell,
 	HubDropdownDivider,
@@ -35,6 +36,55 @@ describe('only one dropdown open at a time', () => {
 
 		expect(closed).not.toHaveBeenCalled();
 		expect(document.querySelectorAll('.hub-dropdown-overlay').length).toBe(1);
+	});
+});
+
+describe('a dropdown inside a Suspense', () => {
+	it('comes back closed, and says so, after being hidden while open', async () => {
+		let arrive = () => {};
+		let isWaiting = false;
+		const arrival = new Promise<void>((done) => (arrive = done));
+		function Late() {
+			if (isWaiting) throw arrival;
+			return null;
+		}
+		const changed = vi.fn();
+		const closed = vi.fn();
+		function Menu() {
+			const menu = useHubDropdown(<span>panel</span>, { onIsOpenChange: changed, onClosed: closed });
+			return (
+				<>
+					<button {...menu.props} aria-expanded={menu.isOpen}>
+						open
+					</button>
+					{menu.panel}
+				</>
+			);
+		}
+		const page = () => (
+			<Suspense fallback="…">
+				<Menu />
+				<Late />
+			</Suspense>
+		);
+		const { container, rerender } = render(page());
+		const trigger = container.querySelector('button')!;
+		fireEvent.click(trigger);
+
+		isWaiting = true;
+		rerender(page());
+		expect(document.querySelector('.hub-dropdown-overlay')).toBeNull();
+
+		await act(async () => {
+			isWaiting = false;
+			arrive();
+		});
+		expect(trigger.getAttribute('aria-expanded')).toBe('false');
+		expect(changed.mock.calls).toEqual([[true], [false]]);
+		expect(closed).toHaveBeenCalledOnce();
+
+		fireEvent.click(trigger);
+		expect(document.querySelectorAll('.hub-dropdown-overlay')).toHaveLength(1);
 	});
 });
 

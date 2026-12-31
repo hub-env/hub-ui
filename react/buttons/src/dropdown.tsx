@@ -170,16 +170,25 @@ export function useHubDropdown<T extends HTMLElement = HTMLElement>(
 		() => close()
 	);
 
-	/* Silent: a component that is gone has nobody to tell. */
-	useHubLayoutEffect(
-		() => () => {
+	/* Silent: a component that is gone has nobody to tell. One that Suspense has hidden comes back closed, and tells. */
+	const lost = useRef(false);
+	useHubLayoutEffect(() => {
+		if (lost.current) {
+			lost.current = false;
+			setBox(null);
+			set(false);
+			latest.current.onClosed?.();
+		}
+		return () => {
 			releaseOpenDropdown(self.current);
 			interactions.stop();
-			if (overlay.current) openRef.current = false;
+			if (overlay.current) {
+				openRef.current = false;
+				lost.current = true;
+			}
 			dispose();
-		},
-		[interactions]
-	);
+		};
+	}, [interactions]);
 
 	const hover = useHubElementEvents<T>({
 		mouseenter: () => {
