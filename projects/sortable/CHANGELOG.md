@@ -6,6 +6,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Space and Enter typed inside an item reach the control they were typed in.** The keyboard
+  reorder took them from fields, buttons, links and editable content, so a space could not be
+  written, and it ignored that somebody had already cancelled the key. Breaking changes: none.
+- **Nested lists pick up only the inner item.** One press used to grab the inner item and the
+  group around it.
+- **An item dropped on a list with `autoUpdateArray` off stays in its automatic source until your
+  handler moves it.** The React hook removed it from the source with nobody to receive it, and in
+  Angular a transfer left over from an earlier drop could move it elsewhere.
+- **A manual list gets its element back when it is dropped on an automatic one.** The element stayed
+  in the target, next to the one Angular draws once your `remove` handler moves the data.
+- **`add` and `remove` move the right item when the list has children that cannot be dragged.**
+  They counted every child, while `update` counted only the draggable ones.
+- **A handle painted after the `handle` option arrives becomes the Tab stop.** The stop stayed on
+  the item.
+
 ### Changed
 
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/sortable), the repository that now

@@ -236,7 +236,7 @@ export function useHubSortable<T = any>(
 
 		const callbacks: Partial<Options> = {
 			onAdd: (event) => {
-				const index = event.newIndex;
+				const index = getIndexesFromEvent(event).new;
 				if (index === undefined) return;
 				if (auto()) {
 					session.transfer = (moved) => {
@@ -252,21 +252,22 @@ export function useHubSortable<T = any>(
 				emit('onAdd', event);
 			},
 			onRemove: (event) => {
-				const index = event.oldIndex;
+				const index = getIndexesFromEvent(event).old;
 				if (index === undefined) return;
 				const source = bindings();
 				const cloning = isCloningDrag(sortable.current);
 				if (cloning) swapBackClone(event);
-				else if (!auto() || source.provided) putBack(event.from, event.item, index);
+				else if (!auto() || source.provided) putBack(event.from, event.item, event.oldIndex);
 
-				if (auto() && source.provided) {
+				/* Only an automatic target asks for the data: without one it stays where it is. */
+				if (auto() && source.provided && session.transfer) {
 					if (cloning) {
 						const clone = latest.current.options.cloneFunction ?? ((item: unknown) => item);
-						session.transfer?.(source.getFromEvery(index).map((item) => clone(item)));
+						session.transfer(source.getFromEvery(index).map((item) => clone(item)));
 					} else {
 						let moved: unknown[] = [];
 						edit((target) => (moved = target.extractFromEvery(index)));
-						session.transfer?.(moved);
+						session.transfer(moved);
 					}
 					session.transfer = null;
 				}
@@ -288,6 +289,7 @@ export function useHubSortable<T = any>(
 			},
 			onStart: (event) => {
 				session.dropEventProcessed = false;
+				session.transfer = null;
 				emit('onStart', event);
 			},
 			onEnd: (event) => {

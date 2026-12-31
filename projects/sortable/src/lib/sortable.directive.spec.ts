@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormArray, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { Options, SortableEvent } from 'sortablejs';
+import { transferArrayItem } from './array-helpers';
 import { GLOBALS } from './globals';
 import { SortableBindings } from './sortable-bindings';
 import { SortableDirective } from './sortable.directive';
@@ -1882,5 +1883,125 @@ describe('SortableDirective', () => {
 			);
 			expect(directive).toBeTruthy();
 		});
+	});
+});
+
+@Component({
+	template: `
+		<ul [hubSortable]="source" draggable=".item" [autoUpdateArray]="!manualSource" (remove)="onRemove()" class="source-list">
+			<li class="heading">Source</li>
+			@for (item of source; track item) {
+				<li class="item">{{ item }}</li>
+			}
+		</ul>
+		<ul [hubSortable]="target" draggable=".item" [autoUpdateArray]="!manual" (add)="onAdd($event)" class="target-list">
+			<li class="heading">Target</li>
+			@for (item of target; track item) {
+				<li class="item">{{ item }}</li>
+			}
+		</ul>
+	`,
+	imports: [SortableDirective]
+})
+class TwoListsComponent {
+	source = ['A', 'B', 'C'];
+	target = ['X', 'Y'];
+	manual = false;
+	manualSource = false;
+	added: (event: SortableEvent) => void = () => {};
+	removed: () => void = () => {};
+
+	onAdd(event: SortableEvent): void {
+		this.added(event);
+	}
+
+	onRemove(): void {
+		this.removed();
+	}
+}
+
+describe('SortableDirective between two lists', () => {
+	/** Moves a row of the source to the end of the target the way SortableJS reports it: heading rows count in the plain indexes only. */
+	async function drag(
+		manual: boolean,
+		added?: (host: TwoListsComponent, event: SortableEvent) => void,
+		before?: (source: any) => void,
+		removed?: (host: TwoListsComponent) => void
+	) {
+		await TestBed.configureTestingModule({ imports: [TwoListsComponent] }).compileComponents();
+		const fixture = TestBed.createComponent(TwoListsComponent);
+		const host = fixture.componentInstance;
+		host.manual = manual;
+		host.manualSource = !!removed;
+		host.added = (event) => added?.(host, event);
+		host.removed = () => removed?.(host);
+		fixture.detectChanges();
+		await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+		const [source, target] = fixture.debugElement
+			.queryAll(By.directive(SortableDirective))
+			.map((list) => (list.injector.get(SortableDirective) as any).sortableInstance);
+		const from = fixture.nativeElement.querySelector('.source-list') as HTMLElement;
+		const to = fixture.nativeElement.querySelector('.target-list') as HTMLElement;
+		const item = from.querySelectorAll<HTMLElement>('.item')[1];
+		to.appendChild(item);
+		const event = createSortableEvent({
+			item,
+			from,
+			to,
+			oldIndex: 2,
+			oldDraggableIndex: 1,
+			newIndex: 3,
+			newDraggableIndex: 2,
+			clone: undefined as any
+		});
+
+		before?.(source);
+		source.options.onStart(createSortableEvent());
+		target.options.onAdd(event);
+		source.options.onRemove(event);
+
+		return host;
+	}
+
+	it('takes and places the item by its position among the draggable ones', async () => {
+		const host = await drag(false);
+
+		expect(host.source).toEqual(['A', 'C']);
+		expect(host.target).toEqual(['X', 'Y', 'B']);
+	});
+
+	it('keeps the item in the source when a manual list is given it and does nothing', async () => {
+		const host = await drag(true);
+
+		expect(host.source).toEqual(['A', 'B', 'C']);
+		expect(host.target).toEqual(['X', 'Y']);
+	});
+
+	it('forgets what an automatic list left for a source that never collected it', async () => {
+		const host = await drag(true, undefined, (source) =>
+			source.options.onAdd(createSortableEvent({ newIndex: 0, newDraggableIndex: 0 }))
+		);
+
+		expect(host.source).toEqual(['A', 'B', 'C']);
+	});
+
+	it('leaves the move to the add handler of a manual list', async () => {
+		const host = await drag(true, (lists) => transferArrayItem(lists.source, lists.target, 1, 2));
+
+		expect(host.source).toEqual(['A', 'C']);
+		expect(host.target).toEqual(['X', 'Y', 'B']);
+	});
+
+	it('gives the element back to a manual source, whose remove handler makes the move', async () => {
+		let places: (string | null)[] = [];
+		const host = await drag(false, undefined, undefined, (lists) => {
+			places = [...document.querySelectorAll('.source-list .item')].map((item) => item.textContent);
+			transferArrayItem(lists.source, lists.target, 1, 2);
+		});
+
+		expect(places).toEqual(['A', 'B', 'C']);
+		expect(host.source).toEqual(['A', 'C']);
+		expect(host.target).toEqual(['X', 'Y', 'B']);
 	});
 });

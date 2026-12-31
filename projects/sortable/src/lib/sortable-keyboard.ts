@@ -7,6 +7,8 @@
  * model `cdkDropList` documents: **grab, move, drop**.
  *
  * - `Enter` / `Space` on an item picks it up, and picks it down again.
+ * - A key pressed in a field, a button, a link or editable text inside an item belongs to that
+ *   control, and so does one somebody has already cancelled.
  * - While an item is held, `ArrowUp` / `ArrowLeft` move it one position back, `ArrowDown` /
  *   `ArrowRight` one position forward, and `Home` / `End` send it to either end.
  * - `Escape` puts it back where it started.
@@ -88,6 +90,9 @@ export interface SortableKeyboardPort {
 const VISUALLY_HIDDEN =
 	'position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;';
 
+/** What keeps its own keys when it sits inside an item. */
+const CONTROLS = 'a[href],area[href],button,input,select,textarea,summary,[contenteditable]:not([contenteditable="false"])';
+
 /** Marks a `tabindex` this controller added, so it removes only its own. */
 const TAB_STOP_MARKER = 'data-hub-sortable-tab-stop';
 
@@ -113,6 +118,9 @@ export class SortableKeyboardController {
 	 */
 	#moving = false;
 
+	/** Elements this controller has made reachable with Tab, or found already marked. */
+	#stops = new Set<HTMLElement>();
+
 	#liveRegion: HTMLElement | null = null;
 	#observer: MutationObserver | null = null;
 	#detachKeydown: (() => void) | null = null;
@@ -136,7 +144,8 @@ export class SortableKeyboardController {
 
 		if (typeof MutationObserver !== 'undefined') {
 			this.#observer = new MutationObserver(() => this.refresh());
-			this.#observer.observe(container, { childList: true });
+			// The whole subtree, because a handle can be painted after the option that names it.
+			this.#observer.observe(container, { childList: true, subtree: true });
 		}
 
 		this.refresh();
@@ -144,23 +153,29 @@ export class SortableKeyboardController {
 
 	/** Re-applies the tab stops after the list, or the options governing it, changed. */
 	refresh(): void {
-		const enabled = this.port.isEnabled();
+		const stops = new Set(this.port.isEnabled() ? this.items().map((item) => this.#focusTarget(item)) : []);
 
-		for (const item of this.items()) {
-			const target = this.#focusTarget(item);
-			if (!enabled) {
-				if (target.hasAttribute(TAB_STOP_MARKER)) {
-					target.removeAttribute('tabindex');
-					target.removeAttribute(TAB_STOP_MARKER);
-				}
+		for (const element of this.#stops) {
+			if (stops.has(element)) {
 				continue;
 			}
-			if (target.hasAttribute('tabindex')) {
-				// A tabindex the application set is its own decision; only fill the gap.
-				continue;
+			// An item that has left for another list is that list's to look after.
+			if (element.hasAttribute(TAB_STOP_MARKER) && this.port.container.contains(element)) {
+				element.removeAttribute('tabindex');
+				element.removeAttribute(TAB_STOP_MARKER);
 			}
-			target.setAttribute('tabindex', '0');
-			target.setAttribute(TAB_STOP_MARKER, '');
+			this.#stops.delete(element);
+		}
+
+		for (const target of stops) {
+			// A tabindex the application set is its own decision; only fill the gap.
+			if (!target.hasAttribute('tabindex')) {
+				target.setAttribute('tabindex', '0');
+				target.setAttribute(TAB_STOP_MARKER, '');
+			}
+			if (target.hasAttribute(TAB_STOP_MARKER)) {
+				this.#stops.add(target);
+			}
 		}
 	}
 
@@ -173,6 +188,7 @@ export class SortableKeyboardController {
 		this.#observer?.disconnect();
 		this.#observer = null;
 		this.#grabbed = null;
+		this.#stops.clear();
 		this.#liveRegion?.remove();
 		this.#liveRegion = null;
 	}
@@ -262,12 +278,13 @@ export class SortableKeyboardController {
 	 * inside a page the user still has to be able to scroll.
 	 */
 	#onKeydown(event: KeyboardEvent): void {
-		if (!this.port.isEnabled()) {
+		// A cancelled key has been answered already, by the content or by a list nested in this one.
+		if (event.defaultPrevented || !this.port.isEnabled()) {
 			return;
 		}
 		const items = this.items();
 		const item = this.#itemFor(event.target, items);
-		if (!item) {
+		if (!item || this.#isForControl(event.target, item)) {
 			return;
 		}
 		const index = items.indexOf(item);
@@ -331,6 +348,16 @@ export class SortableKeyboardController {
 			node = node.parentNode;
 		}
 		return null;
+	}
+
+	/** Whether a key press belongs to a control inside the item. The item and its handle still pick up. */
+	#isForControl(target: EventTarget | null, item: HTMLElement): boolean {
+		const control = target instanceof Element ? target.closest(CONTROLS) : null;
+		if (!control || control === item || !item.contains(control)) {
+			return false;
+		}
+		const handle = this.port.handleSelector()?.trim();
+		return !handle || !control.matches(handle);
 	}
 
 	/** The element that carries the tab stop: the handle when one is configured, else the item. */

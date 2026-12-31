@@ -506,6 +506,10 @@ return (
 | **Immutability**    | Mutates arrays in place    | Can create new arrays          |
 | **Best for**        | Simple lists, prototypes   | Production apps, complex logic |
 
+When an item goes from an automatic list to a manual one, it stays in the source array until
+the add handler of the manual list takes it out, for instance with `transferArrayItem`.
+The other way round, `onRemove` of the manual list is the one that makes the move.
+
 > **Note on Event Handling:** SortableJS internally fires multiple events for a single drag operation (e.g., both `update` and `sort`). **react-hub-ui-sortable handles this automatically**, ensuring you only receive one event per operation in manual mode.
 
 ## Real-world Use Cases
@@ -596,6 +600,10 @@ the interaction follows the grab / move / drop model of the WAI-ARIA authoring p
 | `↓` / `→`         | nothing                          | moves the item one position forward         |
 | `Home` / `End`    | nothing                          | sends the item to the first / last position |
 | `Escape`          | nothing                          | abandons the move and puts the item back    |
+
+A key pressed in a field, a button, a link or editable content inside an item is left to that
+control, and so is one that somebody has already cancelled with `preventDefault()`. In nested
+lists only the innermost item is picked up.
 
 Each of those steps is announced through a polite live region the hook appends to the
 document and removes on destroy, because the rest of the feedback is purely visual. The

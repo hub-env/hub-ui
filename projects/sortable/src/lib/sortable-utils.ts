@@ -1,18 +1,10 @@
 import { SortableEvent } from 'sortablejs';
 
 /**
- * Extracts the old and new indexes from a SortableJS event, covering both clone and standard moves.
+ * The positions of the moved item among the draggable ones, which are the positions in the data.
+ * The plain indexes, which count every child, stand in when SortableJS gives no draggable one.
  */
-export const getIndexesFromEvent = (event: SortableEvent) => {
-	if (event.hasOwnProperty('newDraggableIndex') && event.hasOwnProperty('oldDraggableIndex')) {
-		return {
-			new: event.newDraggableIndex,
-			old: event.oldDraggableIndex
-		};
-	} else {
-		return {
-			new: event.newIndex,
-			old: event.oldIndex
-		};
-	}
-};
+export const getIndexesFromEvent = (event: SortableEvent) => ({
+	new: event.newDraggableIndex ?? event.newIndex,
+	old: event.oldDraggableIndex ?? event.oldIndex
+});

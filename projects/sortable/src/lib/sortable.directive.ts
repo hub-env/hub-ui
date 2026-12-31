@@ -663,10 +663,10 @@ export class SortableDirective implements OnInit, OnChanges, OnDestroy {
 			 * Automatic mode: Inserts item at newIndex. Manual mode: Only emits event.
 			 */
 			onAdd: (event: SortableEvent) => {
-				if (event.newIndex === undefined) {
+				const newIndex = getIndexesFromEvent(event).new;
+				if (newIndex === undefined) {
 					return;
 				}
-				const newIndex = event.newIndex;
 
 				// Only auto-update if enabled
 				if (this.autoUpdateArray()) {
@@ -706,7 +706,8 @@ export class SortableDirective implements OnInit, OnChanges, OnDestroy {
 			 * Works in conjunction with onAdd on the target list.
 			 */
 			onRemove: (event: SortableEvent) => {
-				if (event.oldIndex === undefined) {
+				const oldIndex = getIndexesFromEvent(event).old;
+				if (oldIndex === undefined) {
 					return;
 				}
 
@@ -715,7 +716,7 @@ export class SortableDirective implements OnInit, OnChanges, OnDestroy {
 				// Only auto-update if enabled
 				if (this.autoUpdateArray() && bindings.provided) {
 					if (this.isCloning) {
-						this.service.transfer?.(bindings.getFromEvery(event.oldIndex).map((item) => this.cloneItem(item)));
+						this.service.transfer?.(bindings.getFromEvery(oldIndex).map((item) => this.cloneItem(item)));
 
 						// great thanks to https://github.com/tauu
 						// event.item is the original item from the source list which is moved to the target list
@@ -729,7 +730,7 @@ export class SortableDirective implements OnInit, OnChanges, OnDestroy {
 						this.renderer.insertBefore(event.clone.parentNode, event.item, event.clone);
 						this.renderer.removeChild(event.clone.parentNode, event.clone);
 					} else {
-						this.service.transfer?.(bindings.extractFromEvery(event.oldIndex));
+						this.service.transfer?.(bindings.extractFromEvery(oldIndex));
 					}
 
 					this.service.transfer = null;
@@ -746,6 +747,9 @@ export class SortableDirective implements OnInit, OnChanges, OnDestroy {
 						this.renderer.insertBefore(event.clone.parentNode, event.item, event.clone);
 						this.renderer.removeChild(event.clone.parentNode, event.clone);
 					}
+				} else if (!this.autoUpdateArray() && event.item.parentNode !== event.from) {
+					// An automatic target keeps the element while it waits for data that a manual source does not hand over.
+					this.revertTransferDom(event);
 				}
 
 				this.proxyEvent('onRemove', event);
@@ -784,6 +788,8 @@ export class SortableDirective implements OnInit, OnChanges, OnDestroy {
 			onStart: (event: SortableEvent) => {
 				// Reset the duplicate event guard at the start of each drag operation
 				this.service.dropEventProcessed = false;
+				// A list with `autoUpdateArray` off never collects what an automatic target left for it.
+				this.service.transfer = null;
 				this.proxyEvent('onStart', event);
 			},
 			/** Fired when dragging ends (mouseup/touchend). Always fires regardless of success. */

@@ -506,6 +506,10 @@ return (
 | **Inmutabilidad**           | Muta los arrays in situ           | Puede crear nuevos arrays           |
 | **Ideal para**              | Listas simples, prototipos        | Apps de producción, lógica compleja |
 
+Cuando un elemento pasa de una lista automática a una manual, se queda en el array de origen
+hasta que el manejador de la lista manual lo saca, por ejemplo con `transferArrayItem`.
+En el sentido contrario, el cambio lo hace `onRemove` de la lista manual.
+
 > **Nota sobre el manejo de eventos:** SortableJS dispara internamente múltiples eventos para una sola operación de arrastre (p. ej., tanto `update` como `sort`). **react-hub-ui-sortable gestiona esto automáticamente**, garantizando que solo recibas un evento por operación en modo manual.
 
 ## Casos de uso reales
@@ -597,6 +601,10 @@ de WAI-ARIA:
 | `↓` / `→`           | nada                                 | lo mueve una posición adelante                  |
 | `Inicio` / `Fin`    | nada                                 | lo lleva a la primera / última posición         |
 | `Escape`            | nada                                 | abandona el movimiento y lo devuelve a su sitio |
+
+Una tecla pulsada en un campo, un botón, un enlace o un contenido editable dentro de un
+elemento es de ese control, igual que una que ya se ha cancelado con `preventDefault()`. En
+listas anidadas solo se coge el elemento de dentro.
 
 Cada uno de esos pasos se anuncia por una región viva `polite` que el hook añade al
 documento y retira al destruirse, porque el resto del retorno es puramente visual. Las

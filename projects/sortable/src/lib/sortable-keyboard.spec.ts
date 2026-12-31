@@ -301,3 +301,130 @@ describe('hubSortable keyboard reordering of a signal', () => {
 		expect(fixture.componentInstance.items()).toEqual(['C', 'A', 'B']);
 	});
 });
+
+@Component({
+	template: `
+		<ul [hubSortable]="items" class="kb-list">
+			@for (item of items; track item) {
+				<li class="kb-item">
+					<span class="kb-label">{{ item }}</span>
+					<input class="kb-field" />
+					<button class="kb-button" type="button"><span class="kb-inner">Remove</span></button>
+					<a class="kb-link" href="#">Open</a>
+					<div class="kb-editable" contenteditable="true"></div>
+					<div class="kb-custom" tabindex="0"></div>
+				</li>
+			}
+		</ul>
+	`,
+	imports: [SortableDirective]
+})
+class KeyboardControlsHostComponent {
+	items = ['A', 'B'];
+}
+
+@Component({
+	template: `
+		<ul [hubSortable]="groups" class="kb-outer">
+			@for (group of groups; track group.name) {
+				<li class="kb-group">
+					<ul [hubSortable]="group.items" class="kb-inner">
+						@for (item of group.items; track item) {
+							<li class="kb-item">{{ item }}</li>
+						}
+					</ul>
+				</li>
+			}
+		</ul>
+	`,
+	imports: [SortableDirective]
+})
+class KeyboardNestedHostComponent {
+	groups = [
+		{ name: 'one', items: ['A', 'B'] },
+		{ name: 'two', items: ['C'] }
+	];
+}
+
+@Component({
+	template: `
+		<ul [hubSortable]="items" [handle]="handle()" class="kb-list">
+			@for (item of items; track item) {
+				<li class="kb-item">
+					@if (handle()) {
+						<span class="kb-handle">::</span>
+					}
+					{{ item }}
+				</li>
+			}
+		</ul>
+	`,
+	imports: [SortableDirective]
+})
+class KeyboardLateHandleHostComponent {
+	items = ['A', 'B'];
+	readonly handle = signal<string | undefined>(undefined);
+}
+
+describe('hubSortable keyboard and what the items contain', () => {
+	async function render<T>(component: new () => T): Promise<ComponentFixture<T>> {
+		await TestBed.configureTestingModule({ imports: [component] }).compileComponents();
+		const fixture = TestBed.createComponent(component);
+		await settle(fixture);
+		return fixture;
+	}
+
+	function keydown(element: Element, key: string): KeyboardEvent {
+		const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+		element.dispatchEvent(event);
+		return event;
+	}
+
+	it('leaves Space and Enter to a field, a button, a link and editable text inside an item', async () => {
+		const fixture = await render(KeyboardControlsHostComponent);
+
+		for (const selector of ['.kb-field', '.kb-button', '.kb-inner', '.kb-link', '.kb-editable']) {
+			const control = fixture.nativeElement.querySelector(selector) as HTMLElement;
+			for (const key of [' ', 'Enter']) {
+				expect([selector, keydown(control, key).defaultPrevented]).toEqual([selector, false]);
+			}
+		}
+		expect(announcement()).toBe('');
+
+		expect(keydown(fixture.nativeElement.querySelector('.kb-custom'), ' ').defaultPrevented).toBe(true);
+		expect(announcement()).toContain('Item 1 of 2 grabbed.');
+	});
+
+	it('leaves a key that somebody already cancelled', async () => {
+		const fixture = await render(KeyboardControlsHostComponent);
+		const label = fixture.nativeElement.querySelector('.kb-label') as HTMLElement;
+		label.addEventListener('keydown', (event) => event.preventDefault());
+
+		keydown(label, ' ');
+
+		expect(announcement()).toBe('');
+	});
+
+	it('picks up only the inner item of nested lists', async () => {
+		const fixture = await render(KeyboardNestedHostComponent);
+		const item = fixture.nativeElement.querySelector('.kb-inner .kb-item') as HTMLElement;
+
+		keydown(item, ' ');
+		keydown(item, 'ArrowDown');
+		fixture.detectChanges();
+
+		expect(fixture.componentInstance.groups.map((group) => group.name)).toEqual(['one', 'two']);
+		expect(fixture.componentInstance.groups[0].items).toEqual(['B', 'A']);
+		expect(announcement()).toBe('Moved to position 2 of 2.');
+	});
+
+	it('moves the Tab stop to a handle that is painted after the option arrives', async () => {
+		const fixture = await render(KeyboardLateHandleHostComponent);
+
+		fixture.componentInstance.handle.set('.kb-handle');
+		await settle(fixture);
+
+		const stops = Array.from(fixture.nativeElement.querySelectorAll('[tabindex="0"]')) as HTMLElement[];
+		expect(stops.map((stop) => stop.className)).toEqual(['kb-handle', 'kb-handle']);
+	});
+});
