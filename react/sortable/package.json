@@ -31,16 +31,12 @@
 	"author": "Carlos Morcillo Fernández <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
 	"license": "MIT",
 	"type": "module",
-	"sideEffects": [
-		"**/*.css",
-		"**/*.scss"
-	],
+	"sideEffects": false,
 	"exports": {
 		".": {
 			"types": "./index.d.ts",
 			"default": "./index.js"
 		},
-		"./styles.css": "./styles.css",
 		"./package.json": "./package.json"
 	},
 	"dependencies": {
