@@ -34,7 +34,20 @@ export interface HubPortalConfigProviderProps extends HubPortalOptions {
 /** Sets the default options of the portals opened by the components under it. */
 export function HubPortalConfigProvider({ children, ...defaults }: HubPortalConfigProviderProps) {
 	const [config] = useState(() => createHubPortalConfig());
-	Object.assign(config, PORTAL_DEFAULTS, defaults);
+	const [written] = useState(() => new Set<string>());
+	/*
+	 * Only what the props say is written, so a default changed by hand on the object lasts while no
+	 * prop speaks of it. A prop left `undefined` says nothing.
+	 */
+	const given = Object.fromEntries(Object.entries(defaults).filter(([, value]) => value !== undefined));
+	const values = config as unknown as Record<string, unknown>;
+	for (const name of written)
+		if (!(name in given)) {
+			values[name] = (PORTAL_DEFAULTS as Record<string, unknown>)[name];
+			written.delete(name);
+		}
+	Object.keys(given).forEach((name) => written.add(name));
+	Object.assign(config, given);
 	return <HubPortalConfigContext.Provider value={config}>{children}</HubPortalConfigContext.Provider>;
 }
 

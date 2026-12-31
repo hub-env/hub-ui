@@ -6,11 +6,11 @@ A portal library for React that renders components or any other content in any D
 
 ## Documentation and Live Examples
 
-This package is part of [Hub UI](https://hubui.dev/en/).
+This package is part of [Hub UI](https://hubui.dev/en/?framework=react).
 
 - Docs: https://hubui.dev/en/portal/overview/?framework=react
 - Live examples: https://hubui.dev/en/portal/examples/?framework=react
-- Hub UI: https://hubui.dev/en/
+- Hub UI: https://hubui.dev/en/?framework=react
 - Hub UI on GitHub (issues, roadmap and contributing): https://github.com/hub-env/hub-ui
 
 ## 🧩 Library Family `react-hub-ui`

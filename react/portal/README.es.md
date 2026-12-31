@@ -6,11 +6,11 @@ Una librería de portales para React que renderiza componentes u otro contenido 
 
 ## Documentación y ejemplos en vivo
 
-Este paquete forma parte de [Hub UI](https://hubui.dev/en/).
+Este paquete forma parte de [Hub UI](https://hubui.dev/en/?framework=react).
 
 - Documentación: https://hubui.dev/en/portal/overview/?framework=react
 - Ejemplos en vivo: https://hubui.dev/en/portal/examples/?framework=react
-- Hub UI: https://hubui.dev/en/
+- Hub UI: https://hubui.dev/en/?framework=react
 - Hub UI en GitHub (incidencias, roadmap y cómo contribuir): https://github.com/hub-env/hub-ui
 
 ## 🧩 Familia de librerías `react-hub-ui`

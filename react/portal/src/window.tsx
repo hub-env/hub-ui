@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef, type ReactNode } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, type ReactNode } from 'react';
 import { hubClassNames, hubRunTransition, useHubLayoutEffect } from 'react-hub-ui-utils';
 import { PortalDismissReasons } from '../../../projects/portal/src/lib/portal-dismiss-reasons';
 import {
@@ -25,6 +25,8 @@ export interface PortalWindowProps extends HubPortalOptions {
 	onDismiss: (reason: unknown) => void;
 	/** What the triggers of the content dismiss or close. */
 	portal: { close(result?: any): void; dismiss(reason?: any): void };
+	/** Called when the window mounts; what it returns, when it unmounts. Hiding it does not count. */
+	onMount?: () => () => void;
 	/** Called once, when the window has finished appearing. */
 	onShown?: () => void;
 	/** The content of the portal. */
@@ -82,6 +84,9 @@ export const PortalWindow = forwardRef<PortalWindowHandle, PortalWindowProps>(fu
 	useHubLayoutEffect(() => {
 		latest.current = props;
 	});
+
+	/* A passive effect, which stays while a Suspense boundary higher up hides the window. */
+	useEffect(() => latest.current.onMount?.(), []);
 
 	useHubLayoutEffect(() => {
 		if (arranged.current) return;

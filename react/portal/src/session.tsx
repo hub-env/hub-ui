@@ -1,5 +1,5 @@
 import type { HubOutlet, HubOutletEntry } from 'react-hub-ui-utils';
-import { createElement, isValidElement, version, type ReactNode } from 'react';
+import { createElement, isValidElement, Suspense, version, type ReactNode } from 'react';
 import { PORTAL_WINDOW_OPTIONS } from '../../../projects/portal/src/lib/portal-window-core';
 import { HubActivePortal, HubActivePortalContext } from './active-portal';
 import type { HubPortalContent, HubPortalContext, HubPortalOptions, HubPortalUpdatableOptions } from './types';
@@ -11,9 +11,11 @@ const COMPONENT_WRAPPERS = ['react.forward_ref', 'react.memo', 'react.lazy'].map
 const isComponent = (content: any): boolean =>
 	typeof content === 'function' || (!isValidElement(content) && COMPONENT_WRAPPERS.includes(content?.$$typeof));
 
-/** React 18 warns when a `ref` is given to a function component. */
+/** React 18 warns when a `ref` is given to a function component, also through `memo`. */
 const takesRef = (content: any): boolean =>
-	typeof content !== 'function' || Boolean(content.prototype?.isReactComponent) || parseInt(version, 10) >= 19;
+	content?.$$typeof === Symbol.for('react.memo')
+		? takesRef(content.type)
+		: typeof content !== 'function' || Boolean(content.prototype?.isReactComponent) || parseInt(version, 10) >= 19;
 
 /**
  * The life of one portal on the page: its window element, what is painted in it and the way it
@@ -28,7 +30,7 @@ export class PortalSession<C = any> {
 	instance: C | undefined;
 	/** Dismisses the portal from inside the window. */
 	onDismiss: (reason: unknown) => void = () => undefined;
-	/** Called when React stops painting the window without the portal having closed. */
+	/** Called when React stops painting the window for good without the portal having closed. */
 	onAbandoned: () => void = () => undefined;
 	/** Called when the window has finished appearing. */
 	onShown: () => void = () => undefined;
@@ -36,6 +38,7 @@ export class PortalSession<C = any> {
 	#options: HubPortalOptions;
 	#entry: HubOutletEntry | null = null;
 	#window: PortalWindowHandle | null = null;
+	#mounted = 0;
 	#returnFocus: Element | null = null;
 	#windowClass = '';
 	#removed: () => void = () => undefined;
@@ -108,11 +111,17 @@ export class PortalSession<C = any> {
 
 	readonly #onWindow = (handle: PortalWindowHandle | null): void => {
 		this.#window = handle;
-		if (handle) return;
-		/* StrictMode lets go of a ref and takes it back at once, so the check waits for that. */
-		queueMicrotask(() => {
-			if (!this.#window && !this.#gone) this.onAbandoned();
-		});
+	};
+
+	readonly #onMount = (): (() => void) => {
+		this.#mounted++;
+		return () => {
+			this.#mounted--;
+			/* StrictMode unmounts and mounts again at once, so the check waits for that. */
+			queueMicrotask(() => {
+				if (!this.#mounted && !this.#gone) this.onAbandoned();
+			});
+		};
 	};
 
 	readonly #onInstance = (instance: C | null): void => {
@@ -135,17 +144,24 @@ export class PortalSession<C = any> {
 	#paint(): ReactNode {
 		return (
 			<HubActivePortalContext.Provider value={this.activePortal}>
-				<PortalWindow
-					{...this.#options}
-					ref={this.#onWindow}
-					host={this.host}
-					returnFocus={this.#returnFocus}
-					portal={this.activePortal}
-					onDismiss={(reason) => this.onDismiss(reason)}
-					onShown={() => this.onShown()}
-				>
-					{this.#renderContent()}
-				</PortalWindow>
+				{/*
+				 * A content that suspends, such as a lazy one, waits here: the window is arranged once it is
+				 * there, and nothing above the portals is replaced by its fallback.
+				 */}
+				<Suspense fallback={null}>
+					<PortalWindow
+						{...this.#options}
+						ref={this.#onWindow}
+						onMount={this.#onMount}
+						host={this.host}
+						returnFocus={this.#returnFocus}
+						portal={this.activePortal}
+						onDismiss={(reason) => this.onDismiss(reason)}
+						onShown={() => this.onShown()}
+					>
+						{this.#renderContent()}
+					</PortalWindow>
+				</Suspense>
 			</HubActivePortalContext.Provider>
 		);
 	}
