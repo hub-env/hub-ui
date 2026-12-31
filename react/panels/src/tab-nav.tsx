@@ -1,5 +1,5 @@
 import { forwardRef, useRef, type HTMLAttributes, type KeyboardEvent } from 'react';
-import { HubHost, hubMergeRefs, useHubControlled, useHubHandle } from 'react-hub-ui-utils';
+import { HubHost, hubMergeRefs, useHubControlled, useHubHandle, useHubId } from 'react-hub-ui-utils';
 import { classes } from './classes';
 import { headerKeyTarget } from '../../../projects/panels/src/lib/utils/roving-index';
 import type { HubTabNavAppearance, HubTabNavItem } from './types';
@@ -53,6 +53,7 @@ export const HubTabNav = forwardRef<HubTabNavHandle, HubTabNavProps>(function Hu
 ) {
 	const [active, setActive] = useHubControlled<unknown>(activeProp, defaultActive, onActiveChange);
 	const host = useRef<HTMLElement | null>(null);
+	const ownId = useHubId('hub-tab-nav');
 	const activeIndex = items.findIndex((item) => item.value === active);
 	const firstStop = activeIndex >= 0 ? activeIndex : items.findIndex((item) => !item.disabled);
 
@@ -113,7 +114,7 @@ export const HubTabNav = forwardRef<HubTabNavHandle, HubTabNavProps>(function Hu
 									'hub-tab-nav__nav-link--disabled': off
 								})}
 								role="tab"
-								id={item.id ?? `hub-tab-nav-${index}`}
+								id={item.id ?? `${ownId}-${index}`}
 								disabled={off}
 								aria-selected={selected}
 								tabIndex={index === firstStop ? 0 : -1}

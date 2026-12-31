@@ -13,6 +13,9 @@ import {
 import { headerKeyTarget } from '../../utils/roving-index';
 import type { HubTabNavAppearance, HubTabNavItem } from './tab-nav.types';
 
+/** Keeps the fallback ids of one strip apart from those of the others. */
+let nextTabNavId = 0;
+
 /**
  * Lightweight, value-bound tab strip — the hub `tab-nav` primitive.
  *
@@ -61,6 +64,7 @@ import type { HubTabNavAppearance, HubTabNavItem } from './tab-nav.types';
 })
 export class HubTabNavComponent {
 	readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
+	readonly #id = nextTabNavId++;
 
 	/** The selectable tabs, in render order. */
 	readonly items = input<HubTabNavItem[]>([]);
@@ -88,9 +92,9 @@ export class HubTabNavComponent {
 		return item.value === this.active();
 	}
 
-	/** ARIA id of a tab button — the item's own `id` or a deterministic fallback. */
+	/** ARIA id of a tab button — the item's own `id` or a fallback that is unique to this strip. */
 	protected itemId(item: HubTabNavItem, index: number): string {
-		return item.id ?? `hub-tab-nav-${index}`;
+		return item.id ?? `hub-tab-nav-${this.#id}-${index}`;
 	}
 
 	/**

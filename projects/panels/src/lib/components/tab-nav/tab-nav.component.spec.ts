@@ -128,6 +128,16 @@ describe('HubTabNavComponent', () => {
 		expect(host.changes.at(-1)).toBe('a');
 	});
 
+	it('gives the tabs of two strips of one page ids of their own', async () => {
+		await settle(fixture);
+		const other = TestBed.createComponent(HostComponent);
+		await settle(other);
+		const ids = [...tabs(), ...(other.nativeElement as HTMLElement).querySelectorAll('.hub-tab-nav__nav-link')].map(
+			(tab) => tab.id
+		);
+		expect(new Set(ids).size).toBe(8);
+	});
+
 	it('renders the pills modifier when appearance is pills', async () => {
 		host.appearance = 'pills';
 		await settle(fixture);

@@ -42,6 +42,11 @@
 		background-repeat: no-repeat;
 		background-size: 1rem 1rem;
 
+		// The buttons change sides from right to left, and their arrows have to turn round with them.
+		&:dir(rtl) {
+			transform: scaleX(-1);
+		}
+
 		&--backward {
 			background-image: var(--hub-panels-backward-btn-bg);
 		}

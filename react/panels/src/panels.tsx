@@ -15,6 +15,7 @@ import { fromPanelSelection, panelHeaderGroups } from '../../../projects/panels/
 import { headerKeyTarget } from '../../../projects/panels/src/lib/utils/roving-index';
 import {
 	headerStackHeight,
+	ownHeaders,
 	revealStripTab,
 	scrollStrip,
 	stripScrollEdges
@@ -129,14 +130,15 @@ export const HubPanels = forwardRef<HubPanelsHandle, HubPanelsProps>(function Hu
 	const scroller = useRef<HTMLDivElement | null>(null);
 	const previous = useRef<HTMLButtonElement | null>(null);
 	const next = useRef<HTMLButtonElement | null>(null);
-	const [edges, setEdges] = useState({ atStart: true, atEnd: false });
+	const [edges, setEdges] = useState({ atStart: true, atEnd: true });
 	const revealed = useRef<number | null>(null);
 	const reveal = useRef<number | null>(null);
 
 	const updateScrollButtons = useHubEvent(() => {
 		if (!scrollable || accordion || !scroller.current) return;
 		const found = stripScrollEdges(scroller.current);
-		setEdges((own) => (own.atStart === found.atStart && own.atEnd === found.atEnd ? own : found));
+		// Compared here: an update asked for on every render, even an idle one, can draw again forever.
+		if (found.atStart !== edges.atStart || found.atEnd !== edges.atEnd) setEdges(found);
 	});
 
 	const revealTab = (index: number) => {
@@ -145,7 +147,7 @@ export const HubPanels = forwardRef<HubPanelsHandle, HubPanelsProps>(function Hu
 
 	const headerAt = (index: number) => {
 		const selector = accordion ? '.hub-panels__accordion-btn' : '.hub-panels__nav-link';
-		return host.current?.querySelectorAll<HTMLElement>(selector)[index];
+		return host.current ? ownHeaders(host.current, selector)[index] : undefined;
 	};
 
 	controller.settings = {
@@ -185,26 +187,24 @@ export const HubPanels = forwardRef<HubPanelsHandle, HubPanelsProps>(function Hu
 		if (value !== undefined) controller.write(value);
 	});
 
-	/* Going to or from the blocks of `multiple` moves no panel until the user acts, as in the Angular container. */
 	const inBlocks = strip && multiple;
-	const wereInBlocks = useRef(inBlocks);
+	const showedSeveral = useRef(allowsMultiple);
 	useHubLayoutEffect(() => {
-		if (wereInBlocks.current !== inBlocks) controller.onHold = true;
-		wereInBlocks.current = inBlocks;
-	}, [controller, inBlocks]);
+		if (showedSeveral.current && !allowsMultiple) controller.keepOne();
+		showedSeveral.current = allowsMultiple;
+	}, [controller, allowsMultiple]);
 
 	/* Puts every panel element where the current view shows it. */
 	useHubLayoutEffect(() => {
 		for (const record of controller.removed()) showPanelIn(record.element, null);
-		if (controller.onHold && !routed) return;
 		const hosts = new Map(
 			Array.from(host.current?.querySelectorAll<HTMLElement>('.hub-panels__multiple-pane-host') ?? []).map(
 				(box) => [box.dataset['panelId'], box] as const
 			)
 		);
 		for (const record of controller.panels()) {
-			const block = allowsMultiple && !accordion ? hosts.get(record.id) : undefined;
-			showPanelIn(record.element, routed ? null : (block ?? (allowsMultiple && !accordion ? 'last' : 'home')));
+			/* A panel whose block closed goes to the end; every other view shows it where it was written. */
+			showPanelIn(record.element, routed ? null : inBlocks ? (hosts.get(record.id) ?? 'last') : 'home');
 		}
 		sizeBlocks();
 	});
@@ -221,10 +221,20 @@ export const HubPanels = forwardRef<HubPanelsHandle, HubPanelsProps>(function Hu
 		if (activeIndex >= 0 && !accordion) revealTab(activeIndex);
 	}, [active, activeIndex, panels.length]);
 
-	/* Turning `scrollable` on by itself measures nothing: both buttons rule until a scroll, a resize or a change of panels. */
+	/* `scrollable`, the view or the headers can change on a strip that is already painted. */
 	useHubLayoutEffect(() => {
 		updateScrollButtons();
-	}, [panels.length, type]);
+	});
+
+	/* A removal the user asked for: the header of its neighbour is only in place now. */
+	useHubLayoutEffect(() => {
+		const target = controller.focusNext;
+		if (!target) return;
+		controller.focusNext = undefined;
+		const index = controller.panels().indexOf(target);
+		if (!accordion) revealTab(index);
+		headerAt(index)?.focus({ preventScroll: true });
+	});
 
 	useHubLayoutEffect(() => {
 		const resize = () => {

@@ -598,12 +598,12 @@ Reach the container with `viewChild(HubPanelsComponent)` to drive it imperativel
 these four, its public members are the `ControlValueAccessor` contract Angular calls and
 the registration hooks `<hub-panel>` uses.
 
-| Method                  | Signature                                                                              | Description                                                                                                                      |
-| ----------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `selectPanel`           | `(panel: HubPanelComponent) => void`                                                   | Activates a panel as a user click would: marks it active, navigates when routed and emits `panelChange`.                         |
-| `togglePanel`           | `(panel: HubPanelComponent) => void`                                                   | Accordion toggle for a panel, honouring `multiple`.                                                                              |
-| `removePanel`           | `(panel: HubPanelComponent, options?: { reselect?: boolean; emit?: boolean }) => void` | Removes a panel from the group.                                                                                                  |
-| `removePanelAndRefocus` | `(panel: HubPanelComponent) => void`                                                   | Removes a panel and hands keyboard focus to the closest remaining header, so a Delete-key removal never drops focus to the body. |
+| Method                  | Signature                                                                              | Description                                                                                                                                                     |
+| ----------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `selectPanel`           | `(panel: HubPanelComponent) => void`                                                   | Activates a panel as a user click would: marks it active, navigates when routed and emits `panelChange`.                                                        |
+| `togglePanel`           | `(panel: HubPanelComponent) => void`                                                   | Accordion toggle for a panel, honouring `multiple`.                                                                                                             |
+| `removePanel`           | `(panel: HubPanelComponent, options?: { reselect?: boolean; emit?: boolean }) => void` | Removes a panel from the group.                                                                                                                                 |
+| `removePanelAndRefocus` | `(panel: HubPanelComponent) => void`                                                   | Removes a panel and hands keyboard focus to the next remaining header (the previous one after the last), so a Delete-key removal never drops focus to the body. |
 
 ### Configuration
 

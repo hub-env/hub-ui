@@ -132,5 +132,5 @@ The library ships five components — `hub-panels` (the container), `hub-panel` 
 | **Accordion**    | Disclosure button with `aria-expanded` / `aria-controls`   |       ✅        |
 |                  | Inert collapsed region                                     |       ✅        |
 | **Alert**        | `role="alert"` on an alert panel                           |       ✅        |
-| **Focus**        | Focus handed to the closest header after a removal         |       ✅        |
+| **Focus**        | Focus handed to the next header after a removal            |       ✅        |
 | **RTL**          | Logical chevron placement under `dir="rtl"`                |       ❌        |

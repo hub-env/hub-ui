@@ -1,19 +1,28 @@
 import { contentBoxWidth } from './content-box-width';
 
-/** Which of the two ends a scrollable strip has reached. */
+/**
+ * Which of the two ends a scrollable strip has reached. From right to left `scrollLeft` starts at zero
+ * and goes negative, so what counts is how far the strip is from its start.
+ */
 export function stripScrollEdges(scroller: HTMLElement): { atStart: boolean; atEnd: boolean } {
-	const { scrollLeft, scrollWidth } = scroller;
-	return { atStart: scrollLeft <= 0, atEnd: scrollLeft + contentBoxWidth(scroller) + 1 >= scrollWidth };
+	const scrolled = Math.abs(scroller.scrollLeft);
+	return { atStart: scrolled <= 0, atEnd: scrolled + contentBoxWidth(scroller) + 1 >= scroller.scrollWidth };
+}
+
+/** The headers of one container, leaving out those of the containers written inside its panels. */
+export function ownHeaders(container: HTMLElement, selector: string): HTMLElement[] {
+	return Array.from(container.querySelectorAll<HTMLElement>(selector)).filter(
+		(header) => header.closest('hub-panels') === container
+	);
 }
 
 /** Scrolls the strip one viewport, less what the visible scroll buttons take from it. */
 export function scrollStrip(scroller: HTMLElement, buttons: Array<HTMLElement | undefined>, direction: 1 | -1): void {
 	const taken = buttons.reduce((total, button) => (button ? total + contentBoxWidth(button) : total), 0);
 	const step = contentBoxWidth(scroller) - taken;
-	scroller.scrollLeft =
-		direction < 0
-			? Math.max(scroller.scrollLeft - step, 0)
-			: Math.min(scroller.scrollLeft + step, scroller.scrollWidth - step);
+	const scrolled = Math.abs(scroller.scrollLeft);
+	const target = direction < 0 ? Math.max(scrolled - step, 0) : Math.min(scrolled + step, scroller.scrollWidth - step);
+	scroller.scrollLeft = getComputedStyle(scroller).direction === 'rtl' ? -target : target;
 }
 
 /**

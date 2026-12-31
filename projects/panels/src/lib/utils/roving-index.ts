@@ -46,6 +46,24 @@ export function closestEnabledIndex(count: number, enabled: EnabledAt, index: nu
 }
 
 /**
+ * Entry that takes the focus when the one at `index` is taken away: the next enabled one, and
+ * before it when there is none after. `-1` when no other entry is enabled.
+ */
+export function neighbourIndex(count: number, enabled: EnabledAt, index: number): number {
+	for (let after = index + 1; after < count; after += 1) {
+		if (enabled(after)) {
+			return after;
+		}
+	}
+	for (let before = index - 1; before >= 0; before -= 1) {
+		if (enabled(before)) {
+			return before;
+		}
+	}
+	return -1;
+}
+
+/**
  * Where a key moves to in a list of panel headers.
  *
  * @param along Which arrows walk the list: the horizontal pair, the vertical pair, or both.

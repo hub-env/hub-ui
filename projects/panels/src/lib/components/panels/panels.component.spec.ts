@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -26,6 +26,41 @@ class HostComponent {
 	onPanelChange(event: PanelChangeEvent): void {
 		this.changes.push(event);
 	}
+}
+
+@Component({
+	standalone: true,
+	imports: [HubPanelsComponent, HubPanelComponent],
+	template: `
+		<hub-panels type="accordion">
+			<hub-panel heading="Outer one" [active]="true">
+				<hub-panels type="accordion">
+					<hub-panel heading="Inner one">a</hub-panel>
+					<hub-panel heading="Inner two">b</hub-panel>
+				</hub-panels>
+			</hub-panel>
+			<hub-panel heading="Outer two">c</hub-panel>
+		</hub-panels>
+	`
+})
+class NestedHostComponent {}
+
+/** Inputs that change on a rendered container, and a strip where every panel can be removed. */
+@Component({
+	standalone: true,
+	imports: [HubPanelsComponent, HubPanelComponent],
+	template: `
+		<hub-panels [multiple]="multiple()" [scrollable]="scrollable()">
+			<hub-panel heading="One" removable>Uno</hub-panel>
+			<hub-panel heading="Two" removable>Dos</hub-panel>
+			<hub-panel heading="Three" removable>Tres</hub-panel>
+			<hub-panel heading="Four" removable>Cuatro</hub-panel>
+		</hub-panels>
+	`
+})
+class ChangingHostComponent {
+	readonly multiple = signal(false);
+	readonly scrollable = signal(false);
 }
 
 /** Settles `afterNextRender` + `queueMicrotask` housekeeping. */
@@ -75,9 +110,149 @@ describe('HubPanelsComponent', () => {
 		expect(scroller.scrollLeft).toBe(140);
 	});
 
+	describe('a rendered strip', () => {
+		let changing: ComponentFixture<ChangingHostComponent>;
+
+		const all = (selector: string) => Array.from(changing.nativeElement.querySelectorAll(selector)) as HTMLElement[];
+		const repaint = async () => {
+			changing.detectChanges();
+			await changing.whenStable();
+			changing.detectChanges();
+		};
+
+		beforeEach(async () => {
+			changing = TestBed.createComponent(ChangingHostComponent);
+			await repaint();
+		});
+
+		it('hands the focus to the tab after the removed one, and before it from the last', async () => {
+			const focused = () => document.activeElement?.textContent?.trim();
+			const remove = async (index: number) => {
+				all('.hub-panels__remove-btn')[index].click();
+				await repaint();
+			};
+
+			await remove(1);
+			expect(focused()).toBe('Three');
+			await remove(0);
+			expect(focused()).toBe('Three');
+			await remove(1);
+			expect(focused()).toBe('Three');
+		});
+
+		it('keeps the panels painted when `multiple` changes', async () => {
+			const shown = () => all('.hub-panels__panel--active').map((panel) => panel.textContent?.trim());
+
+			changing.componentInstance.multiple.set(true);
+			await repaint();
+			await vi.waitFor(() => expect(all('.hub-panels__multiple-pane-host .hub-panels__panel').length).toBe(1));
+			all('.hub-panels__nav-link')[2].click();
+			await repaint();
+			expect(shown()).toEqual(['Uno', 'Tres']);
+
+			changing.componentInstance.multiple.set(false);
+			await repaint();
+			await vi.waitFor(() => expect(shown()).toEqual(['Uno']));
+			expect(all('.hub-panels__nav-link[aria-selected="true"]').length).toBe(1);
+		});
+
+		it('offers to scroll forward only when there is something to scroll', async () => {
+			const scroller = all('.hub-panels__nav-scroller')[0];
+			Object.defineProperties(scroller, { offsetWidth: { value: 300 }, scrollWidth: { value: 300 } });
+			// jsdom leaves both empty, and the measure of the frame subtracts them.
+			scroller.style.padding = '0px';
+			scroller.style.border = '0px solid';
+
+			changing.componentInstance.scrollable.set(true);
+			await repaint();
+			await repaint();
+
+			expect(all('.hub-panels__scroll-btn').length).toBe(0);
+		});
+
+		it('scrolls a strip written from right to left, where the browser counts down from zero', async () => {
+			const scroller = all('.hub-panels__nav-scroller')[0];
+			Object.defineProperties(scroller, { offsetWidth: { value: 100 }, scrollWidth: { value: 300 } });
+			scroller.style.cssText = 'padding: 0px; border: 0px solid; direction: rtl';
+			let position = 0;
+			Object.defineProperty(scroller, 'scrollLeft', { get: () => position, set: (value) => (position = value) });
+			const press = async (way: string) => {
+				const button = all(`.hub-panels__scroll-btn--${way}`)[0];
+				button.style.cssText = 'padding: 0px; border: 0px solid';
+				button.click();
+				scroller.dispatchEvent(new Event('scroll'));
+				await repaint();
+			};
+			const offered = () => all('.hub-panels__scroll-btn').map((button) => button.className.split('--')[1]);
+
+			changing.componentInstance.scrollable.set(true);
+			await repaint();
+			await repaint();
+			expect(offered()).toEqual(['forward']);
+
+			await press('forward');
+			expect(position).toBe(-100);
+			expect(offered()).toEqual(['backward', 'forward']);
+
+			await press('forward');
+			expect(position).toBe(-200);
+			expect(offered()).toEqual(['backward']);
+
+			await press('backward');
+			expect(position).toBe(-100);
+		});
+	});
+
 	function multipleBlocks(): HTMLElement[] {
 		return Array.from(fixture.nativeElement.querySelectorAll('.hub-panels__multiple-block'));
 	}
+
+	it('counts only the headers of its own accordion with the arrows, Home and End', async () => {
+		const nested = TestBed.createComponent(NestedHostComponent);
+		nested.detectChanges();
+		await nested.whenStable();
+		nested.detectChanges();
+		const header = (name: string) =>
+			(Array.from(nested.nativeElement.querySelectorAll('.hub-panels__accordion-btn')) as HTMLButtonElement[]).find(
+				(button) => button.textContent?.trim() === name
+			)!;
+		const press = (from: string, key: string) => {
+			header(from).focus();
+			header(from).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+			return document.activeElement?.textContent?.trim();
+		};
+
+		expect(press('Outer one', 'ArrowDown')).toBe('Outer two');
+		expect(press('Outer two', 'ArrowUp')).toBe('Outer one');
+		expect(press('Outer one', 'End')).toBe('Outer two');
+		expect(press('Outer two', 'Home')).toBe('Outer one');
+		expect(press('Inner one', 'ArrowDown')).toBe('Inner two');
+		expect(press('Inner two', 'ArrowDown')).toBe('Inner one');
+		expect(press('Inner one', 'End')).toBe('Inner two');
+		expect(press('Inner two', 'Home')).toBe('Inner one');
+	});
+
+	it('leaves the panels of an accordion written inside one of its own alone', async () => {
+		const nested = TestBed.createComponent(NestedHostComponent);
+		const repaint = async () => {
+			nested.detectChanges();
+			await nested.whenStable();
+			nested.detectChanges();
+		};
+		await repaint();
+		const header = (name: string) =>
+			(Array.from(nested.nativeElement.querySelectorAll('.hub-panels__accordion-btn')) as HTMLButtonElement[]).find(
+				(button) => button.textContent?.trim() === name
+			)!;
+
+		header('Inner one').click();
+		await repaint();
+		header('Outer two').click();
+		await repaint();
+
+		expect(header('Inner one').getAttribute('aria-expanded')).toBe('true');
+		expect(header('Outer one').getAttribute('aria-expanded')).toBe('false');
+	});
 
 	it('renders one nav link per panel in tabs view', async () => {
 		await settle(fixture);

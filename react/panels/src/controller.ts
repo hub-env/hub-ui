@@ -1,7 +1,7 @@
 import { urlMatchesPanel } from '../../../projects/panels/src/lib/utils/panel-route';
 import { fromPanelSelection, toPanelSelection } from '../../../projects/panels/src/lib/utils/panel-selection';
 import { readByPath } from '../../../projects/panels/src/lib/utils/read-by-path';
-import { closestEnabledIndex } from '../../../projects/panels/src/lib/utils/roving-index';
+import { closestEnabledIndex, neighbourIndex } from '../../../projects/panels/src/lib/utils/roving-index';
 import { panelAnchor, showPanelIn } from './dom';
 import { panelAddress } from './location';
 import type { HubPanelHandle, HubPanelProps } from './panel';
@@ -43,8 +43,8 @@ export class PanelsController {
 	formValue: unknown[] | null = null;
 	/** Set by the container once it has made its first pass over the panels. */
 	mounted = false;
-	/** Leaves the panels where they are until the user opens, closes or removes one. */
-	onHold = false;
+	/** Panel whose header takes the focus once the container has drawn a removal. */
+	focusNext?: PanelRecord;
 
 	readonly #records: PanelRecord[] = [];
 	readonly #removed = new Set<PanelRecord>();
@@ -118,25 +118,30 @@ export class PanelsController {
 		this.#scheduleSync();
 	}
 
-	/**
-	 * Removes a panel and hands the focus to the header that takes its place. A strip looks for it before it
-	 * changes, like the Angular container does: the header of a removed panel leaves with it, so the focus
-	 * only finds a place there when that panel was the last one.
-	 */
+	/** Removes a panel on behalf of the user, leaving the focus to move to its neighbour. */
 	removeAndRefocus(record: PanelRecord): void {
 		const panels = this.panels();
 		const index = panels.indexOf(record);
 		if (index === -1) return;
-		const focus = () => this.settings.headerAt(Math.min(index, panels.length - 2))?.focus();
-		if (!this.settings.accordion) focus();
+		this.focusNext = panels[neighbourIndex(panels.length, (at) => !panels[at].props.disabled, index)];
 		this.remove(record);
-		if (this.settings.accordion) focus();
+	}
+
+	/** Leaves the first active panel as the only one, once the view stops showing several. */
+	keepOne(): void {
+		const extra = this.panels()
+			.filter((record) => record.active)
+			.slice(1);
+		if (extra.length) {
+			for (const record of extra) record.setActive(false);
+			this.#emitValue();
+		}
+		this.ensureActive();
 	}
 
 	/** Activation from the strip: an active panel only closes under `multiple`. */
 	select(record: PanelRecord): void {
 		if (record.props.disabled || this.settings.disabled) return;
-		this.onHold = false;
 		if (this.settings.allowsMultiple) {
 			if (record.active) record.setActive(false);
 			else {
@@ -159,7 +164,6 @@ export class PanelsController {
 	/** Activation from an accordion header. */
 	toggle(record: PanelRecord): void {
 		if (record.props.disabled || this.settings.disabled) return;
-		this.onHold = false;
 		if (record.active) record.setActive(false);
 		else {
 			const previous = this.settings.allowsMultiple ? undefined : this.activePanel();
@@ -239,7 +243,6 @@ export class PanelsController {
 		queueMicrotask(() => {
 			this.#syncing = false;
 			if (!this.mounted) return;
-			this.onHold = false;
 			this.applyValue();
 			this.ensureActive();
 			this.changed();

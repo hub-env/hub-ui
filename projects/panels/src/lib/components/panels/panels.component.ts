@@ -17,6 +17,7 @@ import {
 	Renderer2,
 	RendererStyleFlags2,
 	signal,
+	untracked,
 	viewChild,
 	viewChildren,
 	ViewEncapsulation
@@ -37,8 +38,8 @@ import { HubPanelsConfig } from '../../services/panels-config.service';
 import { panelHeaderGroups, fromPanelSelection, toPanelSelection } from '../../utils/panel-selection';
 import { urlMatchesPanel } from '../../utils/panel-route';
 import { readByPath } from '../../utils/read-by-path';
-import { closestEnabledIndex, headerKeyTarget } from '../../utils/roving-index';
-import { headerStackHeight, revealStripTab, scrollStrip, stripScrollEdges } from '../../utils/strip-scroll';
+import { closestEnabledIndex, headerKeyTarget, neighbourIndex } from '../../utils/roving-index';
+import { headerStackHeight, ownHeaders, revealStripTab, scrollStrip, stripScrollEdges } from '../../utils/strip-scroll';
 import { resolveHubAccent } from 'ng-hub-ui-utils';
 import type { HubPanelComponent } from '../panel/panel.component';
 
@@ -229,7 +230,7 @@ export class HubPanelsComponent implements ControlValueAccessor {
 
 	/** Panels the strip presents, in the order the consumer wrote them. */
 	readonly panels = computed(() =>
-		this.projectedPanels().filter((panel) => !panel.standalone && !this.#removedPanels().has(panel))
+		this.projectedPanels().filter((panel) => !panel.standalone && this.#isOwn(panel) && !this.#removedPanels().has(panel))
 	);
 
 	/** Currently active panel, if any (the first one, under `multiple`). */
@@ -304,8 +305,8 @@ export class HubPanelsComponent implements ControlValueAccessor {
 	/** Whether the strip cannot scroll further backward. */
 	readonly backwardIsDisabled = signal(true);
 
-	/** Whether the strip cannot scroll further forward. */
-	readonly forwardIsDisabled = signal(false);
+	/** Whether the strip cannot scroll further forward, which holds until it is measured and overflows. */
+	readonly forwardIsDisabled = signal(true);
 
 	/** The tab the strip is being scrolled to, until the first scroll event that move causes. */
 	#revealedIndex: number | null = null;
@@ -332,6 +333,35 @@ export class HubPanelsComponent implements ControlValueAccessor {
 			if (active && !this.isAccordionView()) {
 				this.#revealTab(this.panelIndex(active));
 			}
+		});
+
+		// `scrollable`, the view or the headers can change on a strip that is already painted.
+		afterRenderEffect(() => {
+			this.vertical();
+			this.justified();
+			this.type();
+			this.panels().forEach((panel) => panel.heading());
+			this.navScroller();
+			this.updateScrollButtons();
+		});
+
+		// Going to or from the views that show several panels at once moves them in the page.
+		let showedSeveral: boolean | undefined;
+		afterRenderEffect(() => {
+			const several = this.allowsMultipleActive();
+			this.isAccordionView();
+			this.vertical();
+			untracked(() => {
+				if (!this.#viewInitialised) {
+					showedSeveral = several;
+					return;
+				}
+				if (showedSeveral && !several) {
+					this.#keepOnePanel();
+				}
+				showedSeveral = several;
+				this.#schedulePanelPlacement();
+			});
 		});
 
 		afterNextRender(() => {
@@ -414,17 +444,31 @@ export class HubPanelsComponent implements ControlValueAccessor {
 
 	/**
 	 * Removes a panel on behalf of the user (the ✕ button or the Delete key)
-	 * and returns keyboard focus to the closest remaining header — strip link
-	 * or accordion button — so focus never falls back to `<body>` when the
-	 * focused control disappears with its panel.
+	 * and moves keyboard focus to the next remaining header, or to the previous
+	 * one when it was the last — strip link or accordion button — so focus never
+	 * falls back to `<body>` when the focused control disappears with its panel.
 	 */
 	removePanelAndRefocus(panel: HubPanelComponent): void {
 		const index = this.panels().indexOf(panel);
 		if (index === -1) {
 			return;
 		}
+		const panels = this.panels();
+		const neighbour = panels[neighbourIndex(panels.length, (at) => !panels[at].disabled(), index)];
 		this.removePanel(panel);
-		queueMicrotask(() => this.#focusPanelAt(Math.min(index, this.panels().length - 1)));
+		// The removed header is still in the page until the next render.
+		if (neighbour) {
+			afterNextRender(
+				() => {
+					const position = this.panels().indexOf(neighbour);
+					if (!this.isAccordionView()) {
+						this.#revealTab(position);
+					}
+					this.#focusPanelAt(position, { preventScroll: true });
+				},
+				{ injector: this.#injector }
+			);
+		}
 	}
 
 	/**
@@ -644,6 +688,16 @@ export class HubPanelsComponent implements ControlValueAccessor {
 		}
 	}
 
+	/**
+	 * Whether a projected panel is not one of a container written inside another panel, which the
+	 * content query reaches too.
+	 */
+	#isOwn(panel: HubPanelComponent): boolean {
+		// Bracket access: the owner is nobody else's business, so the member stays protected.
+		const owner = panel['tabset'];
+		return !owner || owner === this;
+	}
+
 	/** Index of the enabled panel closest to `index`, or `-1` when none exists. */
 	#closestEnabledIndex(index: number): number {
 		const panels = this.panels();
@@ -651,13 +705,12 @@ export class HubPanelsComponent implements ControlValueAccessor {
 	}
 
 	/** Moves DOM focus to the panel header at `index` (strip link or accordion button). */
-	#focusPanelAt(index: number): void {
+	#focusPanelAt(index: number, options?: FocusOptions): void {
 		if (index < 0) {
 			return;
 		}
 		const selector = this.isAccordionView() ? '.hub-panels__accordion-btn' : '.hub-panels__nav-link';
-		const headers = this.#elementRef.nativeElement.querySelectorAll<HTMLElement>(selector);
-		headers[index]?.focus();
+		ownHeaders(this.#elementRef.nativeElement, selector)[index]?.focus(options);
 	}
 
 	/**
@@ -735,10 +788,11 @@ export class HubPanelsComponent implements ControlValueAccessor {
 			return;
 		}
 		if (!this.allowsMultipleActive() || this.isAccordionView()) {
-			for (const panel of this.panels()) {
-				const panelElement = panel.elementRef.nativeElement;
-				if (panelElement.parentElement !== contentRoot) {
-					this.#renderer.appendChild(contentRoot, panelElement);
+			const elements: HTMLElement[] = this.panels().map((panel) => panel.elementRef.nativeElement);
+			// All of them, so that the ones coming back from a block keep the order they were written in.
+			if (elements.some((element) => element.parentElement !== contentRoot)) {
+				for (const element of elements) {
+					this.#renderer.appendChild(contentRoot, element);
 				}
 			}
 			return;
@@ -778,6 +832,18 @@ export class HubPanelsComponent implements ControlValueAccessor {
 				RendererStyleFlags2.DashCase
 			);
 		}
+	}
+
+	/** Leaves the first active panel as the only one, once the view stops showing several. */
+	#keepOnePanel(): void {
+		const extra = this.panels()
+			.filter((panel) => panel.active())
+			.slice(1);
+		if (extra.length) {
+			extra.forEach((panel) => panel.active.set(false));
+			this.#emitFormValue();
+		}
+		this.#ensureActivePanel();
 	}
 
 	/**

@@ -603,12 +603,12 @@ Obtén el contenedor con `viewChild(HubPanelsComponent)` para manejarlo de forma
 Aparte de estos cuatro, sus miembros públicos son el contrato `ControlValueAccessor` que
 llama Angular y los hooks de registro que usa `<hub-panel>`.
 
-| Método                  | Firma                                                                                  | Descripción                                                                                                                                      |
-| ----------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `selectPanel`           | `(panel: HubPanelComponent) => void`                                                   | Activa un panel como lo haría un clic: lo marca activo, navega si está enrutado y emite `panelChange`.                                           |
-| `togglePanel`           | `(panel: HubPanelComponent) => void`                                                   | Alterna un panel en la vista accordion, respetando `multiple`.                                                                                   |
-| `removePanel`           | `(panel: HubPanelComponent, options?: { reselect?: boolean; emit?: boolean }) => void` | Elimina un panel del grupo.                                                                                                                      |
-| `removePanelAndRefocus` | `(panel: HubPanelComponent) => void`                                                   | Elimina un panel y pasa el foco de teclado a la cabecera más cercana que quede, de modo que un borrado con Delete nunca deja el foco en el body. |
+| Método                  | Firma                                                                                  | Descripción                                                                                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `selectPanel`           | `(panel: HubPanelComponent) => void`                                                   | Activa un panel como lo haría un clic: lo marca activo, navega si está enrutado y emite `panelChange`.                                                                |
+| `togglePanel`           | `(panel: HubPanelComponent) => void`                                                   | Alterna un panel en la vista accordion, respetando `multiple`.                                                                                                        |
+| `removePanel`           | `(panel: HubPanelComponent, options?: { reselect?: boolean; emit?: boolean }) => void` | Elimina un panel del grupo.                                                                                                                                           |
+| `removePanelAndRefocus` | `(panel: HubPanelComponent) => void`                                                   | Elimina un panel y pasa el foco de teclado a la cabecera siguiente (a la anterior si era el último), de modo que un borrado con Delete nunca deja el foco en el body. |
 
 ### Configuración
 

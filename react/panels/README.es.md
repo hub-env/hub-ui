@@ -595,7 +595,7 @@ const [open, setOpen] = useState(false);
 | `selectPanel`           | `(panel: HubPanelHandle) => void`                                                   | Activa un panel como lo haría un clic.                  |
 | `togglePanel`           | `(panel: HubPanelHandle) => void`                                                   | Abre o cierra una fila del accordion, según `multiple`. |
 | `removePanel`           | `(panel: HubPanelHandle, options?: { reselect?: boolean; emit?: boolean }) => void` | Quita un panel del grupo.                               |
-| `removePanelAndRefocus` | `(panel: HubPanelHandle) => void`                                                   | Quita un panel y enfoca la cabecera más cercana.        |
+| `removePanelAndRefocus` | `(panel: HubPanelHandle) => void`                                                   | Quita un panel y enfoca la siguiente o la anterior.     |
 | `setActivePanel`        | `() => void`                                                                        | Activa el panel de la dirección actual.                 |
 
 ### Configuración

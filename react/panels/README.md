@@ -590,13 +590,13 @@ const [open, setOpen] = useState(false);
 
 ### `HubPanels` ref methods
 
-| Method                  | Signature                                                                           | Description                                               |
-| ----------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `selectPanel`           | `(panel: HubPanelHandle) => void`                                                   | Activates a panel as a click would.                       |
-| `togglePanel`           | `(panel: HubPanelHandle) => void`                                                   | Accordion toggle, honouring `multiple`.                   |
-| `removePanel`           | `(panel: HubPanelHandle, options?: { reselect?: boolean; emit?: boolean }) => void` | Removes a panel from the group.                           |
-| `removePanelAndRefocus` | `(panel: HubPanelHandle) => void`                                                   | Removes a panel and focuses the closest remaining header. |
-| `setActivePanel`        | `() => void`                                                                        | Activates the routed panel of the current address.        |
+| Method                  | Signature                                                                           | Description                                                       |
+| ----------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `selectPanel`           | `(panel: HubPanelHandle) => void`                                                   | Activates a panel as a click would.                               |
+| `togglePanel`           | `(panel: HubPanelHandle) => void`                                                   | Accordion toggle, honouring `multiple`.                           |
+| `removePanel`           | `(panel: HubPanelHandle, options?: { reselect?: boolean; emit?: boolean }) => void` | Removes a panel from the group.                                   |
+| `removePanelAndRefocus` | `(panel: HubPanelHandle) => void`                                                   | Removes a panel and focuses the next header, or the previous one. |
+| `setActivePanel`        | `() => void`                                                                        | Activates the routed panel of the current address.                |
 
 ### Configuration
 

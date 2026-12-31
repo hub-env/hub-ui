@@ -18,7 +18,7 @@ export interface HubTabNavItem {
 
 	/**
 	 * Explicit id for the tab `<button>` (ARIA wiring). Falls back to a
-	 * deterministic `hub-tab-nav-<index>` id when omitted.
+	 * generated `hub-tab-nav-<strip>-<index>` id when omitted.
 	 */
 	id?: string;
 }

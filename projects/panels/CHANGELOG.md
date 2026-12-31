@@ -12,6 +12,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/panels), the repository that now
   holds every Hub UI package. Nothing changes in how you install or use this one.
 
+### Fixed
+
+- **Removing a tab with its button moves the focus to the next tab, or to the previous one when it was the last.** The
+  focus fell on `<body>` unless the removed tab was the last one.
+- **Changing `multiple` on a painted strip keeps its panels on screen, and turning it off leaves one panel open.** The
+  open panel went blank until the reader touched something.
+- **`scrollable` shows the forward button only when there is something to scroll.** Turning it on after the first paint
+  showed the button without measuring the strip.
+- **A strip written from right to left scrolls with its buttons.** The backward one never came in, the forward one never
+  left, and their arrows pointed the wrong way.
+- **A container counts only its own panels and headers when another one is written inside it.** The arrows, Home and End
+  walked the inner headers too, and opening an outer panel closed the inner ones.
+- **The ids `hub-tab-nav` generates are different in each strip.** Two strips on one page repeated them.
+
 ## [22.22.0] - 2026-12-27
 
 No breaking changes.

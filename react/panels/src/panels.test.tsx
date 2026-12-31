@@ -106,7 +106,7 @@ describe('panels in React', () => {
 		}
 	});
 
-	it('offers to scroll forward as soon as `scrollable` is turned on, before anything is measured', async () => {
+	it('shows no scroll button when `scrollable` is turned on and everything fits', async () => {
 		const demo = (scrollable: boolean) => (
 			<HubPanels scrollable={scrollable}>
 				<HubPanel heading="A">first</HubPanel>
@@ -115,13 +115,18 @@ describe('panels in React', () => {
 		);
 		const view = render(demo(false));
 		await settle();
+		/* jsdom leaves both empty, and the measure of the frame subtracts them. */
+		const scroller = view.container.querySelector<HTMLElement>('.hub-panels__nav-scroller')!;
+		scroller.style.padding = '0px';
+		scroller.style.border = '0px solid';
 		view.rerender(demo(true));
 		await settle();
-		expect(view.container.querySelector('.hub-panels__scroll-btn--forward')).not.toBeNull();
+		/* jsdom lays nothing out, so there is nothing to scroll to. */
+		expect(view.container.querySelector('.hub-panels__scroll-btn--forward')).toBeNull();
 		expect(view.container.querySelector('.hub-panels__scroll-btn--backward')).toBeNull();
 	});
 
-	it('hands the focus to the header before the last panel, and to nothing from any other', async () => {
+	it('hands the focus to the header after the removed one, and before it from the last', async () => {
 		const mount = () =>
 			render(
 				<HubPanels>
@@ -138,10 +143,10 @@ describe('panels in React', () => {
 
 		const first = mount();
 		await act(async () => first.getByLabelText('Remove One').click());
-		expect(document.activeElement).toBe(document.body);
+		expect(document.activeElement).toBe(first.getByRole('tab', { name: 'Two' }));
 	});
 
-	it('leaves the panels where they are when `multiple` changes, until the user opens another', async () => {
+	it('moves the panels when `multiple` changes, and keeps the first one open', async () => {
 		const strip = (multiple: boolean) => (
 			<HubPanels multiple={multiple}>
 				<HubPanel heading="One">First</HubPanel>
@@ -152,10 +157,15 @@ describe('panels in React', () => {
 		const shown = () => [...container.querySelectorAll('.hub-panels__multiple-pane-host')].map((box) => box.textContent);
 
 		await act(async () => rerender(strip(true)));
-		expect(shown()).toEqual(['']);
+		expect(shown()).toEqual(['First']);
 
 		await act(async () => getByRole('tab', { name: 'Two' }).click());
 		expect(shown()).toEqual(['First', 'Second']);
+
+		await act(async () => rerender(strip(false)));
+		expect(shown()).toEqual([]);
+		expect(container.querySelector('.hub-panels__panel--active')!.textContent).toBe('First');
+		expect(container.querySelectorAll('.hub-panels__panel--active').length).toBe(1);
 	});
 
 	it('follows a controlled value and reports the choice of the user', async () => {
