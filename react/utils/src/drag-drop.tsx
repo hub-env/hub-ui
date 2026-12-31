@@ -61,7 +61,9 @@ export class HubDragDrop implements HubDragState {
 	readonly begin = (drag: ActiveDrag): void => this.#set({ active: drag, target: null, isDragging: true });
 
 	/** Changes the drop target while hovering, or clears it with `null`. */
-	readonly setTarget = (target: DragTarget | null): void => this.#set({ ...this.#state, target });
+	readonly setTarget = (target: DragTarget | null): void => {
+		if (target !== this.#state.target) this.#set({ ...this.#state, target });
+	};
 
 	/** Ends the drag. */
 	readonly end = (): void => this.#set(IDLE);
@@ -144,14 +146,15 @@ export function createNativeDragImage<Context extends Record<string, unknown>>(
 	if (typeof document === 'undefined') return null;
 	const holder = container ? null : createDragImageHolder();
 	const place = container ?? holder!;
-	const already = place.childElementCount;
+	/* One destroyed a moment ago may still be there, and leave while this one is painted. */
+	const before = new Set<Element>(place.children);
 	/* The browser takes the picture before the event ends, so the content cannot wait for React. */
 	const entry = flushSync(() => (outlet ?? hubOutlet()).open(render(context), place));
 	const destroy = () => {
 		entry.close();
 		holder?.remove();
 	};
-	const node = place.children[already] as HTMLElement | undefined;
+	const node = Array.from(place.children).find((child) => !before.has(child)) as HTMLElement | undefined;
 	if (node) return { node, destroy };
 	destroy();
 	return null;

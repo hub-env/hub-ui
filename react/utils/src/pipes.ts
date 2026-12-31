@@ -7,5 +7,6 @@ export { hubGet, hubIsObject, hubIsString, ucfirst } from '../../../projects/uti
  * `subscribe` is not one.
  */
 export function hubIsObservable(value: any): boolean {
-	return value instanceof HubEmitter || (typeof value?.lift === 'function' && typeof value.subscribe === 'function');
+	if (value instanceof HubEmitter || value?.[Symbol.for('hub-ui.stream')] === true) return true;
+	return typeof value?.lift === 'function' && typeof value.subscribe === 'function';
 }

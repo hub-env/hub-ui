@@ -26,6 +26,9 @@ interface Listener<T> {
 
 const nothing: HubSubscription = { unsubscribe: () => undefined };
 
+/* Marks the streams that are not a `HubEmitter`, for `hubIsObservable` to know them. */
+const STREAM = Symbol.for('hub-ui.stream');
+
 /** A {@link HubStream} together with the way to feed it. */
 export class HubEmitter<T> implements HubStream<T> {
 	#listeners = new Set<Listener<T>>();
@@ -62,19 +65,22 @@ export class HubEmitter<T> implements HubStream<T> {
 
 	/** The same stream without the methods that feed it, for handing out. */
 	asStream(): HubStream<T> {
-		return { subscribe: (next, complete) => this.subscribe(next, complete) };
+		const stream = { [STREAM]: true, subscribe: this.subscribe.bind(this) };
+		return stream;
 	}
 }
 
 /** A stream that already has its value: it gives it to each subscriber and ends. */
 export function hubStreamOf<T>(value: T): HubStream<T> {
-	return {
+	const stream: HubStream<T> & { [STREAM]: true } = {
+		[STREAM]: true,
 		subscribe: (next, complete) => {
 			next?.(value);
 			complete?.();
 			return nothing;
 		}
 	};
+	return stream;
 }
 
 /** Tells whether a value can be subscribed to. */

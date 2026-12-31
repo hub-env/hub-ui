@@ -276,7 +276,7 @@ export function Profile({ user, title, source }: { user: unknown; title: string;
 - **`hubGet(value, path, defaultValue)`**: acceso seguro a propiedades anidadas, con valor por defecto
 - **`hubIsString(value)`**: si el valor es una cadena
 - **`hubIsObject(value)`**: si `typeof` dice que es un objeto (los arrays y `null` cuentan)
-- **`hubIsObservable(value)`**: si es un Observable de rxjs o un `HubEmitter`
+- **`hubIsObservable(value)`**: si es un Observable de rxjs o un flujo de estos paquetes
 - **`ucfirst(value)`**: pone en mayúscula la primera letra
 - **`useHubUnwrapAsync(source)`**: el último valor de una promesa o de algo con `subscribe`; un valor normal se devuelve tal cual, y es `null` hasta que llega el primero
 
@@ -679,6 +679,7 @@ Los huecos usan la sintaxis `{{name}}`. Una clave sin traducción da una cadena 
 - `HubHost`: pinta un elemento raíz con un nombre de etiqueta propio (`as`), como `hub-badge`
 - `HubLinkProvider` / `useHubLink()`: hacen que los enlaces internos naveguen con tu router
 - `HubOutletProvider` / `useHubOutlet()` / `hubOutlet()`: dónde se pinta lo que se abre desde código (diálogos, toasts, menús), para que lea tus contextos
+- `HubOutletScope` / `useHubOutletScope()`: para un componente que deja que un adaptador pinte sus controles. Pasa el outlet al adaptador y lo que pinte leerá los contextos del componente
 - `HubEmitter`, `hubStreamOf`, `isHubSubscribable` y los tipos `HubStream`, `HubSubscribable`, `HubSubscription`
 
 ### Funciones de DOM

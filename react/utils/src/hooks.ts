@@ -4,6 +4,7 @@ import {
 	useId,
 	useImperativeHandle,
 	useLayoutEffect,
+	useReducer,
 	useRef,
 	useState,
 	type ForwardedRef
@@ -119,20 +120,24 @@ export function useHubDebouncedValue<T>(value: T, delay = 0): T {
  * @returns The value, or `null` until the first one arrives. The last one stays when the source changes.
  */
 export function useHubUnwrapAsync<T>(source: T | Promise<T> | HubSubscribable<T>): T | null {
-	const [last, setLast] = useState<T | null>(null);
 	const isAsync = isHubSubscribable<T>(source) || isPromise<T>(source);
+	/* A plain value is not kept in a state: one written in the JSX is new on every render and would never settle. */
+	const last = useRef<T | null>(null);
+	if (!isAsync) last.current = source as T;
+	const [, repaint] = useReducer((count: number) => count + 1, 0);
 	useHubLayoutEffect(() => {
 		let listening = true;
-		const receive = (value: T | null) => {
-			if (listening) setLast(() => value);
+		const receive = (value: T) => {
+			if (!listening || Object.is(value, last.current)) return;
+			last.current = value;
+			repaint();
 		};
 		const subscription = isHubSubscribable<T>(source) ? source.subscribe(receive) : null;
 		if (!subscription && isPromise<T>(source)) source.then(receive, () => undefined);
-		else if (!subscription) receive(source as T);
 		return () => {
 			listening = false;
 			subscription?.unsubscribe();
 		};
 	}, [source]);
-	return isAsync ? last : (source as T);
+	return last.current;
 }

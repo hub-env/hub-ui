@@ -127,6 +127,8 @@ export class PopupService<Props extends object = object> {
 	#remove(): void {
 		this.#entry?.close();
 		this.#entry = null;
+		/* React lets go of the element later, and a window opened right away must not take it for its own. */
+		this.#element = null;
 		this.#whenPainted = [];
 	}
 }

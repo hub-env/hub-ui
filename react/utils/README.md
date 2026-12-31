@@ -276,7 +276,7 @@ export function Profile({ user, title, source }: { user: unknown; title: string;
 - **`hubGet(value, path, defaultValue)`**: safe nested property access with a default value
 - **`hubIsString(value)`**: whether the value is a string
 - **`hubIsObject(value)`**: whether `typeof` says it is an object (arrays and `null` count)
-- **`hubIsObservable(value)`**: whether it is an Observable of rxjs or a `HubEmitter`
+- **`hubIsObservable(value)`**: whether it is an Observable of rxjs or a stream of these packages
 - **`ucfirst(value)`**: uppercases the first letter
 - **`useHubUnwrapAsync(source)`**: the last value of a promise or of anything with `subscribe`; a plain value is returned as it is, and `null` until the first one arrives
 
@@ -679,6 +679,7 @@ Placeholders use the `{{name}}` syntax. A key with no translation gives an empty
 - `HubHost`: renders a root element with a custom tag name (`as`), such as `hub-badge`
 - `HubLinkProvider` / `useHubLink()`: make in-app links navigate with your router
 - `HubOutletProvider` / `useHubOutlet()` / `hubOutlet()`: where what is opened from code (dialogs, toasts, menus) is painted, so it can read your contexts
+- `HubOutletScope` / `useHubOutletScope()`: for a component that lets an adapter draw its controls. Hand the outlet to the adapter and what it paints reads the contexts of the component
 - `HubEmitter`, `hubStreamOf`, `isHubSubscribable` and the types `HubStream`, `HubSubscribable`, `HubSubscription`
 
 ### DOM Functions
