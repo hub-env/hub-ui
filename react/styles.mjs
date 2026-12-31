@@ -27,8 +27,13 @@ const NEVER_APPLIES = {
 	breadcrumbs: [/^\[dir=/],
 	paginable: [/\.hub-list__drag-handle\b/]
 };
-/** Classes Angular dresses only in its own template: the element named here is created from outside, so its rules never reach it. */
+/** Classes Angular dresses only in its own template: the element named here belongs to another one, so its rules never reach it. */
 const NOT_FOR = {
+	nav: {
+		'hub-nav-slot': '.hub-nav-mobile-panel__start, .hub-nav-mobile-panel__end',
+		'hub-nav-slot--start': '.hub-nav-mobile-panel__start',
+		'hub-nav-slot--end': '.hub-nav-mobile-panel__end'
+	},
 	paginable: { 'hub-table__search-input': 'hub-input' }
 };
 /** Whether the selectors go as they were written, and not with the weight they have in Angular. */
@@ -133,6 +138,7 @@ const isHostContext = (node) => node.type === 'pseudo' && node.value === ':host-
 /**
  * Writes `:host-context(x)` the way Angular does: the host itself when it matches, or the host inside
  * something that does. With two of them, `a` and `b` may be the same element or one inside the other.
+ * Followed by `:host(y)`, Angular only keeps the first case.
  */
 function withoutHostContext(one, root) {
 	const at = one.nodes.findIndex(isHostContext);
@@ -148,6 +154,7 @@ function withoutHostContext(one, root) {
 		.map((node) => (node.value === ':host' ? (node.nodes?.[0]?.toString() ?? '') : node.toString()))
 		.join('')
 		.trim();
+	const onItself = part.some((node) => node.value === ':host' && node.nodes?.length);
 	const text = (nodes) => nodes.map(String).join('');
 	const combined = contexts
 		.slice(1)
@@ -156,7 +163,8 @@ function withoutHostContext(one, root) {
 		/* A tag has to come first in its part, so what the host itself matches is written after it. */
 		const outer = context.split(' ');
 		const same = `${outer.slice(0, -1).join(' ')} ${rootNode(root)}${outer.at(-1)}${own}`.trim();
-		return [same, `${context} ${rootNode(root)}${own}`].map(
+		const inside = `${context} ${rootNode(root)}${own}`;
+		return (onItself ? [same] : [same, inside]).map(
 			(host) => text(one.nodes.slice(0, start)) + host + text(one.nodes.slice(end))
 		);
 	});
@@ -170,7 +178,10 @@ function toPlain(css, root, from, global, never = [], notFor = {}) {
 	const weightless = [];
 	sheet.walkRules((rule) => {
 		if (rule.parent.type === 'atrule' && /keyframes$/.test(rule.parent.name)) return;
-		const kept = rule.selectors.filter((one) => !never.some((pattern) => pattern.test(one)));
+		/* Angular adds the mark of the component to `:root` too, and no page carries it there. */
+		const kept = rule.selectors.filter(
+			(one) => !never.some((pattern) => pattern.test(one)) && (global || !/^:root\b/.test(one))
+		);
 		if (!kept.length) rule.remove();
 		else if (kept.length < rule.selectors.length) rule.selectors = kept;
 	});
