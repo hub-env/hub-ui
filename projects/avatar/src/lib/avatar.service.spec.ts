@@ -1,6 +1,8 @@
+import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
+import { provideAvatar } from './avatar.providers';
 import { HubAvatarService } from './avatar.service';
 import { AvatarSource } from './sources/avatar-source.enum';
 import { AvatarConfigService } from './avatar-config.service';
@@ -8,6 +10,21 @@ import { Gravatar } from './sources/gravatar';
 import { provideHttpClient } from '@angular/common/http';
 
 describe('HubAvatarService', () => {
+	it('follows the configuration given below the root, and leaves the one of the root alone', () => {
+		TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+
+		const root = TestBed.inject(HubAvatarService);
+		const below = createEnvironmentInjector(
+			[provideAvatar({ colors: ['#abcdef'], sourcePriorityOrder: [AvatarSource.INITIALS] })],
+			TestBed.inject(EnvironmentInjector)
+		).get(HubAvatarService);
+
+		expect(below.avatarColors).toEqual(['#abcdef']);
+		expect(below.avatarSources[0]).toBe(AvatarSource.INITIALS);
+		expect(root.avatarColors).not.toEqual(['#abcdef']);
+		expect(root.avatarSources[0]).not.toBe(AvatarSource.INITIALS);
+	});
+
 	let avatarService: HubAvatarService;
 	let httpMock: HttpTestingController;
 

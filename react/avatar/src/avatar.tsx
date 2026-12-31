@@ -28,6 +28,7 @@ import {
 	nextUsableSource,
 	avatarSourceChain,
 	hasMeaningfulContent,
+	watchAvatarContent,
 	hasAvatarBadge,
 	avatarBadgeText
 } from '../../../projects/avatar/src/lib/avatar-view';
@@ -38,7 +39,7 @@ import { sourceCreators } from '../../../projects/avatar/src/lib/sources/source.
 import { useHubAvatarSetup } from './service';
 
 export interface HubAvatarProps extends Omit<HTMLAttributes<HTMLElement>, 'style' | 'placeholder'> {
-	/** Your own content (an icon, an image…), shown instead of any source. Read when the avatar mounts. */
+	/** Your own content (an icon, an image…), shown instead of any source. */
 	children?: ReactNode;
 	/** Draws a circle. @default true */
 	round?: boolean;
@@ -151,7 +152,9 @@ export const HubAvatar = forwardRef<HubAvatarHandle, HubAvatarProps>(function Hu
 	const host = useRef<HTMLElement>(null);
 	const slot = useRef<HTMLSpanElement>(null);
 	const [custom, setCustom] = useState(() => looksFilled(children));
-	useHubLayoutEffect(() => setCustom(hasMeaningfulContent(slot.current!)), []);
+	useHubLayoutEffect(() => setCustom(hasMeaningfulContent(slot.current!)));
+	/* What a component inside paints by itself does not paint the avatar again. */
+	useHubLayoutEffect(() => watchAvatarContent(slot.current!, setCustom), []);
 
 	const sources = useMemo(() => {
 		const creators = sourceCreators(configuredDisableSrcCache(config, defaultDisableSrcCache));

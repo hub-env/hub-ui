@@ -35,8 +35,8 @@ import {
 	avatarInitialsStyle,
 	avatarSourceChain,
 	hasAvatarBadge,
-	hasMeaningfulContent,
-	nextUsableSource
+	nextUsableSource,
+	watchAvatarContent
 } from './avatar-view';
 import { Source } from './sources/source';
 import { SourceFactory } from './sources/source.factory';
@@ -233,6 +233,7 @@ export class HubAvatarComponent implements AfterContentInit, OnDestroy {
 	);
 
 	isAlive = true;
+	private stopWatching: (() => void) | null = null;
 
 	/**
 	 * Accessible name of the avatar image. An explicit `alt` wins; otherwise the person's
@@ -380,12 +381,16 @@ export class HubAvatarComponent implements AfterContentInit, OnDestroy {
 	}
 
 	/**
-	 * Detects projected content once it is available. Runs after content init so the
-	 * `<ng-content>` nodes are already in place; everything downstream derives from the flag.
+	 * Detects projected content once it is available, and follows it from then on: it may arrive or
+	 * leave later, under an `@if`. Runs after content init so the `<ng-content>` nodes are already
+	 * in place; everything downstream derives from the flag.
 	 */
 	ngAfterContentInit(): void {
 		const host = this.customContentRef?.nativeElement;
-		this.hasCustomContent.set(!!host && hasMeaningfulContent(host));
+
+		if (host) {
+			this.stopWatching = watchAvatarContent(host, (filled) => this.hasCustomContent.set(filled));
+		}
 	}
 
 	/**
@@ -440,6 +445,7 @@ export class HubAvatarComponent implements AfterContentInit, OnDestroy {
 
 	ngOnDestroy(): void {
 		this.isAlive = false;
+		this.stopWatching?.();
 	}
 
 	/** The inputs the styles are worked out from. */

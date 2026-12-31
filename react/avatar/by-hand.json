@@ -1,4 +1,5 @@
 [
+	"HubAvatarService follows the configuration given below the root, and leaves the one of the root alone",
 	"HubAvatarService Avatar service with default configuration fetchAvatar should send get request and fetch avatar data from the given url",
 	"HubAvatarComponent paints an avatar that arrives after the change detection pass",
 	"HubAvatarComponent should fall back to the next source when an async source fails",

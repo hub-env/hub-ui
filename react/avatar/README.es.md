@@ -121,7 +121,7 @@ El último declara cinco fuentes: si Facebook no contesta, el avatar pasa a la s
 
 ### Contenido propio (iconos, SVG, imágenes)
 
-Los hijos se centran, llevan margen y se recortan a la forma, y tienen prioridad sobre todas las fuentes. El avatar los mira al montarse; el contenido que llegue después no se tiene en cuenta.
+Los hijos se centran, llevan margen y se recortan a la forma, y tienen prioridad sobre todas las fuentes. Pueden aparecer o quitarse después: sin ellos, el avatar vuelve a sus fuentes.
 
 ```tsx
 {

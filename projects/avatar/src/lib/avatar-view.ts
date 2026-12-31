@@ -169,6 +169,29 @@ export function hasMeaningfulContent(host: HTMLElement): boolean {
 }
 
 /**
+ * Follows whether the slot holds something, now and each time its content comes, goes or changes.
+ *
+ * @param host The element wrapping the content.
+ * @param report Told whether there is content.
+ * @returns Stops following.
+ */
+export function watchAvatarContent(host: HTMLElement, report: (filled: boolean) => void): () => void {
+	const look = () => report(hasMeaningfulContent(host));
+
+	look();
+
+	if (typeof MutationObserver === 'undefined') {
+		return () => undefined;
+	}
+
+	const observer = new MutationObserver(look);
+
+	observer.observe(host, { childList: true, characterData: true, subtree: true });
+
+	return () => observer.disconnect();
+}
+
+/**
  * The colour to write on `background`.
  *
  * An explicit `fgColor` wins outright. Failing that, the ink is derived from the colour

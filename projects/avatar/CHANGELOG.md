@@ -9,6 +9,13 @@ All notable changes to this project will be documented in this file.
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/avatar), the repository that now
   holds every Hub UI package. Nothing changes in how you install or use this one.
 
+### Fixed
+
+- **Content that arrives or leaves later is noticed.** Only what was there when the avatar was created counted, so an icon
+  under an `@if` was painted next to the initials.
+- **`provideAvatar()` works in the providers of a route.** The avatars under the route kept the configuration of the root.
+  `provideAvatar()` now brings its own `HubAvatarService`: if you replace that service, put your provider after it.
+
 ## [22.15.4] - 2026-12-28
 
 ### Fixed

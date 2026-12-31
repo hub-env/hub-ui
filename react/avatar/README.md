@@ -121,7 +121,7 @@ The last one declares five sources: if Facebook does not answer, the avatar move
 
 ### Custom content (icons, SVG, images)
 
-Children are centred, padded and clipped to the shape, and they take precedence over every source. The avatar looks at them when it mounts; content that appears later is not picked up.
+Children are centred, padded and clipped to the shape, and they take precedence over every source. They may come and go later: without them, the avatar goes back to its sources.
 
 ```tsx
 {

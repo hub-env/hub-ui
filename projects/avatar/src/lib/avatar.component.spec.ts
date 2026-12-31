@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { HubAvatarComponent } from './avatar.component';
@@ -115,6 +115,42 @@ describe('HubAvatarComponent', () => {
 			expect(container.classList.contains('hub-avatar--custom')).toBe(true);
 			expect(host.debugElement.query(By.css('.avatar-content'))).toBeNull();
 			expect(slot.style.backgroundColor).toBe('rgb(18, 52, 86)');
+		});
+
+		@Component({
+			standalone: true,
+			imports: [HubAvatarComponent],
+			template: `<hub-avatar name="John Doe">
+				@if (icon()) {
+					<i class="icon"></i>
+				}
+			</hub-avatar>`
+		})
+		class LateContentHostComponent {
+			readonly icon = signal(false);
+		}
+
+		it('takes content that arrives later, and goes back to its source when it leaves', async () => {
+			const host = TestBed.createComponent(LateContentHostComponent);
+			const custom = () => host.nativeElement.querySelector('.avatar-container').classList.contains('hub-avatar--custom');
+			const show = async (icon: boolean) => {
+				host.componentInstance.icon.set(icon);
+				host.detectChanges();
+				await host.whenStable();
+				host.detectChanges();
+			};
+
+			await show(false);
+			expect(custom()).toBe(false);
+			expect(host.nativeElement.querySelector('.avatar-content')).not.toBeNull();
+
+			await show(true);
+			expect(custom()).toBe(true);
+			expect(host.nativeElement.querySelector('.avatar-content')).toBeNull();
+
+			await show(false);
+			expect(custom()).toBe(false);
+			expect(host.nativeElement.querySelector('.avatar-content')).not.toBeNull();
 		});
 	});
 

@@ -12,9 +12,11 @@ import {
 	defaultSources,
 	HubAvatar,
 	HubAvatarProvider,
+	useHubAvatar,
 	type AvatarConfig,
 	type HubAvatarHandle,
 	type HubAvatarProps,
+	type HubAvatarService,
 	type HubAvatarServiceOverride
 } from './index';
 
@@ -43,6 +45,25 @@ function renderWith(changes: Partial<HubAvatarServiceOverride>, props: HubAvatar
 }
 
 describe('HubAvatarService', () => {
+	it('follows the configuration given below the root, and leaves the one of the root alone', () => {
+		const seen: Record<string, HubAvatarService> = {};
+		const Read = ({ name }: { name: string }) => ((seen[name] = useHubAvatar()), null);
+
+		render(
+			<HubAvatarProvider>
+				<Read name="root" />
+				<HubAvatarProvider colors={['#abcdef']} sourcePriorityOrder={[AvatarSource.INITIALS]}>
+					<Read name="below" />
+				</HubAvatarProvider>
+			</HubAvatarProvider>
+		);
+
+		expect(seen['below'].avatarColors).toEqual(['#abcdef']);
+		expect(seen['below'].avatarSources[0]).toBe(AvatarSource.INITIALS);
+		expect(seen['root'].avatarColors).not.toEqual(['#abcdef']);
+		expect(seen['root'].avatarSources[0]).not.toBe(AvatarSource.INITIALS);
+	});
+
 	describe('Avatar service with default configuration', () => {
 		describe('fetchAvatar', () => {
 			it('should send get request and fetch avatar data from the given url', async () => {
