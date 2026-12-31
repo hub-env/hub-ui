@@ -36,6 +36,13 @@ const NOT_FOR = {
 	},
 	paginable: { 'hub-table__search-input': 'hub-input' }
 };
+/**
+ * The rows a table paints. Whoever uses it can write others, which do not carry Angular's marker, so a
+ * rule that says `*` or `tr` never reaches them nor their cells.
+ */
+const OWN_ROWS = {
+	paginable: '.hub-table__head-row, .hub-table__filter-row, .hub-table__body-row, :has(> td > hub-state-outlet)'
+};
 /** Whether the selectors go as they were written, and not with the weight they have in Angular. */
 const AS_WRITTEN = process.env.WEIGHT === '0';
 const dist = process.env.OUT ?? path.join(here, '../dist');
@@ -170,8 +177,23 @@ function withoutHostContext(one, root) {
 	});
 }
 
+/** Keeps the rules for the rows of a table, and for their cells, away from those it has not painted. */
+function onlyOwnRows(one, rows) {
+	const parts = [[]];
+	for (const node of one.nodes) {
+		if (node.value === '::ng-deep') break;
+		if (node.type === 'combinator') parts.push([]);
+		parts.at(-1).push(node);
+	}
+	parts.forEach((part, i) => {
+		const inGroup = /^(> )?\s*(thead|tbody|:not\(caption\))/.test((parts[i - 1] ?? []).join('').trim());
+		if (!inGroup || part[0].value.trim() !== '>' || part.some((node) => node.type === 'class')) return;
+		one.insertAfter(part.at(-1), selectorParser.pseudo({ value: `:where(${rows})` }));
+	});
+}
+
 /** Turns the selectors Angular understands into plain ones. */
-function toPlain(css, root, from, global, never = [], notFor = {}) {
+function toPlain(css, root, from, global, { never = [], notFor = {}, ownRows } = {}) {
 	const sheet = postcss.parse(css, { from });
 	const problems = [];
 	const loose = [];
@@ -195,6 +217,11 @@ function toPlain(css, root, from, global, never = [], notFor = {}) {
 			})
 		).processSync(rule.selector);
 	});
+	if (ownRows && !AS_WRITTEN)
+		sheet.walkRules((rule) => {
+			if (rule.parent.type === 'atrule' && /keyframes$/.test(rule.parent.name)) return;
+			rule.selector = selectorParser((list) => list.each((one) => onlyOwnRows(one, ownRows))).processSync(rule.selector);
+		});
 	/*
 	 * Angular adds an attribute to every part of a selector, so each part weighs one class more. The
 	 * same weight is kept here by repeating a class, or two libraries would tie and the order decide.
@@ -312,8 +339,7 @@ for (const lib of libs) {
 				root,
 				s.file,
 				c.global,
-				NEVER_APPLIES[lib],
-				NOT_FOR[lib]
+				{ never: NEVER_APPLIES[lib], notFor: NOT_FOR[lib], ownRows: OWN_ROWS[lib] }
 			);
 			if (weightless.length)
 				console.log(

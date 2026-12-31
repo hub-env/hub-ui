@@ -250,6 +250,13 @@ const prepare = ({ written, words, texts }) => {
 				out.push(`.${p}=${p === 'value' ? held(e, e[p]) : e[p]}`);
 		return out.sort().join(' ');
 	};
+	/**
+	 * An adapter of React needs an element of its own to paint in, where Angular paints next to a comment.
+	 * This one has no box and says nothing, so it is read as if its content were in its place.
+	 */
+	const wraps = (e) => e.localName === 'span' && e.attributes.length === 1 && e.style.cssText === 'display: contents;';
+	const pieces = (parent) => [...parent.childNodes].flatMap((e) => (wraps(e) ? pieces(e) : [e]));
+	const elements = (root) => [...root.querySelectorAll('*')].filter((e) => !wraps(e));
 	const write = (node, name, depth, out) => {
 		out.push(`${'  '.repeat(depth)}<${node.localName} ${attributes(node, name)}>`);
 		inside(node, name, depth + 1, out);
@@ -264,7 +271,7 @@ const prepare = ({ written, words, texts }) => {
 			if (t) out.push(`${'  '.repeat(depth)}"${t}"`);
 			text = '';
 		};
-		for (const child of parent.childNodes) {
+		for (const child of pieces(parent)) {
 			if (child.nodeType === Node.TEXT_NODE) text += child.data;
 			else if (child.nodeType === Node.ELEMENT_NODE && !['SCRIPT', 'STYLE', 'LINK'].includes(child.tagName)) {
 				flush();
@@ -459,7 +466,7 @@ const prepare = ({ written, words, texts }) => {
 			const said = attributes(frame(id), name).match(/(?<![\w-])(tabindex|role|aria-[\w-]+)="[^"]*"/g);
 			if (said) out.push(`frame: ${said.join(' ')}`);
 			roots(id).forEach((r, i) => (i ? write(r, name, 0, out) : inside(r, name, 0, out)));
-			const all = roots(id).flatMap((r, i) => [...(i ? [r] : []), ...r.querySelectorAll('*')]);
+			const all = roots(id).flatMap((r, i) => [...(i ? [r] : []), ...elements(r)]);
 			out.push(`focus: ${all.indexOf(document.activeElement)}`);
 			for (const e of [document.documentElement, document.body]) out.push(`${e.localName}: ${attributes(e, name)}`);
 			const scrolled = (e, who) =>
@@ -492,7 +499,7 @@ const prepare = ({ written, words, texts }) => {
 			),
 		dressed: (id) =>
 			roots(id)
-				.flatMap((r, i) => [...(i ? [r] : []), ...r.querySelectorAll('*')])
+				.flatMap((r, i) => [...(i ? [r] : []), ...elements(r)])
 				.filter((e) => !(e instanceof SVGElement && e.tagName !== 'svg')),
 		/** Every property of one element, to say in what it differs. */
 		properties: (id, i) => {
