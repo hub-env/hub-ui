@@ -535,12 +535,14 @@ const prepare = ({ written, words, texts }) => {
 			};
 		},
 		focus: (id, i) => usable(id)[i]?.focus(),
-		/** Goes back up from the end of the page, until a whole screen is left below. */
+		/** Goes back up from the end of the page, until a whole screen is left below. Says whether it has moved. */
 		makeRoom: (id) =>
-			around(id).forEach((e) => {
-				const left = e.scrollHeight - e.clientHeight - e.scrollTop;
-				if (e.scrollTop) e.scrollTop -= Math.max(0, e.clientHeight - left);
-			}),
+			around(id).filter((e) => {
+				const before = e.scrollTop;
+				const left = e.scrollHeight - e.clientHeight - before;
+				if (before) e.scrollTop -= Math.max(0, e.clientHeight - left);
+				return e.scrollTop !== before;
+			}).length > 0,
 		onLink: () => document.activeElement?.matches('a[href]:not([href^="#"])') ?? false
 	};
 };
@@ -885,8 +887,14 @@ async function compareLibrary({ lib, ids: given, where, attempt }) {
 					await calm(p);
 				});
 				if (!(await compare(id, `control ${i + 1}: ${name}`, name === 'press'))) break walk;
-				/* At the end of the page, what leaves takes the scroll with it before the other half has been painted. */
-				if (name === 'End') await both((p) => p.evaluate((one) => window.__hub.makeRoom(one), id));
+				/*
+				 * At the end of the page, what leaves takes the scroll with it before the other half has been painted.
+				 * A layer may close when the page moves, so the next key waits for that.
+				 */
+				if (name === 'End')
+					await both(async (p) => {
+						if (await p.evaluate((one) => window.__hub.makeRoom(one), id)) await calm(p);
+					});
 			}
 		}
 		await both(async (p) => {
