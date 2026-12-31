@@ -7,6 +7,17 @@
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/spreadsheet), the repository that now
   holds every Hub UI package. Nothing changes in how you install or use this one.
 - The README explains how to build and test the library from that repository.
+- The header template (`hubSpreadsheetHeader`) gets in `header` the text the sheet would write, so on a column with
+  `translate` it is the translated one. `column.header` still holds the key.
+
+### Fixed
+
+- **`translate` on a column does what it says.** The option was in the types but the sheet printed the key. The title,
+  the filter panel and the names of the check-all box and of the filter button now use the text the key has, and follow
+  a change of language. A key with no text is shown as it is.
+- **`expandToggle` can be written as a bare attribute.** `<hub-spreadsheet expandToggle>` did not compile.
+- **Copying inside an expanded row, or inside a field of a cell template, copies that text.** The sheet answered the
+  shortcut with the cell the cursor was on, and a cut emptied it.
 
 ## [22.16.1] - 2026-12-27
 

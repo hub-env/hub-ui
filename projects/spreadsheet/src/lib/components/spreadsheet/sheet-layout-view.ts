@@ -28,6 +28,18 @@ export function keysOf<TRow>(view: Pick<SheetView<TRow>, 'rowKey' | 'rows'>): st
 	return view.rows.map((row) => keyOf(row));
 }
 
+/**
+ * What each column is called on screen: its header, or the text it names when the column asks for it
+ * to be translated. A key nobody has a text for is shown as it is, so the gap can be seen.
+ */
+export function headersOf<TRow>(view: Pick<SheetView<TRow>, 'columns'>, textOf: (key: string) => unknown): string[] {
+	return view.columns.map(({ header, translate }) => {
+		const text = translate ? textOf(header) : header;
+
+		return typeof text === 'string' && text ? text : header;
+	});
+}
+
 export function boundsOf<TRow>(view: Pick<SheetView<TRow>, 'rows' | 'columns'>): { rows: number; cols: number } {
 	return { rows: view.rows.length, cols: view.columns.length };
 }

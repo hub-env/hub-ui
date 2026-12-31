@@ -76,7 +76,7 @@ export function SheetHeader<TRow>({ store, col, grouped }: SheetHeaderProps<TRow
 				own({ ...headerContextOf(view, col), column })
 			) : (
 				<span className={column.headerHidden ? 'hub-spreadsheet__header-text--hidden' : undefined}>
-					{` ${column.header} `}
+					{` ${view.headers[col]} `}
 				</span>
 			)}
 			{checkState !== null && (
@@ -85,7 +85,7 @@ export function SheetHeader<TRow>({ store, col, grouped }: SheetHeaderProps<TRow
 					checked={checkState === 'on'}
 					indeterminate={checkState === 'mixed'}
 					disabled={view.readonly || !view.rows.length}
-					aria-label={sheet.cursor.say('CHECK_ALL', { column: column.header })}
+					aria-label={sheet.cursor.say('CHECK_ALL', { column: view.headers[col] })}
 					onPointerDown={(event) => event.stopPropagation()}
 					onChange={() => sheet.fill.checkAll(col)}
 				/>
@@ -101,7 +101,7 @@ export function SheetHeader<TRow>({ store, col, grouped }: SheetHeaderProps<TRow
 					data-filter-toggle={col}
 					aria-expanded={view.filterOpen?.col === col}
 					aria-label={sheet.cursor.say(filtered ? 'FILTER_COLUMN_ACTIVE' : 'FILTER_COLUMN', {
-						column: column.header
+						column: view.headers[col]
 					})}
 					onMouseDown={(event) => event.stopPropagation()}
 					onKeyDown={(event) => sheet.filters.onFilterToggleKeydown(keyEventOf(event))}

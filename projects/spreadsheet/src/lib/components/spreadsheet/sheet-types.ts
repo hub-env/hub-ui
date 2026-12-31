@@ -204,6 +204,8 @@ export interface SheetState {
 /** What is worked out from the settings and the state; each one comes from a function of the view files. */
 export interface SheetDerived<TRow> {
 	readonly keys: readonly string[];
+	/** What each column is called on screen, in the order of the columns. */
+	readonly headers: readonly string[];
 	readonly bounds: { readonly rows: number; readonly cols: number };
 	readonly spanMap: HubGridSpanMap;
 	readonly grid: HubSpreadsheetCell[][];
@@ -304,8 +306,14 @@ export interface SheetHost<TRow> {
 	translate(key: string): unknown;
 }
 
+/** Where an event landed, and the element listening to it. */
+export interface SheetPointedEvent {
+	readonly target: EventTarget | null;
+	readonly currentTarget: EventTarget | null;
+}
+
 /** What a key press needs to have, so that the events of any framework fit. */
-export interface SheetKeyEvent {
+export interface SheetKeyEvent extends SheetPointedEvent {
 	readonly key: string;
 	readonly keyCode: number;
 	readonly isComposing?: boolean;
@@ -315,8 +323,6 @@ export interface SheetKeyEvent {
 	readonly ctrlKey: boolean;
 	readonly metaKey: boolean;
 	readonly shiftKey: boolean;
-	readonly target: EventTarget | null;
-	readonly currentTarget: EventTarget | null;
 	readonly defaultPrevented: boolean;
 	preventDefault(): void;
 	stopPropagation(): void;
@@ -336,7 +342,7 @@ export interface SheetPointerEvent {
 }
 
 /** What a copy, a cut or a paste needs to have. */
-export interface SheetClipboardEvent {
+export interface SheetClipboardEvent extends SheetPointedEvent {
 	readonly clipboardData: Pick<DataTransfer, 'getData' | 'setData'> | null;
 	preventDefault(): void;
 }

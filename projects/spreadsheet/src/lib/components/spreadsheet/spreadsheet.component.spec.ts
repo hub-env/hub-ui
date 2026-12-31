@@ -1,7 +1,7 @@
 import { Component, ViewContainerRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { HubGridCoords, HubGridRange, HubGridSpan, provideHubTranslation } from 'ng-hub-ui-utils';
+import { HubGridCoords, HubGridRange, HubGridSpan, HubTranslationService, provideHubTranslation } from 'ng-hub-ui-utils';
 import { locale as enLocale } from '../../assets/i18n/en';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -1795,6 +1795,67 @@ describe('HubSpreadsheetComponent', () => {
 		});
 	});
 
+	describe('a column whose header is a translation key', () => {
+		const dictionary = (product: string) => ({ LINES: { PRODUCT: product, ACTIVE: 'Activa' } });
+		let translated: ComponentFixture<HostComponent>;
+
+		beforeEach(async () => {
+			await TestBed.resetTestingModule()
+				.configureTestingModule({
+					imports: [HostComponent],
+					providers: [provideHubTranslation({ language: 'es', dictionaries: { es: dictionary('Artículo') } })]
+				})
+				.compileComponents();
+			translated = TestBed.createComponent(HostComponent);
+			translated.componentInstance.columns.set([
+				{
+					key: 'product',
+					header: 'LINES.PRODUCT',
+					translate: true,
+					filterable: true,
+					cell: (row) => ({ value: row.product, editable: true })
+				},
+				{ key: 'units', header: 'LINES.PRODUCT', cell: (row) => ({ value: row.units }) },
+				{ key: 'missing', header: 'LINES.NONE', translate: true, cell: () => ({ value: 1 }) },
+				{
+					key: 'active',
+					header: 'LINES.ACTIVE',
+					translate: true,
+					kind: 'boolean',
+					checkAll: true,
+					cell: () => ({ value: 1, editable: true })
+				}
+			]);
+			translated.detectChanges();
+		});
+
+		const title = (index: number) =>
+			translated.nativeElement
+				.querySelector(`[data-header="${index}"] .hub-spreadsheet__header-text, [data-header="${index}"] span`)
+				?.textContent?.trim();
+
+		it('shows its text only where the column asks for it, and the key when there is no text', () => {
+			expect(title(0)).toBe('Artículo');
+			expect(title(1)).toBe('LINES.PRODUCT');
+			expect(title(2)).toBe('LINES.NONE');
+		});
+
+		it('names the controls of the column with it', () => {
+			const root: HTMLElement = translated.nativeElement;
+
+			expect(root.querySelector('.hub-spreadsheet__filter-toggle')?.getAttribute('aria-label')).toContain('Artículo');
+			expect(root.querySelector('.hub-spreadsheet__check-all')?.getAttribute('aria-label')).toContain('Activa');
+			expect(root.querySelector('[data-cell="0-3"] .hub-spreadsheet__check')?.getAttribute('aria-label')).toBe('Activa');
+		});
+
+		it('follows a change of the texts', () => {
+			TestBed.inject(HubTranslationService).setTranslations(dictionary('Producto'));
+			translated.detectChanges();
+
+			expect(title(0)).toBe('Producto');
+		});
+	});
+
 	describe('a control adapter the project wired', () => {
 		/** A stand-in for whatever a project registers, so the sheet is tested and not the library. */
 		function recordingAdapter() {
@@ -1913,6 +1974,30 @@ describe('HubSpreadsheetComponent', () => {
 			await wired.whenStable();
 
 			expect(wired.nativeElement.querySelector('select.hub-spreadsheet__editor')).not.toBeNull();
+		});
+
+		it('lets go of an open list when its row is taken away from a sheet with formulas', async () => {
+			const { adapter } = recordingAdapter();
+			const wired = await sheetWith(adapter);
+
+			wired.componentInstance.formulas.set(true);
+			wired.detectChanges();
+
+			const last: HTMLElement = wired.nativeElement.querySelector('[data-cell="2-3"]');
+
+			for (const type of ['mousedown', 'mouseup', 'dblclick']) {
+				last.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0 }));
+				wired.detectChanges();
+			}
+
+			await wired.whenStable();
+			expect(wired.nativeElement.querySelector('button.wired')).not.toBeNull();
+
+			wired.componentInstance.rows.update((rows) => rows.slice(0, 1));
+
+			expect(() => wired.detectChanges()).not.toThrow();
+			await wired.whenStable();
+			expect(wired.nativeElement.querySelector('button.wired')).toBeNull();
 		});
 	});
 
@@ -3271,6 +3356,83 @@ describe('HubSpreadsheetComponent', () => {
 			expect(drawn.nativeElement.querySelector('[data-cell="0-1"] .hub-spreadsheet__editor')).not.toBeNull();
 		});
 
+		it('leaves copy and cut to a field drawn by the template of a cell', async () => {
+			@Component({
+				standalone: true,
+				imports: [HubSpreadsheetComponent, HubSpreadsheetCellDirective],
+				template: `
+					<hub-spreadsheet [rows]="rows()" [columns]="columns" [rowKey]="rowKey" (cleared)="cleared.push($event)">
+						<ng-template hubSpreadsheetCell="product" let-value>
+							<input class="own-field" [value]="value" />
+						</ng-template>
+					</hub-spreadsheet>
+				`
+			})
+			class FieldHost {
+				readonly rows = signal<Line[]>(lines());
+				readonly rowKey = (row: Line) => row.id;
+				readonly cleared: unknown[] = [];
+				readonly columns: HubSpreadsheetColumn<Line>[] = [
+					{ key: 'product', header: 'Producto', cell: (row) => ({ value: row.product, editable: true }) }
+				];
+			}
+
+			await TestBed.resetTestingModule()
+				.configureTestingModule({ imports: [FieldHost], providers: [provideHubTranslation()] })
+				.compileComponents();
+
+			const drawn = TestBed.createComponent(FieldHost);
+
+			drawn.detectChanges();
+
+			const own: HTMLInputElement = drawn.nativeElement.querySelector('[data-cell="0-0"] .own-field');
+
+			own.closest('td')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+			drawn.detectChanges();
+
+			for (const type of ['copy', 'cut']) {
+				const event = clipboardEvent(type, {});
+
+				own.dispatchEvent(event);
+				drawn.detectChanges();
+
+				expect(event.defaultPrevented).toBe(false);
+				expect(written(event)).not.toHaveBeenCalled();
+			}
+
+			expect(drawn.componentInstance.cleared).toEqual([]);
+		});
+
+		it('shows the button that opens a row with `expandToggle` written as a bare attribute', async () => {
+			@Component({
+				standalone: true,
+				imports: [HubSpreadsheetComponent],
+				template: `
+					<hub-spreadsheet [rows]="rows" [columns]="columns" [rowKey]="rowKey" [expansion]="detail" expandToggle />
+					<ng-template #detail let-row>{{ row.product }}</ng-template>
+				`
+			})
+			class ToggleHost {
+				readonly rows = lines();
+				readonly rowKey = (row: Line) => row.id;
+				readonly columns: HubSpreadsheetColumn<Line>[] = [
+					{ key: 'product', header: 'Producto', cell: (row) => ({ value: row.product }) }
+				];
+			}
+
+			await TestBed.resetTestingModule()
+				.configureTestingModule({ imports: [ToggleHost], providers: [provideHubTranslation()] })
+				.compileComponents();
+
+			const drawn = TestBed.createComponent(ToggleHost);
+
+			drawn.detectChanges();
+			await drawn.whenStable();
+			drawn.detectChanges();
+
+			expect(drawn.debugElement.query(By.directive(HubSpreadsheetComponent)).componentInstance.expandToggle()).toBe(true);
+		});
+
 		it('opens a cell that is also typed into with Alt+Enter, and keeps Enter for its field', async () => {
 			@Component({
 				standalone: true,
@@ -3581,6 +3743,26 @@ describe('HubSpreadsheetComponent', () => {
 			expect(sent.map((event) => event.defaultPrevented)).toEqual([false, false, false, false]);
 			expect(editor()).toBeNull();
 			expect(cell(0, 0).getAttribute('tabindex')).toBe('0');
+		});
+
+		it('copy and cut belong to the field there, not to the selected cells', () => {
+			host.expandedRow.set('a');
+			fixture.detectChanges();
+			click(0, 0);
+
+			const note: HTMLInputElement = fixture.nativeElement.querySelector('.hub-spreadsheet__expansion .row-note');
+
+			for (const type of ['copy', 'cut']) {
+				const event = clipboardEvent(type, {});
+
+				note.dispatchEvent(event);
+				fixture.detectChanges();
+
+				expect(event.defaultPrevented).toBe(false);
+				expect(written(event)).not.toHaveBeenCalled();
+			}
+
+			expect(host.cleared).toEqual([]);
 		});
 	});
 

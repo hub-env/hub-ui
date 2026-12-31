@@ -428,7 +428,7 @@ describe('HubSpreadsheetComponent', () => {
 			expect(cell(0, 0).className).toContain('hub-spreadsheet__cell--muted');
 		});
 
-		it('prints the header of a column marked translate as it is given, as the Angular sheet does', async () => {
+		it('prints the header of a column marked translate as it is given when there is no text for it', async () => {
 			await sheet({ columns: [{ ...text, header: 'LINES.PRODUCT', translate: true }] });
 
 			expect(host.querySelector('th')!.textContent!.trim()).toBe('LINES.PRODUCT');

@@ -140,7 +140,7 @@ function Field<TRow>({ store, col }: { store: SheetStore<TRow>; col: number }) {
 			ref={ref}
 			className={hubClassNames('hub-spreadsheet__editor', view.writingFormula && 'hub-spreadsheet__editor--coloured')}
 			type={column.kind === 'date' ? 'date' : 'text'}
-			aria-label={column.header}
+			aria-label={view.headers[col]}
 			aria-invalid={view.invalid || undefined}
 			onKeyDown={(event) => sheet.editing.onEditorKeydown(keyEventOf(event))}
 		/>
@@ -164,7 +164,7 @@ function List<TRow>({ store, row, col }: { store: SheetStore<TRow>; row: number;
 		<select
 			ref={ref}
 			className="hub-spreadsheet__editor hub-spreadsheet__editor--select"
-			aria-label={column.header}
+			aria-label={view.headers[col]}
 			onKeyDown={(event) => sheet.editing.onEditorKeydown(keyEventOf(event))}
 		>
 			<SheetOption value="" selected={cell.value === null} />
@@ -333,7 +333,7 @@ export function SheetCell<TRow>({ store, row, col, grouped, onSuppliedEditor }: 
 						className="hub-spreadsheet__check"
 						checked={isOnOf(cell)}
 						disabled={!editable}
-						aria-label={column.header}
+						aria-label={view.headers[col]}
 						onChange={() => sheet.editing.toggleBoolean(row, col)}
 						onClick={(event) => event.stopPropagation()}
 					/>

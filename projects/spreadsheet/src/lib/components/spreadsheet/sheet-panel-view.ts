@@ -223,12 +223,17 @@ export function menuEntriesOf<TRow>(
  * language is not what is being typed there.
  */
 export function editingFieldOf<TRow>(
-	view: Pick<SheetView<TRow>, 'active' | 'editing' | 'columns' | 'hasControls' | 'grid' | 'seed'>,
+	view: Pick<SheetView<TRow>, 'active' | 'editing' | 'columns' | 'headers' | 'hasControls' | 'grid' | 'seed'>,
 	parts: SheetColumnParts<TRow>
 ): boolean {
 	const active = view.active;
 
 	if (!active || !view.editing) {
+		return false;
+	}
+
+	// Rows or columns can be taken away under the cursor before the sheet lets go of it.
+	if (!view.grid[active.row]?.[active.col]) {
 		return false;
 	}
 
@@ -247,7 +252,7 @@ export function editingFieldOf<TRow>(
  * for people — so without this, writing one means knowing something that is not on screen.
  */
 export function suggestionsOf<TRow>(
-	view: Pick<SheetView<TRow>, 'formulas' | 'editingField' | 'columns' | 'draft'>
+	view: Pick<SheetView<TRow>, 'formulas' | 'editingField' | 'columns' | 'headers' | 'draft'>
 ): readonly HubFormulaSuggestion[] {
 	if (!view.formulas || !view.editingField) {
 		return [];
@@ -257,7 +262,7 @@ export function suggestionsOf<TRow>(
 
 	return suggestFormula(view.draft, {
 		aliases: columns.map((column) => column.key),
-		titles: Object.fromEntries(columns.map((column) => [column.key, column.header]))
+		titles: Object.fromEntries(columns.map((column, index) => [column.key, view.headers[index]]))
 	});
 }
 

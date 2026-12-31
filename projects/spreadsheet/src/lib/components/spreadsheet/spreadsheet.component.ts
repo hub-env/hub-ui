@@ -66,6 +66,7 @@ import {
 	HubSpreadsheetValue
 } from '../../models/spreadsheet.types';
 import {
+	headersOf,
 	keysOf,
 	boundsOf,
 	rowWindowOf,
@@ -296,6 +297,7 @@ export class HubSpreadsheetComponent<TRow> {
 		keptRows: () => this.#keptRows(),
 		pendingFocus: () => this.#pendingFocus(),
 		keys: () => this.keys(),
+		headers: () => this.headers(),
 		bounds: () => this.bounds(),
 		spanMap: () => this.spanMap(),
 		grid: () => this.grid(),
@@ -381,6 +383,10 @@ export class HubSpreadsheetComponent<TRow> {
 			},
 			{ injector: this.#injector }
 		);
+
+		const labels = this.#translations?.translationObserver.subscribe(() => this.#labels.update((times) => times + 1));
+
+		this.#destroyRef.onDestroy(() => labels?.unsubscribe());
 
 		// Whatever the sheet itself writes stays on screen while a filter is on, so a row never
 		// vanishes from under the cell the reader has just changed. Listening to its own outputs
@@ -707,7 +713,7 @@ export class HubSpreadsheetComponent<TRow> {
 	 * the sheet and floats over the frame's leading edge, rather than being a control the owner
 	 * has to place.
 	 */
-	readonly expandToggle = input(false);
+	readonly expandToggle = input(false, { transform: booleanAttribute });
 
 	/** The accessible name of that toggle, the owner's string — the sheet keeps no dictionary. */
 	readonly expandToggleLabel = input('');
@@ -891,6 +897,8 @@ export class HubSpreadsheetComponent<TRow> {
 	/** What the live region last said, for what is otherwise only seen, such as a row moved. */
 	protected readonly announcement = signal('');
 	readonly #translations = inject(HubTranslationService, { optional: true });
+	/** How many times the texts of the application have changed, which no signal of theirs says. */
+	readonly #labels = signal(0);
 	/** The selection a fill drag started from; null when no fill is in progress. */
 	protected readonly fillSource = signal<HubGridRange | null>(null);
 	/** What the fill would cover if released now. */
@@ -1345,6 +1353,17 @@ export class HubSpreadsheetComponent<TRow> {
 
 	protected readonly keys = computed(() => keysOf(this.#values));
 
+	/** What each column is called on screen, in the reader's language where the column asks for it. */
+	protected readonly headers = computed(() => {
+		this.#labels();
+
+		return headersOf(this.#values, (key) => this.#translations?.getTranslation(key));
+	});
+
+	#headerOf(column: HubSpreadsheetColumn<TRow>): string {
+		return this.headers()[this.columns().indexOf(column)];
+	}
+
 	protected readonly range = computed<HubGridRange | null>(() => rangeOf(this.#values));
 
 	/**
@@ -1754,7 +1773,7 @@ export class HubSpreadsheetComponent<TRow> {
 
 	/** The accessible name of a yes/no column's header box, in the reader's language. */
 	protected checkAllLabel(column: HubSpreadsheetColumn<TRow>): string {
-		return this.#sheet.cursor.say('CHECK_ALL', { column: column.header });
+		return this.#sheet.cursor.say('CHECK_ALL', { column: this.#headerOf(column) });
 	}
 
 	/** Ticks every row of a yes/no column, or clears them all when every row is ticked already. */
@@ -1871,7 +1890,7 @@ export class HubSpreadsheetComponent<TRow> {
 
 	/** The accessible name of a column's filter button, saying whether it is filtering. */
 	protected filterLabel(column: HubSpreadsheetColumn<TRow>, filtered: boolean): string {
-		return this.#sheet.cursor.say(filtered ? 'FILTER_COLUMN_ACTIVE' : 'FILTER_COLUMN', { column: column.header });
+		return this.#sheet.cursor.say(filtered ? 'FILTER_COLUMN_ACTIVE' : 'FILTER_COLUMN', { column: this.#headerOf(column) });
 	}
 
 	/** One of the filter panel's own words, through the same dictionary as the rest of the sheet. */

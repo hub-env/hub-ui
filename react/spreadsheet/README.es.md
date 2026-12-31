@@ -86,7 +86,7 @@ Esa separación es deliberada. Es lo que permite que el mismo componente sirva p
 - **Salida estructurada por alias**: `{ price: 12, units: 3 }`, no una rejilla de coordenadas.
 - **Semántica de rejilla real** —`role="grid"`, índices de fila y columna, `aria-selected`, una parada de tabulación que viaja— para que un lector de pantalla pueda recorrerla.
 - **A prueba de métodos de escritura.** El `Intro` que confirma un carácter chino, japonés o coreano no confirma la celda.
-- **72 variables CSS** que heredan de `--hub-table-*` antes de caer en el sistema de diseño.
+- **74 variables CSS** que heredan de `--hub-table-*` antes de caer en el sistema de diseño.
 - **Salida a un `.xlsx` de verdad y vuelta**, con los números como números y las fechas como fechas — y a CSV, con el separador que espera el idioma de quien lo abre. El zip y el XML se escriben aquí, así que exportar no trae ninguna dependencia.
 - **Una sola dependencia de la familia.** Las primitivas de rejilla están en `react-hub-ui-utils`.
 
@@ -166,6 +166,8 @@ Una columna dice cómo se llama y cómo sacar una celda de una fila:
 ```
 
 **Por qué dos nombres.** Si el nombre visible es la clave, renombrar una columna obliga a reescribir todas las referencias a ella: el error que cometió Excel, y la razón de que allí una columna renombrada rompa fórmulas por todo el libro. Manteniéndolos separados, renombrar es solo renombrar.
+
+**Una cabecera en el idioma de quien lee.** Con `translate: true`, `header` es una clave de traducción y la hoja escribe el texto que tu `HubTranslationProvider` tiene para ella: en el título, en el panel del filtro y en los nombres que lee un lector de pantalla. Si cambia el idioma, cambia sola. Una clave sin texto se muestra tal cual. Las funciones de CSV y XLSX no saben de idiomas: escriben el `header` que se les da, así que hay que pasarles las columnas con el texto ya puesto.
 
 Una columna puede llevar un **append**: un segundo valor, más discreto, dibujado tras el principal y elegido de una lista corta, de modo que una cantidad y su unidad («2 h») o un descuento y su tipo («10 %» / «10 €») se lean y viajen como una sola columna:
 

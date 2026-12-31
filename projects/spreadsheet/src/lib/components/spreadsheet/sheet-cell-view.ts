@@ -409,7 +409,7 @@ export function isFillPreviewOf<TRow>(view: Pick<SheetView<TRow>, 'fillTarget' |
  * them.
  */
 export function hostedControlOf<TRow>(
-	view: Pick<SheetView<TRow>, 'columns' | 'hasControls' | 'grid' | 'seed'>,
+	view: Pick<SheetView<TRow>, 'columns' | 'headers' | 'hasControls' | 'grid' | 'seed'>,
 	parts: SheetColumnParts<TRow>,
 	row: number,
 	col: number,
@@ -425,9 +425,9 @@ export function hostedControlOf<TRow>(
 		kind: 'select',
 		value: view.grid[row][col].value,
 		options: column.options?.map((option) => ({ ...option })),
-		label: column.header,
+		label: view.headers[col],
 		labelType: 'visually-hidden',
-		ariaLabel: column.header,
+		ariaLabel: view.headers[col],
 		placeholder: column.placeholder,
 		// A cell is a search box's whole reason for being wired, it empties with `Delete`, and
 		// the gesture that opened it has been spent by the time it exists.
@@ -495,10 +495,13 @@ export function checkAllStateOf<TRow>(
 }
 
 /** The context a header template is rendered with. */
-export function headerContextOf<TRow>(view: Pick<SheetView<TRow>, 'columns'>, col: number): HubSpreadsheetHeaderContext<TRow> {
+export function headerContextOf<TRow>(
+	view: Pick<SheetView<TRow>, 'columns' | 'headers'>,
+	col: number
+): HubSpreadsheetHeaderContext<TRow> {
 	const column = view.columns[col];
 
-	return { $implicit: column, index: col, key: column.key, header: column.header };
+	return { $implicit: column, index: col, key: column.key, header: view.headers[col] };
 }
 
 /** The context a cell template is rendered with. */

@@ -67,7 +67,7 @@
 							/>
 						} @else {
 							<span [class.hub-spreadsheet__header-text--hidden]="column.headerHidden">
-								{{ column.header }}
+								{{ headers()[columnIndex] }}
 							</span>
 						}
 
@@ -285,7 +285,7 @@
 									} @else if (column.kind === 'select') {
 										<select
 											class="hub-spreadsheet__editor hub-spreadsheet__editor--select"
-											[attr.aria-label]="column.header"
+											[attr.aria-label]="headers()[colIndex]"
 											(change)="commitFromEditor($any($event.target).value || null)"
 											(keydown)="onEditorKeydown($event)"
 											(blur)="onEditorBlur()"
@@ -328,7 +328,7 @@
 											[class.hub-spreadsheet__editor--coloured]="writingFormula()"
 											[type]="column.kind === 'date' ? 'date' : 'text'"
 											[value]="draft()"
-											[attr.aria-label]="column.header"
+											[attr.aria-label]="headers()[colIndex]"
 											[attr.aria-invalid]="invalid() || null"
 											(input)="onDraftInput($event)"
 											(scroll)="syncTokens($event)"
@@ -346,7 +346,7 @@
 											type="checkbox"
 											[checked]="isOn(cell)"
 											[disabled]="!editable"
-											[attr.aria-label]="column.header"
+											[attr.aria-label]="headers()[colIndex]"
 											(change)="toggleBoolean(rowIndex, colIndex)"
 											(click)="$event.stopPropagation()"
 										/>
@@ -719,7 +719,7 @@ clickable to write its alias into the formula. -->
 		>
 			@switch (filterKindOf(column)) {
 				@case ('values') {
-					<div class="hub-spreadsheet__filter-values" role="group" [attr.aria-label]="column.header">
+					<div class="hub-spreadsheet__filter-values" role="group" [attr.aria-label]="headers()[open.col]">
 						@for (choice of filterChoices(column); track $index) {
 							<label class="hub-spreadsheet__filter-choice">
 								<input

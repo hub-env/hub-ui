@@ -2,6 +2,7 @@
 import { HubGridCoords, resolveGridEdge, resolveGridIntent } from 'ng-hub-ui-utils';
 import { moveRow as moveInOrder } from '../../columns/column-sizing';
 import { canEditOf, cellOpensOf } from './sheet-cell-view';
+import { eventOwner } from './sheet-owner';
 import { SheetPart } from './sheet-part';
 import { SheetKeyEvent } from './sheet-types';
 
@@ -18,7 +19,7 @@ export class SheetKeyboard<TRow> extends SheetPart<TRow> {
 
 		// A key typed into something the host drew inside the sheet is that thing's. Read as the
 		// grid's, every character would be cancelled and every arrow would move the cursor, not the caret.
-		const owner = this.keyOwner(event);
+		const owner = eventOwner(event);
 
 		if (owner === 'editor') {
 			this.sheet.editing.onSuppliedEditorKeydown(event);
@@ -178,41 +179,6 @@ export class SheetKeyboard<TRow> extends SheetPart<TRow> {
 
 				break;
 		}
-	}
-
-	/**
-	 * Whose a keystroke is: the supplied editor's, the host's (an open row, or a field the host drew
-	 * in a cell), or the grid's.
-	 *
-	 * Asked of the element the key landed on, and only up to this sheet: a sheet drawn inside
-	 * another one's open row is inside an expansion too, and must still answer its own keys.
-	 */
-	private keyOwner(event: SheetKeyEvent): 'grid' | 'editor' | 'host' {
-		const table = event.currentTarget as HTMLElement;
-		const target = event.target;
-
-		if (!(target instanceof HTMLElement) || target === table) {
-			return 'grid';
-		}
-
-		const inside = (selector: string) => {
-			const found = target.closest(selector);
-
-			return !!found && !found.contains(table);
-		};
-
-		// The open row first: a sheet inside it has supplied editors of its own, and they are not ours.
-		if (inside('.hub-spreadsheet__expansion')) {
-			return 'host';
-		}
-
-		if (inside('.hub-spreadsheet__custom-editor')) {
-			return 'editor';
-		}
-
-		const typing = target.isContentEditable || target.matches('input, textarea, select');
-
-		return typing && !target.matches('.hub-spreadsheet__editor, .hub-spreadsheet__check') ? 'host' : 'grid';
 	}
 
 	/**

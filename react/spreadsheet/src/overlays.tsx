@@ -284,13 +284,13 @@ export function FilterPanel<TRow>({ store: { view, sheet } }: OverlayProps<TRow>
 		<div
 			className="hub-spreadsheet__filter hub-glass-surface"
 			role="dialog"
-			aria-label={sheet.cursor.say('FILTER_COLUMN', { column: column.header })}
+			aria-label={sheet.cursor.say('FILTER_COLUMN', { column: view.headers[open.col] })}
 			style={{ insetInlineStart: open.x, insetBlockStart: open.y }}
 			onMouseDown={(event) => event.stopPropagation()}
 			onKeyDown={(event) => sheet.filters.onFilterKeydown(keyEventOf(event))}
 		>
 			{kind === 'values' ? (
-				<div className="hub-spreadsheet__filter-values" role="group" aria-label={column.header}>
+				<div className="hub-spreadsheet__filter-values" role="group" aria-label={view.headers[open.col]}>
 					{filterChoicesOf(column, (key) => sheet.cursor.say(key, {})).map((choice, index) => (
 						<label key={index} className="hub-spreadsheet__filter-choice">
 							<SheetCheckbox

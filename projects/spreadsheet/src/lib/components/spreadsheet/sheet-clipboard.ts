@@ -6,6 +6,7 @@ import { isFormula } from '../../formulas/formula-parser';
 import { isStructureAllowed } from '../../models/spreadsheet-structure';
 import { HubSpreadsheetCommit, HubSpreadsheetValue } from '../../models/spreadsheet.types';
 import { appendOf } from './sheet-cell-view';
+import { eventOwner } from './sheet-owner';
 import { seedForOf } from './sheet-panel-view';
 import { SheetPart } from './sheet-part';
 import { readCellOf } from './sheet-read';
@@ -19,6 +20,12 @@ export class SheetClipboard<TRow> extends SheetPart<TRow> {
 		const table = gridSelectionTable(this.view.selection);
 
 		if (!table || this.view.editing || !event.clipboardData) {
+			return;
+		}
+
+		// Text picked in an open row, or in a field the host drew in a cell, is what the reader is
+		// copying there: the browser writes it, and cutting it must not empty the selected cells.
+		if (eventOwner(event) !== 'grid') {
 			return;
 		}
 

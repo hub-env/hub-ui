@@ -24,6 +24,7 @@ import {
 	filteredOutOf,
 	filteringOf,
 	groupColumnOf,
+	headersOf,
 	hiddenColumnsOf,
 	hiddenRowsOf,
 	keysOf,
@@ -448,6 +449,16 @@ export class SheetStore<TRow> {
 		};
 
 		sources['keys'] = steadyKeys(derived(view, written, keysOf), () => view.rows);
+		/* The texts can change with every column the same, so they are read again on each paint. */
+		let named: { readonly at: number; readonly headers: readonly string[] } | null = null;
+		sources['headers'] = () => {
+			if (named?.at !== this.written) {
+				const headers = headersOf(view, this.labelOf);
+				named = { at: this.written, headers: named && equals(named.headers, headers) ? named.headers : headers };
+			}
+
+			return named.headers;
+		};
 		memo('bounds', boundsOf);
 		memo('spanMap', (from) => buildSpanMap(from.spans));
 		memo('grid', (from) =>
@@ -483,16 +494,7 @@ export class SheetStore<TRow> {
 		/* Cheap, or asking about the templates, which no dependency would notice changing. */
 		sources['disjoint'] = () => view.selection.length > 1;
 		sources['canMoveRows'] = () => view.reorderableRows && !view.filtering;
-		sources['editingField'] = () => {
-			const active = view.active;
-
-			// Rows or columns taken away under the cursor are painted once before the sheet lets go of it.
-			if (active && (active.row >= view.bounds.rows || active.col >= view.bounds.cols)) {
-				return false;
-			}
-
-			return editingFieldOf(view, this.parts);
-		};
+		sources['editingField'] = () => editingFieldOf(view, this.parts);
 		sources['suggesting'] = () => view.suggestions.length > 0;
 		sources['suggestionIndex'] = () => suggestionIndexOf(view);
 		sources['writingFormula'] = () => writingFormulaOf(view);

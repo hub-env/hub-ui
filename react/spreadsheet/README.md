@@ -86,7 +86,7 @@ That split is deliberate. It is what lets the same component serve an invoice, a
 - **Structured output by alias**: `{ price: 12, units: 3 }`, not a grid of coordinates.
 - **Real grid semantics** — `role="grid"`, row and column indices, `aria-selected`, a roving tab stop — so a screen reader can navigate it.
 - **Input-method safe.** The `Enter` that confirms a Chinese, Japanese or Korean character does not commit the cell.
-- **69 CSS variables** that inherit from `--hub-table-*` before falling back to the design system.
+- **74 CSS variables** that inherit from `--hub-table-*` before falling back to the design system.
 - **Out to a real `.xlsx` and back**, with figures as figures and dates as dates — and to CSV, with the separator the reader's locale expects. The zip and the XML are written here, so exporting brings no dependency.
 - **One dependency of the family.** The grid primitives are in `react-hub-ui-utils`.
 
@@ -166,6 +166,8 @@ A column says what it is called and how to get a cell out of a row:
 ```
 
 **Why two names.** Make the visible name the key and renaming a column means rewriting every reference to it — the mistake Excel made, and the reason a renamed column there breaks formulas across the workbook. Keep them apart and a rename is a rename.
+
+**A header in the reader's language.** With `translate: true` the `header` is a translation key, and the sheet writes the text your `HubTranslationProvider` has for it, in the title, in the filter panel and in the names a screen reader hears. It follows a change of language on its own. A key with no text is shown as it is. The CSV and XLSX helpers know nothing about languages: they write `header` as you gave it, so hand them columns whose `header` is already the text.
 
 A column can carry an **append**: a second, quieter value drawn after the main one and chosen from a short list, so a quantity and its unit ("2 h") or a discount and its kind ("10 %" / "10 €") read and travel as one column:
 
@@ -677,7 +679,7 @@ beside it, and a list or date column the arrow that opens it.
 
 **A header of your own.** `renderHeader` replaces what a column's header draws as its title
 and subheader; the `<th>` itself, its width, freezing, sticky position and the check-all box stay the
-sheet's. It receives the `column`, its `index`, its `key` and the plain `header`.
+sheet's. It receives the `column`, its `index`, its `key` and the `header` text.
 A button, link or field inside it works as anywhere else: pressing it never starts dragging the
 column. `headerHidden` only silences the sheet's own title, so yours is always shown.
 

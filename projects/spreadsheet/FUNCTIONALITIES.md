@@ -122,7 +122,7 @@ marked ❌ under **Example Covered** works but has no example yet; a row marked 
 | **Accessibility** | `role="grid"`, row and column indices, `aria-selected`                                          |     ✅      |       ❌        |
 |                   | Roving tab stop                                                                                 |     ✅      |       ❌        |
 |                   | `aria-readonly` and `aria-invalid`                                                              |     ✅      |       ❌        |
-| **Styling**       | 69 CSS variables, inheriting from `--hub-table-*`                                               |     ✅      |       ❌        |
+| **Styling**       | 74 CSS variables, inheriting from `--hub-table-*`                                               |     ✅      |       ❌        |
 |                   | Dark mode through the design system                                                             |     ✅      |       ❌        |
 |                   | Sass theming mixin (`hub-spreadsheet-theme`, 64 parameters)                                     |     ✅      |       ✅        |
 |                   | Themeable from an ancestor: `:root`, a wrapper class, a route                                   |     ✅      |       ✅        |
