@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { hubOutlet } from 'react-hub-ui-utils';
+import { hubOutlet, type HubOutlet } from 'react-hub-ui-utils';
 import {
 	controlLabelOf,
 	type HubFormControlConfig,
@@ -16,8 +16,13 @@ export type {
 
 /** Draws the controls that another library describes. */
 export interface HubFormControlAdapter {
-	/** Creates one control inside `container`, which has to be left empty. */
-	create(container: Element, config: HubFormControlConfig): HubFormControlHandle;
+	/**
+	 * Creates one control inside `container`, which has to be left empty.
+	 *
+	 * @param outlet Where it is painted, so the control reads the contexts of whoever asks for it.
+	 * Without one, it goes to the outlet of the page.
+	 */
+	create(container: Element, config: HubFormControlConfig, outlet?: HubOutlet): HubFormControlHandle;
 }
 
 /** A control inside the bar of a table is not one of a list of fields, so it leaves no gap under it. */
@@ -32,7 +37,7 @@ const EMBEDDED = { '--hub-field-stack-gap': '0' } as CSSProperties;
  * ```
  */
 export const hubFormControlAdapter: HubFormControlAdapter = {
-	create(container, config) {
+	create(container, config, outlet = hubOutlet()) {
 		let value = config.value;
 		const { kind, type = 'text', options, placeholder, cssClass } = config;
 		const put = (next: unknown) => {
@@ -66,7 +71,7 @@ export const hubFormControlAdapter: HubFormControlAdapter = {
 				<HubInput {...({ ...shared, type } as HubInputProps)} />
 			);
 		};
-		const entry = hubOutlet().open(paint(), container);
+		const entry = outlet.open(paint(), container);
 		return { setValue: put, destroy: () => entry.close() };
 	}
 };

@@ -1,6 +1,6 @@
 import { act, render } from '@testing-library/react';
 import { createContext, forwardRef, StrictMode, useContext, useEffect, type ReactNode } from 'react';
-import { HubOutletProvider, hubOutlet, PopupService, useHubOverlay } from './index';
+import { HubOutletProvider, HubOutletScope, hubOutlet, PopupService, useHubOutletScope, useHubOverlay } from './index';
 
 const Name = createContext('nobody');
 const Greeting = () => <b>Hello, {useContext(Name)}</b>;
@@ -77,6 +77,31 @@ describe('useHubOverlay', () => {
 		expect(ref.container?.textContent).toBe('Hello, Ana');
 		act(() => ref.dispose());
 		expect(document.querySelector('.hub-overlay-container')).toBeNull();
+	});
+});
+
+describe('HubOutletScope', () => {
+	it('paints in the tree of a component what an adapter draws for it', () => {
+		let scope: ReturnType<typeof useHubOutletScope>;
+		const Host = () => <i>{String((scope = useHubOutletScope()) !== undefined)}</i>;
+		const container = place();
+		const { unmount } = render(
+			<Name.Provider value="Ana">
+				<HubOutletProvider />
+				<Name.Provider value="Luis">
+					<HubOutletScope>
+						<Host />
+					</HubOutletScope>
+				</Name.Provider>
+			</Name.Provider>
+		);
+		act(() => void scope!.open(<Greeting />, container));
+		expect(container.textContent).toBe('Hello, Luis');
+
+		/* A dialog opened from inside must not go away with the component. */
+		expect(hubOutlet()).not.toBe(scope);
+		unmount();
+		expect(container.textContent).toBe('');
 	});
 });
 

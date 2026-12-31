@@ -1,15 +1,7 @@
-import {
-	createContext,
-	Fragment,
-	useCallback,
-	useContext,
-	useEffect,
-	useState,
-	useSyncExternalStore,
-	type ReactNode
-} from 'react';
+import { createContext, Fragment, useCallback, useContext, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { useHubLayoutEffect } from './hooks';
 
 interface Entry {
 	readonly id: number;
@@ -68,6 +60,18 @@ function OutletPortals({ outlet }: { outlet: HubOutlet }) {
 	));
 }
 
+/**
+ * Puts an outlet in the line of the page. It is a child of its own, placed before the application,
+ * so its effect runs before theirs: what they open as they mount already finds it.
+ */
+function Register({ outlet }: { outlet: HubOutlet }) {
+	useHubLayoutEffect(() => {
+		mounted.push(outlet);
+		return () => void mounted.splice(mounted.indexOf(outlet), 1);
+	}, [outlet]);
+	return null;
+}
+
 const OutletContext = createContext<HubOutlet | null>(null);
 
 /* The outlets of the page, the last one first in line, and one with a tree of its own for when there is none. */
@@ -96,16 +100,35 @@ export function hubOutlet(): HubOutlet {
  */
 export function HubOutletProvider({ children }: { /** Your application. */ children?: ReactNode }) {
 	const [outlet] = useState(() => new HubOutlet());
-	useEffect(() => {
-		mounted.push(outlet);
-		return () => void mounted.splice(mounted.indexOf(outlet), 1);
-	}, [outlet]);
 	return (
 		<OutletContext.Provider value={outlet}>
+			<Register outlet={outlet} />
 			{children}
 			<OutletPortals outlet={outlet} />
 		</OutletContext.Provider>
 	);
+}
+
+const ScopeContext = createContext<HubOutlet | undefined>(undefined);
+
+/**
+ * Lets a component paint in its own tree what an adapter draws for it, so the controls of a table
+ * read the contexts the table sets. Dialogs and toasts keep going to the {@link HubOutletProvider},
+ * because they have to outlive the component they were opened from.
+ */
+export function HubOutletScope({ children }: { /** What asks the adapters. */ children?: ReactNode }) {
+	const [outlet] = useState(() => new HubOutlet());
+	return (
+		<ScopeContext.Provider value={outlet}>
+			{children}
+			<OutletPortals outlet={outlet} />
+		</ScopeContext.Provider>
+	);
+}
+
+/** The outlet of the closest {@link HubOutletScope}, to hand to an adapter. */
+export function useHubOutletScope(): HubOutlet | undefined {
+	return useContext(ScopeContext);
 }
 
 /** The outlet of the closest {@link HubOutletProvider}, or a function that finds one when it is needed. */
