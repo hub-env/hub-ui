@@ -10,6 +10,12 @@ All notable changes to this project will be documented in this file.
   holds every Hub UI package. Nothing changes in how you install or use this one.
 - The README explains how to build and test the library from that repository.
 
+### Fixed
+
+- **The separator turns round from right to left.** `--hub-breadcrumb-divider-flipped` was never applied: the rule asked
+  for the direction of the page, which the styles of the component cannot see. It now follows the direction of the trail
+  itself, wherever it is set.
+
 ## [22.10.4] - 2026-12-28
 
 ### Fixed

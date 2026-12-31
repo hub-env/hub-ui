@@ -50,10 +50,30 @@ class TruncatedCustomTemplateHostComponent {
 	readonly items = trail('Home', 'A very long products section label', 'Detail');
 }
 
+/** The crumbs the separator turned round is painted on, asked to the stylesheet as the browser has it. */
+function flippedCrumbs(root: ParentNode): Element[] {
+	const rules = Array.from(document.styleSheets).flatMap((sheet) => Array.from(sheet.cssRules));
+	const flipped = rules.find((rule) => rule.cssText.includes('var(--hub-breadcrumb-divider-flipped')) as CSSStyleRule;
+
+	return Array.from(root.querySelectorAll(flipped.selectorText.replace(/::?before/, '')));
+}
+
 describe('HubBreadcrumbComponent', () => {
 	let component: HubBreadcrumbComponent;
 	let fixture: ComponentFixture<HubBreadcrumbComponent>;
 	let service: FakeBreadcrumbsService;
+
+	it('turns the separator round from right to left, and only there', () => {
+		fixture.componentRef.setInput('items', trail('Home', 'Products', 'Detail'));
+		fixture.detectChanges();
+
+		const page = fixture.nativeElement.parentElement as HTMLElement;
+		expect(flippedCrumbs(page).length).toBe(0);
+
+		page.dir = 'rtl';
+		expect(flippedCrumbs(page).length).toBe(2);
+		page.removeAttribute('dir');
+	});
 
 	beforeEach(async () => {
 		await TestBed.configureTestingModule({

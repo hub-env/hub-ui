@@ -122,7 +122,9 @@
 	}
 }
 
-[dir='rtl'] .hub-breadcrumb__nav .hub-breadcrumb__item + .hub-breadcrumb__item::before {
+// The direction is asked of the element itself: an ancestor belongs to the page, and an encapsulated
+// rule never matches it. `:dir()` also gets right a trail set apart in the other direction.
+.hub-breadcrumb__nav:dir(rtl) .hub-breadcrumb__item + .hub-breadcrumb__item::before {
 	content: var(--hub-breadcrumb-divider-flipped, var(--hub-breadcrumb-divider, '>'));
 }
 

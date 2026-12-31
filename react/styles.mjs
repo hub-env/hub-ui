@@ -23,10 +23,7 @@ const NOT_PORTED = ['ds', 'installer', 'mcp'];
  * it is outside the component, or it belongs to who uses it. React leaves them out to look the same.
  * When Angular gets them right, they leave this list.
  */
-const NEVER_APPLIES = {
-	breadcrumbs: [/^\[dir=/],
-	paginable: [/\.hub-list__drag-handle\b/]
-};
+const NEVER_APPLIES = {};
 /** Classes Angular dresses only in its own template: the element named here belongs to another one, so its rules never reach it. */
 const NOT_FOR = {
 	nav: {
