@@ -1,6 +1,6 @@
 import { createContext, useContext, useRef, useState, type ReactNode, type RefCallback } from 'react';
 import { useHubControlled, useHubEvent, useHubLayoutEffect, useHubOutletScope, type HubOutlet } from 'react-hub-ui-utils';
-import { nameAdapterControl } from '../../../projects/paginable/src/lib/form-controls/control-name';
+import { focusControl, nameAdapterControl } from '../../../projects/paginable/src/lib/form-controls/control-name';
 import type {
 	HubPaginableControlConfig,
 	HubPaginableControlHandle,
@@ -10,6 +10,9 @@ import type {
 } from '../../../projects/paginable/src/lib/form-controls/form-controls.model';
 
 export type * from '../../../projects/paginable/src/lib/form-controls/form-controls.model';
+
+/** Stands for «the person has changed nothing since the last value written». */
+const NOTHING_EMITTED = Symbol('nothing-emitted');
 
 /** Draws the inputs and selects of a table with a component library. */
 export interface HubPaginableFormControlsAdapter {
@@ -62,8 +65,8 @@ export interface HubPaginableControlOptions {
 }
 
 /**
- * Draws one control through the adapter of {@link HubPaginableFormControlsProvider}. It is created
- * once; afterwards only its value follows. Without an adapter it does nothing.
+ * Draws one control through the adapter of {@link HubPaginableFormControlsProvider}. Its value
+ * follows afterwards, and it is created again when its options change. Without an adapter it does nothing.
  *
  * @param kind Whether it is a text-like input or a select.
  * @returns Props for the element the control is drawn in, which has to be left empty.
@@ -77,7 +80,10 @@ export function useHubPaginableControl<E extends Element = HTMLElement>(
 	const [container, ref] = useState<E | null>(null);
 	const [value, setValue] = useHubControlled<unknown>(options.value, options.defaultValue ?? '', options.onValueChange);
 	const handle = useRef<HubPaginableControlHandle | null>(null);
-	const emitted = useRef<unknown>(Symbol('uninitialized'));
+	const emitted = useRef<unknown>(NOTHING_EMITTED);
+	/* Compared by content, because a list written in the JSX is new on every render. */
+	const drawnOptions = JSON.stringify(options.options ?? []);
+	const refocus = useRef(false);
 	const change = useHubEvent((next: unknown) => {
 		emitted.current = next;
 		setValue(next);
@@ -110,22 +116,32 @@ export function useHubPaginableControl<E extends Element = HTMLElement>(
 
 		const name = ariaLabel || label;
 		let observer: MutationObserver | null = null;
-		const named = () => nameAdapterControl(Array.from(container.children), name);
+		const settle = () => {
+			const named = !name || nameAdapterControl(Array.from(container.children), name);
+			if (refocus.current) {
+				focusControl(container);
+				refocus.current = !container.contains(container.ownerDocument.activeElement);
+			}
+			return named && !refocus.current;
+		};
 		/* The adapter may paint after returning. */
-		if (name && !named()) {
-			observer = new MutationObserver(() => named() && observer?.disconnect());
+		if (!settle()) {
+			observer = new MutationObserver(() => settle() && observer?.disconnect());
 			observer.observe(container, { childList: true, subtree: true });
 		}
 		return () => {
 			observer?.disconnect();
+			refocus.current = container.contains(container.ownerDocument.activeElement);
 			handle.current?.destroy();
 			handle.current = null;
 		};
-	}, [adapter, container]);
+	}, [adapter, container, drawnOptions]);
 
 	useHubLayoutEffect(() => {
 		/* Writing back what the person has just typed would move the caret. */
 		if (value !== emitted.current) handle.current?.setValue(value);
+		/* Only the echo is skipped: the same value arriving later is written like any other. */
+		emitted.current = NOTHING_EMITTED;
 	}, [value]);
 
 	return { ref };

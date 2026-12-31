@@ -1,13 +1,20 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { HubTranslationService } from 'ng-hub-ui-utils';
 import { Subject, firstValueFrom } from 'rxjs';
+import { vi } from 'vitest';
 
 import { HubPaginableService } from '../../services/paginable.service';
 import { PaginableConfigService } from '../../services/paginate-config.service';
 import { PaginableActionButton } from '../../interfaces';
 import { TableRow } from '../../interfaces/table-row';
 import { HubTableComponent } from './table.component';
+import { provideHubPaginableActions } from '../../actions/actions.provider';
+import { HubPaginableActionsConfig } from '../../actions/actions.model';
+import { HubPaginableTableExpandingRowDirective } from '../../directives/paginable-table-expanding-row.directive';
+import { PaginableTableHeader } from '../../interfaces/paginable-table-header';
 
 /**
  * A row action can be offered and refused, and until now it could only vanish.
@@ -112,5 +119,137 @@ describe('row action disabled state', () => {
 		expect(rules.length).toBeGreaterThan(0);
 		expect(rules.map((r) => r.style.getPropertyValue('cursor'))).toContain('not-allowed');
 		expect(rules.some((r) => r.style.getPropertyValue('opacity') !== '')).toBe(true);
+	});
+});
+
+@Component({
+	standalone: true,
+	imports: [HubTableComponent, ReactiveFormsModule, HubPaginableTableExpandingRowDirective],
+	template: `
+		<hub-table
+			[formControl]="control"
+			[headers]="headers"
+			[data]="rows"
+			[selectable]="true"
+			[multiple]="true"
+			[perPage]="1"
+			[page]="1"
+			[batchActions]="batch"
+			[clickFn]="open"
+			[selectWhileSelecting]="true"
+		>
+			<ng-template expandingRowTpt>
+				<tr class="detail">
+					<td>Detail</td>
+				</tr>
+			</ng-template>
+		</hub-table>
+	`
+})
+class LockedHost {
+	readonly control = new FormControl<unknown>([]);
+	readonly rows = [
+		{ id: 1, name: 'Ada', price: 1, category: 'Office', kind: 'a' },
+		{ id: 2, name: 'Grace', price: 2, category: 'Office', kind: 'b' }
+	];
+	readonly headers: PaginableTableHeader[] = [
+		{ property: 'name', title: 'Name', sortable: true, filter: { type: 'text' } },
+		{ property: 'price', title: 'Price', filter: { type: 'number-range' } },
+		{ property: 'category', title: 'Category', filter: { type: 'dropdown', options: ['Office'] } },
+		{ property: 'kind', title: 'Kind', filter: { type: 'text', mode: 'menu' } },
+		{ property: '', title: '', buttons: [{ label: 'Edit' }, { label: 'More', buttons: [{ label: 'Remove' }] }] }
+	];
+	readonly batch = [{ label: 'Archive' }, { label: 'Export', buttons: [{ label: 'CSV' }] }];
+	opened = 0;
+	readonly open = () => void this.opened++;
+}
+
+describe('a disabled table', () => {
+	async function create() {
+		await TestBed.configureTestingModule({
+			imports: [LockedHost, BrowserAnimationsModule],
+			providers: [
+				{ provide: HubTranslationService, useClass: MockHubTranslationService },
+				{ provide: HubPaginableService, useClass: MockPaginableService },
+				{ provide: PaginableConfigService, useValue: { language: 'en', mapping: {} } }
+			]
+		}).compileComponents();
+		const fixture = TestBed.createComponent(LockedHost);
+		fixture.detectChanges();
+		await fixture.whenStable();
+		fixture.detectChanges();
+		/* A ticked row and a typed term, so that the batch actions and the clear button are in play. */
+		(fixture.nativeElement.querySelector('.hub-table__cell--select input') as HTMLElement).click();
+		const search = fixture.nativeElement.querySelector('.hub-table__search-input') as HTMLInputElement;
+		/* Written past any wrapper around `value`, as typing is, so that the change is noticed. */
+		Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'a');
+		search.dispatchEvent(new Event('input', { bubbles: true }));
+		await vi.waitFor(() => {
+			fixture.detectChanges();
+			expect(fixture.nativeElement.querySelector('.hub-table__search-clear')).toBeTruthy();
+		});
+		return fixture;
+	}
+
+	const controls = (fixture: { nativeElement: HTMLElement }) =>
+		Array.from(fixture.nativeElement.querySelectorAll<HTMLButtonElement>('button, input, select'));
+	const enabled = (fixture: { nativeElement: HTMLElement }) =>
+		controls(fixture)
+			.filter((element) => !element.disabled)
+			.map((element) => element.className || element.getAttribute('aria-label'));
+
+	it('turns off everything it draws to act on the records', async () => {
+		const fixture = await create();
+		const before = enabled(fixture).length;
+
+		fixture.componentInstance.control.disable();
+		await vi.waitFor(() => {
+			fixture.detectChanges();
+			expect(enabled(fixture)).toEqual([]);
+		});
+
+		fixture.componentInstance.control.enable();
+		await vi.waitFor(() => {
+			fixture.detectChanges();
+			expect(enabled(fixture).length).toBe(before);
+		});
+	});
+
+	it('does not untick a row that is clicked while something is selected', async () => {
+		const fixture = await create();
+		fixture.componentInstance.control.disable();
+		await vi.waitFor(() => {
+			fixture.detectChanges();
+			expect(enabled(fixture)).toEqual([]);
+		});
+
+		(fixture.nativeElement.querySelector('.hub-table__cell-value') as HTMLElement).click();
+		fixture.detectChanges();
+
+		const box = fixture.nativeElement.querySelector('.hub-table__cell--select input') as HTMLInputElement;
+		expect(box.checked).toBe(true);
+		expect(fixture.componentInstance.opened).toBe(0);
+	});
+
+	it('hands the actions adapter every action refused', async () => {
+		let last: HubPaginableActionsConfig | undefined;
+		TestBed.configureTestingModule({
+			providers: [
+				provideHubPaginableActions({
+					create: (_, config) => {
+						last = config;
+						return { update: (next) => (last = next), destroy: () => {} };
+					}
+				})
+			]
+		});
+		const fixture = await create();
+
+		fixture.componentInstance.control.disable();
+
+		await vi.waitFor(() => {
+			fixture.detectChanges();
+			expect(last!.actions.map((action) => action.disabled)).toEqual([true, true]);
+		});
 	});
 });

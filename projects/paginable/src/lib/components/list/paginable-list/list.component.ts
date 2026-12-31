@@ -92,6 +92,7 @@ import {
 	collectSelectedValues,
 	DEFAULT_LIST_OPTIONS,
 	drawsNestedRows,
+	holdsItems,
 	isPartiallySelectedRow,
 	listClickEvent,
 	listRowClass,
@@ -452,7 +453,7 @@ export class HubListComponent<T = any> implements OnChanges {
 			const previous = untracked(() => this.#resourceItems());
 			this.#resourceItems.set(items);
 
-			if (previous !== items) {
+			if (previous !== items && untracked(() => !this.#holds(items))) {
 				untracked(() => this.#rebuildFromItems());
 			}
 		}
@@ -478,14 +479,15 @@ export class HubListComponent<T = any> implements OnChanges {
 	 * this to an effect would leave the first frame empty.
 	 */
 	ngOnChanges(changes: SimpleChanges): void {
-		if (changes['items']) {
+		// `collapsed` is a control of every group, so a new value of the options has to reach the form.
+		if (changes['options'] || (changes['items'] && !this.#holds(this.renderedItems()))) {
 			this.#rebuildFromItems();
-			return;
 		}
-		if (changes['options']) {
-			// `collapsed` is a control of every group, so a new value has to reach the form.
-			this.buildForm(this.form, this.renderedItems());
-		}
+	}
+
+	/** Whether the form already stands for these items, so that the folded branches can stay folded. */
+	#holds(items: ReadonlyArray<any>): boolean {
+		return holdsItems(FORM_ROWS, this.form.controls, items, this.bindChildren());
 	}
 
 	/** Throws the form away, builds it from the current items and puts the selection back. */
@@ -518,7 +520,8 @@ export class HubListComponent<T = any> implements OnChanges {
 	 * @type {() => (event: ListClickEvent<T>) => void | Promise<void>}
 	 * @memberof HubListComponent
 	 */
-	readonly clickFn = input<(event: ListClickEvent<T>) => void | Promise<void>>(() => {});
+	/* Empty when none is given, so that the rows do not look clickable. The type stays what a consumer passes. */
+	readonly clickFn = input<(event: ListClickEvent<T>) => void | Promise<void>>(null!);
 
 	/**
 	 * A string or function to apply a class to each row of the list.

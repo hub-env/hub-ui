@@ -203,7 +203,7 @@ export interface HubTableProps<T = any> extends Omit<HTMLAttributes<HTMLElement>
 	onValueChange?: (value: any) => void;
 	/** Name the selected values are sent with in a form, as text. */
 	name?: string;
-	/** Disables the control that selects every row. @default false */
+	/** Disables everything the table draws to act on the records. @default false */
 	disabled?: boolean;
 	/** Draws a whole row, as `tr` elements, instead of the built-in one. */
 	renderRow?: (context: HubTableRowContext<T>) => ReactNode;
@@ -253,7 +253,7 @@ export interface HubTableHandle<T = any> {
 	markSelected(): void;
 	/** Calls `onValueChange` with the selection. */
 	emitValue(): void;
-	/** Empties the filter fields and builds them again from the columns. */
+	/** Makes the filter fields follow the columns. A column that was filterable keeps what was typed. */
 	initializeFilterFG(): void;
 	/** Empties every filter and publishes it. */
 	clearFilters(): void;

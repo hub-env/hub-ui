@@ -1,4 +1,4 @@
-import { forwardRef, useRef, type HTMLAttributes, type Ref } from 'react';
+import { forwardRef, useContext, useRef, type HTMLAttributes, type Ref } from 'react';
 import { HubHost, ucfirst, useHubControlled, useHubHandle, useHubTranslation, hubTranslate } from 'react-hub-ui-utils';
 import {
 	paginatorControls,
@@ -6,6 +6,7 @@ import {
 	type PaginatorControl,
 	type PaginatorPlacement
 } from '../../../projects/paginable/src/lib/components/paginator/paginator-logic';
+import { HUB_TABLE_LOCK } from './table-lock';
 
 /** Props of {@link HubPaginator}. */
 export interface HubPaginatorProps extends Omit<HTMLAttributes<HTMLElement>, 'children'> {
@@ -41,6 +42,7 @@ export const HubPaginator = forwardRef(function HubPaginator(
 ) {
 	const [page, setPage] = useHubControlled(given, defaultPage, onPageChange);
 	const element = useRef<HTMLElement>(null);
+	const locked = useContext(HUB_TABLE_LOCK);
 	const labels = useHubTranslation();
 	const label = (key: string) => ucfirst(hubTranslate(labels, key, undefined, PREFIX));
 	const { first, previous, next, last } = paginatorControls(page, numberOfPages, rtl);
@@ -64,6 +66,7 @@ export const HubPaginator = forwardRef(function HubPaginator(
 				<button
 					type="button"
 					className="hub-paginator__link"
+					disabled={locked}
 					aria-label={label(name)}
 					aria-disabled={off ? 'true' : undefined}
 					tabIndex={off ? -1 : undefined}
@@ -82,7 +85,7 @@ export const HubPaginator = forwardRef(function HubPaginator(
 	};
 	const number = (value: number) => (
 		<li className="hub-paginator__item">
-			<button type="button" className="hub-paginator__link" onClick={() => setPage(value)}>
+			<button type="button" className="hub-paginator__link" disabled={locked} onClick={() => setPage(value)}>
 				{value}
 			</button>
 		</li>
@@ -104,7 +107,7 @@ export const HubPaginator = forwardRef(function HubPaginator(
 					{page - 1 > 1 && gap}
 					{page - 1 >= 1 && number(page - 1)}
 					<li className="hub-paginator__item hub-paginator__item--active">
-						<button type="button" className="hub-paginator__link" aria-current="page">
+						<button type="button" className="hub-paginator__link" aria-current="page" disabled={locked}>
 							{page}
 						</button>
 					</li>

@@ -113,7 +113,7 @@ function TableDropdownInner<T>(
 
 	const execute = useHubEvent((action: PaginableActionButton<T>) => {
 		const handler = action.handler as ((event: TableRowEvent<T>) => void) | undefined;
-		if (!row || !handler) return;
+		if (disabled || !row || !handler) return;
 		/* The menu closes on the click before the browser's `disabled` has anything to say. */
 		let refused: unknown = rowFlag(action.disabled, row);
 		if (isHubSubscribable(refused)) {

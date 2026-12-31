@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { HubTranslationService } from 'ng-hub-ui-utils';
 import { Subject } from 'rxjs';
+import { vi } from 'vitest';
 
 import { PaginableColumnResizeEvent, PaginableTableHeader } from '../../interfaces/paginable-table-header';
 import { HubPaginableService } from '../../services/paginable.service';
@@ -340,6 +341,44 @@ describe('table resizable columns', () => {
 			press(handle, 'ArrowRight');
 
 			expect(widths()[0]).toBe(110);
+		});
+	});
+
+	describe('what was typed in the filters', () => {
+		const withFilter = (host: Host) => {
+			host.headers = [
+				{ title: 'Name', property: 'name', width: 200, filter: { type: 'text' } },
+				{ title: 'City', property: 'city', width: 150 }
+			];
+		};
+		const field = () => el().querySelector<HTMLInputElement>('.hub-table__filter-control')!;
+		const rows = () => el().querySelectorAll('.hub-table__body-row').length;
+		const settle = async (expected: number) => {
+			await vi.waitFor(() => {
+				fixture.detectChanges();
+				expect(rows()).toBe(expected);
+			});
+		};
+
+		it('stays when a column changes width', async () => {
+			await create(withFilter);
+			await settle(2);
+			// The table ignores the first change its filter form reports, the one made by building it.
+			await vi.waitFor(() => {
+				/* Written past any wrapper around `value`, as typing is, so that the change is noticed. */
+				Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field(), 'Ada');
+				field().dispatchEvent(new Event('input', { bubbles: true }));
+				fixture.detectChanges();
+				expect(rows()).toBe(1);
+			});
+
+			press(handles()[0], 'ArrowRight');
+			fixture.detectChanges();
+			await fixture.whenStable();
+			fixture.detectChanges();
+
+			expect(field().value).toBe('Ada');
+			expect(rows()).toBe(1);
 		});
 	});
 });

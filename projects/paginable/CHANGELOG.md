@@ -8,6 +8,29 @@
   holds every Hub UI package. Nothing changes in how you install or use this one.
 - The README explains how to build and test the library from that repository.
 
+### Fixed
+
+- **`responsive` makes the table scroll sideways inside its box below the breakpoint.** It wrote a class that no rule
+  matched, so nothing happened. It now works with every value of `TableBreakpoint` except `xs`, which has no width under it.
+- **Resizing a column keeps what was typed in the filters.** New header definitions built every filter field again, empty.
+- **A drag handle in `hub-list` gets its cursor and layout.** The styles never reached the markup of your item template.
+- **A disabled `hub-table-range-input` disables its two fields.** The control reported the state and both stayed usable.
+- **Changing the options of `hub-list` keeps the rows ticked.** Building the rows again lost the selection on screen.
+- **`hub-list` keeps its folded branches when it is given the same items in a new array.** Every branch opened again.
+- **The buttons of the filter menu and the batch actions no longer submit a form around the table.** They had no `type`.
+- **A row of `hub-list` only shows the pointer cursor when there is a `clickFn`.** Every row did, selectable or not, although
+  clicking it did nothing.
+- **A control drawn by a form controls adapter takes every value written to it.** A value equal to the last one the person
+  had chosen was skipped.
+- **The rows-per-page control of an adapter follows `perPageOptions`.** It kept the options it was created with.
+- **`disabled` turns off everything the table draws to act on the records:** row checkboxes, sort, column filters, search,
+  paginator, rows per page, batch actions, row actions and the expand buttons. Only the box that selects every row was off.
+  Controls drawn by an adapter are made `inert`.
+- **The expand button no longer calls `clickFn`.** The click reached the row under it.
+- **A dropdown filter with plain texts as options shows them and filters by them.** The options came out blank.
+- **A table with many rows marks a long selection quickly.** Every row was compared with the whole selection, record by
+  record, so a thousand rows with all of them selected took a million comparisons.
+
 ## [22.39.0] - 2026-12-27
 
 No breaking changes. The bar above the records looks different while `list` or `grid` draws them as cards; the table layout

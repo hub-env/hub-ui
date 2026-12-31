@@ -1260,12 +1260,6 @@
 	.hub-table__body-row--clickable {
 		cursor: var(--hub-table-row-clickable-cursor, pointer);
 	}
-
-	// Responsive table
-	.hub-table__responsive {
-		overflow-x: auto;
-		-webkit-overflow-scrolling: touch;
-	}
 }
 
 // Semantic variant — `options.variant` adds `.hub-table__<variant>` to the
@@ -1381,39 +1375,21 @@ $hub-table-variants: primary, secondary, success, danger, warning, info, neutral
 	caption-side: top;
 }
 
-// Responsive table variants
-@media (max-width: 576px) {
-	.hub-table__responsive-sm {
-		overflow-x: auto;
-		-webkit-overflow-scrolling: touch;
-	}
-}
+// Under its breakpoint the table scrolls sideways inside its box, also with `stickyHeader`, which
+// otherwise leaves the overflow visible. The container class is repeated to outweigh that rule.
+$hub-table-breakpoints: (
+	sm: 576px,
+	md: 768px,
+	lg: 992px,
+	xl: 1200px
+);
 
-@media (max-width: 768px) {
-	.hub-table__responsive-md {
-		overflow-x: auto;
-		-webkit-overflow-scrolling: touch;
-	}
-}
-
-@media (max-width: 992px) {
-	.hub-table__responsive-lg {
-		overflow-x: auto;
-		-webkit-overflow-scrolling: touch;
-	}
-}
-
-@media (max-width: 1200px) {
-	.hub-table__responsive-xl {
-		overflow-x: auto;
-		-webkit-overflow-scrolling: touch;
-	}
-}
-
-@media (max-width: 1400px) {
-	.hub-table__responsive-xxl {
-		overflow-x: auto;
-		-webkit-overflow-scrolling: touch;
+@each $name, $width in $hub-table-breakpoints {
+	@media (max-width: $width) {
+		:host .hub-table__container.hub-table__responsive-#{$name} {
+			overflow-x: auto;
+			-webkit-overflow-scrolling: touch;
+		}
 	}
 }
 

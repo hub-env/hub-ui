@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { HubTranslationService } from 'ng-hub-ui-utils';
 import { Subject } from 'rxjs';
+import { vi } from 'vitest';
 
 import { PaginableTableHeader } from '../../interfaces/paginable-table-header';
 import { HubPaginableService } from '../../services/paginable.service';
@@ -166,5 +167,37 @@ describe('table search box', () => {
 		expect(component.searchTerm()).toBe('');
 		expect(component.searchProxy$.value).toBe('');
 		expect(fixture.nativeElement.querySelector('.hub-table__search-clear')).toBeNull();
+	});
+
+	it('shows the text of an option given as plain text, and filters by it', async () => {
+		fixture.componentRef.setInput('headers', [
+			{ property: 'category', title: 'Category', filter: { type: 'dropdown', options: ['Electronics', 'Office'] } }
+		]);
+		fixture.componentRef.setInput('data', [
+			{ id: 1, category: 'Electronics' },
+			{ id: 2, category: 'Office' }
+		]);
+		fixture.detectChanges();
+		await fixture.whenStable();
+		fixture.detectChanges();
+		const select = () => fixture.nativeElement.querySelector('select.hub-table__filter-control') as HTMLSelectElement;
+
+		expect(Array.from(select().options).map((option) => [option.value, option.textContent!.trim()])).toEqual([
+			['Electronics', 'Electronics'],
+			['Office', 'Office']
+		]);
+
+		select().value = 'Office';
+		select().dispatchEvent(new Event('input', { bubbles: true }));
+		select().dispatchEvent(new Event('change', { bubbles: true }));
+
+		await vi.waitFor(() => {
+			fixture.detectChanges();
+			expect(
+				Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.hub-table__cell-value')).map((cell) =>
+					cell.textContent!.trim()
+				)
+			).toEqual(['Office']);
+		});
 	});
 });

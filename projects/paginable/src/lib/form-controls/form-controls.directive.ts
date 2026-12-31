@@ -4,12 +4,15 @@ import {
 	effect,
 	EmbeddedViewRef,
 	inject,
+	Injector,
 	input,
 	OnDestroy,
 	output,
+	untracked,
 	ViewContainerRef
 } from '@angular/core';
-import { nameAdapterControl } from './control-name';
+import { HUB_TABLE_LOCK } from '../components/table/table-lock';
+import { focusControl, nameAdapterControl } from './control-name';
 import { HUB_PAGINABLE_FORM_CONTROLS } from './form-controls.token';
 import {
 	HubPaginableControlHandle,
@@ -17,6 +20,9 @@ import {
 	HubPaginableControlLabelType,
 	HubPaginableControlOption
 } from './form-controls.types';
+
+/** Stands for «the person has changed nothing since the last value written». */
+const NOTHING_EMITTED = Symbol('nothing-emitted');
 
 /**
  * Renders a table control through the optional {@link HUB_PAGINABLE_FORM_CONTROLS}
@@ -64,8 +70,13 @@ export class HubPaginableControlDirective implements OnDestroy {
 	private readonly vcr = inject(ViewContainerRef);
 	private readonly adapter = inject(HUB_PAGINABLE_FORM_CONTROLS, { optional: true });
 
+	private readonly injector = inject(Injector);
+	private readonly locked = inject(HUB_TABLE_LOCK, { optional: true });
+
 	private handle: HubPaginableControlHandle | null = null;
-	private lastEmitted: unknown = Symbol('uninitialized');
+	private lastEmitted: unknown = NOTHING_EMITTED;
+	/** What the control was created with, so that only a real change of the options creates it again. */
+	private drawnOptions = '';
 
 	constructor() {
 		afterNextRender(() => this.render());
@@ -76,6 +87,18 @@ export class HubPaginableControlDirective implements OnDestroy {
 			if (this.handle && value !== this.lastEmitted) {
 				this.handle.setValue(value);
 			}
+			// Only the echo is skipped: the same value arriving later is written like any other.
+			this.lastEmitted = NOTHING_EMITTED;
+		});
+
+		effect(() => {
+			const options = JSON.stringify(this.options());
+			untracked(() => this.handle && options !== this.drawnOptions && this.redraw());
+		});
+
+		effect(() => {
+			this.locked?.();
+			untracked(() => this.lock());
 		});
 	}
 
@@ -90,6 +113,7 @@ export class HubPaginableControlDirective implements OnDestroy {
 			return;
 		}
 
+		this.drawnOptions = JSON.stringify(this.options());
 		this.handle = this.adapter.create(this.vcr, {
 			kind: this.kind(),
 			value: this.value(),
@@ -107,6 +131,25 @@ export class HubPaginableControlDirective implements OnDestroy {
 		});
 
 		this.nameControl();
+		this.lock();
+	}
+
+	/**
+	 * Creates the control again, the only way to give it other options. The focus stays on it.
+	 */
+	private redraw(): void {
+		const focused = this.createdElements().some((element) => element.contains(element.ownerDocument.activeElement));
+		this.handle?.destroy();
+		this.handle = null;
+		this.render();
+		if (focused) {
+			afterNextRender(() => this.createdElements().forEach(focusControl), { injector: this.injector });
+		}
+	}
+
+	/** An adapter has no way to be told, so what it built is taken out of reach as a whole. */
+	private lock(): void {
+		this.createdElements().forEach((element) => element.toggleAttribute('inert', this.locked?.() ?? false));
 	}
 
 	/** The elements the adapter inserted for this control. */

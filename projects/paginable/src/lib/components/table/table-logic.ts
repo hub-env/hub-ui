@@ -1,3 +1,5 @@
+import { TableBreakpoint } from '../../constants/breakpoints';
+
 /**
  * What a table decides about its columns, order, pages and selection, whoever draws it.
  */
@@ -178,15 +180,23 @@ export function selectionNeedle(row: TableRow<any>, bindValue: string | undefine
 /** Decides whether two selection values are the same record. */
 type Compare = ((a: any, b: any) => boolean) | undefined;
 
-/** Whether the selection holds a value. Objects are compared by what they hold. */
-export function selectionContains(items: ReadonlyArray<any>, needle: unknown, compare: Compare): boolean {
+/**
+ * Tells whether a selection holds each value it is asked about. Objects are compared by what they
+ * hold. The selection is read once for all the questions, which is what keeps a long table quick:
+ * going through all of it for every row makes a million comparisons out of a thousand rows.
+ */
+export function selectionReader(items: ReadonlyArray<any>, compare: Compare): (needle: unknown) => boolean {
 	if (compare) {
-		return items.some((item) => compare(item, needle));
+		return (needle) => items.some((item) => compare(item, needle));
 	}
-	if (typeof needle === 'object' && needle !== null) {
-		return items.some((item) => JSON.stringify(item) === JSON.stringify(needle));
-	}
-	return items.indexOf(needle) > -1;
+	const held = new Set<unknown>(items);
+	let contents: Set<string | undefined> | undefined;
+	return (needle) => {
+		if (held.has(needle)) return true;
+		if (typeof needle !== 'object' || needle === null) return false;
+		contents ??= new Set(items.map((item) => JSON.stringify(item)));
+		return contents.has(JSON.stringify(needle));
+	};
 }
 
 /** Position of a value in the selection. Without a comparator, objects are compared by reference. */
@@ -283,4 +293,25 @@ export function rowActionClasses(button: Button): string[] {
 /** The colour word an action paints with, or `null` for the plain bordered button. */
 export function actionColor(button: Button): string | null {
 	return (button.variant ?? 'default') === 'default' ? null : (button.color ?? 'neutral');
+}
+
+/**
+ * The class that makes the table scroll sideways inside its box under a breakpoint. `xs` has no
+ * width under it, so it adds none.
+ */
+export function responsiveClassName(breakpoint: string | null | undefined): string | null {
+	const known = Object.values(TableBreakpoint) as string[];
+	return breakpoint && breakpoint !== TableBreakpoint.ExtraSmall && known.includes(breakpoint)
+		? `hub-table__responsive-${breakpoint}`
+		: null;
+}
+
+/** The value and text of one option of a dropdown filter. A plain value is both. */
+export function filterOption(
+	option: any,
+	{ bindValue, bindLabel }: { bindValue?: string; bindLabel?: string }
+): { value: any; label: any } {
+	return option !== null && typeof option === 'object'
+		? { value: option[bindValue || 'id'], label: option[bindLabel || 'name'] }
+		: { value: option, label: option };
 }

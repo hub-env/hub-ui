@@ -9,6 +9,7 @@
 			[(ngModel)]="value[0]"
 			[placeholder]="'FROM' | translate | ucfirst"
 			[attr.aria-label]="boundLabel('FROM' | translate | ucfirst)"
+			[disabled]="disabled"
 			(change)="onChange($any(value))"
 		/>
 	</div>
@@ -22,6 +23,7 @@
 			[(ngModel)]="value[1]"
 			[placeholder]="'TO' | translate | ucfirst"
 			[attr.aria-label]="boundLabel('TO' | translate | ucfirst)"
+			[disabled]="disabled"
 			(change)="onChange($any(value))"
 		/>
 	</div>

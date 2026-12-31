@@ -34,15 +34,22 @@ class MockPaginableService {
 @Component({
 	standalone: true,
 	imports: [HubTableComponent, FormsModule],
-	template: `<hub-table [headers]="headers" [data]="rows" [selectable]="true" [multiple]="true" [(ngModel)]="picked" />`
+	template: `<hub-table
+		[headers]="headers"
+		[data]="rows()"
+		[selectable]="true"
+		[multiple]="true"
+		[perPage]="50"
+		[(ngModel)]="picked"
+	/>`
 })
 class Host {
 	readonly headers = [{ title: 'Amount', property: 'amount' }];
-	readonly rows = [
+	readonly rows = signal([
 		{ id: 1, amount: 10 },
 		{ id: 2, amount: 20 },
 		{ id: 3, amount: 30 }
-	];
+	]);
 	readonly picked = signal<Array<{ id: number; amount: number }>>([]);
 	readonly total = computed(() => this.picked().reduce((sum, row) => sum + row.amount, 0));
 }
@@ -117,16 +124,31 @@ describe('table multiple selection bound to a signal', () => {
 		expect(host.total()).toBe(0);
 	});
 
+	it('reads each record once to mark a selection written as copies of them', async () => {
+		const host = fixture.componentInstance;
+		let read = 0;
+		const watched = <R extends object>(record: R) =>
+			Object.defineProperty({ ...record }, 'toJSON', { value: () => (read++, record) }) as R;
+		const rows = Array.from({ length: 40 }, (_, index) => ({ id: index + 1, amount: 1 }));
+		host.rows.set(rows.map(watched));
+		host.picked.set(rows.slice(0, 30).map(watched));
+		await flush();
+
+		expect(boxes().filter((box) => box.checked).length).toBe(30);
+		/* Once for each row and each selected value, and not for each pair of them. */
+		expect(read).toBeLessThan(500);
+	});
+
 	it('does not edit the array the consumer wrote in', async () => {
 		const host = fixture.componentInstance;
-		const written = [host.rows[0]];
+		const written = [host.rows()[0]];
 		host.picked.set(written);
 		await flush();
 
 		boxes()[1].click();
 		await flush();
 
-		expect(written).toEqual([host.rows[0]]);
+		expect(written).toEqual([host.rows()[0]]);
 		expect(host.total()).toBe(30);
 	});
 });

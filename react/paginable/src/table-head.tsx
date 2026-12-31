@@ -12,6 +12,7 @@ import {
 } from '../../../projects/paginable/src/lib/components/table/column-width';
 import {
 	ariaSort,
+	filterOption,
 	headerName,
 	sortIconClass,
 	TABLE_SORT_DIRECTIONS
@@ -72,6 +73,8 @@ export interface HeaderCellProps {
 	filtersOpen: boolean;
 	/** Order in force. */
 	ordination: PaginableTableOrdination | undefined;
+	/** Whether the table is disabled. */
+	disabled: boolean;
 	/** Orders by the column. */
 	onSort: (header: PaginableTableHeader) => void;
 	/** Content of the cell, instead of its title. */
@@ -149,6 +152,7 @@ export function HeaderCell({
 	filtersOpen,
 	ordination,
 	onSort,
+	disabled,
 	render,
 	menuValue,
 	onMenuValue,
@@ -208,6 +212,7 @@ export function HeaderCell({
 								type="button"
 								aria-label={t('SORT_BY', { column })}
 								onClick={() => onSort(header)}
+								disabled={disabled}
 							>
 								<i
 									className={hubClassNames(
@@ -281,12 +286,14 @@ export interface FilterCellProps {
 	onValueChange: (value: unknown) => void;
 	/** Content of the cell, instead of the built-in field. */
 	render?: (context: HubTableFilterContext) => ReactNode;
+	/** Whether the table is disabled. */
+	disabled: boolean;
 	/** Label of the table. */
 	t: TableText;
 }
 
 /** The cell of one column in the filter row. */
-export function FilterCell({ header, cards, active, present, value, onValueChange, render, t }: FilterCellProps) {
+export function FilterCell({ header, cards, active, present, value, onValueChange, render, t, disabled }: FilterCellProps) {
 	const filtered = present && header.filter && header.filter.mode !== 'menu';
 	return (
 		<th
@@ -309,7 +316,7 @@ export function FilterCell({ header, cards, active, present, value, onValueChang
 					{render ? (
 						render({ header, value, onValueChange })
 					) : (
-						<FilterField header={header} value={value} onValueChange={onValueChange} t={t} />
+						<FilterField header={header} value={value} onValueChange={onValueChange} t={t} disabled={disabled} />
 					)}
 				</>
 			)}
@@ -320,7 +327,13 @@ export function FilterCell({ header, cards, active, present, value, onValueChang
 const SELECT = 'hub-table__filter-control hub-table__filter-control--select';
 
 /** The built-in field of a column filter, by its type. */
-function FilterField({ header, value, onValueChange, t }: Pick<FilterCellProps, 'header' | 'value' | 'onValueChange' | 't'>) {
+function FilterField({
+	header,
+	value,
+	onValueChange,
+	t,
+	disabled
+}: Pick<FilterCellProps, 'header' | 'value' | 'onValueChange' | 't' | 'disabled'>) {
 	const filter = header.filter as any;
 	const title = useHubUnwrapAsync(header.title ?? '');
 	const options = useHubUnwrapAsync<any>(filter.type === 'dropdown' ? filter.options : null);
@@ -335,6 +348,7 @@ function FilterField({ header, value, onValueChange, t }: Pick<FilterCellProps, 
 				<select
 					className={SELECT}
 					aria-label={label}
+					disabled={disabled}
 					value={chosen}
 					/* A select with nothing chosen and no placeholder shows nothing; React would pick the first option. */
 					ref={(select) => {
@@ -343,11 +357,14 @@ function FilterField({ header, value, onValueChange, t }: Pick<FilterCellProps, 
 					onChange={({ target }) => onValueChange(target.value === '' ? null : target.value)}
 				>
 					{!!filter.placeholder && <option value="">{filter.placeholder}</option>}
-					{(options ?? []).map((option: any, index: number) => (
-						<option key={index} value={String(option[filter.bindValue || 'id'])}>
-							{option[filter.bindLabel || 'name']}
-						</option>
-					))}
+					{(options ?? []).map((option: any, index: number) => {
+						const { value: key, label: text } = filterOption(option, filter);
+						return (
+							<option key={index} value={String(key)}>
+								{text}
+							</option>
+						);
+					})}
 				</select>
 			);
 		case 'number-range':
@@ -359,6 +376,7 @@ function FilterField({ header, value, onValueChange, t }: Pick<FilterCellProps, 
 						label={column}
 						value={value as HubPaginableRange | null}
 						onValueChange={onValueChange}
+						disabled={disabled}
 					/>
 				</HUB_TABLE_TOOLTIP_ADAPTER.Provider>
 			);
@@ -367,6 +385,7 @@ function FilterField({ header, value, onValueChange, t }: Pick<FilterCellProps, 
 				<select
 					className={SELECT}
 					aria-label={label}
+					disabled={disabled}
 					value={chosen}
 					onChange={({ target }) => onValueChange(target.value === '' ? null : target.value === 'true')}
 				>
@@ -383,6 +402,7 @@ function FilterField({ header, value, onValueChange, t }: Pick<FilterCellProps, 
 					className="hub-table__filter-control"
 					placeholder={filter.placeholder || ''}
 					aria-label={label}
+					disabled={disabled}
 					/* A number is given as one, so that React leaves «1.0» alone while it is being typed. */
 					{...(checkbox ? { checked: !!value } : { value: filter.type === 'number' ? (value ?? '') : chosen })}
 					onChange={({ target }) => {

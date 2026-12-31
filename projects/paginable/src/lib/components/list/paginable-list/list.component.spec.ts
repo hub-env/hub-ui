@@ -633,4 +633,70 @@ describe('HubListComponent', () => {
 			expect(fixture.nativeElement.querySelectorAll('.hub-list__radio').length).toBe(2);
 		});
 	});
+
+	describe('a new set of options', () => {
+		it('keeps the rows ticked', () => {
+			fixture.componentRef.setInput('selectable', SelectionTypes.Multiple);
+			fixture.detectChanges();
+			const box = () => fixture.nativeElement.querySelector('.hub-list__checkbox') as HTMLInputElement;
+			box().click();
+			fixture.detectChanges();
+
+			fixture.componentRef.setInput('options', { hoverableRows: true });
+			fixture.detectChanges();
+
+			expect(box().checked).toBe(true);
+		});
+	});
+
+	describe('the same items in a new array', () => {
+		const rows = () => fixture.nativeElement.querySelectorAll('.hub-list__item').length;
+		const unfold = () => {
+			(fixture.nativeElement.querySelector('.hub-list__chevron') as HTMLElement).click();
+			fixture.detectChanges();
+		};
+
+		it('leave the branches as the reader had them', () => {
+			const building = { id: 1, label: 'Building', children: [{ id: 2, label: 'Room' }] };
+			fixture.componentRef.setInput('items', [building]);
+			fixture.detectChanges();
+			unfold();
+
+			fixture.componentRef.setInput('items', [building]);
+			fixture.detectChanges();
+
+			expect(rows()).toBe(2);
+		});
+
+		it('are read again when one of them has gained a child', () => {
+			const building = { id: 1, label: 'Building', children: [{ id: 2, label: 'Room' }] };
+			fixture.componentRef.setInput('items', [building]);
+			fixture.detectChanges();
+
+			building.children.push({ id: 3, label: 'Hall' });
+			fixture.componentRef.setInput('items', [building]);
+			fixture.detectChanges();
+			unfold();
+
+			expect(rows()).toBe(3);
+		});
+	});
+
+	describe('the pointer cursor', () => {
+		const clickable = () =>
+			(fixture.nativeElement.querySelector('.hub-list__item') as HTMLElement).classList.contains(
+				'hub-list__item--clickable'
+			);
+
+		it('is not offered by a row nobody listens to', () => {
+			expect(clickable()).toBe(false);
+		});
+
+		it('is offered once there is a clickFn', () => {
+			fixture.componentRef.setInput('clickFn', () => {});
+			fixture.detectChanges();
+
+			expect(clickable()).toBe(true);
+		});
+	});
 });

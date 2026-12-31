@@ -9,6 +9,7 @@ import { HubTranslationService } from 'ng-hub-ui-utils';
 import { HubPaginableService } from '../../services/paginable.service';
 import { PaginableConfigService } from '../../services/paginate-config.service';
 import { HubTableComponent } from './table.component';
+import { selectionReader } from './table-logic';
 
 // Mock services
 class MockHubTranslationService {
@@ -592,8 +593,8 @@ describe('HubTableComponent', () => {
 	describe('Utility Methods', () => {
 		it('should check if array contains primitive values', () => {
 			const items = [1, 2, 3];
-			expect(component['_contains'](items, 2)).toBe(true);
-			expect(component['_contains'](items, 4)).toBe(false);
+			expect(selectionReader(items, undefined)(2)).toBe(true);
+			expect(selectionReader(items, undefined)(4)).toBe(false);
 		});
 
 		it('should check if array contains objects', () => {
@@ -603,8 +604,8 @@ describe('HubTableComponent', () => {
 			];
 			const needle = { id: 1, name: 'John' };
 
-			expect(component['_contains'](items, needle)).toBe(true);
-			expect(component['_contains'](items, { id: 3, name: 'Bob' })).toBe(false);
+			expect(selectionReader(items, undefined)(needle)).toBe(true);
+			expect(selectionReader(items, undefined)({ id: 3, name: 'Bob' })).toBe(false);
 		});
 	});
 
@@ -798,6 +799,25 @@ describe('HubTableComponent', () => {
 			expect(button).toBeTruthy();
 			expect(button.getAttribute('title')).toBe('Rectify the invoice');
 			expect(button.getAttribute('aria-label')).toBe('Rectify the invoice');
+		});
+	});
+
+	describe('responsive', () => {
+		const classes = (value: string | null) => {
+			fixture.componentRef.setInput('responsive', value);
+			fixture.detectChanges();
+			return (fixture.nativeElement.querySelector('.hub-table__container') as HTMLElement).className;
+		};
+
+		it('names the breakpoint the table scrolls sideways under', () => {
+			for (const breakpoint of ['sm', 'md', 'lg', 'xl']) {
+				expect(classes(breakpoint)).toContain(`hub-table__responsive-${breakpoint}`);
+			}
+		});
+
+		it('adds nothing for `xs` or without a value', () => {
+			expect(classes('xs')).not.toContain('responsive');
+			expect(classes(null)).not.toContain('responsive');
 		});
 	});
 });

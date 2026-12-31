@@ -79,4 +79,12 @@ describe('batch action labels', () => {
 	it('draws the label of a list batch action, and falls back to its title', () => {
 		expect(textsOf('.hub-list__batch-action-btn')).toEqual(['Archive', 'Delete', 'Export', 'Translated']);
 	});
+
+	it('keeps the batch actions from submitting a form around them', () => {
+		const buttons = fixture.nativeElement.querySelectorAll('.hub-table__batch-actions-btn, .hub-list__batch-action-btn');
+
+		expect(Array.from<HTMLButtonElement>(buttons).map((button) => button.getAttribute('type'))).toEqual(
+			Array(8).fill('button')
+		);
+	});
 });

@@ -218,7 +218,8 @@ export class HubPaginableTableDropdownComponent<T = any> {
 	executeDropdownAction(action: PaginableActionButton<T>): void {
 		const row = this.row();
 		const handler = action.handler as ((event: TableRowEvent<T>) => void) | undefined;
-		if (!row || !handler) {
+		// A menu left open when the button was disabled runs nothing.
+		if (!row || !handler || this.disabled()) {
 			return;
 		}
 

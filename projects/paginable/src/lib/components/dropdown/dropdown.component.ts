@@ -2,6 +2,7 @@ import {
 	ChangeDetectionStrategy,
 	ChangeDetectorRef,
 	Component,
+	effect,
 	ElementRef,
 	inject,
 	input,
@@ -9,11 +10,13 @@ import {
 	output,
 	signal,
 	TemplateRef,
+	untracked,
 	viewChild,
 	ViewContainerRef
 } from '@angular/core';
 
 import { ConnectionPosition, generateUniqueId, OverlayRef, OverlayService } from 'ng-hub-ui-utils';
+import { HUB_TABLE_LOCK, HubTableLockDirective } from '../table/table-lock';
 
 /**
  * Event emitted when the dropdown state changes
@@ -78,7 +81,7 @@ const DROPDOWN_POSITIONS: ReadonlyArray<ConnectionPosition> = [
 @Component({
 	selector: 'hub-dropdown, hub-ui-dropdown',
 	standalone: true,
-	imports: [],
+	imports: [HubTableLockDirective],
 	templateUrl: './dropdown.component.html',
 	styleUrls: ['./dropdown.component.scss'],
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -99,6 +102,16 @@ export class HubDropdownComponent implements OnDestroy {
 
 	/** Reference to the host element */
 	private readonly _elementRef = inject(ElementRef);
+
+	/** Set while the table that draws the dropdown is disabled. */
+	private readonly _locked = inject(HUB_TABLE_LOCK, { optional: true });
+
+	/** A menu already open goes away with its table. */
+	private readonly _closeWhenLocked = effect(() => {
+		if (this._locked?.()) {
+			untracked(() => this.isOpened() && this.closeDropdown());
+		}
+	});
 
 	/** Reference to the overlay instance */
 	private _overlayRef: OverlayRef | null = null;

@@ -8,6 +8,7 @@ import { Subject } from 'rxjs';
 import { HubPaginableService } from '../../services/paginable.service';
 import { PaginableConfigService } from '../../services/paginate-config.service';
 import { HubTableComponent } from './table.component';
+import { HubPaginableTableExpandingRowDirective } from '../../directives/paginable-table-expanding-row.directive';
 
 class MockHubTranslationService {
 	translationObserver = new Subject<any>().asObservable();
@@ -223,5 +224,46 @@ describe('table selection cell, one row at a time', () => {
 		fixture.detectChanges();
 
 		expect(boxes('radio').every((input) => !input.checked)).toBe(true);
+	});
+});
+
+@Component({
+	standalone: true,
+	imports: [HubTableComponent, HubPaginableTableExpandingRowDirective],
+	template: `
+		<hub-table [headers]="headers" [data]="rows" [clickFn]="open">
+			<ng-template expandingRowTpt>
+				<tr class="detail">
+					<td>Detail</td>
+				</tr>
+			</ng-template>
+		</hub-table>
+	`
+})
+class ExpandingHost {
+	readonly headers = [{ title: 'Name', property: 'name' }];
+	readonly rows = [{ id: 1, name: 'Ada' }];
+	opened = 0;
+	readonly open = () => void this.opened++;
+}
+
+describe('table expand button', () => {
+	it('unfolds the row without opening it', async () => {
+		await TestBed.configureTestingModule({
+			imports: [ExpandingHost, BrowserAnimationsModule],
+			providers: [
+				{ provide: HubTranslationService, useClass: MockHubTranslationService },
+				{ provide: HubPaginableService, useClass: MockPaginableService },
+				{ provide: PaginableConfigService, useValue: { language: 'en', mapping: {} } }
+			]
+		}).compileComponents();
+		const fixture = TestBed.createComponent(ExpandingHost);
+		fixture.detectChanges();
+
+		(fixture.nativeElement.querySelector('.hub-table__expander-btn') as HTMLElement).click();
+		fixture.detectChanges();
+
+		expect(fixture.nativeElement.querySelector('.detail')).toBeTruthy();
+		expect(fixture.componentInstance.opened).toBe(0);
 	});
 });

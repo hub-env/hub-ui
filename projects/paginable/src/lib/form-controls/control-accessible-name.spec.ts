@@ -135,3 +135,90 @@ describe('controls built through the adapter carry an accessible name', () => {
 		expect(label!.getAttribute('for'), 'a `for` that reaches nothing names nothing').toBeNull();
 	});
 });
+
+describe('controls built through the adapter follow the table', () => {
+	let fixture: ComponentFixture<HubTableComponent>;
+	/** The selects the table asked for, with what was written into each afterwards. */
+	const selects: { config: HubPaginableControlConfig; written: unknown[]; destroyed: boolean }[] = [];
+	const recording: HubPaginableFormControlsAdapter = {
+		create(container: ViewContainerRef, config: HubPaginableControlConfig): HubPaginableControlHandle {
+			const record = { config, written: [] as unknown[], destroyed: false };
+			const ref = container.createComponent(config.kind === 'select' ? DeafSelectComponent : DeafInputComponent);
+			ref.changeDetectorRef.detectChanges();
+			if (config.kind === 'select') selects.push(record);
+			return {
+				setValue: (value) => record.written.push(value),
+				destroy: () => {
+					record.destroyed = true;
+					ref.destroy();
+				}
+			};
+		}
+	};
+
+	async function settle(): Promise<void> {
+		fixture.detectChanges();
+		await fixture.whenStable();
+		fixture.detectChanges();
+	}
+
+	beforeEach(async () => {
+		selects.length = 0;
+		await TestBed.configureTestingModule({
+			imports: [HubTableComponent, BrowserAnimationsModule],
+			providers: [
+				provideHubPaginableFormControls(recording),
+				{ provide: HubTranslationService, useClass: MockHubTranslationService },
+				{ provide: HubPaginableService, useClass: MockPaginableService },
+				{ provide: PaginableConfigService, useValue: { language: 'en', mapping: {} } }
+			]
+		}).compileComponents();
+		fixture = TestBed.createComponent(HubTableComponent);
+		fixture.componentInstance.page.set(1);
+		fixture.componentInstance.totalItems.set(50);
+		await settle();
+	});
+
+	it('writes a value back even when it is the last one the person chose', async () => {
+		const [picker] = selects;
+		picker.config.onValueChange(20);
+		await settle();
+		fixture.componentInstance.perPage.set(10);
+		await settle();
+		fixture.componentInstance.perPage.set(20);
+		await settle();
+
+		expect(picker.written).toEqual([10, 20]);
+	});
+
+	it('offers the steps it is given after it was created', async () => {
+		fixture.componentRef.setInput('perPageOptions', [10, 25]);
+		await settle();
+
+		const current = selects.filter((select) => !select.destroyed);
+		expect(current.length).toBe(1);
+		expect(current[0].config.options!.map((option) => option.value)).toEqual([10, 25]);
+	});
+
+	it('keeps the same control while the steps do not change', async () => {
+		selects[0].config.onValueChange(20);
+		await settle();
+
+		expect(selects.length).toBe(1);
+	});
+
+	it('leaves them out of reach while the table is disabled', async () => {
+		const reachable = () =>
+			Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('deaf-input, deaf-select')).filter(
+				(control) => !control.closest('[inert]')
+			).length;
+
+		fixture.componentInstance.setDisabledState(true);
+		await settle();
+		expect(reachable()).toBe(0);
+
+		fixture.componentInstance.setDisabledState(false);
+		await settle();
+		expect(reachable()).toBe(2);
+	});
+});

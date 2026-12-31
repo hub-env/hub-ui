@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, forwardRef, input } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, forwardRef, inject, input } from '@angular/core';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { TranslatePipe, UcfirstPipe } from 'ng-hub-ui-utils';
 
@@ -26,6 +26,9 @@ import { TranslatePipe, UcfirstPipe } from 'ng-hub-ui-utils';
 })
 export class HubPaginableTableRangeInputComponent implements ControlValueAccessor {
 	disabled = false;
+
+	/** `disabled` is a plain field, so under `OnPush` a change of it has to be announced. */
+	readonly #changes = inject(ChangeDetectorRef);
 	/**
 	 * The type of input to display. Can be 'number' or 'date'.
 	 *
@@ -67,5 +70,6 @@ export class HubPaginableTableRangeInputComponent implements ControlValueAccesso
 
 	setDisabledState(isDisabled: boolean): void {
 		this.disabled = isDisabled;
+		this.#changes.markForCheck();
 	}
 }

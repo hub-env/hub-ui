@@ -2,6 +2,7 @@
 	<ul class="hub-paginator">
 		<li class="hub-paginator__item" [class.hub-paginator__item--disabled]="isFirstControlDisabled()">
 			<button
+				hubTableLock
 				type="button"
 				class="hub-paginator__link"
 				[attr.aria-label]="'FIRST' | translate | ucfirst"
@@ -14,6 +15,7 @@
 		</li>
 		<li class="hub-paginator__item" [class.hub-paginator__item--disabled]="isPreviousControlDisabled()">
 			<button
+				hubTableLock
 				type="button"
 				class="hub-paginator__link"
 				[attr.aria-label]="'PREVIOUS' | translate | ucfirst"
@@ -33,16 +35,22 @@
 		}
 		@if (page() - 1 >= 1) {
 			<li class="hub-paginator__item">
-				<button type="button" class="hub-paginator__link" (click)="page.set(page() - 1)">{{ page() - 1 }}</button>
+				<button hubTableLock type="button" class="hub-paginator__link" (click)="page.set(page() - 1)">
+					{{ page() - 1 }}
+				</button>
 			</li>
 		}
 		<li class="hub-paginator__item hub-paginator__item--active">
-			<button type="button" class="hub-paginator__link" aria-current="page">{{ page() }}</button>
+			<button hubTableLock type="button" class="hub-paginator__link" aria-current="page">
+				{{ page() }}
+			</button>
 		</li>
 		@if (numberOfPages()) {
 			@if (page() + 1 <= numberOfPages()!) {
 				<li class="hub-paginator__item">
-					<button type="button" class="hub-paginator__link" (click)="page.set(page() + 1)">{{ page() + 1 }}</button>
+					<button hubTableLock type="button" class="hub-paginator__link" (click)="page.set(page() + 1)">
+						{{ page() + 1 }}
+					</button>
 				</li>
 			}
 			@if (page() + 1 < numberOfPages()!) {
@@ -52,6 +60,7 @@
 			}
 			<li class="hub-paginator__item" [class.hub-paginator__item--disabled]="isNextControlDisabled()">
 				<button
+					hubTableLock
 					type="button"
 					class="hub-paginator__link"
 					[attr.aria-label]="'NEXT' | translate | ucfirst"
@@ -66,6 +75,7 @@
 			</li>
 			<li class="hub-paginator__item" [class.hub-paginator__item--disabled]="isLastControlDisabled()">
 				<button
+					hubTableLock
 					type="button"
 					class="hub-paginator__link"
 					[attr.aria-label]="'LAST' | translate | ucfirst"
@@ -79,6 +89,7 @@
 		} @else {
 			<li class="hub-paginator__item">
 				<button
+					hubTableLock
 					type="button"
 					class="hub-paginator__link"
 					[attr.aria-label]="'NEXT' | translate | ucfirst"

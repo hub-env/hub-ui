@@ -1,4 +1,15 @@
-import { forwardRef, Fragment, useContext, useMemo, useReducer, useRef, useState, type CSSProperties, type Ref } from 'react';
+import {
+	forwardRef,
+	Fragment,
+	useCallback,
+	useContext,
+	useMemo,
+	useReducer,
+	useRef,
+	useState,
+	type CSSProperties,
+	type Ref
+} from 'react';
 import { flushSync } from 'react-dom';
 import {
 	HUB_FIELD_FEEDBACK,
@@ -17,7 +28,6 @@ import {
 	useHubLayoutEffect,
 	useHubTranslation
 } from 'react-hub-ui-utils';
-import { TableBreakpoint } from '../../../projects/paginable/src/lib/constants/breakpoints';
 import {
 	columnCssWidth,
 	draggedWidth,
@@ -46,8 +56,9 @@ import {
 	isFilterSet,
 	nextOrdination,
 	pageRows,
+	responsiveClassName,
 	searchableKeys,
-	selectionContains,
+	selectionReader,
 	selectionNeedle,
 	selectionToggled,
 	selectionValues,
@@ -77,6 +88,7 @@ import { useHubPaginable, useHubPaginableDefaults } from './services';
 import { useHubFormReset } from './form-reset';
 import { HubPaginableStateOutlet } from './state-outlet';
 import { HubPaginableTableDropdown } from './table-dropdown';
+import { HUB_TABLE_LOCK } from './table-lock';
 import { FilterCell, HeaderCell, SortOptions, type ColumnResizeHandlers } from './table-head';
 import { AsyncText, RecordRow } from './table-row';
 import { TableError, TableLoading, TableNoResults } from './table-states';
@@ -124,9 +136,25 @@ const sameList = (one: ReadonlyArray<unknown>, other: ReadonlyArray<unknown>) =>
 	one.length === other.length && one.every((each, index) => Object.is(each, other[index]));
 
 /** One search box, page size or other control, drawn by the form controls adapter. */
-function AdapterControl({ kind, ...options }: HubPaginableControlOptions & { kind: 'input' | 'select' }) {
+function AdapterControl({
+	kind,
+	disabled,
+	...options
+}: HubPaginableControlOptions & { kind: 'input' | 'select'; disabled: boolean }) {
 	const { ref } = useHubPaginableControl<HTMLSpanElement>(kind, options);
-	return <span ref={ref} style={{ display: 'contents' }} />;
+	const element = useRef<HTMLSpanElement | null>(null);
+	const attach = useCallback(
+		(node: HTMLSpanElement | null) => {
+			element.current = node;
+			ref(node);
+		},
+		[ref]
+	);
+	/* An adapter has no way to be told, so what it built is taken out of reach as a whole. */
+	useHubLayoutEffect(() => {
+		element.current!.toggleAttribute('inert', disabled);
+	}, [disabled]);
+	return <span ref={attach} style={{ display: 'contents' }} />;
 }
 
 /** The folded batch actions, drawn by the actions adapter. */
@@ -394,7 +422,8 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 	const markSelected = () => {
 		const shown = model.marked;
 		if (!shown?.length) return;
-		for (const row of shown) row.selected = selectionContains(model.value, selectionNeedle(row, bindValue), compareFn);
+		const isSelected = selectionReader(model.value, compareFn);
+		for (const row of shown) row.selected = isSelected(selectionNeedle(row, bindValue));
 		model.allSelected = shown.every((row) => row.selected);
 	};
 	let remark = !model.marked || !sameList(model.marked, rows);
@@ -419,9 +448,16 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 	const writtenFilters = JSON.stringify(filters ?? null);
 	let patch = writtenFilters !== model.readFilters && filters !== model.publishedFilters;
 	if (names !== model.names) {
-		patch ||= model.names === null || model.names === '';
 		model.names = names;
-		model.form = Object.fromEntries(headerFilters.map((header) => [filterName(header), null]));
+		/* A column that was already filterable keeps what was typed in it. */
+		const before = model.form;
+		const written = filters as Record<string, unknown> | null;
+		model.form = Object.fromEntries(
+			headerFilters.map((header) => {
+				const key = filterName(header);
+				return [key, key in before ? before[key] : (written?.[key] ?? null)];
+			})
+		);
 	}
 	model.readFilters = writtenFilters;
 	if (patch) {
@@ -505,8 +541,6 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 		const written = headersWithWidth<PaginableTableHeader>(model.headers, header.property, width);
 		/* A held key reads the width before the next paint. */
 		model.headers = written.headers;
-		/* New definitions build the filter fields again. */
-		clearForm();
 		setHeaders(written.headers);
 		onColumnResize?.({ property: header.property, width, previousWidth, header: written.header });
 	};
@@ -581,6 +615,8 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 		filterTimer.current = setTimeout(() => publishFilters(), debounce);
 	};
 	const changeFilter = (key: string, next: unknown) => {
+		/* A field of the application's own may still call this while the table is disabled. */
+		if (disabled) return;
 		model.form = { ...model.form, [key]: next };
 		repaint();
 		scheduleFilters();
@@ -647,7 +683,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 	/* While something is selected, a click may mean «this one too». */
 	const selecting = selectWhileSelecting && model.value.length > 0;
 	const activate = (event: Event, row: TableRow<T>) => {
-		if (selecting) return toggle(row);
+		if (selecting) return disabled ? undefined : toggle(row);
 		clickFn?.({ ...row, event: event as MouseEvent });
 	};
 
@@ -686,7 +722,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 			repaint();
 		},
 		emitValue,
-		initializeFilterFG: clearForm,
+		initializeFilterFG: repaint,
 		clearFilters,
 		_getRowClass: (row) => listRowClass(rowClass as never, row.data)
 	});
@@ -696,9 +732,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 	const shownPage = page ?? 1;
 	const expandable = !!renderExpandingRow;
 	const accent = resolveHubAccent(options.variant);
-	/* As Angular does, which looks for the name of the breakpoint and not for its value, so `sm` sets no class. */
-	const responsiveClass =
-		responsive && Object.keys(TableBreakpoint).includes(responsive) ? `table-responsive-${responsive}` : null;
+	const responsiveClass = responsiveClassName(responsive);
 	const searchText = t('SEARCH');
 
 	const openMenu = (opened: HubDropdownHandle) => {
@@ -723,7 +757,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 			<CollapsedBatch
 				actions={batchActions}
 				moreLabel={t('BATCH_ACTIONS')}
-				disabled={!model.value.length}
+				disabled={!model.value.length || disabled}
 				run={runBatch}
 			/>
 		) : (
@@ -735,7 +769,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 								key={index}
 								className="hub-table__batch-actions-dropdown"
 								options={action as PaginableTableDropdown}
-								disabled={!model.value.length}
+								disabled={!model.value.length || disabled}
 							/>
 						);
 					const button = action as PaginableActionButton;
@@ -746,9 +780,10 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 							key={index}
 							className={hubClassNames('hub-table__batch-actions-btn', ...batchActionClasses(button))}
 							style={color ? ({ '--hub-table-action-accent': color } as CSSProperties) : undefined}
+							type="button"
 							role="button"
 							onClick={() => runBatch(button)}
-							disabled={!model.value.length}
+							disabled={!model.value.length || disabled}
 						>
 							{!!button.icon && <i className={`hub-table__batch-actions-btn-icon ${button.icon}`} />}
 							{!!text && (
@@ -774,6 +809,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 				labelType="visually-hidden"
 				ariaLabel={searchText}
 				cssClass="hub-table__search-input"
+				disabled={disabled}
 				onValueChange={(next) => type(next as string)}
 			/>
 		) : (
@@ -785,6 +821,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 				onChange={(event) => type(event.target.value)}
 				placeholder={searchText}
 				aria-label={searchText}
+				disabled={disabled}
 			/>
 		);
 		const clear = !!draft && (
@@ -794,12 +831,13 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 				type="button"
 				onClick={clearSearch}
 				aria-label={t('CLEAR_SEARCH')}
+				disabled={disabled}
 			>
 				<i className="hub-table__search-clear-icon hub-table__icon hub-table__icon--close" aria-hidden="true" />
 			</button>
 		);
 		const button = (
-			<button key="button" className="hub-table__search-button" type="button" aria-label={searchText}>
+			<button key="button" className="hub-table__search-button" type="button" aria-label={searchText} disabled={disabled}>
 				<i className="hub-table__search-icon hub-table__icon hub-table__icon--search" aria-hidden="true" />
 			</button>
 		);
@@ -839,6 +877,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 							options={steps.map((option) => ({ value: option, label: String(option) }))}
 							ariaLabel={rowsPerPage}
 							cssClass="hub-paginator__select"
+							disabled={disabled}
 							onValueChange={(next) => changed<number | null>(perPage, next as number, setPerPage)}
 						/>
 					) : (
@@ -846,6 +885,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 							className="hub-paginator__select"
 							id={perPageId}
 							value={perPage ?? ''}
+							disabled={disabled}
 							onChange={(event) => changed<number | null>(perPage, Number(event.target.value), setPerPage)}
 						>
 							{steps.map((option) => (
@@ -915,6 +955,7 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 						rowClass={listRowClass(rowClass as never, row.data)}
 						clickable={!!clickFn}
 						selecting={selecting}
+						disabled={disabled}
 						onActivate={activate}
 						onToggle={toggle}
 						onExpand={toggleExpandedRow}
@@ -944,236 +985,248 @@ function HubTableInner<T>(props: HubTableProps<T>, ref: Ref<HubTableHandle<T>>) 
 
 	return (
 		<HUB_TRANSLATION_PREFIX.Provider value={PREFIX}>
-			<HUB_FIELD_FEEDBACK.Provider value={flushFields ? 'tooltip' : 'bottom'}>
-				<HubOutletScope>
-					<HubHost
-						as="hub-table"
-						{...rest}
-						id={givenId}
-						ref={host}
-						className={hubClassNames(
-							'hub-table',
-							rtl && 'hub-table--rtl',
-							stickyHeader && 'hub-table--sticky-header',
-							flush && 'hub-table--flush',
-							flushFields && 'hub-table--flush-fields',
-							cards && 'hub-table--cards',
-							layout === 'list' && 'hub-table--list',
-							layout === 'grid' && 'hub-table--grid',
-							className
-						)}
-						style={{ ...style, ...(accent && { '--hub-table-accent': accent }) }}
-					>
-						{topBar && (
-							<div className="hub-table__top-bar">
-								{!cards && batchBar}
-								{searchable && search()}
-								{cards && toolbar}
-								{cards && !!headerFilters.length && (
-									/* One field per column would push the first record off the screen. */
-									<button
-										type="button"
-										className="hub-table__filters-toggle"
-										aria-expanded={filtersOpen}
-										onClick={() => setFiltersOpen(!filtersOpen)}
-									>
-										<i className="hub-table__icon hub-table__icon--filter" aria-hidden="true" />
-										{t('FILTERS')}
-										{!!activeFilterCount && (
-											<span className="hub-table__filter-count">{activeFilterCount}</span>
-										)}
-									</button>
-								)}
-								{!!cardSortHeaders.length && (
-									/* In cards there is no header row to click. */
-									<div className="hub-table__sort-select">
-										<select
-											className="hub-table__sort-select-control"
-											aria-label={t('SORT')}
-											value={sortValue ?? ''}
-											onChange={(event) => {
-												const next = sortSelectOrdination(event.target.value);
-												if (next) setOrdination(next);
-											}}
-										>
-											<option value="" disabled>
-												{t('SORT')}
-											</option>
-											{cardSortHeaders
-												.filter((header) => !hidden(header))
-												.map((header) => (
-													<SortOptions
-														key={keys.get(header)}
-														header={header}
-														t={(key) => hubTranslate(labels, key, undefined, PREFIX)}
-													/>
-												))}
-										</select>
-									</div>
-								)}
-								{!!headerFilters.length && (!cards || (filtersOpen && !!activeFilterCount)) && (
-									<div className="hub-table__delete-filters">
-										<button type="button" className="hub-table__delete-filters-btn" onClick={clearFilters}>
-											<i className="hub-table__delete-filters-icon hub-table__icon hub-table__icon--eraser" />
-											{t('CLEAN_FILTERS')}
-										</button>
-									</div>
-								)}
-							</div>
-						)}
-
-						{cards && (!!batchActions.length || (!!selectable && multipleSelectable)) && (
-							<div className="hub-table__selection-bar">
-								{!!selectable && multipleSelectable && (
-									<label className="hub-table__select-hit">
-										{selectAll}
-										<span className="hub-table__select-all-label">{t('SELECT_ALL_ROWS')}</span>
-									</label>
-								)}
-								{batchBar}
-							</div>
-						)}
-
-						{paginated && (paginationPosition === 'top' || paginationPosition === 'both') && paginationBar('top')}
-
-						<div
+			<HUB_TABLE_LOCK.Provider value={disabled}>
+				<HUB_FIELD_FEEDBACK.Provider value={flushFields ? 'tooltip' : 'bottom'}>
+					<HubOutletScope>
+						<HubHost
+							as="hub-table"
+							{...rest}
+							id={givenId}
+							ref={host}
 							className={hubClassNames(
-								'hub-table__container',
-								responsiveClass,
-								responsiveClass && 'hub-table__responsive'
+								'hub-table',
+								rtl && 'hub-table--rtl',
+								stickyHeader && 'hub-table--sticky-header',
+								flush && 'hub-table--flush',
+								flushFields && 'hub-table--flush-fields',
+								cards && 'hub-table--cards',
+								layout === 'list' && 'hub-table--list',
+								layout === 'grid' && 'hub-table--grid',
+								className
 							)}
+							style={{ ...style, ...(accent && { '--hub-table-accent': accent }) }}
 						>
-							<table
-								ref={table}
-								className={hubClassNames(
-									'hub-table__element',
-									(options.hoverableRows || !!selectable) && !loading && 'hub-table__hover',
-									striped === 'rows-odd' && 'hub-table__striped-odd',
-									striped === 'rows-even' && 'hub-table__striped-even',
-									striped === 'columns-odd' && 'hub-table__striped-columns-odd',
-									striped === 'columns-even' && 'hub-table__striped-columns-even',
-									!!selectable && 'hub-table__selectable',
-									options.scrollable && 'hub-table__scrollable',
-									fixedLayout && 'hub-table__element--fixed-layout',
-									options.variant && `hub-table__${options.variant}`
-								)}
-								role={cards ? 'table' : undefined}
-								aria-busy={loading}
-							>
-								{fixedLayout && (
-									<colgroup>
-										{!!selectable && <col className="hub-table__col--utility" />}
-										{columns.map((header) => (
-											<col
-												key={keys.get(header)}
-												style={{ width: columnCssWidth(header, dragging) ?? undefined }}
-											/>
-										))}
-										{expandable && <col className="hub-table__col--utility" />}
-									</colgroup>
-								)}
-								<thead
-									className={hubClassNames(
-										'hub-table__head',
-										cards && !(filtersOpen && !!headerFilters.length) && 'hub-table__head--idle'
+							{topBar && (
+								<div className="hub-table__top-bar">
+									{!cards && batchBar}
+									{searchable && search()}
+									{cards && toolbar}
+									{cards && !!headerFilters.length && (
+										/* One field per column would push the first record off the screen. */
+										<button
+											type="button"
+											className="hub-table__filters-toggle"
+											aria-expanded={filtersOpen}
+											onClick={() => setFiltersOpen(!filtersOpen)}
+										>
+											<i className="hub-table__icon hub-table__icon--filter" aria-hidden="true" />
+											{t('FILTERS')}
+											{!!activeFilterCount && (
+												<span className="hub-table__filter-count">{activeFilterCount}</span>
+											)}
+										</button>
 									)}
-									role={cards ? 'rowgroup' : undefined}
-								>
-									<tr
-										className={hubClassNames(
-											'hub-table__head-row',
-											cards && !hasMenuFilters && 'hub-table__head-row--idle'
-										)}
-										role={cards ? 'row' : undefined}
-									>
-										{!!selectable && (
-											<th
-												className="hub-table__header-cell hub-table__header-cell--actions sticky-start"
-												role={cards ? 'columnheader' : undefined}
-												scope="col"
-												data-col="__hub_select"
-												aria-label={t('SELECT_ROW')}
+									{!!cardSortHeaders.length && (
+										/* In cards there is no header row to click. */
+										<div className="hub-table__sort-select">
+											<select
+												className="hub-table__sort-select-control"
+												aria-label={t('SORT')}
+												value={sortValue ?? ''}
+												disabled={disabled}
+												onChange={(event) => {
+													const next = sortSelectOrdination(event.target.value);
+													if (next) setOrdination(next);
+												}}
 											>
-												{multipleSelectable && !cards && (
-													<label className="hub-table__select-hit">{selectAll}</label>
-												)}
-											</th>
-										)}
-										{columns.map((header) => (
-											<HeaderCell
-												key={keys.get(header)}
-												header={header}
-												cards={cards}
-												filtersOpen={filtersOpen}
-												ordination={ordination}
-												onSort={sort}
-												render={renderHeader?.[header.property]}
-												menuValue={model.form[filterName(header)] as MenuFilterValue | null}
-												onMenuValue={(next) => changeFilter(filterName(header), next)}
-												onMenuOpen={openMenu}
-												t={t}
-												resizableColumns={resizableColumns}
-												dragging={dragging}
-												measured={measured}
-												resize={resize}
-											/>
-										))}
-										{expandable && (
-											<th
-												className="hub-table__header-cell hub-table__header-cell--expander sticky-end"
-												role={cards ? 'columnheader' : undefined}
-												scope="col"
-												data-col="__hub_expander"
-												aria-label={t('EXPAND_ROW')}
-											/>
-										)}
-									</tr>
+												<option value="" disabled>
+													{t('SORT')}
+												</option>
+												{cardSortHeaders
+													.filter((header) => !hidden(header))
+													.map((header) => (
+														<SortOptions
+															key={keys.get(header)}
+															header={header}
+															t={(key) => hubTranslate(labels, key, undefined, PREFIX)}
+														/>
+													))}
+											</select>
+										</div>
+									)}
+									{!!headerFilters.length && (!cards || (filtersOpen && !!activeFilterCount)) && (
+										<div className="hub-table__delete-filters">
+											<button
+												type="button"
+												className="hub-table__delete-filters-btn"
+												onClick={clearFilters}
+												disabled={disabled}
+											>
+												<i className="hub-table__delete-filters-icon hub-table__icon hub-table__icon--eraser" />
+												{t('CLEAN_FILTERS')}
+											</button>
+										</div>
+									)}
+								</div>
+							)}
 
-									{hasColumnFilters && (!cards || filtersOpen) && (
-										<tr className="hub-table__filter-row" role={cards ? 'row' : undefined}>
+							{cards && (!!batchActions.length || (!!selectable && multipleSelectable)) && (
+								<div className="hub-table__selection-bar">
+									{!!selectable && multipleSelectable && (
+										<label className="hub-table__select-hit">
+											{selectAll}
+											<span className="hub-table__select-all-label">{t('SELECT_ALL_ROWS')}</span>
+										</label>
+									)}
+									{batchBar}
+								</div>
+							)}
+
+							{paginated &&
+								(paginationPosition === 'top' || paginationPosition === 'both') &&
+								paginationBar('top')}
+
+							<div
+								className={hubClassNames(
+									'hub-table__container',
+									responsiveClass,
+									responsiveClass && 'hub-table__responsive'
+								)}
+							>
+								<table
+									ref={table}
+									className={hubClassNames(
+										'hub-table__element',
+										(options.hoverableRows || !!selectable) && !loading && 'hub-table__hover',
+										striped === 'rows-odd' && 'hub-table__striped-odd',
+										striped === 'rows-even' && 'hub-table__striped-even',
+										striped === 'columns-odd' && 'hub-table__striped-columns-odd',
+										striped === 'columns-even' && 'hub-table__striped-columns-even',
+										!!selectable && 'hub-table__selectable',
+										options.scrollable && 'hub-table__scrollable',
+										fixedLayout && 'hub-table__element--fixed-layout',
+										options.variant && `hub-table__${options.variant}`
+									)}
+									role={cards ? 'table' : undefined}
+									aria-busy={loading}
+								>
+									{fixedLayout && (
+										<colgroup>
+											{!!selectable && <col className="hub-table__col--utility" />}
+											{columns.map((header) => (
+												<col
+													key={keys.get(header)}
+													style={{ width: columnCssWidth(header, dragging) ?? undefined }}
+												/>
+											))}
+											{expandable && <col className="hub-table__col--utility" />}
+										</colgroup>
+									)}
+									<thead
+										className={hubClassNames(
+											'hub-table__head',
+											cards && !(filtersOpen && !!headerFilters.length) && 'hub-table__head--idle'
+										)}
+										role={cards ? 'rowgroup' : undefined}
+									>
+										<tr
+											className={hubClassNames(
+												'hub-table__head-row',
+												cards && !hasMenuFilters && 'hub-table__head-row--idle'
+											)}
+											role={cards ? 'row' : undefined}
+										>
 											{!!selectable && (
 												<th
-													className="hub-table__filter-cell sticky-start"
-													role={cards ? 'cell' : undefined}
+													className="hub-table__header-cell hub-table__header-cell--actions sticky-start"
+													role={cards ? 'columnheader' : undefined}
+													scope="col"
 													data-col="__hub_select"
+													aria-label={t('SELECT_ROW')}
+												>
+													{multipleSelectable && !cards && (
+														<label className="hub-table__select-hit">{selectAll}</label>
+													)}
+												</th>
+											)}
+											{columns.map((header) => (
+												<HeaderCell
+													key={keys.get(header)}
+													header={header}
+													cards={cards}
+													filtersOpen={filtersOpen}
+													ordination={ordination}
+													onSort={sort}
+													disabled={disabled}
+													render={renderHeader?.[header.property]}
+													menuValue={model.form[filterName(header)] as MenuFilterValue | null}
+													onMenuValue={(next) => changeFilter(filterName(header), next)}
+													onMenuOpen={openMenu}
+													t={t}
+													resizableColumns={resizableColumns}
+													dragging={dragging}
+													measured={measured}
+													resize={resize}
+												/>
+											))}
+											{expandable && (
+												<th
+													className="hub-table__header-cell hub-table__header-cell--expander sticky-end"
+													role={cards ? 'columnheader' : undefined}
+													scope="col"
+													data-col="__hub_expander"
+													aria-label={t('EXPAND_ROW')}
 												/>
 											)}
-											{columns.map((header) => {
-												const key = filterName(header);
-												return (
-													<FilterCell
-														key={keys.get(header)}
-														header={header}
-														cards={cards}
-														active={key in model.form && isFilterSet(model.form[key])}
-														present={key in model.form}
-														value={model.form[key]}
-														onValueChange={(next) => changeFilter(key, next)}
-														render={renderFilter?.[header.property]}
-														t={t}
-													/>
-												);
-											})}
 										</tr>
-									)}
-								</thead>
-								<tbody className="hub-table__body" role={cards ? 'rowgroup' : undefined}>
-									{body}
-								</tbody>
-							</table>
-						</div>
 
-						{paginated &&
-							(paginationPosition === 'bottom' || paginationPosition === 'both') &&
-							paginationBar('bottom')}
+										{hasColumnFilters && (!cards || filtersOpen) && (
+											<tr className="hub-table__filter-row" role={cards ? 'row' : undefined}>
+												{!!selectable && (
+													<th
+														className="hub-table__filter-cell sticky-start"
+														role={cards ? 'cell' : undefined}
+														data-col="__hub_select"
+													/>
+												)}
+												{columns.map((header) => {
+													const key = filterName(header);
+													return (
+														<FilterCell
+															key={keys.get(header)}
+															header={header}
+															cards={cards}
+															active={key in model.form && isFilterSet(model.form[key])}
+															present={key in model.form}
+															value={model.form[key]}
+															onValueChange={(next) => changeFilter(key, next)}
+															render={renderFilter?.[header.property]}
+															t={t}
+															disabled={disabled}
+														/>
+													);
+												})}
+											</tr>
+										)}
+									</thead>
+									<tbody className="hub-table__body" role={cards ? 'rowgroup' : undefined}>
+										{body}
+									</tbody>
+								</table>
+							</div>
 
-						{name &&
-							(multipleSelectable ? model.value : model.value.slice(0, 1)).map((value, index) => (
-								<input key={index} type="hidden" name={name} value={String(value)} disabled={disabled} />
-							))}
-					</HubHost>
-				</HubOutletScope>
-			</HUB_FIELD_FEEDBACK.Provider>
+							{paginated &&
+								(paginationPosition === 'bottom' || paginationPosition === 'both') &&
+								paginationBar('bottom')}
+
+							{name &&
+								(multipleSelectable ? model.value : model.value.slice(0, 1)).map((value, index) => (
+									<input key={index} type="hidden" name={name} value={String(value)} disabled={disabled} />
+								))}
+						</HubHost>
+					</HubOutletScope>
+				</HUB_FIELD_FEEDBACK.Provider>
+			</HUB_TABLE_LOCK.Provider>
 		</HUB_TRANSLATION_PREFIX.Provider>
 	);
 }

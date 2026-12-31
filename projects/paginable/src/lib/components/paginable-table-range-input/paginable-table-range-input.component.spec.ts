@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FormsModule } from '@angular/forms';
+import { Component } from '@angular/core';
+import { vi } from 'vitest';
+import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { HubPaginableTableRangeInputComponent } from './paginable-table-range-input.component';
 import { HUB_TRANSLATION_CONFIG, HubTranslationService, TranslatePipe, UcfirstPipe } from 'ng-hub-ui-utils';
 
@@ -263,5 +265,31 @@ describe('HubPaginableTableRangeInputComponent', () => {
 			component.writeValue([100, 10]);
 			expect(component.value).toEqual([100, 10]);
 		});
+	});
+
+	it('disables both fields with the control that holds it', async () => {
+		const control = new FormControl<unknown>(null);
+		@Component({
+			standalone: true,
+			imports: [HubPaginableTableRangeInputComponent, ReactiveFormsModule],
+			template: `<hub-table-range-input [formControl]="control" />`
+		})
+		class Host {
+			readonly control = control;
+		}
+		const host = TestBed.createComponent(Host);
+		host.detectChanges();
+		const fields = () => Array.from<HTMLInputElement>(host.nativeElement.querySelectorAll('input'));
+
+		const disabled = async (expected: boolean) =>
+			vi.waitFor(() => {
+				host.detectChanges();
+				expect(fields().map((field) => field.disabled)).toEqual([expected, expected]);
+			});
+
+		control.disable();
+		await disabled(true);
+		control.enable();
+		await disabled(false);
 	});
 });

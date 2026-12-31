@@ -101,7 +101,7 @@
 					</div>
 					@if (rulesFA.controls.length > 1) {
 						<div class="hub-filter__rule-actions">
-							<button class="hub-filter__remove-rule" (click)="rulesFA.removeAt(index)">
+							<button type="button" class="hub-filter__remove-rule" (click)="rulesFA.removeAt(index)">
 								<i class="hub-filter__icon hub-filter__icon--trash"></i
 								>{{ 'REMOVE_RULE' | translate | ucfirst }}
 							</button>
@@ -118,17 +118,17 @@
 	</ng-container>
 	@if (header()?.filter?.type !== 'boolean') {
 		<li class="hub-filter__item hub-filter__add-rule">
-			<button class="hub-filter__add-rule-btn" (click)="add(); $event.stopPropagation()">
+			<button type="button" class="hub-filter__add-rule-btn" (click)="add(); $event.stopPropagation()">
 				<i class="hub-filter__icon hub-filter__icon--plus"></i>{{ 'ADD_RULE' | translate | ucfirst }}
 			</button>
 		</li>
 	}
 	<li class="hub-filter__item hub-filter__actions">
 		<div class="hub-filter__actions-content">
-			<button class="hub-filter__clear" (click)="clear()">
+			<button type="button" class="hub-filter__clear" (click)="clear()">
 				{{ 'CLEAR' | translate | ucfirst }}
 			</button>
-			<button class="hub-filter__apply" (click)="apply()">
+			<button type="button" class="hub-filter__apply" (click)="apply()">
 				{{ 'APPLY' | translate | ucfirst }}
 			</button>
 		</div>

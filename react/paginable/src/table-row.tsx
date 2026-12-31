@@ -27,7 +27,15 @@ export function AsyncText({ source }: { /** The text. */ source: PaginableAction
 }
 
 /** One built-in button of a row, or nothing on a row that does not offer it. */
-function CellButton({ button, row }: { button: PaginableActionButton; row: TableRow<any> }) {
+function CellButton({
+	button,
+	row,
+	disabled: locked
+}: {
+	button: PaginableActionButton;
+	row: TableRow<any>;
+	disabled: boolean;
+}) {
 	const hidden = useHubUnwrapAsync<unknown>(rowFlag(button.hidden, row));
 	const disabled = useHubUnwrapAsync<unknown>(rowFlag(button.disabled, row));
 	const tooltip = useHubTableTooltip<HTMLButtonElement>(useHubUnwrapAsync(button.tooltip ?? ''));
@@ -39,7 +47,7 @@ function CellButton({ button, row }: { button: PaginableActionButton; row: Table
 		<button
 			type="button"
 			className={hubClassNames('hub-table__cell-btn', ...rowActionClasses(button))}
-			disabled={!!disabled}
+			disabled={locked || !!disabled}
 			ref={tooltip.ref}
 			onClick={(event) => {
 				event.stopPropagation();
@@ -65,16 +73,18 @@ interface CellActionsProps {
 	row: TableRow<any>;
 	collapsed: boolean;
 	t: TableText;
+	disabled: boolean;
 }
 
 const CELL_BUTTONS = 'hub-table__cell-buttons d-flex flex-nowrap gap-2 justify-content-end align-items-center';
 
 /** The actions of a row drawn by the adapter, which the element is left to. */
-function AdapterActions({ buttons, row, collapsed, t }: CellActionsProps) {
+function AdapterActions({ buttons, row, collapsed, t, disabled }: CellActionsProps) {
 	const { ref } = useHubPaginableActions<any, HTMLDivElement>(buttons, {
 		row: row as never,
 		collapsed,
-		moreLabel: t('ROW_ACTIONS_MENU')
+		moreLabel: t('ROW_ACTIONS_MENU'),
+		disabled
 	});
 	return <div className={CELL_BUTTONS} ref={ref} />;
 }
@@ -82,7 +92,7 @@ function AdapterActions({ buttons, row, collapsed, t }: CellActionsProps) {
 /** The actions of a row: the adapter's when there is one, or else the built-in buttons. */
 function CellActions(props: CellActionsProps) {
 	if (useContext(HUB_PAGINABLE_ACTIONS)) return <AdapterActions {...props} />;
-	const { buttons, row } = props;
+	const { buttons, row, disabled } = props;
 	return (
 		<div className={CELL_BUTTONS}>
 			{buttons.map((button, index) =>
@@ -92,9 +102,10 @@ function CellActions(props: CellActionsProps) {
 						options={button as never}
 						row={row as never}
 						className="hub-table__cell-dropdown d-inline-block"
+						disabled={disabled}
 					/>
 				) : (
-					<CellButton key={index} button={button as PaginableActionButton} row={row} />
+					<CellButton key={index} button={button as PaginableActionButton} row={row} disabled={disabled} />
 				)
 			)}
 		</div>
@@ -109,10 +120,11 @@ interface DataCellProps {
 	collapsed: boolean;
 	render: ((context: HubTableCellContext) => ReactNode) | undefined;
 	t: TableText;
+	disabled: boolean;
 }
 
 /** The cell of one column in a record. */
-function DataCell({ header, row, cards, collapsed, render, t }: DataCellProps) {
+function DataCell({ header, row, cards, collapsed, render, t, disabled }: DataCellProps) {
 	const cell = useRef<HTMLTableCellElement>(null);
 	const titled = cards && !!header.title && !header.buttons && !header.onlyButtons;
 	const item: any = row.data;
@@ -123,7 +135,8 @@ function DataCell({ header, row, cards, collapsed, render, t }: DataCellProps) {
 
 	let content: ReactNode;
 	if (render) content = render({ header, item, row, property });
-	else if (header.buttons) content = <CellActions buttons={header.buttons} row={row} collapsed={collapsed} t={t} />;
+	else if (header.buttons)
+		content = <CellActions buttons={header.buttons} row={row} collapsed={collapsed} t={t} disabled={disabled} />;
 	/* Written as text, so that `false` shows and nothing is left out as React would do. */
 	else content = <span className="hub-table__cell-value">{property == null ? '' : String(property)}</span>;
 
@@ -174,6 +187,8 @@ export interface RecordRowProps {
 	clickable: boolean;
 	/** Whether a click on the row selects it. */
 	selecting: boolean;
+	/** Whether the table is disabled. */
+	disabled: boolean;
 	/** Called on a click or an activation of the row. */
 	onActivate: (event: Event, row: TableRow<any>) => void;
 	/** Selects or releases the row. */
@@ -211,6 +226,7 @@ export function RecordRow({
 	rowClass,
 	clickable,
 	selecting,
+	disabled,
 	onActivate,
 	onToggle,
 	onExpand,
@@ -264,6 +280,7 @@ export function RecordRow({
 							/* The click, and not the change: a chosen radio is released by clicking it again. */
 							onClick={() => onToggle(row)}
 							onChange={nothing}
+							disabled={disabled}
 						/>
 					</label>
 				</td>
@@ -283,6 +300,7 @@ export function RecordRow({
 						collapsed={collapsedActions}
 						render={renderCell?.[header.property]}
 						t={t}
+						disabled={disabled}
 					/>
 				) : null
 			)}
@@ -293,7 +311,12 @@ export function RecordRow({
 					data-col="__hub_expander"
 				>
 					<button
-						onClick={() => onExpand(row)}
+						onClick={(event) => {
+							/* Unfolding a row is not opening it. */
+							event.stopPropagation();
+							onExpand(row);
+						}}
+						disabled={disabled}
 						type="button"
 						className="hub-table__expander-btn"
 						aria-expanded={!row.collapsed}

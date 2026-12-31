@@ -122,5 +122,9 @@
 	"controls built through the adapter carry an accessible name asks the adapter for a label it can hide, not just for an aria string",
 	"controls built through the adapter carry an accessible name names every control the adapter built, however deaf the adapter is",
 	"controls built through the adapter carry an accessible name leaves the name alone when the adapter set one itself",
-	"controls built through the adapter carry an accessible name never points the rows-per-page label at a control the adapter owns"
+	"controls built through the adapter carry an accessible name never points the rows-per-page label at a control the adapter owns",
+	"controls built through the adapter follow the table writes a value back even when it is the last one the person chose",
+	"controls built through the adapter follow the table offers the steps it is given after it was created",
+	"controls built through the adapter follow the table keeps the same control while the steps do not change",
+	"controls built through the adapter follow the table leaves them out of reach while the table is disabled"
 ]

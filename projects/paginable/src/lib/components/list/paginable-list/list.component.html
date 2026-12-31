@@ -149,7 +149,7 @@
 			<li
 				class="hub-list__item"
 				[ngClass]="_getRowClass(items[index])"
-				[class.hub-list__item--clickable]="clickFn()"
+				[class.hub-list__item--clickable]="!!clickFn()"
 				[class.hub-list__item--selectable]="selectable()"
 				[class.hub-list__item--selected]="formGroup.get('selected')?.value"
 				[class.hub-list__item--dragging]="isRowDragging(items[index])"

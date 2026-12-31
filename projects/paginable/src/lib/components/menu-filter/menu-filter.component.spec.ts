@@ -227,3 +227,30 @@ describe('MenuFilterComponent', () => {
 	// 	);
 	// });
 });
+
+describe('MenuFilterComponent inside a form', () => {
+	it('has no button that submits it', async () => {
+		await TestBed.configureTestingModule({
+			imports: [MenuFilterComponent],
+			providers: [
+				{ provide: HubTranslationService, useClass: MockHubTranslationService },
+				{ provide: HubDropdownComponent, useValue: { closeDropdown: () => {} } }
+			]
+		}).compileComponents();
+		const fixture = TestBed.createComponent(MenuFilterComponent);
+		fixture.componentRef.setInput('header', { property: 'name', filter: { type: 'text', mode: 'menu' } });
+		fixture.detectChanges();
+		// Two rules, so that the button that removes one is drawn as well.
+		const addRule = fixture.nativeElement.querySelector('.hub-filter__add-rule-btn') as HTMLElement;
+		addRule.click();
+		addRule.click();
+		fixture.detectChanges();
+
+		const buttons = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button'));
+
+		for (const kind of ['remove-rule', 'add-rule-btn', 'clear', 'apply']) {
+			expect(buttons.some((button) => button.classList.contains(`hub-filter__${kind}`))).toBe(true);
+		}
+		expect(buttons.map((button) => button.getAttribute('type'))).toEqual(buttons.map(() => 'button'));
+	});
+});

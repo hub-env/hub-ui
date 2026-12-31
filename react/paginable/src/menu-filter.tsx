@@ -171,6 +171,7 @@ export function MenuFilter({ header, value = null, onValueChange, onClose, class
 						{several && (
 							<div className="hub-filter__rule-actions">
 								<button
+									type="button"
 									className="hub-filter__remove-rule"
 									onClick={() =>
 										setForm((current) => ({
@@ -195,6 +196,7 @@ export function MenuFilter({ header, value = null, onValueChange, onClose, class
 			{type !== 'boolean' && (
 				<li className="hub-filter__item hub-filter__add-rule">
 					<button
+						type="button"
 						className="hub-filter__add-rule-btn"
 						onClick={(event) => {
 							const added = rule();
@@ -210,6 +212,7 @@ export function MenuFilter({ header, value = null, onValueChange, onClose, class
 			<li className="hub-filter__item hub-filter__actions">
 				<div className="hub-filter__actions-content">
 					<button
+						type="button"
 						className="hub-filter__clear"
 						onClick={() => {
 							const rules = [rule()];
@@ -219,7 +222,7 @@ export function MenuFilter({ header, value = null, onValueChange, onClose, class
 					>
 						{label('CLEAR')}
 					</button>
-					<button className="hub-filter__apply" onClick={() => apply(form.operator, form.rules)}>
+					<button type="button" className="hub-filter__apply" onClick={() => apply(form.operator, form.rules)}>
 						{label('APPLY')}
 					</button>
 				</div>

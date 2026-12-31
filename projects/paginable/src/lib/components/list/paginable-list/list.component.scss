@@ -333,11 +333,6 @@
 			}
 		}
 
-		// Selectable items advertise interactivity with a pointer cursor
-		&--selectable {
-			cursor: pointer;
-		}
-
 		&--selected {
 			background-color: var(
 				--hub-list-item-selected-bg,
@@ -545,8 +540,9 @@
 		gap: var(--hub-ref-space-2, 0.5rem);
 	}
 
-	// Drag handle declared inside the projected item template.
-	&__drag-handle {
+	// Drag handle declared inside the projected item template, which is the consumer's markup and
+	// carries no mark of this component: the rule has to go past the encapsulation to reach it.
+	:host ::ng-deep &__drag-handle {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -565,7 +561,7 @@
 	}
 
 	// Row excluded from reordering via `sortDisabled`.
-	&__item--drag-disabled .hub-list__drag-handle {
+	:host ::ng-deep &__item--drag-disabled .hub-list__drag-handle {
 		cursor: not-allowed;
 		opacity: 0.4;
 	}

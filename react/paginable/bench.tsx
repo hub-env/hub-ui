@@ -127,6 +127,7 @@ const glue: Record<string, Glue> = {
 	HubPaginableTableCellDirective: byColumn('renderCell'),
 	HubPaginableTableHeaderDirective: byColumn('renderHeader'),
 	HubPaginableTableFilterDirective: byColumn('renderFilter'),
+	HubPaginableListItemDirective: template('renderItem'),
 	HubPaginableTableRowDirective: template('renderRow', ({ row, index }) => ({ $implicit: row, index })),
 	HubPaginableTableExpandingRowDirective: template('renderExpandingRow', ({ row, colspan }) => ({ item: row, colspan })),
 	HubTableCardDirective: template('renderCard', ({ data, index }) => ({ $implicit: data, index })),

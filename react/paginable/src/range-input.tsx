@@ -21,7 +21,7 @@ export interface HubPaginableTableRangeInputProps extends Omit<
 	onValueChange?: (value: HubPaginableRange) => void;
 	/** Name both fields are sent with in a form. */
 	name?: string;
-	/** Kept for the forms that set it. The fields stay usable. @default false */
+	/** Disables both fields. @default false */
 	disabled?: boolean;
 }
 
@@ -74,6 +74,7 @@ export const HubPaginableTableRangeInput = forwardRef(function HubPaginableTable
 					className="range-input__control"
 					type={type}
 					name={name}
+					disabled={disabled}
 					value={bounds[index] ?? ''}
 					placeholder={bound}
 					aria-label={label ? `${label}: ${bound}` : bound}

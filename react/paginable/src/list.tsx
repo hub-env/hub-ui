@@ -63,6 +63,7 @@ import {
 	collectSelectedValues,
 	DEFAULT_LIST_OPTIONS,
 	drawsNestedRows,
+	holdsItems,
 	isPartiallySelectedRow,
 	listClickEvent,
 	listRowClass,
@@ -198,7 +199,7 @@ export interface HubPaginableListProps<T = any> extends Omit<
 	options?: PaginableTableOptions;
 	/** Actions on the selection, above the list. */
 	batchActions?: Array<PaginableTableDropdown | PaginableActionButton>;
-	/** Called when a row is clicked. Pass `null` so that rows do not look clickable. */
+	/** Called when a row is clicked. Without it, or with `null`, rows do not look clickable. */
 	clickFn?: ((event: ListClickEvent<T>) => void | Promise<void>) | null;
 	/** Class of the rows, or what gives it for each item. */
 	rowClass?: string | ((item: T) => string);
@@ -310,7 +311,7 @@ function HubPaginableListInner<T>(props: HubPaginableListProps<T>, ref: Ref<HubP
 		connected = false,
 		options: givenOptions,
 		batchActions = NOTHING as PaginableActionButton[],
-		clickFn = () => {},
+		clickFn,
 		rowClass,
 		onSorted,
 		renderItem,
@@ -370,7 +371,10 @@ function HubPaginableListInner<T>(props: HubPaginableListProps<T>, ref: Ref<HubP
 	};
 	if (source !== model.source) {
 		/* The same items in a new array keep their rows as they are. */
-		const same = model.source !== null && sameList(source, model.rendered);
+		const same =
+			model.source !== null &&
+			holdsItems(NODE_ROWS, model.nodes, source, bindChildren) &&
+			sameOptions(model.options!, options);
 		model.source = source;
 		model.rendered = source;
 		model.options = options;
@@ -382,6 +386,7 @@ function HubPaginableListInner<T>(props: HubPaginableListProps<T>, ref: Ref<HubP
 	} else if (model.options && !sameOptions(model.options, options)) {
 		model.options = options;
 		rebuild();
+		select();
 	}
 	if (givenValue !== undefined) {
 		if (givenValue !== model.read) {

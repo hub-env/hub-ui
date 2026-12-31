@@ -4,6 +4,7 @@
 	type="button"
 	[attr.aria-expanded]="isOpened()"
 	[attr.aria-label]="toggleLabel()"
+	hubTableLock
 	(click)="toggle()"
 >
 	<ng-content select=".button"></ng-content>

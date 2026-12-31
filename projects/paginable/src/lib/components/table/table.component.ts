@@ -1,6 +1,7 @@
 import { AsyncPipe, isPlatformBrowser, NgClass, NgTemplateOutlet } from '@angular/common';
 import {
 	ChangeDetectionStrategy,
+	ChangeDetectorRef,
 	Component,
 	ElementRef,
 	PLATFORM_ID,
@@ -18,6 +19,7 @@ import {
 	model,
 	output,
 	signal,
+	untracked,
 	viewChildren
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -100,9 +102,10 @@ import {
 	isFilterSet,
 	nextOrdination,
 	pageRows,
+	responsiveClassName,
 	rowActionClasses,
 	searchableKeys,
-	selectionContains,
+	selectionReader,
 	selectionNeedle,
 	selectionToggled,
 	selectionValues,
@@ -127,6 +130,8 @@ import { HubPaginableActionsDirective } from '../../actions/actions.directive';
 import { HubPaginableTableRangeInputComponent } from '../paginable-table-range-input/paginable-table-range-input.component';
 import { HubPaginatorComponent } from '../paginator/paginator.component';
 import { HubTableTooltipDirective } from '../../table-tooltip';
+import { HubFilterOptionPipe } from './filter-option.pipe';
+import { HUB_TABLE_LOCK } from './table-lock';
 
 /**
  * A highly configurable and feature-rich table component for Angular applications.
@@ -169,6 +174,7 @@ import { HubTableTooltipDirective } from '../../table-tooltip';
 	styleUrl: './table.component.scss',
 	imports: [
 		HubTableTooltipDirective,
+		HubFilterOptionPipe,
 		NgClass,
 		NgTemplateOutlet,
 		AsyncPipe,
@@ -209,7 +215,8 @@ import { HubTableTooltipDirective } from '../../table-tooltip';
 			provide: NG_VALUE_ACCESSOR,
 			useExisting: forwardRef(() => HubTableComponent),
 			multi: true
-		}
+		},
+		{ provide: HUB_TABLE_LOCK, useFactory: () => signal(false) }
 	],
 	host: {
 		class: 'hub-table',
@@ -1089,13 +1096,7 @@ export class HubTableComponent<T = any> {
 	readonly responsive = input<TableBreakpoint | null>(null);
 
 	/** Computed CSS class for responsive table behavior */
-	responsiveCSSClass = computed(() => {
-		const response = this.responsive();
-		if (response && Object.keys(TableBreakpoint).includes(response)) {
-			return response === TableBreakpoint.ExtraSmall ? null : 'table-responsive-' + this.responsive;
-		}
-		return null;
-	});
+	responsiveCSSClass = computed(() => responsiveClassName(this.responsive()));
 
 	/**
 	 * Draws every record as a stacked card (a "list") once the table's own box is narrower than
@@ -1231,6 +1232,11 @@ export class HubTableComponent<T = any> {
 	/** Disabled state for the entire table component */
 	disabled: boolean = false;
 
+	/** The same state, for what the table draws through other components. */
+	readonly #lock = inject(HUB_TABLE_LOCK, { self: true });
+
+	readonly #changes = inject(ChangeDetectorRef);
+
 	/** Custom template for table rows */
 	readonly templateRow = contentChild(HubPaginableTableRowDirective, {
 		read: TemplateRef
@@ -1303,6 +1309,18 @@ export class HubTableComponent<T = any> {
 	 */
 	setDisabledState(isDisabled: boolean): void {
 		this.disabled = isDisabled;
+		this.#lock.set(isDisabled);
+		this.#disableFilters();
+		this.#changes.markForCheck();
+	}
+
+	/** The filter fields, including the ones an application projects, follow the table. */
+	#disableFilters(): void {
+		if (this.disabled) {
+			this.filtersFG.disable({ emitEvent: false });
+		} else {
+			this.filtersFG.enable({ emitEvent: false });
+		}
 	}
 
 	/**
@@ -1330,7 +1348,9 @@ export class HubTableComponent<T = any> {
 		// checkbox: marking is what the reader means, and opening the record would throw away
 		// everything they had picked so far.
 		if (this.isSelecting()) {
-			this.toggle(item as TableRow<T>);
+			if (!this.disabled) {
+				this.toggle(item as TableRow<T>);
+			}
 			return;
 		}
 
@@ -1765,9 +1785,10 @@ export class HubTableComponent<T = any> {
 		}
 
 		const bindValue = this.bindValue();
+		const isSelected = selectionReader(this.value, this.compareFn());
 
 		rows.forEach((row) => {
-			row.selected = this._contains(this.value as any, selectionNeedle(row, bindValue));
+			row.selected = isSelected(selectionNeedle(row, bindValue));
 		});
 		this.allRowsSelected = rows.every((o) => o.selected);
 	}
@@ -1780,28 +1801,6 @@ export class HubTableComponent<T = any> {
 		this.onChange(this.multipleSelectable() ? this.value : this.value[0]);
 	}
 
-	/**
-	 * Check if a needle exists in a list
-	 *
-	 * @private
-	 * @param {T[]} items
-	 * @param {*} needle
-	 * @return {*}  {boolean}
-	 * @memberof PaginableTableComponent
-	 */
-	/**
-	 * Checks if a needle value exists within an items array.
-	 * Handles both primitive and object comparisons using JSON serialization for objects.
-	 *
-	 * @param items The array to search within
-	 * @param needle The value to search for
-	 * @returns true if needle is found in items, false otherwise
-	 * @todo Move this utility function to a shared utils file
-	 */
-	private _contains(items: T[], needle: T): boolean {
-		return selectionContains(items, needle, this.compareFn());
-	}
-
 	/** What the toggles need to know to change the selection. */
 	#selectionRules(): SelectionRules {
 		return { bindValue: this.bindValue(), compare: this.compareFn() as SelectionRules['compare'] };
@@ -1810,20 +1809,24 @@ export class HubTableComponent<T = any> {
 	/**
 	 * Initializes the filters form group by creating form controls for each header filter.
 	 * Maps header filters to form controls using either the filter key or property name as the control name.
-	 * The initial value for each control is set to null.
-	 */
-	/**
-	 * Initializes the filters form group by creating form controls for each header filter.
-	 * Maps header filters to form controls using either the filter key or property name as the control name.
-	 * The initial value for each control is set to null.
+	 * A column that was already filterable keeps its control, and so what was typed in it. A new one
+	 * starts with what `filters` says for it, or empty.
 	 */
 	initializeFilterFG() {
-		Object.keys(this.filtersFG.controls).forEach((controlName) => {
-			this.filtersFG.removeControl(controlName);
-		});
+		const names = this.headerFilters().map(({ filter, property }) => filter?.key || property);
+		const gone = Object.keys(this.filtersFG.controls).filter((name) => !names.includes(name));
+		const added = names.filter((name) => !this.filtersFG.contains(name));
 
-		for (const { filter = null, property } of this.headerFilters()) {
-			this.filtersFG.addControl(filter?.key || property, this.#fb.control(null));
+		// A change of width or of title leaves the same columns: nothing to publish and nothing to skip.
+		if (!gone.length && !added.length) {
+			return;
+		}
+
+		const filters = untracked(() => this.filters()) as Record<string, unknown> | null;
+		gone.forEach((name) => this.filtersFG.removeControl(name));
+		added.forEach((name) => this.filtersFG.addControl(name, this.#fb.control(filters?.[name] ?? null)));
+		if (this.disabled) {
+			this.#disableFilters();
 		}
 
 		this.filterControls.set({ ...this.filtersFG.controls });

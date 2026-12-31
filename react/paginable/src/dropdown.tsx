@@ -1,7 +1,8 @@
-import { forwardRef, useEffect, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
+import { forwardRef, useContext, useEffect, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { HubHost, hubClassNames, useHubEvent, useHubHandle, useHubOverlay, type OverlayRef } from 'react-hub-ui-utils';
 import { generateUniqueId } from '../../../projects/utils/src/lib/util-core';
+import { HUB_TABLE_LOCK } from './table-lock';
 
 /** What a dropdown says about itself when it opens or closes. */
 export interface DropdownEvent {
@@ -50,6 +51,7 @@ export const HubDropdown = forwardRef(function HubDropdown(
 	const overlay = useRef<OverlayRef | null>(null);
 	const [panel, setPanel] = useState<HTMLElement | null>(null);
 	const [isOpened, setOpened] = useState(false);
+	const locked = useContext(HUB_TABLE_LOCK);
 	const opened = useRef(false);
 
 	const dispose = () => {
@@ -94,6 +96,11 @@ export const HubDropdown = forwardRef(function HubDropdown(
 
 	useEffect(() => dispose, []);
 
+	/* A menu left open would still act on the records of a table that has just been disabled. */
+	useEffect(() => {
+		if (locked && opened.current) closeDropdown();
+	}, [locked, closeDropdown]);
+
 	useHubHandle(ref, {
 		get element() {
 			return element.current;
@@ -111,6 +118,7 @@ export const HubDropdown = forwardRef(function HubDropdown(
 				aria-expanded={isOpened}
 				aria-label={toggleLabel ?? undefined}
 				onClick={() => toggle()}
+				disabled={locked}
 			>
 				{button}
 			</button>

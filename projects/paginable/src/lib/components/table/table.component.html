@@ -12,7 +12,12 @@
 		@if (searchable()) {
 			<div class="hub-table__search">
 				@if (isRtl()) {
-					<button class="hub-table__search-button" type="button" [attr.aria-label]="'SEARCH' | translate | ucfirst">
+					<button
+						class="hub-table__search-button"
+						type="button"
+						[disabled]="disabled"
+						[attr.aria-label]="'SEARCH' | translate | ucfirst"
+					>
 						<i class="hub-table__search-icon hub-table__icon hub-table__icon--search" aria-hidden="true"></i>
 					</button>
 					@if (searchProxy$ | async) {
@@ -20,6 +25,7 @@
 							class="hub-table__search-clear"
 							type="button"
 							(click)="clearSearch()"
+							[disabled]="disabled"
 							[attr.aria-label]="'CLEAR_SEARCH' | translate | ucfirst"
 						>
 							<i
@@ -46,6 +52,7 @@
 							class="hub-table__search-input"
 							(input)="searchProxy$.next($any($event.target).value)"
 							[value]="searchTerm()"
+							[disabled]="disabled"
 							[attr.placeholder]="'SEARCH' | translate | ucfirst"
 							[attr.aria-label]="'SEARCH' | translate | ucfirst"
 						/>
@@ -69,6 +76,7 @@
 							class="hub-table__search-input"
 							(input)="searchProxy$.next($any($event.target).value)"
 							[value]="searchTerm()"
+							[disabled]="disabled"
 							[attr.placeholder]="'SEARCH' | translate | ucfirst"
 							[attr.aria-label]="'SEARCH' | translate | ucfirst"
 						/>
@@ -78,6 +86,7 @@
 							class="hub-table__search-clear"
 							type="button"
 							(click)="clearSearch()"
+							[disabled]="disabled"
 							[attr.aria-label]="'CLEAR_SEARCH' | translate | ucfirst"
 						>
 							<i
@@ -86,7 +95,12 @@
 							></i>
 						</button>
 					}
-					<button class="hub-table__search-button" type="button" [attr.aria-label]="'SEARCH' | translate | ucfirst">
+					<button
+						class="hub-table__search-button"
+						type="button"
+						[disabled]="disabled"
+						[attr.aria-label]="'SEARCH' | translate | ucfirst"
+					>
 						<i class="hub-table__search-icon hub-table__icon hub-table__icon--search" aria-hidden="true"></i>
 					</button>
 				}
@@ -117,6 +131,7 @@
 					class="hub-table__sort-select-control"
 					[attr.aria-label]="'SORT' | translate | ucfirst"
 					(change)="sortFromSelect($any($event.target).value)"
+					[disabled]="disabled"
 				>
 					<option value="" disabled [selected]="!cardSortValue()">{{ 'SORT' | translate | ucfirst }}</option>
 					@for (header of cardSortHeaders(); track header.property) {
@@ -135,7 +150,12 @@
 		}
 		@if (headerFilters().length && (!cards() || (cardFiltersOpen() && activeFilterCount()))) {
 			<div class="hub-table__delete-filters">
-				<button type="button" class="hub-table__delete-filters-btn" (click)="clearFilters()" [disabled]="filterLoading">
+				<button
+					type="button"
+					class="hub-table__delete-filters-btn"
+					(click)="clearFilters()"
+					[disabled]="filterLoading || disabled"
+				>
 					<i class="hub-table__delete-filters-icon hub-table__icon hub-table__icon--eraser"></i>
 					{{ 'CLEAN_FILTERS' | translate | ucfirst }}
 				</button>
@@ -174,7 +194,7 @@
 				[moreLabel]="'BATCH_ACTIONS' | translate | ucfirst"
 				placement="bottom-start"
 				[invoke]="runBatchAction"
-				[disabled]="!value.length"
+				[disabled]="!value.length || disabled"
 			></ng-container>
 		</div>
 	} @else if (batchActions().length) {
@@ -184,7 +204,7 @@
 					<hub-table-dropdown
 						class="hub-table__batch-actions-dropdown"
 						[options]="$any(button)"
-						[disabled]="!value.length"
+						[disabled]="!value.length || disabled"
 					>
 					</hub-table-dropdown>
 				} @else {
@@ -192,9 +212,10 @@
 						class="hub-table__batch-actions-btn"
 						[ngClass]="getBatchActionClassList(button)"
 						[style.--hub-table-action-accent]="actionAccent(button)"
+						type="button"
 						role="button"
 						(click)="handleBatchAction(button)"
-						[disabled]="!value.length"
+						[disabled]="!value.length || disabled"
 					>
 						@if (button.icon) {
 							<i class="hub-table__batch-actions-btn-icon {{ button.icon }}"></i>
@@ -314,6 +335,7 @@
 											<button
 												class="hub-table__sort-btn"
 												type="button"
+												[disabled]="disabled"
 												[attr.aria-label]="
 													'SORT_BY'
 														| translate: { column: columnName(header, header.title | unwrapAsync) }
@@ -558,6 +580,7 @@
 					[ngModel]="perPage()"
 					(ngModelChange)="perPage.set($event)"
 					[ngModelOptions]="{ standalone: true }"
+					[disabled]="disabled"
 				>
 					@for (option of resolvedPerPageOptions(); track option) {
 						<option [ngValue]="option" class="hub-paginator__select-option">
@@ -626,6 +649,7 @@
 							type="checkbox"
 							[(ngModel)]="item.selected"
 							[ngModelOptions]="{ standalone: true }"
+							[disabled]="disabled"
 							[attr.aria-label]="'SELECT_ROW' | translate | ucfirst"
 							(click)="toggle(item)"
 						/>
@@ -634,6 +658,7 @@
 							type="radio"
 							[name]="radioGroupName"
 							[checked]="item.selected"
+							[disabled]="disabled"
 							[attr.aria-label]="'SELECT_ROW' | translate | ucfirst"
 							(click)="toggle(item)"
 						/>
@@ -699,8 +724,9 @@
 			>
 				@if (templateExpandingRows().length) {
 					<button
-						(click)="toggleExpandedRow(item)"
+						(click)="toggleExpandedRow(item); $event.stopPropagation()"
 						type="button"
+						[disabled]="disabled"
 						class="hub-table__expander-btn"
 						[attr.aria-expanded]="!item.collapsed"
 						[attr.aria-label]="(item.collapsed ? 'EXPAND_ROW' : 'COLLAPSE_ROW') | translate | ucfirst"
@@ -849,14 +875,16 @@
 				@if (header.filter.options | isObservable) {
 					@let options = header.filter.options | async;
 					@for (option of $any(options); track option) {
-						<option [value]="option[header.filter.bindValue || 'id']">
-							{{ option[header.filter.bindLabel || 'name'] }}
+						@let entry = option | hubFilterOption: header.filter;
+						<option [value]="entry.value">
+							{{ entry.label }}
 						</option>
 					}
 				} @else {
 					@for (option of header.filter.options; track option) {
-						<option [value]="option[header.filter.bindValue || 'id']">
-							{{ option[header.filter.bindLabel || 'name'] }}
+						@let entry = option | hubFilterOption: header.filter;
+						<option [value]="entry.value">
+							{{ entry.label }}
 						</option>
 					}
 				}
@@ -926,18 +954,24 @@
 					[row]="row"
 					[collapsed]="actionsCollapsed()"
 					[moreLabel]="'ROW_ACTIONS_MENU' | translate | ucfirst"
+					[disabled]="disabled"
 				></ng-container>
 			} @else {
 				@for (button of header.buttons; track button) {
 					@if (button.buttons) {
-						<hub-table-dropdown [options]="button" [row]="row" class="hub-table__cell-dropdown d-inline-block">
+						<hub-table-dropdown
+							[options]="button"
+							[row]="row"
+							[disabled]="disabled"
+							class="hub-table__cell-dropdown d-inline-block"
+						>
 						</hub-table-dropdown>
 					} @else {
 						@if (!(isHidden(button, row) | async)) {
 							<button
 								type="button"
 								class="hub-table__cell-btn"
-								[disabled]="(isDisabled(button, row) | async) ?? false"
+								[disabled]="disabled || ((isDisabled(button, row) | async) ?? false)"
 								[hubTableTooltip]="button.tooltip | unwrapAsync"
 								(click)="handleAction($event, button, row)"
 								[ngClass]="getRowActionClassList(button)"

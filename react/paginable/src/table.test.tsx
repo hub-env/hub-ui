@@ -615,6 +615,77 @@ describe('controls built through the adapter carry an accessible name', () => {
 	});
 });
 
+describe('controls built through the adapter follow the table', () => {
+	/** The selects the table asked for, with what was written into each afterwards. */
+	const selects: { config: HubPaginableControlConfig; written: unknown[]; destroyed: boolean }[] = [];
+	const recording: HubPaginableFormControlsAdapter = {
+		create(container, config) {
+			const record = { config, written: [] as unknown[], destroyed: false };
+			const control = document.createElement(config.kind === 'select' ? 'select' : 'input');
+			container.append(control);
+			if (config.kind === 'select') selects.push(record);
+			return {
+				setValue: (value) => record.written.push(value),
+				destroy: () => {
+					record.destroyed = true;
+					control.remove();
+				}
+			};
+		}
+	};
+	const paintRecording = () => {
+		selects.length = 0;
+		const element = (props: HubTableProps<any>) => (
+			<HubPaginableFormControlsProvider adapter={recording}>
+				<HubTable searchable page={1} perPage={10} totalItems={50} {...props} />
+			</HubPaginableFormControlsProvider>
+		);
+		const view = render(element({}), { wrapper: HubPaginableProvider });
+		return {
+			container: view.container,
+			update: (props: HubTableProps<any>) => view.rerender(element(props))
+		};
+	};
+
+	it('writes a value back even when it is the last one the person chose', () => {
+		const table = paintRecording();
+		const [picker] = selects;
+		act(() => picker.config.onValueChange(20));
+		table.update({ perPage: 20 });
+		table.update({ perPage: 10 });
+		table.update({ perPage: 20 });
+
+		expect(picker.written).toEqual([10, 20]);
+	});
+
+	it('offers the steps it is given after it was created', () => {
+		paintRecording().update({ perPageOptions: [10, 25] });
+
+		const current = selects.filter((select) => !select.destroyed);
+		expect(current).toHaveLength(1);
+		expect(current[0].config.options!.map((option) => option.value)).toEqual([10, 25]);
+	});
+
+	it('keeps the same control while the steps do not change', () => {
+		const table = paintRecording();
+		table.update({ perPageOptions: [10, 20, 50, 100] });
+
+		expect(selects).toHaveLength(1);
+	});
+
+	it('leaves them out of reach while the table is disabled', () => {
+		const table = paintRecording();
+		const reachable = () =>
+			[...table.container.querySelectorAll('input, select')].filter((control) => !control.closest('[inert]')).length;
+
+		table.update({ disabled: true });
+		expect(reachable()).toBe(0);
+
+		table.update({ disabled: false });
+		expect(reachable()).toBe(2);
+	});
+});
+
 describe('what an adapter paints in the outlet it is given', () => {
 	const seen: string[] = [];
 	function Probe() {
@@ -643,7 +714,7 @@ describe('what an adapter paints in the outlet it is given', () => {
 describe('HubTable dropdown filter', () => {
 	it('gives an option without an id the value the DOM would write', () => {
 		const { one } = paint({
-			headers: [{ property: 'name', filter: { type: 'dropdown', mode: 'row', options: ['Office'] } }],
+			headers: [{ property: 'name', filter: { type: 'dropdown', mode: 'row', options: [{ name: 'Office' }] } }],
 			data: PEOPLE
 		});
 		expect(one('select.hub-table__filter-control option')!.getAttribute('value')).toBe('undefined');

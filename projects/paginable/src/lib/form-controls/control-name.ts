@@ -44,3 +44,8 @@ export function nameAdapterControl(roots: ReadonlyArray<Element>, name: string):
 	}
 	return false;
 }
+
+/** Puts the focus on the control an adapter built inside `root`, if there is one. */
+export function focusControl(root: Element): void {
+	((root.matches(FOCUSABLE) ? root : root.querySelector(FOCUSABLE)) as HTMLElement | null)?.focus();
+}

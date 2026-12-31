@@ -43,6 +43,27 @@ export function setSubtree<Row>(rows: ListRows<Row>, list: ReadonlyArray<Row>, s
 	}
 }
 
+/**
+ * Whether the rows were built from exactly these items, the same objects in the same order at every
+ * level. A new array that holds them says nothing new, so the rows can stay as the person left them.
+ */
+export function holdsItems<Row>(
+	rows: ListRows<Row>,
+	list: ReadonlyArray<Row>,
+	items: ReadonlyArray<any>,
+	bindChildren: string
+): boolean {
+	return (
+		list.length === items.length &&
+		list.every((row, index) => {
+			const item = items[index];
+			/* A row is built from the item's own `data` when it has one. */
+			const data = typeof item === 'object' && item !== null && 'data' in item ? item.data : item;
+			return rows.data(row) === data && holdsItems(rows, rows.children(row), item?.[bindChildren] ?? [], bindChildren);
+		})
+	);
+}
+
 /** Every row under these that has no children of its own. */
 function leavesOf<Row>(rows: ListRows<Row>, list: ReadonlyArray<Row>): Row[] {
 	return list.flatMap((row) => {

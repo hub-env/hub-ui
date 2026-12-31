@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, input, model } from '@angular/core';
+import { HubTableLockDirective } from '../table/table-lock';
 import { HUB_TRANSLATION_PREFIX, TranslatePipe, UcfirstPipe } from 'ng-hub-ui-utils';
 import { PaginatorControls, PaginatorPlacement, paginatorControls, paginatorLabelKey } from './paginator-logic';
 
@@ -28,7 +29,7 @@ export type { PaginatorPlacement } from './paginator-logic';
 	// nothing). Every selector stays namespaced under `.hub-paginator*`.
 	encapsulation: ViewEncapsulation.None,
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [TranslatePipe, UcfirstPipe],
+	imports: [HubTableLockDirective, TranslatePipe, UcfirstPipe],
 	providers: [{ provide: HUB_TRANSLATION_PREFIX, useValue: 'HUBUI.PAGINABLE' }]
 })
 export class HubPaginatorComponent {
