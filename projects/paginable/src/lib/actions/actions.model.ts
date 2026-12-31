@@ -52,6 +52,7 @@ export interface HubPaginableMenuAction extends Omit<HubPaginableActionItem, 'on
 	items: ReadonlyArray<HubPaginableActionItem>;
 }
 
+/** One action of a row or a bar: a button, or a trigger that opens a panel of them. */
 export type HubPaginableAction = HubPaginableButtonAction | HubPaginableMenuAction;
 
 /** Everything one row's action cell holds, in the order it was declared. */
