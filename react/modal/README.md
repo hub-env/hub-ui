@@ -603,7 +603,7 @@ Import `react-hub-ui-modal/styles.css` once. Where its defaults are declared dec
 ### CSS Variables
 
 All visual aspects are controlled via `--hub-modal-*` tokens.
-Full reference: [docs/css-variables-reference.md](./docs/css-variables-reference.md)
+Full reference: [docs/css-variables-reference.md](https://github.com/hub-env/hub-ui/blob/main/projects/modal/docs/css-variables-reference.md)
 
 **Quick reference (most common tokens):**
 

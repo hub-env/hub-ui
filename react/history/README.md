@@ -56,7 +56,7 @@ This library is part of the **react-hub-ui** ecosystem:
 - [Changelog](#changelog)
 - [Contribution](#contribution)
 - [Support](#support)
-- [License](#license)
+- [License](#-license)
 
 ## Description
 

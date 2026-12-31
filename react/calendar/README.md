@@ -537,16 +537,14 @@ interface CalendarConfig {
 
 Full CSS variable catalog:
 
-- [`./docs/css-variables-reference.md`](./docs/css-variables-reference.md)
+- [`docs/css-variables-reference.md`](https://github.com/hub-env/hub-ui/blob/main/projects/calendar/docs/css-variables-reference.md)
 
 ### Where to write the override
 
 **Anywhere above the calendar.** Every `--hub-calendar-*` token is read where it is painted, as
 `var(--token, <default>)`, and none is declared on the `hub-calendar` element the component renders — so a value set on
 `:root`, on a wrapper, on `hub-calendar` or on `.hub-calendar` all reach the grid, and the closest one
-wins as CSS normally decides. Before 22.7.0 the family was declared on the host, and a declaration on
-an element beats anything inherited from an ancestor: the rules below were printed here and did
-nothing. See `BREAKING_CHANGES.md`.
+wins as CSS normally decides.
 
 The exception is `variant`, which declares `--hub-calendar-accent` on the element on purpose — asking
 for a variant is an instruction about that one calendar. It is wrapped in `:where()`, so a rule of

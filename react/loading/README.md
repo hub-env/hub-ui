@@ -59,8 +59,8 @@ This library is part of the **Hub UI** ecosystem:
 - [Programmatic API](#programmatic-api)
 - [Page Progress Bar](#page-progress-bar)
 - [API Reference](#api-reference)
-- [Styling](#styling)
-- [Accessibility](#accessibility)
+- [Styling / CSS Variables](#-styling--css-variables)
+- [Accessibility](#-accessibility)
 - [Server-Side Rendering](#server-side-rendering)
 - [Peer Dependencies](#peer-dependencies)
 

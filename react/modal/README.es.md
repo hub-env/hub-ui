@@ -594,7 +594,7 @@ Se importa `react-hub-ui-modal/styles.css` una vez. Dónde declara sus valores p
 > `--hub-modal-backdrop-transition`): `.hub-modal__backdrop` es hermano del diálogo, no
 > descendiente, así que esos siguen en `:root` y ahí se tematizan.
 
-Referencia completa de tokens: [docs/css-variables-reference.md](./docs/css-variables-reference.md)
+Referencia completa de tokens: [docs/css-variables-reference.md](https://github.com/hub-env/hub-ui/blob/main/projects/modal/docs/css-variables-reference.md)
 
 ### Variables CSS más utilizadas
 

@@ -45,10 +45,7 @@ export interface ListClickEvent<T = any> {
 	/**
 	 * The list item itself — the object you passed in `items`, untouched.
 	 *
-	 * Until 22.12.0 this carried the internal form group wrapping the item
-	 * (`{selected, collapsed, data, children}`) while this type promised `T`, so a consumer
-	 * reading `event.item.<field>` by the types got `undefined` with no error and no warning.
-	 * It is the item now; `selected`, `collapsed` and `children` have fields of their own here.
+	 * `selected`, `collapsed` and `children` have fields of their own here.
 	 */
 	item: T;
 

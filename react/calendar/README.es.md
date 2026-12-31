@@ -533,16 +533,14 @@ interface CalendarConfig {
 
 Catálogo completo de variables CSS:
 
-- [`./docs/css-variables-reference.md`](./docs/css-variables-reference.md)
+- [`docs/css-variables-reference.md`](https://github.com/hub-env/hub-ui/blob/main/projects/calendar/docs/css-variables-reference.md)
 
 ### Dónde escribir la sobrescritura
 
 **En cualquier sitio por encima del calendario.** Cada token `--hub-calendar-*` se lee donde se pinta,
 como `var(--token, <por defecto>)`, y ninguno se declara sobre el elemento `hub-calendar`: un valor
 puesto en `:root`, en un contenedor, en `hub-calendar` o en `.hub-calendar` llega a la rejilla, y gana
-el más cercano, como decide CSS de ordinario. Antes de la 22.7.0 la familia se declaraba en el propio
-host, y una declaración sobre un elemento gana a cualquier valor heredado de un ancestro: las reglas
-que aparecen aquí abajo estaban escritas y no hacían nada. Véase `BREAKING_CHANGES.md`.
+el más cercano, como decide CSS de ordinario.
 
 La excepción es `variant`, que declara `--hub-calendar-accent` sobre el elemento a propósito — pedir
 una variante es una instrucción sobre ese calendario en concreto. Va envuelta en `:where()`, así que

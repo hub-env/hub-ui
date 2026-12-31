@@ -481,7 +481,7 @@ return (
 | **Inmutabilidad**           | Muta los arrays in situ           | Puede crear nuevos arrays           |
 | **Ideal para**              | Listas simples, prototipos        | Apps de producción, lógica compleja |
 
-> **Nota sobre el manejo de eventos:** SortableJS dispara internamente múltiples eventos para una sola operación de arrastre (p. ej., tanto `update` como `sort`). **react-hub-ui-sortable gestiona esto automáticamente**, garantizando que solo recibas un evento por operación en modo manual. Para más detalles sobre el flujo interno de eventos, consulta la [Guía de eventos](docs/EVENTS.md).
+> **Nota sobre el manejo de eventos:** SortableJS dispara internamente múltiples eventos para una sola operación de arrastre (p. ej., tanto `update` como `sort`). **react-hub-ui-sortable gestiona esto automáticamente**, garantizando que solo recibas un evento por operación en modo manual.
 
 ## Casos de uso reales
 
@@ -558,7 +558,7 @@ Cada lista de dentro es un `SortableBinding`, también exportado, con `insert`, 
 ## Accesibilidad
 
 La reordenación de SortableJS es solo con puntero: escucha `mousedown` y `touchstart`, y
-nada más. Desde la **22.2.0** este wrapper añade la otra mitad, así que una lista se
+nada más. Este wrapper añade la otra mitad, así que una lista se
 reordena con el teclado sin que tengas que hacer nada.
 
 Cada elemento — o su `handle`, si lo hay — pasa a ser una parada de tabulación, y a partir

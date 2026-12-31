@@ -9,14 +9,14 @@
 // each learned the hard way, and that a copy per field would lose:
 //
 //   1. The corner flattening hangs off classes on the group, never off sibling
-//      combinators. 22.13.1 shipped the input with `+`-based rules that never
-//      once matched, because an affix span always sat between the addon and the
-//      control — and a selector that matches nothing raises no error.
+//      combinators. A `+`-based rule never matches, because an affix span always
+//      sits between the addon and the control — and a selector that matches
+//      nothing raises no error.
 //
 //   2. Projected content brings chrome from its own package (`hubButton` sets a
 //      border width, a radius and vertical padding) through a stylesheet that
-//      loads later. 22.15.1 fixed the select by doubling the class and taking
-//      the field's border, radii and height. Every field that accepts projected
+//      loads later. The select answers it by doubling the class and taking the
+//      field's border, radii and height. Every field that accepts projected
 //      content needs that same treatment or it grows the same seam.
 //
 // @param {String} $field - Token/class prefix, e.g. `input`, `select`.
@@ -410,8 +410,8 @@
 	// Descendant, not child. The element that PAINTS the box is not always a child of
 	// the group: the datepicker wraps its input in a `__trigger` (it is the overlay
 	// origin) and the select paints on `.hub-select__box`, two levels down. A child
-	// combinator here reproduces 22.13.1 one storey lower — the rule reads as though it
-	// covers every field while quietly matching nothing on the nested ones.
+	// combinator here reads as though it covers every field while quietly matching
+	// nothing on the nested ones.
 	//
 	// Nothing else inside a group carries these classes: the datepicker's panel is a CDK
 	// overlay attached to the body, so its own controls are out of reach of this scope.
@@ -419,8 +419,8 @@
 	// The select's branch stays spelled out to the engine's own class. Reaching the element
 	// is not enough — the rule has to OUTRANK whatever else paints that corner, and the
 	// select theme claims it with three classes from a stylesheet that loads later. Trimming
-	// this branch to a bare `.hub-select__box` shipped 22.17.0 with every select round
-	// again: the selector still matched, so a test that asks `matches()` stayed green.
+	// this branch to a bare `.hub-select__box` leaves every select round: the selector still
+	// matches, so a test that asks `matches()` stays green.
 	.hub-#{$field}__group {
 		// Governed by the same token as the strip's own corners: the seam is one decision, not
 		// two. A group that is not welded — a field drawn without a box inside a table cell,

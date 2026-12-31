@@ -59,8 +59,8 @@ Esta librería forma parte del ecosistema **Hub UI**:
 - [API programática](#api-programática)
 - [Barra de progreso de página](#barra-de-progreso-de-página)
 - [Referencia de la API](#referencia-de-la-api)
-- [Estilos](#estilos)
-- [Accesibilidad](#accesibilidad)
+- [Estilos / Variables CSS](#-estilos--variables-css)
+- [Accesibilidad](#-accesibilidad)
 - [Renderizado en servidor](#renderizado-en-servidor)
 - [Dependencias entre pares](#dependencias-entre-pares)
 

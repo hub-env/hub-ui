@@ -481,7 +481,7 @@ return (
 | **Immutability**    | Mutates arrays in place    | Can create new arrays          |
 | **Best for**        | Simple lists, prototypes   | Production apps, complex logic |
 
-> **Note on Event Handling:** SortableJS internally fires multiple events for a single drag operation (e.g., both `update` and `sort`). **react-hub-ui-sortable handles this automatically**, ensuring you only receive one event per operation in manual mode. For more details on the internal event flow, see the [Events Guide](docs/EVENTS.md).
+> **Note on Event Handling:** SortableJS internally fires multiple events for a single drag operation (e.g., both `update` and `sort`). **react-hub-ui-sortable handles this automatically**, ensuring you only receive one event per operation in manual mode.
 
 ## Real-world Use Cases
 
@@ -558,7 +558,7 @@ Each list inside is a `SortableBinding`, exported too, with `insert`, `get` and 
 ## Accessibility
 
 SortableJS reordering is pointer-only: it binds `mousedown` and `touchstart` and nothing
-else. Since **22.2.0** this wrapper adds the other half, so a list can be reordered from
+else. This wrapper adds the other half, so a list can be reordered from
 the keyboard without any work on your side.
 
 Every item — or its `handle`, when one is configured — becomes a Tab stop, and from there
