@@ -50,6 +50,7 @@
 		},
 		"./styles.css": "./styles.css",
 		"./styles": "./styles/index.scss",
+		"./styles/index": "./styles/index.scss",
 		"./styles/index.scss": "./styles/index.scss",
 		"./styles/mixins/table-theme": "./styles/mixins/_table-theme.scss",
 		"./styles/mixins/list-theme": "./styles/mixins/_list-theme.scss",

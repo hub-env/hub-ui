@@ -838,7 +838,7 @@ Each value falls through `--hub-table-*` before `--hub-sys-*`, so a project that
 Or in one include, which is the same thing said in Sass:
 
 ```scss
-@use 'react-hub-ui-spreadsheet/styles' as sheet;
+@use 'react-hub-ui-spreadsheet/styles/index' as sheet;
 
 .invoice-lines {
 	@include sheet.hub-spreadsheet-theme(

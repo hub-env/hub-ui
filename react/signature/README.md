@@ -194,7 +194,7 @@ label reads `--hub-label-*` and the disabled state reads `--hub-form-disabled-op
 form themes its signature field too.
 
 ```scss
-@use 'react-hub-ui-signature/styles' as hub;
+@use 'react-hub-ui-signature/styles/index' as hub;
 
 .contract-form {
 	@include hub.hub-signature-theme($border-radius: 0.75rem);

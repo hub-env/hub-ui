@@ -254,7 +254,7 @@ Cuando ya publicas la familia completa de tokens `--hub-sys-color-<nombre>-*`, e
 fija cada rol a ella. Ejecútalo dentro de un selector que apunte a `.hub-badge`:
 
 ```scss
-@use 'react-hub-ui-badges/styles' as hub;
+@use 'react-hub-ui-badges/styles/index' as hub;
 
 :root {
 	--hub-sys-color-brand: #7c3aed;
@@ -275,7 +275,7 @@ pasa los overrides opcionales. Lo que omitas conserva la derivación automática
 que es retrocompatible con la forma de solo acento:
 
 ```scss
-@use 'react-hub-ui-badges/styles' as hub;
+@use 'react-hub-ui-badges/styles/index' as hub;
 
 .hub-badge {
 	@include hub.hub-badge-variant-rules(
@@ -323,7 +323,7 @@ así que solo se emite lo que pasas y el resto conserva los valores del componen
 tematiza `<HubChip>`, que lee el mismo contrato de acento:
 
 ```scss
-@use 'react-hub-ui-badges/styles' as hub;
+@use 'react-hub-ui-badges/styles/index' as hub;
 
 .toolbar-badge {
 	@include hub.hub-badge-theme(

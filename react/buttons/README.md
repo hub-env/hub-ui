@@ -425,7 +425,7 @@ Semantic colours resolve through the `--hub-sys-color-*` tokens of `ng-hub-ui-ds
 Register custom semantic colors without modifying the library. Import the mixin API from the distributed styles:
 
 ```scss
-@use 'react-hub-ui-buttons/styles' as hub;
+@use 'react-hub-ui-buttons/styles/index' as hub;
 ```
 
 ### Add a custom color to all five button variants

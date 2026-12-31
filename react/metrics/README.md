@@ -219,7 +219,7 @@ per-instance `color` prop for one-off semantic tints.
 ### One-call Sass theming
 
 ```scss
-@use 'react-hub-ui-metrics/styles' as hub;
+@use 'react-hub-ui-metrics/styles/index' as hub;
 
 .app-dashboard {
 	@include hub.hub-metrics-theme($accent: var(--hub-sys-color-info), $radius: 0.25rem);

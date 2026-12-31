@@ -310,7 +310,7 @@ hub-milestones {
 Para proyectos Sass, la librería publica sus hojas de estilo en `react-hub-ui-milestones/styles`, donde el mixin `hub-milestones-theme()` escribe los tokens `--hub-milestone-*` en un único `@include`. Todos los parámetros son opcionales y valen `null` por defecto, así que solo se emiten los que pases; el resto conserva los valores por defecto del componente.
 
 ```scss
-@use 'react-hub-ui-milestones/styles' as *;
+@use 'react-hub-ui-milestones/styles/index' as *;
 
 .onboarding {
 	@include hub-milestones-theme($node-color: var(--hub-sys-color-primary), $connector-thickness: 3px);

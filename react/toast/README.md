@@ -303,7 +303,7 @@ with the `hub-toast-theme()` mixin or by hand — and the three roles recompute 
 For Sass projects, the `hub-toast-theme()` mixin lets you re-skin a toast in a single call. Every parameter is optional and defaults to `null`, so only the ones you pass are emitted as `--hub-toast-*` overrides — the rest keep their defaults. It is token-based and has no Bootstrap dependency. The semantic `data-type` tints are still applied automatically; use the mixin to re-skin the shared shell or to brand a custom toast type on its own selector.
 
 ```scss
-@use 'react-hub-ui-toast/styles' as *;
+@use 'react-hub-ui-toast/styles/index' as *;
 
 // Brand the shared shell:
 hub-toast {

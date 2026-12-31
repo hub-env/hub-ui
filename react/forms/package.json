@@ -44,6 +44,7 @@
 		},
 		"./styles.css": "./styles.css",
 		"./styles": "./styles/index.scss",
+		"./styles/index": "./styles/index.scss",
 		"./styles/index.scss": "./styles/index.scss",
 		"./styles/mixins/forms-theme": "./styles/mixins/_forms-theme.scss",
 		"./styles/mixins/segmented-theme": "./styles/mixins/_segmented-theme.scss",

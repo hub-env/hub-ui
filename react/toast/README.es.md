@@ -304,7 +304,7 @@ tiempo de ejecución.
 En proyectos Sass, el mixin `hub-toast-theme()` permite re-skinnear un toast en una sola llamada. Todos los parámetros son opcionales y por defecto valen `null`, así que solo los que pases se emiten como overrides `--hub-toast-*` — el resto conservan sus valores por defecto. Está basado en tokens y no depende de Bootstrap. Las tintas semánticas por `data-type` se siguen aplicando automáticamente; usa el mixin para re-skinnear el shell compartido o para personalizar un tipo de toast propio en su propio selector.
 
 ```scss
-@use 'react-hub-ui-toast/styles' as *;
+@use 'react-hub-ui-toast/styles/index' as *;
 
 // Personaliza el shell compartido:
 hub-toast {

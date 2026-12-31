@@ -136,7 +136,7 @@ function Actions() {
 }
 ```
 
-> `react-hub-ui-icons/styles.css` covers both forms. With Sass you can use `@use 'react-hub-ui-icons/styles' as *;` instead.
+> `react-hub-ui-icons/styles.css` covers both forms. With Sass you can use `@use 'react-hub-ui-icons/styles/index' as *;` instead.
 
 ### Custom packs
 

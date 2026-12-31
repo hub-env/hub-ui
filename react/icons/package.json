@@ -40,6 +40,7 @@
 		},
 		"./styles.css": "./styles.css",
 		"./styles": "./styles/_index.scss",
+		"./styles/index": "./styles/_index.scss",
 		"./styles/icon": "./styles/icon.scss",
 		"./styles/icon-base": "./styles/_icon-base.scss",
 		"./styles/icon-theme": "./styles/_icon-theme.scss",

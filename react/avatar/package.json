@@ -40,6 +40,7 @@
 		},
 		"./styles.css": "./styles.css",
 		"./styles": "./styles/index.scss",
+		"./styles/index": "./styles/index.scss",
 		"./styles/index.scss": "./styles/index.scss",
 		"./styles/mixins/avatar-theme": "./styles/mixins/_avatar-theme.scss",
 		"./package.json": "./package.json"

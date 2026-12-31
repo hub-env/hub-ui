@@ -36,6 +36,7 @@
 		},
 		"./styles.css": "./styles.css",
 		"./styles": "./styles/index.scss",
+		"./styles/index": "./styles/index.scss",
 		"./styles/index.scss": "./styles/index.scss",
 		"./styles/mixins/skeleton-theme": "./styles/mixins/_skeleton-theme.scss",
 		"./package.json": "./package.json"

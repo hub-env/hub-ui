@@ -400,7 +400,7 @@ valor heredado.
 ```
 
 ```scss
-@use 'react-hub-ui-breadcrumbs/styles' as *;
+@use 'react-hub-ui-breadcrumbs/styles/index' as *;
 
 hub-breadcrumb.docs-breadcrumb {
 	@include hub-breadcrumb-theme(

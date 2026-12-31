@@ -849,7 +849,7 @@ Cada valor pasa por `--hub-table-*` antes que por `--hub-sys-*`, así que un pro
 O en un solo include, que es lo mismo dicho en Sass:
 
 ```scss
-@use 'react-hub-ui-spreadsheet/styles' as sheet;
+@use 'react-hub-ui-spreadsheet/styles/index' as sheet;
 
 .invoice-lines {
 	@include sheet.hub-spreadsheet-theme(

@@ -432,7 +432,7 @@ Los colores semánticos salen de las variables `--hub-sys-color-*` de `ng-hub-ui
 Registra colores semánticos personalizados sin modificar la librería. Importa la API de mixins desde los estilos distribuidos:
 
 ```scss
-@use 'react-hub-ui-buttons/styles' as hub;
+@use 'react-hub-ui-buttons/styles/index' as hub;
 ```
 
 ### Añadir un color personalizado a las cinco variantes de botón

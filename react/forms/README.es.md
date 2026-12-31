@@ -1080,7 +1080,7 @@ import { HubFormsProvider } from 'react-hub-ui-forms';
 Todo se tematiza con propiedades `--hub-*`. `react-hub-ui-forms/styles.css` es la hoja de estilos de los campos; la entrada de SCSS da además los mixins:
 
 ```scss
-@use 'react-hub-ui-forms/styles' as hub-forms;
+@use 'react-hub-ui-forms/styles/index' as hub-forms;
 ```
 
 ```css
@@ -1137,7 +1137,7 @@ hub-input {
 Para tu propia clase o color, usa el mixin:
 
 ```scss
-@use 'react-hub-ui-forms/styles' as *;
+@use 'react-hub-ui-forms/styles/index' as *;
 
 .filter-chip {
 	@include hub-select-chip($accent: var(--hub-sys-color-brand));
@@ -1157,7 +1157,7 @@ La lista abierta de un chip empieza bajo el nombre del filtro y es al menos tan 
 **`HubSegmented`.** `color` tiñe el segmento elegido; cualquier token `--hub-segmented-*` se puede fijar, o todos a la vez con el mixin:
 
 ```scss
-@use 'react-hub-ui-forms/styles' as *;
+@use 'react-hub-ui-forms/styles/index' as *;
 
 .brand-toggle {
 	@include hub-segmented-theme($selected-bg: gold, $selected-color: #111, $radius: 999px);

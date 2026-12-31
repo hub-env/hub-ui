@@ -223,7 +223,7 @@ para tintes semánticos puntuales.
 ### Tematización Sass en una llamada
 
 ```scss
-@use 'react-hub-ui-metrics/styles' as hub;
+@use 'react-hub-ui-metrics/styles/index' as hub;
 
 .app-dashboard {
 	@include hub.hub-metrics-theme($accent: var(--hub-sys-color-info), $radius: 0.25rem);

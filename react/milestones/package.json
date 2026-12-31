@@ -37,6 +37,7 @@
 		},
 		"./styles.css": "./styles.css",
 		"./styles": "./styles/_index.scss",
+		"./styles/index": "./styles/_index.scss",
 		"./package.json": "./package.json"
 	},
 	"peerDependencies": {

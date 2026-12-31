@@ -256,7 +256,7 @@ When you already publish the complete `--hub-sys-color-<name>-*` token family, t
 pins every role to it. Run it inside a selector that targets `.hub-badge`:
 
 ```scss
-@use 'react-hub-ui-badges/styles' as hub;
+@use 'react-hub-ui-badges/styles/index' as hub;
 
 :root {
 	--hub-sys-color-brand: #7c3aed;
@@ -277,7 +277,7 @@ pass the optional overrides. Anything you omit keeps the automatic runtime deriv
 this stays backward compatible with the accent-only form:
 
 ```scss
-@use 'react-hub-ui-badges/styles' as hub;
+@use 'react-hub-ui-badges/styles/index' as hub;
 
 .hub-badge {
 	@include hub.hub-badge-variant-rules(
@@ -325,7 +325,7 @@ declares the whole shell in a single include. Every parameter is optional and de
 themes `<HubChip>` too, which reads the same accent contract:
 
 ```scss
-@use 'react-hub-ui-badges/styles' as hub;
+@use 'react-hub-ui-badges/styles/index' as hub;
 
 .toolbar-badge {
 	@include hub.hub-badge-theme(

@@ -136,7 +136,7 @@ function Actions() {
 }
 ```
 
-> `react-hub-ui-icons/styles.css` sirve para las dos formas. Con Sass puedes usar `@use 'react-hub-ui-icons/styles' as *;` en su lugar.
+> `react-hub-ui-icons/styles.css` sirve para las dos formas. Con Sass puedes usar `@use 'react-hub-ui-icons/styles/index' as *;` en su lugar.
 
 ### Packs personalizados
 

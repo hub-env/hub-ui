@@ -491,7 +491,7 @@ parameter is optional and defaults to `null`, so only the ones you pass are emit
 self-contained (no Bootstrap dependency).
 
 ```scss
-@use 'react-hub-ui-loading/styles' as hub;
+@use 'react-hub-ui-loading/styles/index' as hub;
 
 .app-shell {
 	@include hub.hub-loading-theme(

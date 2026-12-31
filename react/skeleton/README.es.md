@@ -252,7 +252,7 @@ hub-skeleton .hub-skeleton.hub-skeleton {
 Todos los parámetros son opcionales y solo se escriben los que pasas.
 
 ```scss
-@use 'react-hub-ui-skeleton/styles' as *;
+@use 'react-hub-ui-skeleton/styles/index' as *;
 
 hub-skeleton.on-dark .hub-skeleton {
 	@include hub-skeleton-theme(

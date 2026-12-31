@@ -492,7 +492,7 @@ overrides `--hub-loading-*` — el resto conserva los valores del componente. Es
 y es autocontenido (sin dependencia de Bootstrap).
 
 ```scss
-@use 'react-hub-ui-loading/styles' as hub;
+@use 'react-hub-ui-loading/styles/index' as hub;
 
 .app-shell {
 	@include hub.hub-loading-theme(

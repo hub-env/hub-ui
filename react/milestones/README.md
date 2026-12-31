@@ -308,7 +308,7 @@ hub-milestones {
 For Sass projects the library ships its stylesheets at `react-hub-ui-milestones/styles`, where the `hub-milestones-theme()` mixin writes the `--hub-milestone-*` tokens in a single include. Every parameter is optional and defaults to `null`, so only the ones you pass are emitted and the rest keep the component defaults.
 
 ```scss
-@use 'react-hub-ui-milestones/styles' as *;
+@use 'react-hub-ui-milestones/styles/index' as *;
 
 .onboarding {
 	@include hub-milestones-theme($node-color: var(--hub-sys-color-primary), $connector-thickness: 3px);

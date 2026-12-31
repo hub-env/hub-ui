@@ -47,6 +47,8 @@
 		},
 		"./styles.css": "./styles.css",
 		"./styles": "./styles/index.scss",
+		"./styles/index": "./styles/index.scss",
+		"./styles/mixins/calendar-theme": "./styles/mixins/_calendar-theme.scss",
 		"./package.json": "./package.json"
 	},
 	"peerDependencies": {

@@ -398,7 +398,7 @@ because a declaration on the element always beats an inherited value.
 ```
 
 ```scss
-@use 'react-hub-ui-breadcrumbs/styles' as *;
+@use 'react-hub-ui-breadcrumbs/styles/index' as *;
 
 hub-breadcrumb.docs-breadcrumb {
 	@include hub-breadcrumb-theme(
