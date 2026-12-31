@@ -89,4 +89,15 @@ describe('action-sheet token cascade', () => {
 
 		expect(selected.body).toContain('color-mix(in oklch, var(--hub-action-sheet-accent,');
 	});
+
+	it('drops the animations and the drag transition for readers who ask for less motion', () => {
+		const [, quiet] = css.split('@media (prefers-reduced-motion: reduce)');
+		expect(quiet).toMatch(/animation: none/);
+		expect(quiet).toMatch(/transition: none/);
+	});
+
+	it('maps each semantic variant to its accent', () => {
+		for (const variant of ['primary', 'secondary', 'success', 'danger', 'warning', 'info', 'neutral', 'light', 'dark'])
+			expect(css).toContain(`.hub-action-sheet[data-variant=${variant}]`);
+	});
 });
