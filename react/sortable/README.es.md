@@ -115,7 +115,7 @@ import { HubSortableProvider } from 'react-hub-ui-sortable';
 
 `useHubSortable(items?, options)` devuelve `{ ref, sortable }`: la `ref` de la lista y la instancia de SortableJS, o `null` mientras no la haya.
 
-### Inputs principales
+### Argumentos y opciones principales
 
 | Argumento / opción | Tipo                                                                             | Descripción                                                                                                          |
 | ------------------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -128,11 +128,11 @@ import { HubSortableProvider } from 'react-hub-ui-sortable';
 | `keyboardSorting`  | `boolean`                                                                        | Reordenación con teclado, activada por defecto. Ver [Accesibilidad](#accesibilidad)                                  |
 | `keyboardMessages` | `Partial<SortableKeyboardMessages>`                                              | Frases que se anuncian al ordenar con teclado; lo que falte queda en inglés                                          |
 
-### Inputs de opciones de SortableJS
+### Opciones de SortableJS una a una
 
-Todas las opciones de SortableJS pueden pasarse a través del input `[options]` o como inputs individuales:
+Todas las opciones de SortableJS pueden pasarse dentro de `options` o una a una:
 
-| Input                   | Tipo                 | Descripción                                                                                      |
+| Opción                  | Tipo                 | Descripción                                                                                      |
 | ----------------------- | -------------------- | ------------------------------------------------------------------------------------------------ |
 | `group`                 | `string \| object`   | Nombre del grupo u opciones para arrastrar entre listas                                          |
 | `sort`                  | `boolean`            | Habilita/deshabilita la ordenación dentro de la lista                                            |
@@ -194,37 +194,62 @@ Todas las opciones de SortableJS pueden pasarse mediante `options`.
 ```typescript
 import { Options } from 'react-hub-ui-sortable';
 
-interface SortableOptions extends Options {
-	animation?: number; // Velocidad de animación en ms
-	handle?: string; // Selector CSS para el manejador de arrastre
-	filter?: string; // Selector CSS para los elementos a ignorar
-	draggable?: string; // Selector CSS para los elementos arrastrables
-	ghostClass?: string; // Clase para el marcador de posición del drop
-	chosenClass?: string; // Clase para el elemento elegido
-	dragClass?: string; // Clase para el elemento que se arrastra
-	group?: string | object; // Nombre del grupo para arrastre multilista
-	sort?: boolean; // Habilita la ordenación dentro de la lista
-	disabled?: boolean; // Deshabilita el sortable
-	// ... y muchas más
-}
+const options: Options = {
+	animation: 150, // Animation speed in ms
+	handle: '.drag-handle', // CSS selector for drag handle
+	filter: '.locked', // CSS selector for elements to ignore
+	draggable: '.sortable-item', // CSS selector for draggable items
+	ghostClass: 'sortable-ghost', // Class for the drop placeholder
+	chosenClass: 'sortable-chosen', // Class for the chosen item
+	dragClass: 'sortable-drag', // Class for the dragging item
+	group: 'shared', // Group name for multi-list drag
+	sort: true, // Enable sorting within list
+	disabled: false // Disable the sortable
+};
 ```
 
 ### Callbacks de eventos
 
+Dentro de `options`, los callbacks llevan los nombres de SortableJS:
+
 ```typescript
-{
-  onStart: (event) => { /* Arrastre iniciado */ },
-  onEnd: (event) => { /* Arrastre finalizado */ },
-  onAdd: (event) => { /* Elemento añadido desde otra lista */ },
-  onRemove: (event) => { /* Elemento eliminado hacia otra lista */ },
-  onUpdate: (event) => { /* Orden del elemento cambiado dentro de la lista */ },
-  onSort: (event) => { /* Cualquier cambio de ordenación */ },
-  onChange: (event) => { /* Elemento movido dentro o entre listas */ },
-  onChoose: (event) => { /* Elemento elegido */ },
-  onUnchoose: (event) => { /* Elemento desseleccionado */ },
-  onFilter: (event) => { /* Clic en un elemento filtrado */ },
-  onClone: (event) => { /* Clon creado */ }
-}
+import type { Options } from 'react-hub-ui-sortable';
+
+const options: Options = {
+	onStart: (event) => {
+		/* Arrastre iniciado */
+	},
+	onEnd: (event) => {
+		/* Arrastre finalizado */
+	},
+	onAdd: (event) => {
+		/* Elemento añadido desde otra lista */
+	},
+	onRemove: (event) => {
+		/* Elemento eliminado hacia otra lista */
+	},
+	onUpdate: (event) => {
+		/* Orden del elemento cambiado dentro de la lista */
+	},
+	onSort: (event) => {
+		/* Cualquier cambio de ordenación */
+	},
+	onChange: (event) => {
+		/* Elemento movido dentro o entre listas */
+	},
+	onChoose: (event) => {
+		/* Elemento elegido */
+	},
+	onUnchoose: (event) => {
+		/* Elemento desseleccionado */
+	},
+	onFilter: (event) => {
+		/* Clic en un elemento filtrado */
+	},
+	onClone: (event) => {
+		/* Clon creado */
+	}
+};
 ```
 
 ## Ejemplos

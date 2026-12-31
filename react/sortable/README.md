@@ -115,7 +115,7 @@ import { HubSortableProvider } from 'react-hub-ui-sortable';
 
 `useHubSortable(items?, options)` returns `{ ref, sortable }`: the `ref` for the list and the SortableJS instance, or `null` while there is none.
 
-### Primary Inputs
+### Arguments and options
 
 | Argument / option  | Type                                                                                 | Description                                                                                                    |
 | ------------------ | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
@@ -128,11 +128,11 @@ import { HubSortableProvider } from 'react-hub-ui-sortable';
 | `keyboardSorting`  | `boolean`                                                                            | Keyboard reordering, on by default. See [Accessibility](#accessibility)                                        |
 | `keyboardMessages` | `Partial<SortableKeyboardMessages>`                                                  | Sentences announced while sorting with the keyboard; what is left out stays in English                         |
 
-### SortableJS Option Inputs
+### SortableJS options one by one
 
-All SortableJS options can be passed either through the `[options]` input or as individual inputs:
+All SortableJS options can be passed either inside `options` or one by one:
 
-| Input                   | Type                 | Description                                                                       |
+| Option                  | Type                 | Description                                                                       |
 | ----------------------- | -------------------- | --------------------------------------------------------------------------------- |
 | `group`                 | `string \| object`   | Group name or options for dragging between lists                                  |
 | `sort`                  | `boolean`            | Enable/disable sorting within the list                                            |
@@ -194,37 +194,62 @@ All SortableJS options can be passed via `options`.
 ```typescript
 import { Options } from 'react-hub-ui-sortable';
 
-interface SortableOptions extends Options {
-	animation?: number; // Animation speed in ms
-	handle?: string; // CSS selector for drag handle
-	filter?: string; // CSS selector for elements to ignore
-	draggable?: string; // CSS selector for draggable items
-	ghostClass?: string; // Class for the drop placeholder
-	chosenClass?: string; // Class for the chosen item
-	dragClass?: string; // Class for the dragging item
-	group?: string | object; // Group name for multi-list drag
-	sort?: boolean; // Enable sorting within list
-	disabled?: boolean; // Disable the sortable
-	// ... and many more
-}
+const options: Options = {
+	animation: 150, // Animation speed in ms
+	handle: '.drag-handle', // CSS selector for drag handle
+	filter: '.locked', // CSS selector for elements to ignore
+	draggable: '.sortable-item', // CSS selector for draggable items
+	ghostClass: 'sortable-ghost', // Class for the drop placeholder
+	chosenClass: 'sortable-chosen', // Class for the chosen item
+	dragClass: 'sortable-drag', // Class for the dragging item
+	group: 'shared', // Group name for multi-list drag
+	sort: true, // Enable sorting within list
+	disabled: false // Disable the sortable
+};
 ```
 
 ### Event Callbacks
 
+Inside `options`, callbacks use the names of SortableJS:
+
 ```typescript
-{
-  onStart: (event) => { /* Drag started */ },
-  onEnd: (event) => { /* Drag ended */ },
-  onAdd: (event) => { /* Item added from another list */ },
-  onRemove: (event) => { /* Item removed to another list */ },
-  onUpdate: (event) => { /* Item order changed within list */ },
-  onSort: (event) => { /* Any sorting change */ },
-  onChange: (event) => { /* Item moved within or between lists */ },
-  onChoose: (event) => { /* Item chosen */ },
-  onUnchoose: (event) => { /* Item unchosen */ },
-  onFilter: (event) => { /* Filtered element clicked */ },
-  onClone: (event) => { /* Clone created */ }
-}
+import type { Options } from 'react-hub-ui-sortable';
+
+const options: Options = {
+	onStart: (event) => {
+		/* Drag started */
+	},
+	onEnd: (event) => {
+		/* Drag ended */
+	},
+	onAdd: (event) => {
+		/* Item added from another list */
+	},
+	onRemove: (event) => {
+		/* Item removed to another list */
+	},
+	onUpdate: (event) => {
+		/* Item order changed within list */
+	},
+	onSort: (event) => {
+		/* Any sorting change */
+	},
+	onChange: (event) => {
+		/* Item moved within or between lists */
+	},
+	onChoose: (event) => {
+		/* Item chosen */
+	},
+	onUnchoose: (event) => {
+		/* Item unchosen */
+	},
+	onFilter: (event) => {
+		/* Filtered element clicked */
+	},
+	onClone: (event) => {
+		/* Clone created */
+	}
+};
 ```
 
 ## Examples

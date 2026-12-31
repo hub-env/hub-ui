@@ -211,7 +211,6 @@ export function useHubSortable<T = any>(
 			if (Array.isArray(data) && current.onItemsChange) {
 				const next = [...data];
 				change(new SortableBindings([next]));
-				latest.current.items = next;
 				current.onItemsChange(next);
 			} else {
 				change(bindings());
