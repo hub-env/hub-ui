@@ -213,7 +213,7 @@ Cada paso se aplica al momento y el foco sigue a la tarjeta. Una región viva lo
 | `dragBehavior`          | `DragBehavior`                     | `'ghost'`, `'hide'` o `'collapse'`                                                                               | `'collapse'` |
 | `variant`               | `string`                           | Acento de los huecos: `primary`, `success`, `danger`, `warning`, `info`, el nombre de otro acento o un color CSS | `undefined`  |
 
-El resto de atributos pasa al elemento raíz, `<hub-board>`.
+El resto de atributos pasa al elemento raíz.
 
 ## Ref
 

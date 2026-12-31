@@ -213,7 +213,7 @@ Each step is applied at once and the focus follows the card. A polite live regio
 | `dragBehavior`          | `DragBehavior`                      | `'ghost'`, `'hide'` or `'collapse'`                                                                                 | `'collapse'` |
 | `variant`               | `string`                            | Accent of the placeholders: `primary`, `success`, `danger`, `warning`, `info`, any other accent name or a CSS color | `undefined`  |
 
-Every other attribute goes to the root element, `<hub-board>`.
+Every other attribute goes to the root element.
 
 ## Ref
 

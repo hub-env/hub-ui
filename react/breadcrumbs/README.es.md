@@ -176,7 +176,7 @@ Un patrón `{key}` lee de `resolvedData` dentro de esos datos.
 
 ### `HubBreadcrumb`
 
-El elemento raíz es `<hub-breadcrumb class="hub-breadcrumb">`. Acepta cualquier atributo HTML, una `ref` y estas props.
+El elemento raíz es una etiqueta `hub-breadcrumb` con la clase `hub-breadcrumb`. Acepta cualquier atributo HTML, una `ref` y estas props.
 
 | Prop                  | Tipo                       | Por defecto                          | Descripción                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | --------------------- | -------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

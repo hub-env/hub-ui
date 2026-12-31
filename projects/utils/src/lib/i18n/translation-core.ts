@@ -1,3 +1,4 @@
+/** The labels an application gives the libraries, and the languages it reads them in. */
 export interface HubTranslationConfig {
 	dictionaries?: Record<string, Record<string, any>>;
 	language?: string;

@@ -105,6 +105,7 @@ export interface HubTranslationProviderProps extends HubTranslationConfig {
 	fallbackLanguage?: string;
 	/** Labels created outside with `createHubTranslation`. The other props are ignored then. */
 	store?: HubTranslationStore;
+	/** Your application, or the part of it with these labels. */
 	children?: ReactNode;
 }
 
@@ -133,6 +134,7 @@ export interface HubTranslationAdapterProviderProps {
 	 * It is read once.
 	 */
 	source: HubTranslationSource | HubTranslationAdapterConfig | HubTranslationAdapterFactory;
+	/** Your application, or the part of it with these labels. */
 	children?: ReactNode;
 }
 

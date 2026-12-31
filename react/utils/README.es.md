@@ -676,7 +676,7 @@ Los huecos usan la sintaxis `{{name}}`. Una clave sin traducción da una cadena 
 
 - `hubClassNames(...names)`: une nombres de clase, o `undefined` si no aplica ninguno
 - `hubMergeRefs(...refs)` / `hubMergeProps(...sets)`: unen los refs o las props de varios hooks para un elemento
-- `HubHost`: pinta un elemento raíz con un nombre de etiqueta propio (`as`), como `<hub-badge>`
+- `HubHost`: pinta un elemento raíz con un nombre de etiqueta propio (`as`), como `hub-badge`
 - `HubLinkProvider` / `useHubLink()`: hacen que los enlaces internos naveguen con tu router
 - `HubOutletProvider` / `useHubOutlet()` / `hubOutlet()`: dónde se pinta lo que se abre desde código (diálogos, toasts, menús), para que lea tus contextos
 - `HubEmitter`, `hubStreamOf`, `isHubSubscribable` y los tipos `HubStream`, `HubSubscribable`, `HubSubscription`

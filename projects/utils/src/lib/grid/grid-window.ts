@@ -15,6 +15,7 @@ import { HubGridSpan } from './grid.types';
 /** Sizes of the tracks along one axis, or one size when they are all alike. */
 export type HubGridTrackSizes = number | readonly number[];
 
+/** What is known of an axis when the window is worked out. */
 export interface HubGridWindowOptions {
 	/** How far the scroller has travelled along this axis, in pixels. */
 	readonly offset: number;

@@ -4,7 +4,9 @@ import { createElement, forwardRef, type HTMLAttributes, type ReactNode } from '
 const isTextual = (name: string) => name.startsWith('aria-') || name.startsWith('data-');
 
 export interface HubHostProps extends HTMLAttributes<HTMLElement> {
+	/** Name of the tag, such as `hub-badge`. */
 	as: string;
+	/** What goes inside the element. */
 	children?: ReactNode;
 }
 

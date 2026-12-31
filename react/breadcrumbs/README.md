@@ -176,7 +176,7 @@ A `{key}` pattern reads from `resolvedData` inside that data.
 
 ### `HubBreadcrumb`
 
-The root element is `<hub-breadcrumb class="hub-breadcrumb">`. It takes any HTML attribute, a `ref`, and these props.
+The root element is a `hub-breadcrumb` tag with the class `hub-breadcrumb`. It takes any HTML attribute, a `ref`, and these props.
 
 | Prop                  | Type                       | Default                              | Description                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | --------------------- | -------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -29,6 +29,7 @@ export const HUB_TOOLTIP_ADAPTER = createContext<HubTooltipAdapter>(hubTooltipAd
 export interface HubTooltipProviderProps {
 	/** Tooltip to use instead of the one of this package. */
 	adapter: HubTooltipAdapter;
+	/** The components that use it. */
 	children?: ReactNode;
 }
 

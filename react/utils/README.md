@@ -676,7 +676,7 @@ Placeholders use the `{{name}}` syntax. A key with no translation gives an empty
 
 - `hubClassNames(...names)`: joins class names, or `undefined` when none applies
 - `hubMergeRefs(...refs)` / `hubMergeProps(...sets)`: join the refs or the props of several hooks for one element
-- `HubHost`: renders a root element with a custom tag name (`as`), such as `<hub-badge>`
+- `HubHost`: renders a root element with a custom tag name (`as`), such as `hub-badge`
 - `HubLinkProvider` / `useHubLink()`: make in-app links navigate with your router
 - `HubOutletProvider` / `useHubOutlet()` / `hubOutlet()`: where what is opened from code (dialogs, toasts, menus) is painted, so it can read your contexts
 - `HubEmitter`, `hubStreamOf`, `isHubSubscribable` and the types `HubStream`, `HubSubscribable`, `HubSubscription`
