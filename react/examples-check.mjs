@@ -676,10 +676,13 @@ const settle = async (page, jumps = [20, 243]) => {
 /** The same, a frame at a time, for a second look. */
 const settleCarefully = (page) => settle(page, [20, 20, 20, 20, 20, 163]);
 /**
- * A frame goes by between pressing and letting go, and between one key and the next, as with a person. With
- * the clock stopped they would come together, and what a page does after the first would never be seen.
+ * Two frames go by between pressing and letting go, and between one key and the next, as with a person. With
+ * the clock stopped they would come together, and what a page does after the first would never be seen. In the
+ * second one the browser says what the pointer is over, when what was there has gone: with a single frame, a
+ * tooltip opened before or after the clock moved, by chance.
  */
 const breathe = async (page) => {
+	await page.evaluate(() => window.__frame());
 	await page.evaluate(() => window.__frame());
 	await page.clock.runFor(20);
 };
