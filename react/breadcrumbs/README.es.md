@@ -390,7 +390,7 @@ El foco de teclado se dibuja con el anillo del sistema de diseño, de modo que e
 
 Para un tema en una sola llamada que ajuste la superficie, el espaciado, el separador, el color del elemento actual, los enlaces y el acento, usa el mixin `hub-breadcrumb-theme()`. Cada parámetro es opcional y vale `null` por defecto, de modo que solo se emiten como sobrescrituras `--hub-breadcrumb-*` los que pases. Está basado en tokens y no depende de Bootstrap.
 
-Inclúyelo sobre el elemento `<hub-breadcrumb>`. Los valores por defecto no tienen
+Inclúyelo sobre el elemento de `HubBreadcrumb`. Los valores por defecto no tienen
 especificidad, así que cualquier selector que llegue a ese elemento gana. Una clase en un
 envoltorio no llega al componente, porque una declaración en el elemento siempre gana a un
 valor heredado.

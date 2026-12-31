@@ -389,7 +389,7 @@ Keyboard focus is drawn with the design-system ring, so a breadcrumb focus looks
 
 For a one-call theme that sets surface, spacing, divider, current-item colour, links and accent, use the `hub-breadcrumb-theme()` mixin. Every parameter is optional and defaults to `null`, so only the ones you pass are emitted as `--hub-breadcrumb-*` overrides. It is token-based with no Bootstrap dependency.
 
-Include it on the `<hub-breadcrumb>` element. The defaults carry no specificity, so any
+Include it on the element of `HubBreadcrumb`. The defaults carry no specificity, so any
 selector that reaches the element wins. A class on a wrapper never reaches the component,
 because a declaration on the element always beats an inherited value.
 
