@@ -108,7 +108,7 @@ Barra de progreso determinada o indeterminada. Rol de la raíz: `progressbar`.
 | `color`         | `HubMetricsColor`      | `undefined` | Acento semántico (`primary`, `success`, `neutral`…) o cualquier color CSS. Si no se pasa, decide el tema. |
 | `size`          | `'sm' \| 'md' \| 'lg'` | `'md'`      | Grosor de la barra.                                                                                       |
 | `showValue`     | `boolean`              | `false`     | Muestra el porcentaje redondeado.                                                                         |
-| `label`         | `string`               | `''`        | Nombre accesible (`aria-label`) y rótulo sobre la barra.                                                  |
+| `label`         | `string`               | `''`        | Nombre accesible (`aria-label`) y rótulo delante de la barra.                                             |
 
 ### `<HubMeter>`
 
@@ -165,7 +165,7 @@ La hoja se importa una vez: `import 'react-hub-ui-metrics/styles.css'`.
 
 Cada detalle visual es una propiedad personalizada CSS `--hub-*`. Cada componente
 declara sus valores por defecto en su propio elemento anfitrión, con especificidad cero
-(`:where(:host)`), así que un valor puesto **en el elemento** gana al heredado de un
+(`:where(.hub-ring)` y sus hermanos), así que un valor puesto **en el elemento** gana al heredado de un
 ancestro pelado. Define los tokens en el elemento del componente,
 o en un wrapper que _apunte a los componentes como descendientes_
 (`.wrapper :where(.hub-ring) { … }`) — que es justo lo que emite el mixin

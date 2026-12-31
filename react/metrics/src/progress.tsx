@@ -24,7 +24,7 @@ export interface HubProgressProps extends Omit<HTMLAttributes<HTMLElement>, 'col
 	size?: HubProgressSize;
 	/** Prints the rounded percentage next to the bar. @default false */
 	showValue?: boolean;
-	/** What the bar measures, printed above it and used as its accessible name. @default '' */
+	/** What the bar measures, printed before it and used as its accessible name. @default '' */
 	label?: string;
 }
 

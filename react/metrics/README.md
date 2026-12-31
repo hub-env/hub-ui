@@ -108,7 +108,7 @@ A determinate or indeterminate progress bar. Root role `progressbar`.
 | `color`         | `HubMetricsColor`      | `undefined` | Semantic accent (`primary`, `success`, `neutral`…) or any CSS colour. Left out, the theme decides. |
 | `size`          | `'sm' \| 'md' \| 'lg'` | `'md'`      | Bar thickness.                                                                                     |
 | `showValue`     | `boolean`              | `false`     | Shows the rounded percentage.                                                                      |
-| `label`         | `string`               | `''`        | Accessible name (`aria-label`) and caption above the bar.                                          |
+| `label`         | `string`               | `''`        | Accessible name (`aria-label`) and caption before the bar.                                         |
 
 ### `<HubMeter>`
 
@@ -162,7 +162,7 @@ The change is a percentage of the first value, or the absolute difference when t
 ## 🎨 Styling
 
 Every visual detail is a `--hub-*` CSS custom property. Each component declares
-its defaults on its own host element, at zero specificity (`:where(:host)`), so a
+its defaults on its own host element, at zero specificity (`:where(.hub-ring)` and its siblings), so a
 value set **on the element** wins over one inherited from a bare ancestor. Import the stylesheet once with `import 'react-hub-ui-metrics/styles.css'`. Set the tokens on the component element, or on a wrapper that
 _targets the components as descendants_ (`.wrapper :where(.hub-ring) { … }`) — which
 is exactly what the `hub-metrics-theme()` mixin emits. For `<HubProgress>` prefer the

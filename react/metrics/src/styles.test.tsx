@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { compileString } from 'sass';
 
 /* Angular reads the rules it injects and looks for its own scope markers. React ships a stylesheet
  * built from the same source, where the scope is the class of the root: the same is asked of it. */
@@ -72,5 +73,57 @@ describe('hub-progress host modifiers', () => {
 				/^\.hub-progress\.hub-progress--indeterminate \.hub-progress__indicator(\.hub-progress__indicator)?$/
 			);
 		}
+	});
+});
+
+describe('the tokens of the stylesheet', () => {
+	/* A token is only worth documenting when a component declares it and then reads it. */
+	it.each([
+		'progress-accent',
+		'progress-track-bg',
+		'progress-indicator-bg',
+		'progress-height',
+		'progress-radius',
+		'meter-track-bg',
+		'meter-low-bg',
+		'meter-optimum-bg',
+		'meter-high-bg',
+		'meter-height',
+		'meter-radius',
+		'ring-size',
+		'ring-thickness',
+		'ring-track',
+		'ring-indicator',
+		'ring-caption-color',
+		'ring-low-color',
+		'ring-high-color',
+		'sparkline-width',
+		'sparkline-height',
+		'sparkline-thickness',
+		'sparkline-color',
+		'sparkline-bar-color',
+		'sparkline-highlight',
+		'sparkline-positive',
+		'sparkline-negative',
+		'sparkline-flat'
+	])('declares and reads --hub-%s', (token) => {
+		expect(sheet).toMatch(new RegExp(`--hub-${token}\\s*:`));
+		expect(sheet).toMatch(new RegExp(`var\\(--hub-${token}[,)]`));
+	});
+
+	it.each(['hub-progress', 'hub-meter', 'hub-ring'])('quietens %s for readers who ask for less motion', (prefix) => {
+		const own = sheet.split(`/* ${prefix} */`)[1].split(/\/\* hub-[\w-]+ \*\//)[0];
+		expect(own).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*(transition: none|animation-duration)/);
+	});
+
+	it('writes the tokens of the three gauges with one call of the mixin', () => {
+		const { css } = compileString(
+			"@use 'metrics-theme' as theme; .panel { @include theme.hub-metrics-theme($accent: red, $radius: 1px); }",
+			{ loadPaths: ['dist/react/metrics/styles/mixins'] }
+		);
+		expect(css).toContain('.panel :where(.hub-progress, .hub-meter, .hub-ring)');
+		expect(css).toContain('--hub-progress-accent: red');
+		expect(css).toContain('--hub-ring-indicator: red');
+		expect(css).toContain('--hub-meter-radius: 1px');
 	});
 });
