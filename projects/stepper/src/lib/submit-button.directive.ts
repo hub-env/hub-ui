@@ -9,6 +9,8 @@ import { StepperComponent } from './stepper/stepper.component';
 	selector: 'button[submitButton]',
 	standalone: true,
 	host: {
+		// A button written without a type would submit the form around the stepper. A type on the element wins.
+		type: 'button',
 		class: 'hub-stepper__button hub-stepper__button--submit stepper__button stepper__button--submit',
 		'[disabled]': 'disabled()',
 		'(click)': 'stepper.complete()'

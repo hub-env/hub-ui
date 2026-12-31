@@ -1,4 +1,4 @@
-import { Component, viewChild } from '@angular/core';
+import { Component, Type, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
@@ -6,6 +6,8 @@ import { provideHubTranslation } from 'ng-hub-ui-utils';
 import { NextButtonDirective } from '../next-button.directive';
 import { PreviousButtonDirective } from '../previous-button.directive';
 import { StepComponent } from '../step/step.component';
+import { StepTriggerDirective } from '../step-trigger.directive';
+import { SubmitButtonDirective } from '../submit-button.directive';
 import { StepperLayout } from './stepper-options';
 import { StepperComponent } from './stepper.component';
 
@@ -418,5 +420,171 @@ describe('StepperComponent', () => {
 
 			expect(disabledStepper.currentIndex()).toBe(0);
 		});
+	});
+});
+
+@Component({
+	standalone: true,
+	imports: [StepperComponent, StepComponent],
+	template: `
+		<form (submit)="sent($event)">
+			<hub-stepper>
+				<hub-step title="One">First</hub-step>
+				<hub-step title="Two">Second</hub-step>
+			</hub-stepper>
+		</form>
+	`
+})
+class FormHostComponent {
+	submits = 0;
+
+	sent(event: Event): void {
+		event.preventDefault();
+		this.submits++;
+	}
+}
+
+@Component({
+	standalone: true,
+	imports: [StepperComponent, StepComponent, NextButtonDirective, PreviousButtonDirective, SubmitButtonDirective],
+	template: `
+		<form (submit)="sent($event)">
+			<hub-stepper>
+				<hub-step title="One">First</hub-step>
+				<hub-step title="Two">Second</hub-step>
+				<button backButton>Go back</button>
+				<button continueButton>Go on</button>
+				<button submitButton>Send</button>
+			</hub-stepper>
+		</form>
+	`
+})
+class AliasFormHostComponent {
+	submits = 0;
+
+	sent(event: Event): void {
+		event.preventDefault();
+		this.submits++;
+	}
+}
+
+@Component({
+	standalone: true,
+	imports: [StepperComponent, StepComponent, NextButtonDirective],
+	template: `
+		<hub-stepper>
+			<hub-step title="One">First</hub-step>
+			<hub-step title="Two">Second</hub-step>
+			<button type="submit" nextButton>Save</button>
+		</hub-stepper>
+	`
+})
+class TypedControlHostComponent {}
+
+@Component({
+	standalone: true,
+	imports: [StepperComponent, StepComponent, StepTriggerDirective],
+	template: `
+		<hub-stepper>
+			<ng-template hubStepTrigger let-title="title">
+				<button type="button" role="tab" class="own-trigger">{{ title }}</button>
+			</ng-template>
+			<hub-step title="One">First</hub-step>
+			<hub-step title="Two" [disabled]="true">Second</hub-step>
+			<hub-step title="Three">Third</hub-step>
+		</hub-stepper>
+	`
+})
+class OwnTriggerHostComponent {}
+
+describe('stepper inside an application', () => {
+	async function mount<T>(host: Type<T>): Promise<ComponentFixture<T>> {
+		TestBed.configureTestingModule({
+			imports: [host],
+			providers: [provideHubTranslation({ dictionaries: {}, language: 'en' })]
+		});
+		const fixture = TestBed.createComponent(host);
+		fixture.detectChanges();
+		await fixture.whenStable();
+		fixture.detectChanges();
+		return fixture;
+	}
+
+	const controls = (root: HTMLElement) =>
+		Array.from(root.querySelectorAll<HTMLButtonElement>('.hub-stepper__controls button'));
+	const click = async (fixture: ComponentFixture<unknown>, label: string) => {
+		controls(fixture.nativeElement)
+			.find((button) => button.textContent!.toLowerCase().includes(label))!
+			.click();
+		fixture.detectChanges();
+		await fixture.whenStable();
+		fixture.detectChanges();
+	};
+
+	it('moves and completes without submitting the form around it', async () => {
+		const fixture = await mount(FormHostComponent);
+		// The labels are translations, so the buttons are found by their classes.
+		const press = async (modifier: string) => {
+			(fixture.nativeElement.querySelector(`.hub-stepper__button--${modifier}`) as HTMLButtonElement).click();
+			fixture.detectChanges();
+			await fixture.whenStable();
+			fixture.detectChanges();
+		};
+
+		await press('next');
+		await press('back');
+		await press('next');
+		await press('submit');
+
+		expect(fixture.componentInstance.submits).toBe(0);
+	});
+
+	it('leaves the type a button was written with', async () => {
+		const fixture = await mount(TypedControlHostComponent);
+
+		expect(controls(fixture.nativeElement)[0].type).toBe('submit');
+	});
+
+	it('paints the buttons marked continueButton and backButton in place of its own', async () => {
+		const fixture = await mount(AliasFormHostComponent);
+		const labels = () => controls(fixture.nativeElement).map((button) => button.textContent!.trim());
+
+		expect(labels()).toEqual(['Go on']);
+		await click(fixture, 'go on');
+		expect(labels()).toEqual(['Go back', 'Send']);
+		await click(fixture, 'send');
+		await click(fixture, 'go back');
+		expect(labels()).toEqual(['Go on']);
+		expect(fixture.componentInstance.submits).toBe(0);
+	});
+
+	it('shows an animation class that arrives after the first paint', async () => {
+		const fixture = await mount(FormHostComponent);
+		const stepper = fixture.nativeElement.querySelector('hub-stepper') as HTMLElement;
+		const content = () => stepper.querySelector('.hub-stepper__content')!;
+		expect(content().classList).not.toContain('hub-stepper__content--animated');
+
+		stepper.classList.add('hub-stepper--animated');
+
+		await vi.waitFor(() => {
+			fixture.detectChanges();
+			expect(content().classList).toContain('hub-stepper__content--animated');
+		});
+	});
+
+	it('walks custom triggers with role="tab" with the arrows, Home and End', async () => {
+		const fixture = await mount(OwnTriggerHostComponent);
+		const triggers = Array.from(fixture.nativeElement.querySelectorAll('.own-trigger')) as HTMLButtonElement[];
+		const press = (from: number, key: string) => {
+			triggers[from].focus();
+			pressKey(triggers[from], key);
+			fixture.detectChanges();
+			return document.activeElement;
+		};
+
+		expect(press(0, 'ArrowRight')).toBe(triggers[2]);
+		expect(press(2, 'ArrowLeft')).toBe(triggers[0]);
+		expect(press(0, 'End')).toBe(triggers[2]);
+		expect(press(2, 'Home')).toBe(triggers[0]);
 	});
 });

@@ -50,7 +50,7 @@ The public surface is two components, `hub-stepper` and `hub-step`, five directi
 |                   | Arrow keys move focus, skipping disabled steps and wrapping                                                      |       ✅        |
 |                   | `Home` / `End` jump to the first / last enabled step                                                             |       ✅        |
 |                   | `Enter` / `Space` activate the focused step                                                                      |       ✅        |
-|                   | Triggers declare `type="button"`, so a surrounding form is not submitted                                         |       ✅        |
+|                   | Triggers and controls are `type="button"`, so a surrounding form is not sent                                     |       ✅        |
 
 > The stepper still never inspects a form. What changed in **22.12.0** is that it will now listen: `[valid]` is where the consuming component states its verdict, and the library turns that into `inOrder` and `isReachable`. `canNavigateTo()` is unchanged and answers on `disabled` alone.
 

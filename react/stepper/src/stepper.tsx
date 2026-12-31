@@ -115,6 +115,9 @@ export interface HubStepperHandle {
 	complete(): void;
 }
 
+/** The class that asks for the content transition, in either spelling. */
+const ANIMATED = /(^|\s)(hub-)?stepper--animated(\s|$)/;
+
 /** A title of the rail, with a tooltip while it is cut. */
 function Title({ className, text }: { className: string; text: string }) {
 	return (
@@ -217,8 +220,9 @@ export const HubStepper = forwardRef<HubStepperHandle, HubStepperProps>(function
 
 	const layout = options?.layout ?? StepperLayout.Vertical;
 	const rtl = options?.rtl ?? false;
-	/* Read from the element, so a class that arrives later shows the next time the stepper paints. */
-	const isAnimated = () => /(^|\s)(hub-)?stepper--animated(\s|$)/.test(host.current?.className ?? className ?? '');
+	/* Read from the element, where the application may add the class by hand. */
+	const isAnimated = () => ANIMATED.test(host.current?.className ?? className ?? '');
+	const [animated, setAnimated] = useState(() => ANIMATED.test(className ?? ''));
 	const trackReadonly = nav === 'track' && railReadonly;
 	const orientation = layout === StepperLayout.Sidebar ? 'vertical' : 'horizontal';
 
@@ -318,6 +322,15 @@ export const HubStepper = forwardRef<HubStepperHandle, HubStepperProps>(function
 		};
 	}, []);
 
+	/* The class arrives with `className`, which the render above cannot read back from the element yet. */
+	useHubLayoutEffect(() => setAnimated(isAnimated()));
+
+	useEffect(() => {
+		const watcher = new MutationObserver(() => setAnimated(isAnimated()));
+		watcher.observe(host.current!, { attributeFilter: ['class'] });
+		return () => watcher.disconnect();
+	}, []);
+
 	/* The steps register before this runs, so the first one is known by then. */
 	useHubLayoutEffect(() => {
 		if (!visited && registry.size) setVisited(new Set(live.current.ids.slice(current, current + 1)));
@@ -368,6 +381,12 @@ export const HubStepper = forwardRef<HubStepperHandle, HubStepperProps>(function
 		/* Scoped to the rail, so a stepper inside a step adds no tabs. */
 		const rail = host.current!.querySelector('.hub-stepper__nav') ?? host.current!;
 		rail.querySelectorAll<HTMLElement>('.hub-stepper__nav-trigger, .stepper__nav-trigger, [role="tab"]')[target]?.focus();
+	}
+
+	/* Arrows, Home and End on a trigger of the application. Enter and Space are left to its own handler. */
+	function onCustomTriggerKeyDown(event: KeyboardEvent<HTMLElement>, index: number) {
+		if (!renderStepTrigger || event.defaultPrevented || event.key === 'Enter' || event.key === ' ') return;
+		if ((event.target as Element).getAttribute('role') === 'tab') onRailKeyDown(event, index);
 	}
 
 	/** What the interactive triggers of both rails share. */
@@ -496,7 +515,12 @@ export const HubStepper = forwardRef<HubStepperHandle, HubStepperProps>(function
 				aria-label={railLabel}
 			>
 				{steps.map((step) => (
-					<li key={step.index} className="hub-stepper__nav-item stepper__nav-item" role="presentation">
+					<li
+						key={step.index}
+						className="hub-stepper__nav-item stepper__nav-item"
+						role="presentation"
+						onKeyDown={(event) => onCustomTriggerKeyDown(event, step.index)}
+					>
 						{trigger(step)}
 					</li>
 				))}
@@ -507,6 +531,7 @@ export const HubStepper = forwardRef<HubStepperHandle, HubStepperProps>(function
 	/** A built-in button of the controls row. */
 	const control = (modifier: string, move: () => void, enabled: boolean, content: ReactNode) => (
 		<button
+			type="button"
 			className={`hub-stepper__button hub-stepper__button--${modifier} stepper__button stepper__button--${modifier}`}
 			onClick={move}
 			disabled={!enabled}
@@ -541,7 +566,7 @@ export const HubStepper = forwardRef<HubStepperHandle, HubStepperProps>(function
 					<div
 						className={hubClassNames(
 							'hub-stepper__content stepper__content',
-							both('__content--animated', isAnimated()),
+							both('__content--animated', animated),
 							both('__content--animating', animating),
 							both(`__content--${direction}`)
 						)}

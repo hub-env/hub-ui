@@ -208,7 +208,7 @@ const wizard = useRef<HubStepperHandle>(null);
 </HubStepper>;
 ```
 
-The context has `step`, `title`, `index`, `isCurrent`, `isCompleted`, `disabled`, `visited`, `valid`, `inOrder` and `reachable`. Activating the step is up to you, and so is the keyboard: the arrow keys work on the built-in triggers only. Give yours `role="tab"`, so the rail keeps its tabs.
+The context has `step`, `title`, `index`, `isCurrent`, `isCompleted`, `disabled`, `visited`, `valid`, `inOrder` and `reachable`. Activating the step is up to you. Give your trigger `role="tab"`, so the arrow keys, `Home` and `End` of the rail reach it.
 
 With both props, `renderNav` wins. The track draws its own markers and ignores `renderStepTrigger`.
 
@@ -412,7 +412,7 @@ Every parameter is optional, and only the ones you pass are written:
 
 ### Theme writer
 
-`useHubStepperTheme().setTheme()`, or `createHubStepperTheme()` outside a component, assigns properties of `style` on the document, which browsers ignore for CSS variables. Set the tokens in a stylesheet, in `style` or with the mixin.
+`useHubStepperTheme().setTheme()`, or `createHubStepperTheme()` outside a component, writes the `--hub-stepper-*` variables on the root element of the document. Keys go without the prefix.
 
 ## Contributing
 

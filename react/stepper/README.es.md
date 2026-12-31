@@ -208,7 +208,7 @@ const wizard = useRef<HubStepperHandle>(null);
 </HubStepper>;
 ```
 
-El contexto lleva `step`, `title`, `index`, `isCurrent`, `isCompleted`, `disabled`, `visited`, `valid`, `inOrder` y `reachable`. Activar el paso es cosa tuya, y el teclado también: las flechas solo funcionan en los disparadores que trae la biblioteca. Pon `role="tab"` al tuyo para que la barra conserve sus pestañas.
+El contexto lleva `step`, `title`, `index`, `isCurrent`, `isCompleted`, `disabled`, `visited`, `valid`, `inOrder` y `reachable`. Activar el paso es cosa tuya. Pon `role="tab"` a tu disparador para que las flechas, `Inicio` y `Fin` de la barra lleguen a él.
 
 Con las dos props manda `renderNav`. La línea pinta sus propias marcas y no usa `renderStepTrigger`.
 
@@ -412,7 +412,7 @@ Todos los parámetros son opcionales, y solo se escriben los que pases:
 
 ### Cambiar el tema desde el código
 
-`useHubStepperTheme().setTheme()`, o `createHubStepperTheme()` fuera de un componente, asigna propiedades de `style` en el documento, y los navegadores no las tienen en cuenta cuando son variables CSS. Pon las variables en una hoja de estilos, en `style` o con el mixin.
+`useHubStepperTheme().setTheme()`, o `createHubStepperTheme()` fuera de un componente, escribe las variables `--hub-stepper-*` en el elemento raíz del documento. Las claves van sin el prefijo.
 
 ## Contribuir
 

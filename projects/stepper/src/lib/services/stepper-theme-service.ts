@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Injectable, Renderer2, RendererFactory2, inject } from '@angular/core';
+import { Injectable, Renderer2, RendererFactory2, RendererStyleFlags2, inject } from '@angular/core';
 
 /**
  * Applies runtime CSS variable overrides for the stepper design tokens.
@@ -30,7 +30,12 @@ export class StepperThemeService {
 	 */
 	setTheme(theme: { [key: string]: string }) {
 		Object.keys(theme).forEach((key) => {
-			this.renderer.setStyle(this.document.documentElement, `--hub-stepper-${key}`, theme[key]);
+			this.renderer.setStyle(
+				this.document.documentElement,
+				`--hub-stepper-${key}`,
+				theme[key],
+				RendererStyleFlags2.DashCase
+			);
 		});
 	}
 }

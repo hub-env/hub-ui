@@ -35,9 +35,9 @@ describe('StepperThemeService', () => {
 	it('namespaces every token under --hub-stepper- on the document element', () => {
 		createHubStepperTheme().setTheme({ accent: 'rebeccapurple', 'nav-gap': '1.5rem' });
 
-		const style = document.documentElement.style as unknown as Record<string, string>;
-		expect(style['--hub-stepper-accent']).toBe('rebeccapurple');
-		expect(style['--hub-stepper-nav-gap']).toBe('1.5rem');
+		const style = document.documentElement.style;
+		expect(style.getPropertyValue('--hub-stepper-accent')).toBe('rebeccapurple');
+		expect(style.getPropertyValue('--hub-stepper-nav-gap')).toBe('1.5rem');
 	});
 });
 

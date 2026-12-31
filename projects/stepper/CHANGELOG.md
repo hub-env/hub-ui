@@ -12,6 +12,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/stepper), the repository that now
   holds every Hub UI package. Nothing changes in how you install or use this one.
 
+### Fixed
+
+- **Back, Continue and Submit no longer submit a form around the stepper.** The built-in buttons and the ones marked with
+  the button directives had no `type`, so the browser took them as submit buttons. A `type` written on your own button is
+  kept.
+- **`setTheme` writes the custom properties.** They were assigned as properties of `style`, which the browser ignores for
+  CSS variables.
+- **Buttons marked `continueButton` or `backButton` are painted in the controls row.** The stepper dropped its own button
+  and did not show yours.
+- **An animation class added after the first paint takes effect at once.** It was read only when the stepper painted
+  again for another reason.
+- **Arrows, Home and End move between your own triggers with `role="tab"`.** Only the built-in triggers listened to the
+  keyboard.
+
 ## [22.13.1] - 2026-12-28
 
 ### Fixed

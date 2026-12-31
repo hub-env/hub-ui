@@ -312,26 +312,26 @@ nothing left to refuse. It is the same contract `ng-hub-ui-portal` gives `before
 
 ### StepperComponent (`hub-stepper`)
 
-| Input | Type | Default | Description |
-| --- | --- | --- | --- |
-| `variant` | `string` | `undefined` (renders as primary) | Semantic accent for the active step pill and the next / submit controls. Built-in values: `primary`, `secondary`, `success`, `danger`, `warning`, `info`, `neutral`, `light`, `dark`. Any other string is also accepted and resolves through `--hub-sys-color-<variant>`. |
-| `backLabel` | `string \| null` | `null` | Overrides the back button label. While `null`, the translated `BACK` label is used. |
-| `continueLabel` | `string \| null` | `null` | Overrides the continue button label. While `null`, the translated `CONTINUE` label is used. |
-| `submitLabel` | `string \| null` | `null` | Overrides the submit button label. While `null`, the translated `SUBMIT` label is used. |
-| `truncateTitles` | `boolean` | `false` | Clips each rail title to `--hub-stepper-nav-title-max-width` (default `12rem`) and reveals the full text as a tooltip when it overflows. |
-| `railLabel` | `string` | `'Steps'` | Accessible name of the step rail tablist. |
-| `nav` | `'pills' \| 'track'` | `'pills'` | Which rail to draw. `'track'` paints the inline variant and gates a forward jump on the steps in between being in order. |
-| `showControls` | `boolean` | `true` | Renders the built-in previous / next / submit row. Set it to `false` when the steps bring their own buttons: the row is removed from the DOM, projected `previousButton` / `nextButton` / `submitButton` included. |
-| `railReadonly` | `boolean` | `false` | With `nav="track"`, draws the rail as a progress indicator: markers are plain elements with no tab stop, click or hover affordance, and the rail drops its `tablist` role. Ignored by the pills rail. |
-| `inOrderLabel` | `string \| null` | `null` | Overrides the status a screen reader hears on a ticked track marker. While `null`, the translated `IN_ORDER` label is used. |
-| `beforeStepChange` | `StepperStepChangeGuard \| null` | `null` | Consulted before the active step changes, while the stepper is still on the step being left. Returning `false`, a promise resolving to `false`, or a promise that rejects cancels the move. |
-| `options` | `StepperOptions` | `{}` | Visual and layout configuration. |
+| Input              | Type                             | Default                          | Description                                                                                                                                                                                                                                                               |
+| ------------------ | -------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `variant`          | `string`                         | `undefined` (renders as primary) | Semantic accent for the active step pill and the next / submit controls. Built-in values: `primary`, `secondary`, `success`, `danger`, `warning`, `info`, `neutral`, `light`, `dark`. Any other string is also accepted and resolves through `--hub-sys-color-<variant>`. |
+| `backLabel`        | `string \| null`                 | `null`                           | Overrides the back button label. While `null`, the translated `BACK` label is used.                                                                                                                                                                                       |
+| `continueLabel`    | `string \| null`                 | `null`                           | Overrides the continue button label. While `null`, the translated `CONTINUE` label is used.                                                                                                                                                                               |
+| `submitLabel`      | `string \| null`                 | `null`                           | Overrides the submit button label. While `null`, the translated `SUBMIT` label is used.                                                                                                                                                                                   |
+| `truncateTitles`   | `boolean`                        | `false`                          | Clips each rail title to `--hub-stepper-nav-title-max-width` (default `12rem`) and reveals the full text as a tooltip when it overflows.                                                                                                                                  |
+| `railLabel`        | `string`                         | `'Steps'`                        | Accessible name of the step rail tablist.                                                                                                                                                                                                                                 |
+| `nav`              | `'pills' \| 'track'`             | `'pills'`                        | Which rail to draw. `'track'` paints the inline variant and gates a forward jump on the steps in between being in order.                                                                                                                                                  |
+| `showControls`     | `boolean`                        | `true`                           | Renders the built-in previous / next / submit row. Set it to `false` when the steps bring their own buttons: the row is removed from the DOM, projected `previousButton` / `nextButton` / `submitButton` included.                                                        |
+| `railReadonly`     | `boolean`                        | `false`                          | With `nav="track"`, draws the rail as a progress indicator: markers are plain elements with no tab stop, click or hover affordance, and the rail drops its `tablist` role. Ignored by the pills rail.                                                                     |
+| `inOrderLabel`     | `string \| null`                 | `null`                           | Overrides the status a screen reader hears on a ticked track marker. While `null`, the translated `IN_ORDER` label is used.                                                                                                                                               |
+| `beforeStepChange` | `StepperStepChangeGuard \| null` | `null`                           | Consulted before the active step changes, while the stepper is still on the step being left. Returning `false`, a promise resolving to `false`, or a promise that rejects cancels the move.                                                                               |
+| `options`          | `StepperOptions`                 | `{}`                             | Visual and layout configuration.                                                                                                                                                                                                                                          |
 
-| Output | Type | Description |
-| --- | --- | --- |
-| `completed` | `OutputEmitterRef<void>` | Emitted when the last step is completed. |
-| `previousStep` | `OutputEmitterRef<number>` | Emitted when moving back. Passes the new index. |
-| `nextStep` | `OutputEmitterRef<number>` | Emitted when moving forward. Passes the new index. |
+| Output         | Type                       | Description                                        |
+| -------------- | -------------------------- | -------------------------------------------------- |
+| `completed`    | `OutputEmitterRef<void>`   | Emitted when the last step is completed.           |
+| `previousStep` | `OutputEmitterRef<number>` | Emitted when moving back. Passes the new index.    |
+| `nextStep`     | `OutputEmitterRef<number>` | Emitted when moving forward. Passes the new index. |
 
 Public members you can reach through a template reference (`<hub-stepper #stepper>`):
 
@@ -349,11 +349,11 @@ Public members you can reach through a template reference (`<hub-stepper #steppe
 
 ### StepComponent (`hub-step`)
 
-| Input | Type | Default | Description |
-| --- | --- | --- | --- |
-| `title` | `string \| undefined` | `undefined` | Text displayed in the rail. Falls back to `Step N` when omitted. |
-| `disabled` | `boolean` | `false` | Prevents navigation to this step through the rail and the built-in controls. |
-| `valid` | `boolean \| null` | `null` | Your verdict on this step's data. `null` means nothing has been said, and the step then counts as in order once visited. |
+| Input      | Type                  | Default     | Description                                                                                                              |
+| ---------- | --------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `title`    | `string \| undefined` | `undefined` | Text displayed in the rail. Falls back to `Step N` when omitted.                                                         |
+| `disabled` | `boolean`             | `false`     | Prevents navigation to this step through the rail and the built-in controls.                                             |
+| `valid`    | `boolean \| null`     | `null`      | Your verdict on this step's data. `null` means nothing has been said, and the step then counts as in order once visited. |
 
 Two read-only signals come with it: `visited`, set by the stepper when the step is actually reached
 (a jump over it does not count, and walking back does not unset it), and `inOrder`, the stated
@@ -365,7 +365,7 @@ validity when there is one and `visited` otherwise.
 
 | Directive                 | Selectors                                      | Applies to      | Purpose                                                                                                                                                                                                                                                                                                                                                 |
 | ------------------------- | ---------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NextButtonDirective`     | `button[nextButton]`, `button[continueButton]` | `<button>`      | Calls `goToNext()` and disables the button while the next step is not reachable.                                                                                                                                                                                                                                                                          |
+| `NextButtonDirective`     | `button[nextButton]`, `button[continueButton]` | `<button>`      | Calls `goToNext()` and disables the button while the next step is not reachable.                                                                                                                                                                                                                                                                        |
 | `PreviousButtonDirective` | `button[previousButton]`, `button[backButton]` | `<button>`      | Calls `goToPrevious()` and disables the button when there is no enabled previous step.                                                                                                                                                                                                                                                                  |
 | `SubmitButtonDirective`   | `button[submitButton]`                         | `<button>`      | Calls `complete()` and disables the button while the current step is `disabled` or out of order.                                                                                                                                                                                                                                                        |
 | `StepperNavDirective`     | `[hubStepperNav]`, `[stepperNav]`              | `<ng-template>` | Replaces the built-in rail. Context: `steps`, `currentIndex`.                                                                                                                                                                                                                                                                                           |

@@ -35,7 +35,9 @@ const glue: Record<string, Glue> = {
 		react: Object.assign(HubStepper, { name: 'HubStepper' }),
 		slots: {
 			'button[previousButton]': 'previousButton',
+			'button[backButton]': 'previousButton',
 			'button[nextButton]': 'nextButton',
+			'button[continueButton]': 'nextButton',
 			'button[submitButton]': 'submitButton'
 		},
 		instance: (handle) => ({

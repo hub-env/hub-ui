@@ -35,9 +35,10 @@
 @if (showControls()) {
 	<div class="hub-stepper__controls stepper__controls">
 		@if (currentIndex() > 0) {
-			<ng-content select="button[previousButton]"></ng-content>
+			<ng-content select="button[previousButton], button[backButton]"></ng-content>
 			@if (!previousButton()) {
 				<button
+					type="button"
 					class="hub-stepper__button hub-stepper__button--back stepper__button stepper__button--back"
 					(click)="goToPrevious()"
 					[disabled]="!canNavigateTo(currentIndex() - 1)"
@@ -53,9 +54,10 @@
 		}
 
 		@if (currentIndex() < steps().length - 1) {
-			<ng-content select="button[nextButton]"></ng-content>
+			<ng-content select="button[nextButton], button[continueButton]"></ng-content>
 			@if (!nextButton()) {
 				<button
+					type="button"
 					class="hub-stepper__button hub-stepper__button--next stepper__button stepper__button--next"
 					(click)="goToNext()"
 					[disabled]="!isReachable(currentIndex() + 1)"
@@ -74,6 +76,7 @@
 			<ng-content select="button[submitButton]"></ng-content>
 			@if (!submitButton()) {
 				<button
+					type="button"
 					class="hub-stepper__button hub-stepper__button--submit stepper__button stepper__button--submit"
 					(click)="complete()"
 					[disabled]="!isValidStepIndex(currentIndex()) || !isInOrder(currentIndex())"
@@ -95,7 +98,7 @@
 		[attr.aria-label]="railLabel()"
 	>
 		@for (step of steps; track $index; let i = $index) {
-			<li class="hub-stepper__nav-item stepper__nav-item" role="presentation">
+			<li class="hub-stepper__nav-item stepper__nav-item" role="presentation" (keydown)="onRailKeydown($event, i)">
 				<ng-container
 					[ngTemplateOutlet]="stepTriggerTpt() || defaultNavTriggerTpt"
 					[ngTemplateOutletContext]="{

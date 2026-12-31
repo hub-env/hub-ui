@@ -68,6 +68,7 @@ export class StepperComponent implements AfterContentInit, OnDestroy {
 	#cdr = inject(ChangeDetectorRef);
 	#hostRef = inject(ElementRef<HTMLElement>);
 	#animationFrameId: number | null = null;
+	#classWatcher: MutationObserver | null = null;
 
 	/** Unique per-instance token used to build stable ARIA ids for tabs and panels. */
 	readonly #instanceId = nextStepperInstanceId++;
@@ -327,13 +328,24 @@ export class StepperComponent implements AfterContentInit, OnDestroy {
 	 * between enabled step tabs (wrapping, skipping disabled steps), Home/End
 	 * jump to the first/last enabled tab, and Enter/Space activates the
 	 * focused step under the same permission model as clicking its trigger
-	 * (`canActivate`). Moving focus never changes the active step.
+	 * (`canActivate`). Moving focus never changes the active step. A `hubStepTrigger`
+	 * control gets the arrows, Home and End only.
 	 *
 	 * @param event Keyboard event fired on a rail tab.
 	 * @param index Step index of the tab that received the event.
 	 */
 	protected onRailKeydown(event: KeyboardEvent, index: number): void {
-		if (event.key === 'Enter' || event.key === ' ') {
+		const activation = event.key === 'Enter' || event.key === ' ';
+		// The rail item listens for the controls of a `hubStepTrigger` template, which have no
+		// listener of their own. Only those with `role="tab"` are part of the rail, and Enter and
+		// Space are left to their own handlers.
+		if ((event.currentTarget as Element).classList.contains('hub-stepper__nav-item')) {
+			const own = this.stepTriggerTpt() && !event.defaultPrevented && !activation;
+			if (!own || (event.target as Element).getAttribute('role') !== 'tab') {
+				return;
+			}
+		}
+		if (activation) {
 			event.preventDefault();
 			if (this.canActivate(index)) {
 				this.goTo(index);
@@ -399,13 +411,27 @@ export class StepperComponent implements AfterContentInit, OnDestroy {
 	 * stepper starts on as visited — the one step no navigation ever passes through.
 	 */
 	ngAfterContentInit(): void {
+		this.#watchHostClasses();
 		this.initializeSteps();
 		this.steps()[this.currentIndex()]?.visited.set(true);
 	}
 
-	/** Clears pending animation frame callbacks on component destroy. */
+	/** Clears pending animation frame callbacks and stops watching the host on component destroy. */
 	ngOnDestroy(): void {
+		this.#classWatcher?.disconnect();
 		this.clearAnimationFrame();
+	}
+
+	/**
+	 * The animation opt-in is a class the application sets on the host, and nothing tells this
+	 * component when it changes, so it watches the attribute.
+	 */
+	#watchHostClasses(): void {
+		if (typeof MutationObserver === 'undefined') {
+			return;
+		}
+		this.#classWatcher = new MutationObserver(() => this.#cdr.markForCheck());
+		this.#classWatcher.observe(this.#hostRef.nativeElement, { attributeFilter: ['class'] });
 	}
 
 	/**

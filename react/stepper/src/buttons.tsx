@@ -23,6 +23,8 @@ function stepperButton(
 		const off = disabled || disabledIn(stepper);
 		return (
 			<Tag
+				/* A button without a type would submit the form around the stepper. Another tag has no use for it. */
+				type={typeof Tag === 'string' && Tag !== 'button' ? undefined : 'button'}
 				{...rest}
 				ref={ref}
 				className={hubClassNames(

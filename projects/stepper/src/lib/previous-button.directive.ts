@@ -9,6 +9,8 @@ import { StepperComponent } from './stepper/stepper.component';
 	selector: 'button[previousButton], button[backButton]',
 	standalone: true,
 	host: {
+		// A button written without a type would submit the form around the stepper. A type on the element wins.
+		type: 'button',
 		class: 'hub-stepper__button hub-stepper__button--back stepper__button stepper__button--back',
 		'[disabled]': 'disabled()',
 		'(click)': 'stepper.goToPrevious()'

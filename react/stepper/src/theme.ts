@@ -4,15 +4,12 @@ export interface HubStepperTheme {
 	setTheme(theme: { [key: string]: string }): void;
 }
 
-/**
- * The theme writer. It assigns each token as a property of `style`, which browsers ignore for custom
- * properties: set them in a stylesheet when they have to take effect.
- */
+/** The theme writer. It sets each token as a custom property of the root element. */
 export function createHubStepperTheme(): HubStepperTheme {
 	return {
 		setTheme(theme) {
-			const style = document.documentElement.style as unknown as Record<string, string>;
-			for (const [name, value] of Object.entries(theme)) style[`--hub-stepper-${name}`] = value;
+			const { style } = document.documentElement;
+			for (const [name, value] of Object.entries(theme)) style.setProperty(`--hub-stepper-${name}`, value);
 		}
 	};
 }
