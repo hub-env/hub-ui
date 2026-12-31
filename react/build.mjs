@@ -48,6 +48,22 @@ const WORDS = [
 		/This stylesheet is injected at RUNTIME, so it always lands after the sheet the(\s+\/\/) consuming application shipped\./g,
 		'This sheet may be loaded after the one of your application.'
 	],
+	[
+		/\/\/ Import this when you use the `\[hubIcon\]`[\s\S]*?injects these styles on its own\)\./g,
+		'// Included in `react-hub-ui-icons/styles.css`, with the rest of the styles of the package.'
+	],
+	[
+		/The component ships its own structure: nothing here has to be imported for a(\s+\/\/) sheet to render\. /g,
+		'The structure of the sheet is in `react-hub-ui-spreadsheet/styles.css`.\n// '
+	],
+	[
+		/Component structure ships compiled with each component: nothing here has to[\s\S]*?paginator to render\. /g,
+		'The structure of the table, the list and the paginator is in `react-hub-ui-paginable/styles.css`.\n// '
+	],
+	[
+		/Component-specific structure ships with each component\./g,
+		'The structure of each component is in\n// `react-hub-ui-forms/styles.css`.'
+	],
 	[/\bng-hub-ui-(?!ds\b)/g, 'react-hub-ui-'],
 	[/hub-button(?:,| or) \[hubButton\]/g, '.hub-btn'],
 	[/`<hub-([\w-]+)>` \/ `\[hub\w+\]`/g, (_, tag) => `\`<hub-${tag}>\``],
