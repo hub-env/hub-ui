@@ -68,33 +68,48 @@ export function watchBadgeContent(
 
 /**
  * The tooltip of one badge: the one of the adapter when there is one, or the native `title`
- * attribute otherwise. An empty text removes both.
+ * attribute otherwise. A `title` the page has written on the badge gives way while there is a text
+ * to show, and is put back when there is none.
  */
 export function badgeTooltip(host: HTMLElement, adapter: HubBadgeTooltipAdapter | null) {
 	let handle: HubBadgeTooltipHandle | null = null;
+	/** The `title` of the page, while the tooltip of the badge is in its place. */
+	let replaced: { readonly title: string | null } | null = null;
+	const write = (title: string | null) =>
+		title === null ? host.removeAttribute('title') : host.setAttribute('title', title);
+	const giveBack = () => {
+		if (replaced) {
+			write(replaced.title);
+			replaced = null;
+		}
+	};
 	const destroy = () => {
 		handle?.destroy();
 		handle = null;
+		giveBack();
 	};
 
 	return {
 		show(text: string): void {
-			if (adapter) {
-				host.removeAttribute('title');
-				if (!text) {
-					destroy();
-				} else if (handle) {
-					handle.update(text);
-				} else {
-					handle = adapter.attach(host, text);
-				}
+			if (!text) {
+				destroy();
 				return;
 			}
 
-			if (text) {
-				host.setAttribute('title', text);
+			replaced ??= { title: host.getAttribute('title') };
+
+			if (!adapter) {
+				write(text);
+				return;
+			}
+
+			// The native title on top of the richer tooltip would say it twice.
+			write(null);
+
+			if (handle) {
+				handle.update(text);
 			} else {
-				host.removeAttribute('title');
+				handle = adapter.attach(host, text);
 			}
 		},
 		destroy

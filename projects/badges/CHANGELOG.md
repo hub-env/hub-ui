@@ -7,6 +7,11 @@
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/badges), the repository that now
   holds every Hub UI package. Nothing changes in how you install or use this one.
 
+### Fixed
+
+- **A `title` written on the badge is kept.** A badge with no tooltip to show erased it. It now gives way only while the
+  badge has a tooltip, and comes back afterwards.
+
 ## [22.9.2] - 2026-10-26
 
 ### Changed

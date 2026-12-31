@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideHubBadgeTooltip } from '../../badge-tooltip';
 import { HubBadgeComponent } from './badge.component';
 
 /** Anything a keyboard or a screen reader treats as a single, activatable control. */
@@ -51,7 +52,58 @@ class HostBadgeComponent {
 	}
 }
 
+/** A badge named by the application itself, with or without a tooltip of its own. */
+@Component({
+	standalone: true,
+	imports: [HubBadgeComponent],
+	template: `<hub-badge title="From the page" [tooltip]="tooltip()">Live</hub-badge>`
+})
+class TitledBadgeComponent {
+	readonly tooltip = signal('');
+}
+
 describe('HubBadgeComponent', () => {
+	it('keeps the title of the page while it has no tooltip to show', async () => {
+		const fixture = TestBed.createComponent(TitledBadgeComponent);
+		const title = () => (fixture.nativeElement.querySelector('hub-badge') as HTMLElement).getAttribute('title');
+		const show = async (tooltip: string) => {
+			fixture.componentInstance.tooltip.set(tooltip);
+			fixture.detectChanges();
+			await fixture.whenStable();
+		};
+
+		await show('');
+		expect(title()).toBe('From the page');
+
+		await show('From the badge');
+		expect(title()).toBe('From the badge');
+
+		await show('');
+		expect(title()).toBe('From the page');
+	});
+
+	it('gives the title back when the adapter has nothing to show, and hides it while it does', async () => {
+		TestBed.configureTestingModule({
+			providers: [provideHubBadgeTooltip({ attach: () => ({ update: () => undefined, destroy: () => undefined }) })]
+		});
+		const fixture = TestBed.createComponent(TitledBadgeComponent);
+		const badge = () => fixture.nativeElement.querySelector('hub-badge') as HTMLElement;
+		const show = async (tooltip: string) => {
+			fixture.componentInstance.tooltip.set(tooltip);
+			fixture.detectChanges();
+			await fixture.whenStable();
+		};
+
+		await show('');
+		expect(badge().getAttribute('title')).toBe('From the page');
+
+		await show('From the badge');
+		expect(badge().hasAttribute('title')).toBe(false);
+
+		await show('');
+		expect(badge().getAttribute('title')).toBe('From the page');
+	});
+
 	it('applies the configured variant, size, shape and semantic data attribute', async () => {
 		const fixture = await TestBed.configureTestingModule({
 			imports: [HostBadgeComponent]
