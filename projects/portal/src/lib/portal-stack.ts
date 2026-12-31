@@ -127,7 +127,11 @@ export class HubPortalStack {
 
 		// Dismiss all existing portals, then register and show the new one once they are hidden
 		this._core.replaceAll(
-			(portal, done) => portal.hidden.pipe(take(1)).subscribe(() => done()),
+			(portal, hidden, refused) => {
+				// On completion, which also answers for a portal that has just closed without animation.
+				portal.hidden.subscribe({ complete: hidden });
+				portal['_refused'] = refused;
+			},
 			() => {
 				this._attachWindowComponent(containerEl, windowCmptRef);
 
@@ -137,7 +141,8 @@ export class HubPortalStack {
 
 				newPortalRef.update(options);
 				windowCmptRef.changeDetectorRef.detectChanges();
-			}
+			},
+			() => newPortalRef['_discard']('toggle')
 		);
 
 		// Setup hidden cleanup like in open()

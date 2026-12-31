@@ -308,6 +308,8 @@ this.portal.toggle(Component2);
 this.portal.toggle(Component3);
 ```
 
+An open portal whose `beforeDismiss` says no stays, and the new one is not shown: its `result` is rejected.
+
 This method is ideal when:
 
 - You want to ensure only one portal is visible at a time
@@ -626,8 +628,6 @@ called: if you call it during server rendering, guard the call yourself.
 ## 📊 Changelog
 
 All notable changes to this library are documented in [CHANGELOG.md](./CHANGELOG.md), following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
-The current version is **22.2.0**.
 
 ## 🤝 Contribution
 

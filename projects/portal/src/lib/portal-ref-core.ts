@@ -21,23 +21,22 @@ export function createPortalResult<R>() {
  *
  * @param beforeDismiss - The guard of the portal.
  * @param dismiss - What dismisses it.
+ * @param refused - Told when the guard says no.
  */
-export function guardPortalDismiss(beforeDismiss: (() => boolean | Promise<boolean>) | undefined, dismiss: () => void): void {
+export function guardPortalDismiss(
+	beforeDismiss: (() => boolean | Promise<boolean>) | undefined,
+	dismiss: () => void,
+	refused: () => void = () => {}
+): void {
 	if (!beforeDismiss) {
 		dismiss();
 		return;
 	}
+	const settle = (answer: unknown) => (answer !== false ? dismiss() : refused());
 	const answer = beforeDismiss();
 	if (isPromise<boolean>(answer)) {
-		answer.then(
-			(result) => {
-				if (result !== false) {
-					dismiss();
-				}
-			},
-			() => {}
-		);
-	} else if (answer !== false) {
-		dismiss();
+		answer.then(settle, refused);
+	} else {
+		settle(answer);
 	}
 }

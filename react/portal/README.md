@@ -278,6 +278,8 @@ portal.toggle(Second);
 portal.toggle(Third);
 ```
 
+An open portal whose `beforeDismiss` says no stays, and `toggle()` does not show the new one: its `result` is rejected.
+
 ### Which one
 
 - Use `open()` when several portals have to be visible at once
@@ -505,8 +507,6 @@ body.hub-portal-open {
 ## 📊 Changelog
 
 Every change is written in [CHANGELOG.md](./CHANGELOG.md), following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Breaking changes are explained in [BREAKING_CHANGES.md](./BREAKING_CHANGES.md).
-
-The current version is **19.0.0**.
 
 ## 🤝 Contribution
 

@@ -278,6 +278,8 @@ portal.toggle(Second);
 portal.toggle(Third);
 ```
 
+Si el `beforeDismiss` de un portal abierto se niega, ese portal se queda y `toggle()` no muestra el nuevo: su `result` se rechaza.
+
 ### Cuál usar
 
 - Usa `open()` cuando deban verse varios portales a la vez
@@ -505,8 +507,6 @@ body.hub-portal-open {
 ## 📊 Registro de cambios
 
 Los cambios se escriben en [CHANGELOG.md](./CHANGELOG.md), siguiendo [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Los cambios que rompen se explican en [BREAKING_CHANGES.md](./BREAKING_CHANGES.md).
-
-La versión actual es la **19.0.0**.
 
 ## 🤝 Contribución
 

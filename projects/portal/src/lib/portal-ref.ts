@@ -48,6 +48,9 @@ export class HubPortalRef<C = any, R = any> {
 	private _hidden = new Subject<void>();
 	private _resolve!: (result: R | PromiseLike<R>) => void;
 	private _reject!: (reason?: any) => void;
+	private _closing = false;
+	/** Set by `toggle()`, which has to know when `beforeDismiss` says no. */
+	private _refused?: () => void;
 
 	private _applyWindowOptions(options: HubPortalOptions): void {
 		const opts: any = options as any;
@@ -147,7 +150,7 @@ export class HubPortalRef<C = any, R = any> {
 	 * The `HubMobalRef.result` promise will be resolved with the provided value.
 	 */
 	close(result?: R): void {
-		if (this._windowCmptRef) {
+		if (this._windowCmptRef && !this._closing) {
 			// Closing without a value legitimately pushes `undefined` through the `R`-typed
 			// stream, mirroring the optional parameter.
 			this._closed.next(result as R);
@@ -157,6 +160,10 @@ export class HubPortalRef<C = any, R = any> {
 	}
 
 	private _dismiss(reason?: any) {
+		// An asynchronous `beforeDismiss` may answer when the portal is already on its way out.
+		if (this._closing) {
+			return;
+		}
 		this._dismissed.next(reason);
 		this._reject(reason);
 		this._removePortalElements();
@@ -168,12 +175,32 @@ export class HubPortalRef<C = any, R = any> {
 	 * The `HubPortalRef.result` promise will be rejected with the provided value.
 	 */
 	dismiss(reason?: any): void {
-		if (this._windowCmptRef) {
-			guardPortalDismiss(this._beforeDismiss, () => this._dismiss(reason));
+		if (this._windowCmptRef && !this._closing) {
+			guardPortalDismiss(
+				this._beforeDismiss,
+				() => this._dismiss(reason),
+				() => this._refused?.()
+			);
 		}
 	}
 
+	/** Disposes of a portal that was never shown, so there is no window to hide. */
+	private _discard(reason: any) {
+		this._closing = true;
+		this._dismissed.next(reason);
+		this._reject(reason);
+		this._windowCmptRef.destroy();
+		this._contentRef?.viewRef?.destroy();
+		this._windowCmptRef = <any>null;
+		this._contentRef = <any>null;
+		this._hidden.next();
+		this._hidden.complete();
+	}
+
 	private _removePortalElements() {
+		// Closing again while the window leaves would settle and report the portal twice.
+		this._closing = true;
+
 		const windowTransition$ = this._windowCmptRef.instance.hide();
 
 		// hiding window

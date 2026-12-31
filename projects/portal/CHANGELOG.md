@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`toggle()` does nothing when an open portal refuses to close.** The new portal waited unseen
+  and came up later, when the old one was closed. Its `result` is now rejected. Breaking changes: none.
+- **`toggle()` right after `close()` shows the new portal.** Without animation it waited for ever for
+  the one that had just closed.
+- **Closing a portal twice while it leaves reports it once.** `closed` emitted again and the focus
+  ended on the body.
+- **The focus stays in the portal on top.** Closing a portal underneath, or replacing one with
+  `toggle()`, could give the focus back to an element behind the open window.
+- **The README no longer states a version number.** It said 22.2.0.
+
 ### Changed
 
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/portal), the repository that now
@@ -218,7 +230,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Aligned with Angular 22.
 - README documentation standardized.
-
 
 ## [0.3.4] - 2026-06-14
 

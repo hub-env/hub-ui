@@ -308,6 +308,8 @@ this.portal.toggle(Component2);
 this.portal.toggle(Component3);
 ```
 
+Si el `beforeDismiss` de un portal abierto se niega, ese portal se queda y el nuevo no se muestra: su `result` se rechaza.
+
 Este método es ideal cuando:
 
 - Quieres asegurar que solo un portal sea visible a la vez
@@ -627,8 +629,6 @@ lo llamas durante el renderizado en servidor, pon tú la guarda.
 ## 📊 Registro de cambios
 
 Todos los cambios relevantes de esta librería se documentan en [CHANGELOG.md](./CHANGELOG.md), siguiendo [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) y [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
-
-La versión actual es la **22.2.0**.
 
 ## 🤝 Contribución
 

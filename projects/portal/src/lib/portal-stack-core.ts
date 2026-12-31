@@ -138,20 +138,26 @@ export class PortalStackCore<Ref extends PortalStackRef> {
 	}
 
 	/**
-	 * Dismisses every open portal and, once all of them are hidden, shows the next one.
+	 * Dismisses every open portal and, once all of them are hidden, shows the next one. A portal
+	 * that refuses to be dismissed stays, and the next one is called off.
 	 *
-	 * @param whenHidden - Calls `done` when a portal is hidden.
+	 * @param watch - Calls `hidden` when a portal is hidden, or `refused` when its guard says no.
 	 * @param show - Shows the next portal.
+	 * @param cancel - Disposes of the next portal.
 	 */
-	replaceAll(whenHidden: (ref: Ref, done: () => void) => void, show: () => void): void {
-		const hidden = [...this._refs].map(
+	replaceAll(watch: (ref: Ref, hidden: () => void, refused: () => void) => void, show: () => void, cancel: () => void): void {
+		const answers = [...this._refs].map(
 			(ref) =>
-				new Promise<void>((resolve) => {
-					whenHidden(ref, resolve);
+				new Promise<boolean>((resolve) => {
+					watch(
+						ref,
+						() => resolve(true),
+						() => resolve(false)
+					);
 					ref.dismiss('toggle');
 				})
 		);
-		Promise.all(hidden).then(show);
+		Promise.all(answers).then((left) => (left.every(Boolean) ? show() : cancel()));
 	}
 
 	dismissAll(reason?: any): void {

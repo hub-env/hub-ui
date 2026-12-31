@@ -66,7 +66,15 @@ export class HubPortalStack {
 		outlet: HubOutlet = hubOutlet()
 	): HubPortalRef<C, R> {
 		const { ref, show } = this.#prepare<C, R>(content, options, outlet);
-		this.#core.replaceAll((portal, done) => portal.hidden.subscribe(done), show);
+		this.#core.replaceAll(
+			(portal, hidden, refused) => {
+				/* On completion, which also answers for a portal that has just closed without animation. */
+				portal.hidden.subscribe(undefined, hidden);
+				portal['refused'] = refused;
+			},
+			show,
+			() => ref['discard']('toggle')
+		);
 		return ref;
 	}
 

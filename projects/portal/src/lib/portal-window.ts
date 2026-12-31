@@ -191,7 +191,7 @@ export class HubPortalWindow implements OnInit, OnDestroy {
 
 	private _restoreFocus() {
 		this._zone.runOutsideAngular(() => {
-			restorePortalFocus(this._document, this._elWithFocus);
+			restorePortalFocus(this._document, this._elWithFocus, this._elRef.nativeElement);
 			this._elWithFocus = null;
 		});
 	}

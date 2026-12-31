@@ -128,7 +128,7 @@ export const PortalWindow = forwardRef<PortalWindowHandle, PortalWindowProps>(fu
 					done
 				);
 				releaseEscape.current?.();
-				restorePortalFocus(host.ownerDocument, returnFocus.current);
+				restorePortalFocus(host.ownerDocument, returnFocus.current, host);
 				returnFocus.current = null;
 			}
 		}),

@@ -19,6 +19,9 @@ export class HubPortalRef<C = any, R = any> {
 	readonly #resolve: (result: R) => void;
 	readonly #reject: (reason?: any) => void;
 	#session: PortalSession<C> | null;
+	#closing = false;
+	/** Set by `toggle()`, which has to know when `beforeDismiss` says no. */
+	private refused?: () => void;
 
 	/**
 	 * @internal Portals are created by the stack.
@@ -35,8 +38,10 @@ export class HubPortalRef<C = any, R = any> {
 		session.onDismiss = (reason) => this.dismiss(reason);
 		/* With nothing left to paint it, as when its `HubOutletProvider` unmounts, the portal is over. */
 		session.onAbandoned = () => {
-			this.#dismissed.next(undefined);
-			this.#reject();
+			if (!this.#closing) {
+				this.#dismissed.next(undefined);
+				this.#reject();
+			}
 			this.#remove();
 		};
 		session.onShown = () => {
@@ -83,7 +88,7 @@ export class HubPortalRef<C = any, R = any> {
 
 	/** Closes the portal, which resolves {@link result}. */
 	close(result?: R): void {
-		if (!this.#session) return;
+		if (!this.#session || this.#closing) return;
 		this.#closed.next(result as R);
 		this.#resolve(result as R);
 		this.#remove();
@@ -91,15 +96,26 @@ export class HubPortalRef<C = any, R = any> {
 
 	/** Dismisses the portal, which rejects {@link result}, unless `beforeDismiss` says no. */
 	dismiss(reason?: any): void {
-		if (!this.#session) return;
-		guardPortalDismiss(this.beforeDismiss, () => {
-			this.#dismissed.next(reason);
-			this.#reject(reason);
-			this.#remove();
-		});
+		if (!this.#session || this.#closing) return;
+		guardPortalDismiss(
+			this.beforeDismiss,
+			() => {
+				// An asynchronous `beforeDismiss` may answer when the portal is already on its way out.
+				if (!this.#closing) this.discard(reason);
+			},
+			() => this.refused?.()
+		);
+	}
+
+	/** Rejects the result and takes the window away, if it ever reached the page. */
+	private discard(reason: unknown): void {
+		this.#dismissed.next(reason);
+		this.#reject(reason);
+		this.#remove();
 	}
 
 	#remove(): void {
+		this.#closing = true;
 		this.#session?.hide(() => {
 			this.#session = null;
 			this.#hidden.next();

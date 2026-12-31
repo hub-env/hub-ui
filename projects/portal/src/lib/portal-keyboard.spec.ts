@@ -96,3 +96,115 @@ describe('portal Escape dismissal', () => {
 		expect(portal.hasOpenPortals()).toBe(true);
 	});
 });
+
+describe('portal stack and focus', () => {
+	let opener: HTMLButtonElement;
+
+	beforeEach(() => {
+		TestBed.configureTestingModule({ imports: [HubPortalModule, PortalContent] });
+		opener = document.body.appendChild(document.createElement('button'));
+		opener.focus();
+	});
+
+	afterEach(async () => {
+		TestBed.inject(HubPortal).dismissAll();
+		await settle();
+		document.querySelectorAll('.portal, style.slow-portal').forEach((el) => el.remove());
+		opener.remove();
+	});
+
+	/** Gives the window and its dialog a closing transition that takes a while. */
+	function slowDown(): void {
+		const style = document.head.appendChild(document.createElement('style'));
+		style.className = 'slow-portal';
+		style.textContent = '.portal, .portal-dialog { transition-duration: 0.05s; transition-delay: 0s; }';
+	}
+
+	const windows = () => document.querySelectorAll('.portal').length;
+
+	/** Long enough for a window to appear or to leave. */
+	const painted = () => new Promise<void>((resolve) => setTimeout(resolve, 150));
+
+	it('leaves the page as it was when beforeDismiss refuses to make room for toggle', async () => {
+		const portal = TestBed.inject(HubPortal);
+		const first = portal.open(PortalContent, { animation: false, beforeDismiss: () => false });
+		await settle();
+
+		const second = portal.toggle(PortalContent, { animation: false });
+		let refused = false;
+		second.result.catch(() => (refused = true));
+		await settle();
+
+		expect(refused).toBe(true);
+		expect(second.componentInstance).toBeUndefined();
+		expect(windows()).toBe(1);
+
+		first.close();
+		await settle();
+
+		expect(windows()).toBe(0);
+		expect(portal.hasOpenPortals()).toBe(false);
+		expect(document.body.classList.contains('hub-portal-open')).toBe(false);
+	});
+
+	it('closes once when it is told twice while the window leaves', async () => {
+		slowDown();
+		const portal = TestBed.inject(HubPortal);
+		const ref = portal.open<unknown, string>(PortalContent);
+		await painted();
+		const closed: string[] = [];
+		const dismissed: unknown[] = [];
+		ref.closed.subscribe((value) => closed.push(value));
+		ref.dismissed.subscribe((value) => dismissed.push(value));
+
+		ref.close('first');
+		expect(windows()).toBe(1);
+		ref.close('second');
+		ref.dismiss('third');
+		await painted();
+
+		expect(closed).toEqual(['first']);
+		expect(dismissed).toEqual([]);
+		expect(windows()).toBe(0);
+		expect(document.activeElement).toBe(opener);
+	});
+
+	it('keeps the focus in the window on top when the one below closes', async () => {
+		const portal = TestBed.inject(HubPortal);
+		const below = portal.open(PortalContent, { animation: false });
+		await settle();
+		portal.open(PortalContent, { animation: false }).result.catch(() => {});
+		await settle();
+
+		below.close();
+		await settle();
+
+		expect(topWindow().contains(document.activeElement)).toBe(true);
+	});
+
+	it('keeps the focus in the window that toggle puts in place of another', async () => {
+		const portal = TestBed.inject(HubPortal);
+		portal.open(PortalContent, { animation: false }).result.catch(() => {});
+		await settle();
+
+		portal.toggle(PortalContent, { animation: false }).result.catch(() => {});
+		await settle();
+		await settle();
+
+		expect(windows()).toBe(1);
+		expect(topWindow().contains(document.activeElement)).toBe(true);
+	});
+
+	it('shows the portal of a toggle that comes right after a close', async () => {
+		const portal = TestBed.inject(HubPortal);
+		const first = portal.open(PortalContent, { animation: false });
+		await settle();
+
+		first.close();
+		portal.toggle(PortalContent, { animation: false }).result.catch(() => {});
+		await settle();
+		await settle();
+
+		expect(windows()).toBe(1);
+	});
+});

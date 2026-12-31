@@ -41,17 +41,31 @@ export function focusPortalWindow(element: HTMLElement): void {
 	}
 }
 
+/** Marks a window that is on its way out, and so no longer covers anything. */
+const LEAVING_ATTRIBUTE = 'data-hub-portal-leaving';
+
 /**
  * Gives the focus back to the element that had it before the portal opened, or to the body when
- * it is gone. It waits for the next task, so the window can leave the page first.
+ * it is gone. It waits for the next task, so the window can leave the page first. While another
+ * window stays open the focus goes no further than the top one.
  *
  * @param document - Document of the window.
  * @param previous - Element focused before the portal opened.
+ * @param leaving - The window that is closing.
  */
-export function restorePortalFocus(document: Document, previous: Element | null): void {
+export function restorePortalFocus(document: Document, previous: Element | null, leaving: Element): void {
+	leaving.setAttribute(LEAVING_ATTRIBUTE, '');
 	const body = document.body;
 	const elementToFocus = previous instanceof HTMLElement && body.contains(previous) ? previous : body;
-	setTimeout(() => elementToFocus.focus());
+	setTimeout(() => {
+		const open = document.querySelectorAll<HTMLElement>(`hub-portal-window:not([${LEAVING_ATTRIBUTE}])`);
+		const top = open[open.length - 1];
+		if (!top || top.contains(elementToFocus)) {
+			elementToFocus.focus();
+		} else {
+			focusPortalWindow(top);
+		}
+	});
 }
 
 /**
