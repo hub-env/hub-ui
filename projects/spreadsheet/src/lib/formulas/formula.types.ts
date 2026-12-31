@@ -39,6 +39,7 @@ export interface HubFormulaSuccess {
 	readonly value: HubFormulaValue;
 }
 
+/** What running a formula gives: its value, or why there is none. */
 export type HubFormulaOutcome = HubFormulaSuccess | HubFormulaFailure;
 
 /** What a formula is allowed to ask about the sheet around it. */

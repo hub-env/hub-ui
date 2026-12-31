@@ -11,6 +11,7 @@ export type HubSelectConfig = SelectConfig;
 export const HUB_SELECT_CONFIG = createContext<HubSelectConfig>(selectConfigDefaults);
 
 export interface HubSelectConfigProviderProps extends Partial<HubSelectConfig> {
+	/** The part of the application whose selects use these settings. */
 	children?: ReactNode;
 }
 

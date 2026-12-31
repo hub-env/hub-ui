@@ -51,6 +51,7 @@ export const HUB_FILE_UPLOADER = createContext<HubFileUploader | null>(null);
 export interface HubFileUploaderProviderProps {
 	/** What sends the files. */
 	uploader: HubFileUploader;
+	/** The part of the application whose file fields use it. */
 	children?: ReactNode;
 }
 

@@ -12,6 +12,7 @@ export interface HubFieldHandle {
 	toggle(): void;
 }
 
+/** What {@link useHubFormControl} takes. */
 export interface HubFormControlOptions {
 	/** Marks the field with an asterisk and asks for a value. @default false */
 	required?: boolean | null;

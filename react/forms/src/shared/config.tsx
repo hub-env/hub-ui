@@ -10,6 +10,7 @@ import {
 export const HUB_FORMS_CONFIG = createContext<HubFormsConfig>(defaultHubFormsConfig);
 
 export interface HubFormsProviderProps {
+	/** The part of the application whose fields use these settings. */
 	children?: ReactNode;
 	/** Builds the message of a validation error. HTML is allowed. */
 	invalidFeedbackTemplateFn?: HubFormsConfig['invalidFeedbackTemplateFn'];

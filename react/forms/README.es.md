@@ -824,7 +824,7 @@ Para otro bloque pasa su ref, y más selectores que cuenten como error: `useHubS
 
 #### Fieldsets
 
-`HubFieldset` pinta un `<hub-fieldset>` con un `<fieldset>` dentro. Con `as="fieldset"` el fieldset es el elemento raíz, un elemento menos.
+`HubFieldset` pinta un elemento `hub-fieldset` con un `<fieldset>` dentro. Con `as="fieldset"` el fieldset es el elemento raíz, un elemento menos.
 
 ```tsx
 <HubFieldset as="fieldset" legend="Credenciales" group={{ errors }}>
