@@ -20,6 +20,8 @@ export class HubModalRef<C = any, R = any> {
 	};
 	readonly #outcome = createModalResult<R>();
 	#session: ModalSession<C> | null;
+	/** Set once the modal starts to leave; it can only leave once. */
+	#closing = false;
 
 	/**
 	 * @internal Modals are created by the stack.
@@ -77,7 +79,7 @@ export class HubModalRef<C = any, R = any> {
 
 	/** Closes the modal, which resolves {@link result}. */
 	close(result?: R): void {
-		if (!this.#session) return;
+		if (!this.#session || this.#closing) return;
 		this.#events.closed.next(result as R);
 		this.#outcome.resolve(result as R);
 		this.#remove();
@@ -85,8 +87,11 @@ export class HubModalRef<C = any, R = any> {
 
 	/** Dismisses the modal, which rejects {@link result}, unless `beforeDismiss` says no. */
 	dismiss(reason?: any): void {
-		if (!this.#session) return;
-		guardModalDismiss(this.beforeDismiss, () => this.#settleDismissed(reason));
+		if (!this.#session || this.#closing) return;
+		guardModalDismiss(this.beforeDismiss, () => {
+			/* An asynchronous `beforeDismiss` can answer after the modal has started to leave. */
+			if (!this.#closing) this.#settleDismissed(reason);
+		});
 	}
 
 	#settleDismissed(reason: unknown): void {
@@ -96,6 +101,7 @@ export class HubModalRef<C = any, R = any> {
 	}
 
 	#remove(): void {
+		this.#closing = true;
 		this.#session?.hide(() => {
 			const { closed, dismissed, hidden } = this.#events;
 			this.#session = null;

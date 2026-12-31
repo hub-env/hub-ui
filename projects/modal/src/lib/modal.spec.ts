@@ -87,3 +87,31 @@ describe('HubModal', () => {
 		expect(modalStack.hasOpenModals).toHaveBeenCalled();
 	});
 });
+
+describe('a modal that is told to close while it is leaving', () => {
+	it('closes once and gives the focus back to what opened it', async () => {
+		const style = document.head.appendChild(document.createElement('style'));
+		style.textContent = 'hub-modal-window, hub-modal-window * { transition: opacity 0.05s linear; }';
+		const opener = document.body.appendChild(document.createElement('button'));
+		opener.focus();
+		const closed = vi.fn();
+		const dismissed = vi.fn();
+		const hidden = vi.fn();
+		const ref = TestBed.inject(HubModal).open('Text', { animation: true, backdrop: false });
+		ref.closed.subscribe(closed);
+		ref.dismissed.subscribe(dismissed);
+		ref.hidden.subscribe(hidden);
+		await vi.waitFor(() => expect(document.querySelector('hub-modal-window.show')).not.toBeNull());
+
+		ref.close('first');
+		ref.close('second');
+		ref.dismiss('third');
+		await vi.waitFor(() => expect(hidden).toHaveBeenCalled());
+
+		expect(closed.mock.calls).toEqual([['first']]);
+		expect(dismissed).not.toHaveBeenCalled();
+		await vi.waitFor(() => expect(document.activeElement).toBe(opener));
+		style.remove();
+		opener.remove();
+	});
+});

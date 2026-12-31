@@ -1,4 +1,4 @@
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { StrictMode, useContext, useState } from 'react';
 import { HubHost, HubOutletProvider } from 'react-hub-ui-utils';
 import { HUB_MODAL_DATA, useHubActiveModal } from './active-modal';
@@ -75,6 +75,7 @@ describe('a component of the house inside a modal', () => {
 		mount();
 		const content = (
 			<HubHost as="hub-stepper">
+				<div className="hub-stepper__title">Title</div>
 				<div className="hub-stepper__controls">Back</div>
 				<div className="controls">Save</div>
 			</HubHost>
@@ -82,11 +83,41 @@ describe('a component of the house inside a modal', () => {
 		act(
 			() =>
 				void modal
-					.open(content, { ...slots, footerSelector: '.hub-stepper__controls, .controls' })
+					.open(content, {
+						...slots,
+						headerSelector: '.hub-stepper__title',
+						footerSelector: '.hub-stepper__controls, .controls'
+					})
 					.result.catch(() => {})
 		);
-		expect(find('.hub-modal__body .hub-stepper__controls').textContent).toBe('Back');
-		expect(find('.hub-modal__footer').textContent).toBe('Save');
+		expect(find('.hub-modal__body .hub-stepper__title').textContent).toBe('Title');
+		expect(find('.hub-modal__footer').textContent).toBe('BackSave');
+	});
+});
+
+describe('footerSelector across a nested component', () => {
+	it('waits for a control bar that appears later', async () => {
+		mount();
+		let show!: () => void;
+		/* Stands for a component of the house that draws its buttons behind a condition. */
+		function Controls() {
+			const [shown, setShown] = useState(false);
+			show = () => setShown(true);
+			return shown ? (
+				<div className="late__controls">
+					<button type="button">Next</button>
+				</div>
+			) : null;
+		}
+		act(
+			() => void modal.open(<Controls />, { footerSelector: '.late__controls', animation: false }).result.catch(() => {})
+		);
+		expect(find('.hub-modal__footer').textContent).toBe('');
+
+		act(() => show());
+
+		await waitFor(() => expect(find('.hub-modal__footer').textContent).toBe('Next'));
+		expect(document.querySelector('.hub-modal__body .late__controls')).toBeNull();
 	});
 });
 

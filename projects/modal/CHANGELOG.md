@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A second `close()` while the modal leaves does nothing.** It used to emit `closed` again and send the focus to
+  `<body>` instead of the element that opened the modal. The same holds for `dismiss()`.
+- **`footerSelector` finds what a component draws after its first render.** Buttons behind an `@if`, like the controls
+  of a stepper, stayed in the body and the footer came out empty.
+
 ### Changed
 
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/modal), the repository that now

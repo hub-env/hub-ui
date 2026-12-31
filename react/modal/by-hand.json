@@ -10,5 +10,6 @@
 	"closing on navigation closes every dialog in the stack, not only the first",
 	"closing on navigation leaves the application's own URL listeners intact",
 	"closing on navigation, with hash routing keeps the dialog underneath when the top one closes after a navigation",
-	"closing on navigation, with hash routing dismisses the dialog on every navigation, not only the first"
+	"closing on navigation, with hash routing dismisses the dialog on every navigation, not only the first",
+	"footerSelector across a nested component waits for a control bar that appears later"
 ]

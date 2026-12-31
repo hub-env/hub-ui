@@ -54,3 +54,31 @@ export function listenModalTriggers(
 	bind(options.dismissSelector, () => modal.dismiss());
 	bind(options.closeSelector, () => modal.close());
 }
+
+/**
+ * Waits for content that is drawn after the window has shared out its slots, such as the buttons a
+ * component puts behind a condition. It watches until the first match of the footer selector.
+ *
+ * @param host - Root element of the window.
+ * @param selector - The footer selector.
+ * @param move - Takes what matches from the body to the footer.
+ * @returns Function that stops watching.
+ */
+export function watchModalFooter(host: Element, selector: string, move: (body: Element, footer: Element) => void): () => void {
+	const content = ':scope > [role="document"] > .hub-modal__content > ';
+	const body = host.querySelector(`${content}.hub-modal__body`);
+	const footer = host.querySelector(`${content}.hub-modal__footer`);
+	if (!body || !footer || typeof MutationObserver === 'undefined') {
+		return () => {};
+	}
+
+	const observer = new MutationObserver(() => {
+		if (body.querySelector(selector)) {
+			observer.disconnect();
+			move(body, footer);
+		}
+	});
+	observer.observe(body, { childList: true, subtree: true, attributes: true });
+
+	return () => observer.disconnect();
+}

@@ -21,7 +21,7 @@ import { HubModalBackdrop } from './modal-backdrop';
 import { HubModalOptions, HubModalUpdatableOptions } from './modal-config';
 import { ModalDismissReasons } from './modal-dismiss-reasons';
 import { HUB_MODAL_DATA, HubActiveModal, HubModalRef } from './modal-ref';
-import { listenModalTriggers, splitModalSlots } from './modal-slots';
+import { listenModalTriggers, splitModalSlots, watchModalFooter } from './modal-slots';
 import { ModalStackCore } from './modal-stack-core';
 import { HubModalWindow } from './modal-window';
 
@@ -198,6 +198,14 @@ export class HubModalStack {
 		containerEl.appendChild(windowCmptRef.location.nativeElement);
 		windowCmptRef.changeDetectorRef.detectChanges();
 		windowCmptRef.instance.attachContent(contentNodes);
+
+		const { footerSelector } = options;
+		if (footerSelector && !contentNodes[2]?.length) {
+			const stop = watchModalFooter(windowCmptRef.location.nativeElement, footerSelector, (body, footer) =>
+				footer.append(...splitModalSlots(body, { footerSelector })[2])
+			);
+			windowCmptRef.onDestroy(stop);
+		}
 		return windowCmptRef;
 	}
 

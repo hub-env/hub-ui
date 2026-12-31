@@ -83,6 +83,8 @@ export class HubModalRef<C = any, R = any> {
 	private _hidden = new Subject<void>();
 	private _resolve!: (result: R | PromiseLike<R>) => void;
 	private _reject!: (reason?: any) => void;
+	/** Set once the modal starts to leave; it can only leave once. */
+	private _closing = false;
 
 	private _applyWindowOptions(windowComponentRef: ComponentRef<HubModalWindow>, options: HubModalOptions): void {
 		MODAL_WINDOW_OPTIONS.forEach((optionName: string) => {
@@ -200,7 +202,7 @@ export class HubModalRef<C = any, R = any> {
 	 * The `HubMobalRef.result` promise will be resolved with the provided value.
 	 */
 	close(result?: R): void {
-		if (this._windowCmptRef) {
+		if (this._windowCmptRef && !this._closing) {
 			// `close()` without a value legitimately emits `undefined` through the
 			// `R`-typed stream, mirroring the optional `result` parameter.
 			this._closed.next(result as R);
@@ -210,6 +212,10 @@ export class HubModalRef<C = any, R = any> {
 	}
 
 	private _dismiss(reason?: any) {
+		// An asynchronous `beforeDismiss` can answer after the modal has started to leave.
+		if (this._closing) {
+			return;
+		}
 		this._dismissed.next(reason);
 		this._reject(reason);
 		this._removeModalElements();
@@ -221,12 +227,13 @@ export class HubModalRef<C = any, R = any> {
 	 * The `HubModalRef.result` promise will be rejected with the provided value.
 	 */
 	dismiss(reason?: any): void {
-		if (this._windowCmptRef) {
+		if (this._windowCmptRef && !this._closing) {
 			guardModalDismiss(this._beforeDismiss, () => this._dismiss(reason));
 		}
 	}
 
 	private _removeModalElements() {
+		this._closing = true;
 		const windowTransition$ = this._windowCmptRef.instance.hide();
 		const backdropTransition$ = this._backdropCmptRef ? this._backdropCmptRef.instance.hide() : of(undefined);
 

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { HubModal } from './modal';
@@ -33,6 +33,33 @@ class NestedControlsComponent {
 	`
 })
 class WizardComponent {}
+
+/** A component that draws its control bar behind a condition, as `<hub-stepper>` does. */
+@Component({
+	selector: 'late-controls',
+	standalone: true,
+	template: `
+		@if (shown()) {
+			<div class="late__controls">
+				<button type="button" class="late__next">Next</button>
+			</div>
+		}
+	`
+})
+class LateControlsComponent {
+	static shown = signal(true);
+	readonly shown = LateControlsComponent.shown;
+}
+
+@Component({
+	standalone: true,
+	imports: [LateControlsComponent],
+	template: `
+		<p class="wizard__body">Step body</p>
+		<late-controls />
+	`
+})
+class LateWizardComponent {}
 
 /**
  * The question this answers is whether `footerSelector` can reach markup that belongs to a
@@ -83,5 +110,24 @@ describe('footerSelector across a nested component', () => {
 
 		expect(body!.querySelector('.wizard__body')).toBeTruthy();
 		expect(body!.querySelector('.nested__controls')).toBeNull();
+	});
+
+	it('moves a control bar that is drawn after the first render', async () => {
+		LateControlsComponent.shown.set(true);
+
+		TestBed.inject(HubModal).open(LateWizardComponent, { footerSelector: '.late__controls', animation: false });
+
+		await vi.waitFor(() => expect(document.querySelector('.hub-modal__footer .late__next')).toBeTruthy());
+		expect(document.querySelector('.hub-modal__body .late__controls')).toBeNull();
+	});
+
+	it('waits for a control bar that appears later', async () => {
+		LateControlsComponent.shown.set(false);
+		TestBed.inject(HubModal).open(LateWizardComponent, { footerSelector: '.late__controls', animation: false });
+		await vi.waitFor(() => expect(document.querySelector('.hub-modal__body .wizard__body')).toBeTruthy());
+
+		LateControlsComponent.shown.set(true);
+
+		await vi.waitFor(() => expect(document.querySelector('.hub-modal__footer .late__next')).toBeTruthy());
 	});
 });

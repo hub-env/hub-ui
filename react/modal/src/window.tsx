@@ -83,6 +83,7 @@ export const ModalWindow = forwardRef<ModalWindowHandle, ModalWindowProps>(funct
 	const arranged = useRef(false);
 	const shown = useRef(false);
 	const release = useRef<() => void>(() => undefined);
+	const stopWatching = useRef<() => void>(() => undefined);
 	const latest = useRef(props);
 
 	useHubLayoutEffect(() => {
@@ -106,7 +107,7 @@ export const ModalWindow = forwardRef<ModalWindowHandle, ModalWindowProps>(funct
 		if (arranged.current || latest.current.text) return;
 		arranged.current = true;
 		const boxes = { heading: heading.current, body: body.current!, footer: footer.current };
-		arrangeModalContent(boxes, latest.current.options, latest.current.modal);
+		stopWatching.current = arrangeModalContent(boxes, latest.current.options, latest.current.modal);
 	}, []);
 
 	useHubLayoutEffect(() => {
@@ -163,7 +164,10 @@ export const ModalWindow = forwardRef<ModalWindowHandle, ModalWindowProps>(funct
 			get dialog() {
 				return dialog.current!;
 			},
-			release: () => release.current()
+			release: () => {
+				release.current();
+				stopWatching.current();
+			}
 		}),
 		[]
 	);
