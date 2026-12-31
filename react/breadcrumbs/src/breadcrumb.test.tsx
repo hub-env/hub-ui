@@ -1,8 +1,16 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { act, createRef, type ReactNode } from 'react';
+import { compileString } from 'sass';
+import { act, createRef, StrictMode, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { HubBreadcrumb, HubBreadcrumbsProvider, type HubBreadcrumbMatch, type HubBreadcrumbProps } from './index';
+import {
+	HubBreadcrumb,
+	HubBreadcrumbsProvider,
+	HubBreadcrumbTooltipProvider,
+	useHubBreadcrumbLabel,
+	type HubBreadcrumbMatch,
+	type HubBreadcrumbProps
+} from './index';
 
 /* The Angular tests replace the service that reads the router. Here the trail comes from matches, so
  * the same cases are driven with them. */
@@ -212,5 +220,65 @@ describe('HubBreadcrumbComponent', () => {
 			delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
 			delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
 		});
+	});
+});
+
+describe('the tooltip adapter', () => {
+	it('gets the text of a label, keeps it up to date and lets it go, in StrictMode too', async () => {
+		const shown = new Set<{ text: string }>();
+		const adapter = {
+			attach: (_: HTMLElement, text: string) => {
+				const tooltip = { text };
+				shown.add(tooltip);
+				return {
+					update: (next: string) => void (tooltip.text = next),
+					destroy: () => void shown.delete(tooltip)
+				};
+			}
+		};
+		function Path({ path }: { path: string }) {
+			return <span {...useHubBreadcrumbLabel(path)}>docs</span>;
+		}
+		const paint = (path: string) =>
+			render(
+				<StrictMode>
+					<HubBreadcrumbTooltipProvider adapter={adapter}>
+						<Path path={path} />
+					</HubBreadcrumbTooltipProvider>
+				</StrictMode>
+			);
+		const texts = () => [...shown].map((tooltip) => tooltip.text);
+
+		await paint('/a/docs');
+		expect(texts()).toEqual(['/a/docs']);
+		await paint('/b/docs');
+		expect(texts()).toEqual(['/b/docs']);
+		expect(host.querySelector('[title]')).toBeNull();
+
+		await render(null);
+		expect(texts()).toEqual([]);
+	});
+});
+
+describe('the theming of a breadcrumb', () => {
+	const styles = 'projects/breadcrumbs/src/lib/styles/mixins';
+
+	it('reads its colours from the custom properties of the breadcrumb', () => {
+		execFileSync('node', ['react/styles.mjs', 'breadcrumbs'], { stdio: 'ignore' });
+		const sheet = readFileSync('dist/react/breadcrumbs/styles.css', 'utf8');
+
+		for (const name of ['color', 'bg', 'accent']) expect(sheet).toContain(`var(--hub-breadcrumb-${name}`);
+		/* Compiling the stylesheet takes longer than a test is given on a busy machine. */
+	}, 60_000);
+
+	it('writes only the properties given to the hub-breadcrumb-theme mixin', () => {
+		const { css } = compileString(
+			"@use 'breadcrumb-theme' as *; .docs { @include hub-breadcrumb-theme($bg: #f8fafc, $accent: red); }",
+			{ loadPaths: [styles] }
+		);
+
+		expect(css).toContain('--hub-breadcrumb-bg: #f8fafc;');
+		expect(css).toContain('--hub-breadcrumb-accent: red;');
+		expect(css).not.toContain('--hub-breadcrumb-color');
 	});
 });
