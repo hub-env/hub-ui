@@ -24,11 +24,13 @@ import {
 	useHubId,
 	useHubLayoutEffect,
 	useHubOutlet,
+	useHubTranslation,
 	type DragImageResult
 } from 'react-hub-ui-utils';
 import type { HubBoardHeadingLevel } from '../../../projects/board/src/lib/board-config.types';
 import {
 	acceptsCard,
+	boardText,
 	cardDropIndex,
 	columnDropIndex,
 	columnKey,
@@ -133,9 +135,6 @@ export interface HubBoardHandle<T = any> {
 	shouldShowCardDropIndicator(columnIndex: number, cardIndex: number): boolean;
 }
 
-const HINT =
-	'Press Space or Enter to grab the card, use the arrow keys to move it, Space or Enter to drop it, Escape to cancel the move.';
-
 /** `classlist` in any of the forms a board model accepts. */
 function classesOf(classlist: string[] | string | undefined): string | undefined {
 	return Array.isArray(classlist) ? hubClassNames(...classlist) : classlist;
@@ -189,6 +188,7 @@ function HubBoardInner<T>(
 	ref: Ref<HubBoardHandle<T>>
 ) {
 	const config = useContext(HUB_BOARD_CONFIG);
+	const { getTranslation } = useHubTranslation();
 	const level = headingLevel ?? config.headingLevel;
 	const instanceId = useHubId('hub-board');
 	const hintId = `${instanceId}-keyboard-hint`;
@@ -242,6 +242,9 @@ function HubBoardInner<T>(
 		},
 		[]
 	);
+
+	/* Another board lets go of the card held with the keyboard, which belongs to the previous one. */
+	useHubLayoutEffect(() => setMove(null), [board]);
 
 	/* A moved card is a new or a relocated element, and the browser takes the focus away from it. */
 	useHubLayoutEffect(() => {
@@ -354,7 +357,7 @@ function HubBoardInner<T>(
 		event.stopPropagation();
 		if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
 		setHovered(index);
-		const cards = event.currentTarget.querySelectorAll('.hub-board__card:not(.hub-board__card--dragging)');
+		const cards = event.currentTarget.querySelectorAll('.hub-board__card');
 		setDropIndex(cardDropIndex(cards, event.clientY, column.cards.length));
 	}
 
@@ -367,13 +370,16 @@ function HubBoardInner<T>(
 	}
 
 	function onCardDrop(event: DragEvent<HTMLElement>, column: BoardColumn<T>, index: number) {
+		const state = liveDrag.current;
+		// A dragged column goes on to the board, which is what moves it.
+		if (state?.type !== 'card' || state.sourceCardIndex === undefined) return;
 		event.preventDefault();
 		event.stopPropagation();
-		const state = liveDrag.current;
-		if (state?.type !== 'card' || state.sourceCardIndex === undefined) return;
 		const moved = dropCard(columns, state, column, index, liveDropIndex.current);
 		repaint();
 		onCardMoved?.(moved as CardDragDropEvent<T>);
+		// A card that changed column is painted anew, and the old element never gets its `dragend`.
+		destroyPreview();
 		setHovered(null);
 		setDropIndex(null);
 		setDrag(null);
@@ -397,9 +403,9 @@ function HubBoardInner<T>(
 		const state = liveMove.current;
 		let step: KeyboardStep | null = null;
 		if (!state) {
-			if (event.key === ' ' || event.key === 'Enter') step = grabCard(columns, card, column, index);
+			if (event.key === ' ' || event.key === 'Enter') step = grabCard(columns, card, column, index, getTranslation);
 		} else if (state.card === card) {
-			step = keyboardStep(columns, state, event.key);
+			step = keyboardStep(columns, state, event.key, undefined, getTranslation);
 		}
 		if (!step) return;
 		event.preventDefault();
@@ -560,7 +566,7 @@ function HubBoardInner<T>(
 				</div>
 			)}
 			<span className="hub-board__visually-hidden" id={hintId}>
-				{HINT}
+				{boardText(getTranslation, 'keyboardHint')}
 			</span>
 			<div className="hub-board__visually-hidden" aria-live="polite" aria-atomic="true">
 				{announcement}

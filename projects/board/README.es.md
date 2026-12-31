@@ -490,7 +490,18 @@ Las tarjetas pueden reordenarse sin puntero — cada tarjeta habilitada es una p
 - `Space` / `Enter` — **suelta** (confirma) el movimiento, emitiendo `onCardMoved` con exactamente el mismo payload `CardDragDropEvent` que una suelta con puntero.
 - `Escape` — **cancela**, restaurando la tarjeta a su posición original sin emitir ningún evento.
 
-Una región `aria-live="polite"` oculta visualmente anuncia agarres, movimientos, sueltas, cancelaciones y destinos rechazados. Los mensajes del anunciador están solo en inglés por ahora; su i18n/personalización está registrada como trabajo futuro. La reordenación de columnas sigue siendo solo con puntero.
+Una región `aria-live="polite"` oculta visualmente anuncia agarres, movimientos, sueltas, cancelaciones y destinos rechazados. La reordenación de columnas sigue siendo solo con puntero.
+
+La ayuda y los anuncios salen en inglés salvo que la aplicación dé estas claves con las traducciones de `ng-hub-ui-utils` (`provideHubTranslation()` o `provideHubTranslationAdapter()`). La clave que falte conserva su frase en inglés.
+
+| Clave                       | Huecos                                                |
+| --------------------------- | ----------------------------------------------------- |
+| `HUBUI.BOARD.KEYBOARD_HINT` |                                                       |
+| `HUBUI.BOARD.GRABBED`       | `{{card}}`, `{{column}}`, `{{position}}`, `{{total}}` |
+| `HUBUI.BOARD.MOVED`         | `{{card}}`, `{{column}}`, `{{position}}`, `{{total}}` |
+| `HUBUI.BOARD.REFUSED`       | `{{card}}`, `{{column}}`                              |
+| `HUBUI.BOARD.DROPPED`       | `{{card}}`, `{{column}}`, `{{position}}`, `{{total}}` |
+| `HUBUI.BOARD.CANCELLED`     | `{{card}}`                                            |
 
 ## Inputs
 

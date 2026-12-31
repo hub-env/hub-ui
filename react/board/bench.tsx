@@ -13,6 +13,7 @@ const glue: Record<string, Glue> = {
 	HubBoardColumnHeaderDirective: template('renderColumnHeader'),
 	HubBoardColumnFooterDirective: template('renderColumnFooter'),
 	HubBoardColumnEmptyDirective: template('renderColumnEmpty'),
-	HubBoardColumnDropDirective: template('renderColumnDrop')
+	HubBoardColumnDropDirective: template('renderColumnDrop'),
+	HubCardDragPreviewDirective: template('renderCardDragPreview')
 };
 export default glue;

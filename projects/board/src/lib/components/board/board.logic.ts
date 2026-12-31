@@ -52,6 +52,40 @@ export interface KeyboardStep {
 	event?: CardDragDropEvent;
 }
 
+/**
+ * What a board says to screen readers: the key of each sentence in the translations of the
+ * application, and the English it uses when there is none.
+ */
+const TEXTS = {
+	keyboardHint: [
+		'HUBUI.BOARD.KEYBOARD_HINT',
+		'Press Space or Enter to grab the card, use the arrow keys to move it, Space or Enter to drop it, Escape to cancel the move.'
+	],
+	grabbed: [
+		'HUBUI.BOARD.GRABBED',
+		'Card "{{card}}" grabbed. Position {{position}} of {{total}} in "{{column}}". Use the arrow keys to move, Space or Enter to drop, Escape to cancel.'
+	],
+	moved: ['HUBUI.BOARD.MOVED', 'Card "{{card}}" moved to "{{column}}", position {{position}} of {{total}}.'],
+	refused: ['HUBUI.BOARD.REFUSED', 'Card "{{card}}" cannot be moved to "{{column}}".'],
+	dropped: ['HUBUI.BOARD.DROPPED', 'Card "{{card}}" dropped in "{{column}}", position {{position}} of {{total}}.'],
+	cancelled: ['HUBUI.BOARD.CANCELLED', 'Move cancelled. Card "{{card}}" returned to its original position.']
+} as const;
+
+/** Reads a label of the application by its key. */
+export type BoardTranslate = (key: string) => unknown;
+
+/** One sentence of the board, with its `{{name}}` placeholders filled. */
+export function boardText(
+	translate: BoardTranslate | undefined,
+	name: keyof typeof TEXTS,
+	values: Record<string, unknown> = {}
+): string {
+	const [key, english] = TEXTS[name];
+	const own = translate?.(key);
+	const text = typeof own === 'string' && own ? own : english;
+	return text.replace(/{{\s?(\w+)\s?}}/g, (placeholder, value: string) => String(values[value] ?? placeholder));
+}
+
 /** Fractional scroll values differ between browsers, so the end is reached one pixel early. */
 const SCROLL_DETECTION_PADDING = 1;
 
@@ -169,7 +203,13 @@ export function dropCard(
  *
  * @returns The first step, or `null` when the column does not let its cards move.
  */
-export function grabCard(columns: BoardColumn[], card: BoardCard, columnIndex: number, cardIndex: number): KeyboardStep | null {
+export function grabCard(
+	columns: BoardColumn[],
+	card: BoardCard,
+	columnIndex: number,
+	cardIndex: number,
+	translate?: BoardTranslate
+): KeyboardStep | null {
 	const column = columns[columnIndex];
 	if (!column || column.cardSortingDisabled) {
 		return null;
@@ -182,14 +222,22 @@ export function grabCard(columns: BoardColumn[], card: BoardCard, columnIndex: n
 			currentColumnIndex: columnIndex,
 			currentCardIndex: cardIndex
 		},
-		message:
-			`Card "${card.title}" grabbed. Position ${cardIndex + 1} of ${column.cards.length} in "${column.title}". ` +
-			`Use the arrow keys to move, Space or Enter to drop, Escape to cancel.`
+		message: boardText(translate, 'grabbed', {
+			card: card.title,
+			column: column.title,
+			position: cardIndex + 1,
+			total: column.cards.length
+		})
 	};
 }
 
 /** Moves the grabbed card one position up or down within its column. */
-function moveWithinColumn(columns: BoardColumn[], state: KeyboardMoveState, delta: -1 | 1): KeyboardStep {
+function moveWithinColumn(
+	columns: BoardColumn[],
+	state: KeyboardMoveState,
+	delta: -1 | 1,
+	translate?: BoardTranslate
+): KeyboardStep {
 	const column = columns[state.currentColumnIndex];
 	const target = state.currentCardIndex + delta;
 	if (!column || target < 0 || target >= column.cards.length) {
@@ -199,33 +247,49 @@ function moveWithinColumn(columns: BoardColumn[], state: KeyboardMoveState, delt
 	return {
 		state: { ...state, currentCardIndex: target },
 		moved: true,
-		message: `Card "${state.card.title}" moved to "${column.title}", position ${target + 1} of ${column.cards.length}.`,
+		message: boardText(translate, 'moved', {
+			card: state.card.title,
+			column: column.title,
+			position: target + 1,
+			total: column.cards.length
+		}),
 		focus: { columnIndex: state.currentColumnIndex, cardIndex: target }
 	};
 }
 
 /** Moves the grabbed card to the adjacent column, if that column accepts it. */
-function moveToColumn(columns: BoardColumn[], state: KeyboardMoveState, delta: -1 | 1, fallback?: () => boolean): KeyboardStep {
+function moveToColumn(
+	columns: BoardColumn[],
+	state: KeyboardMoveState,
+	delta: -1 | 1,
+	fallback?: () => boolean,
+	translate?: BoardTranslate
+): KeyboardStep {
 	const columnIndex = state.currentColumnIndex + delta;
 	const column = columns[columnIndex];
 	if (!column) {
 		return { state };
 	}
 	if (!acceptsCard(column, { data: state.card }, fallback)) {
-		return { state, message: `Card "${state.card.title}" cannot be moved to "${column.title}".` };
+		return { state, message: boardText(translate, 'refused', { card: state.card.title, column: column.title }) };
 	}
 	const cardIndex = Math.min(state.currentCardIndex, column.cards.length);
 	transferArrayItem(columns[state.currentColumnIndex].cards, column.cards, state.currentCardIndex, cardIndex);
 	return {
 		state: { ...state, currentColumnIndex: columnIndex, currentCardIndex: cardIndex },
 		moved: true,
-		message: `Card "${state.card.title}" moved to "${column.title}", position ${cardIndex + 1} of ${column.cards.length}.`,
+		message: boardText(translate, 'moved', {
+			card: state.card.title,
+			column: column.title,
+			position: cardIndex + 1,
+			total: column.cards.length
+		}),
 		focus: { columnIndex, cardIndex }
 	};
 }
 
 /** Commits the move. A card left where it was is only released. */
-function release(columns: BoardColumn[], state: KeyboardMoveState): KeyboardStep {
+function release(columns: BoardColumn[], state: KeyboardMoveState, translate?: BoardTranslate): KeyboardStep {
 	const source = columns[state.sourceColumnIndex];
 	const target = columns[state.currentColumnIndex];
 	if (!source || !target) {
@@ -235,12 +299,17 @@ function release(columns: BoardColumn[], state: KeyboardMoveState): KeyboardStep
 	return {
 		state: null,
 		event: changed ? cardMoved(source, target, state.card, state.sourceCardIndex, state.currentCardIndex) : undefined,
-		message: `Card "${state.card.title}" dropped in "${target.title}", position ${state.currentCardIndex + 1} of ${target.cards.length}.`
+		message: boardText(translate, 'dropped', {
+			card: state.card.title,
+			column: target.title,
+			position: state.currentCardIndex + 1,
+			total: target.cards.length
+		})
 	};
 }
 
 /** Puts the card back where it was grabbed, without reporting any move. */
-function cancel(columns: BoardColumn[], state: KeyboardMoveState): KeyboardStep {
+function cancel(columns: BoardColumn[], state: KeyboardMoveState, translate?: BoardTranslate): KeyboardStep {
 	const current = columns[state.currentColumnIndex];
 	const source = columns[state.sourceColumnIndex];
 	if (current && source) {
@@ -254,7 +323,7 @@ function cancel(columns: BoardColumn[], state: KeyboardMoveState): KeyboardStep 
 	return {
 		state: null,
 		moved: !!(current && source),
-		message: `Move cancelled. Card "${state.card.title}" returned to its original position.`,
+		message: boardText(translate, 'cancelled', { card: state.card.title }),
 		focus: { columnIndex: state.sourceColumnIndex, cardIndex: state.sourceCardIndex }
 	};
 }
@@ -263,28 +332,30 @@ function cancel(columns: BoardColumn[], state: KeyboardMoveState): KeyboardStep 
  * Applies a key to the grabbed card: the arrows move it, Space or Enter drop it and Escape cancels.
  *
  * @param fallback Acceptance rule of the columns that have no `predicate`.
+ * @param translate Reads the labels of the application, when there are any.
  * @returns The step, or `null` for a key the move has no use for.
  */
 export function keyboardStep(
 	columns: BoardColumn[],
 	state: KeyboardMoveState,
 	key: string,
-	fallback?: () => boolean
+	fallback?: () => boolean,
+	translate?: BoardTranslate
 ): KeyboardStep | null {
 	switch (key) {
 		case ' ':
 		case 'Enter':
-			return release(columns, state);
+			return release(columns, state, translate);
 		case 'Escape':
-			return cancel(columns, state);
+			return cancel(columns, state, translate);
 		case 'ArrowUp':
-			return moveWithinColumn(columns, state, -1);
+			return moveWithinColumn(columns, state, -1, translate);
 		case 'ArrowDown':
-			return moveWithinColumn(columns, state, 1);
+			return moveWithinColumn(columns, state, 1, translate);
 		case 'ArrowLeft':
-			return moveToColumn(columns, state, -1, fallback);
+			return moveToColumn(columns, state, -1, fallback, translate);
 		case 'ArrowRight':
-			return moveToColumn(columns, state, 1, fallback);
+			return moveToColumn(columns, state, 1, fallback, translate);
 		default:
 			return null;
 	}

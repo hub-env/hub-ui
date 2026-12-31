@@ -177,10 +177,7 @@
 </ng-template>
 
 <!-- Visually hidden keyboard usage hint referenced by every focusable card -->
-<span class="hub-board__visually-hidden" [attr.id]="keyboardHintId"
-	>Press Space or Enter to grab the card, use the arrow keys to move it, Space or Enter to drop it, Escape to cancel the
-	move.</span
->
+<span #keyboardHint class="hub-board__visually-hidden" [attr.id]="keyboardHintId"></span>
 
 <!-- Polite live region announcing keyboard grab, move, drop and cancel actions -->
 <div class="hub-board__visually-hidden" aria-live="polite" aria-atomic="true">{{ announcement() }}</div>

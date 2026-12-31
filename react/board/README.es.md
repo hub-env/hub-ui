@@ -200,7 +200,18 @@ A cada tarjeta activa se llega con el tabulador. Con una tarjeta enfocada:
 - `Espacio` o `Intro` la sueltan y llaman a `onCardMoved` con el mismo evento que con el puntero.
 - `Escape` la devuelve a su sitio sin evento.
 
-Cada paso se aplica al momento y el foco sigue a la tarjeta. Una región viva lo anuncia, también cuando una columna no acepta la tarjeta. Los mensajes están en inglés. Las columnas solo se reordenan con el puntero.
+Cada paso se aplica al momento y el foco sigue a la tarjeta. Una región viva lo anuncia, también cuando una columna no acepta la tarjeta. Las columnas solo se reordenan con el puntero.
+
+La ayuda y los anuncios salen en inglés salvo que la aplicación dé estas claves con `HubTranslationProvider` o `HubTranslationAdapterProvider` de `react-hub-ui-utils`. La clave que falte conserva su frase en inglés.
+
+| Clave                       | Huecos                                                |
+| --------------------------- | ----------------------------------------------------- |
+| `HUBUI.BOARD.KEYBOARD_HINT` |                                                       |
+| `HUBUI.BOARD.GRABBED`       | `{{card}}`, `{{column}}`, `{{position}}`, `{{total}}` |
+| `HUBUI.BOARD.MOVED`         | `{{card}}`, `{{column}}`, `{{position}}`, `{{total}}` |
+| `HUBUI.BOARD.REFUSED`       | `{{card}}`, `{{column}}`                              |
+| `HUBUI.BOARD.DROPPED`       | `{{card}}`, `{{column}}`, `{{position}}`, `{{total}}` |
+| `HUBUI.BOARD.CANCELLED`     | `{{card}}`                                            |
 
 ## Props
 

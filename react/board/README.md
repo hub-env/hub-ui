@@ -200,7 +200,18 @@ Every enabled card is a tab stop. With a card focused:
 - `Space` or `Enter` drops it and calls `onCardMoved` with the same event as a pointer drop.
 - `Escape` puts it back with no event.
 
-Each step is applied at once and the focus follows the card. A polite live region announces it, also when a column does not accept the card. The messages are in English. Columns are reordered with the pointer only.
+Each step is applied at once and the focus follows the card. A polite live region announces it, also when a column does not accept the card. Columns are reordered with the pointer only.
+
+The hint and the announcements are in English unless the application provides these keys through `HubTranslationProvider` or `HubTranslationAdapterProvider` of `react-hub-ui-utils`. A key left out keeps its English sentence.
+
+| Key                         | Placeholders                                          |
+| --------------------------- | ----------------------------------------------------- |
+| `HUBUI.BOARD.KEYBOARD_HINT` |                                                       |
+| `HUBUI.BOARD.GRABBED`       | `{{card}}`, `{{column}}`, `{{position}}`, `{{total}}` |
+| `HUBUI.BOARD.MOVED`         | `{{card}}`, `{{column}}`, `{{position}}`, `{{total}}` |
+| `HUBUI.BOARD.REFUSED`       | `{{card}}`, `{{column}}`                              |
+| `HUBUI.BOARD.DROPPED`       | `{{card}}`, `{{column}}`, `{{position}}`, `{{total}}` |
+| `HUBUI.BOARD.CANCELLED`     | `{{card}}`                                            |
 
 ## Props
 

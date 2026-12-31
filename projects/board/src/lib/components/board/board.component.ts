@@ -7,12 +7,15 @@ import {
 	TemplateRef,
 	computed,
 	contentChild,
+	effect,
 	inject,
 	input,
+	linkedSignal,
 	output,
 	signal,
 	viewChild
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HUB_BOARD_CONFIG, HubBoardHeadingLevel } from '../../board-config';
 import { HubBoardColumnDropDirective } from '../../directives/board-column-drop.directive';
 import { HubBoardColumnEmptyDirective } from '../../directives/board-column-empty.directive';
@@ -26,7 +29,7 @@ import { HubColumnPlaceholderDirective } from '../../directives/column-placehold
 import { Board } from '../../models/board';
 import { BoardCard } from '../../models/board-card';
 import { BoardColumn } from '../../models/board-column';
-import { createNativeDragImage, resolveHubAccent } from 'ng-hub-ui-utils';
+import { createNativeDragImage, HubTranslationService, resolveHubAccent } from 'ng-hub-ui-utils';
 import { BoardDragItem, CardDragDropEvent, ColumnDragDropEvent } from '../../models/drag-drop-event';
 import { ReachedEndEvent } from '../../models/reached-end-event';
 import {
@@ -35,6 +38,7 @@ import {
 	KeyboardMoveState,
 	KeyboardStep,
 	acceptsCard,
+	boardText,
 	cardDropIndex,
 	columnDropIndex,
 	columnKey,
@@ -78,6 +82,30 @@ export class HubBoardComponent {
 	 * Angular re-renders a moved card.
 	 */
 	private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+
+	/** Labels of the application, when it provides `HubTranslationService`. */
+	private readonly translationSvc = inject(HubTranslationService, { optional: true });
+
+	/** Counts the changes of those labels, so the hint in the view follows the language. */
+	private readonly translationsVersion = signal(0);
+
+	private readonly translate = (key: string) => this.translationSvc?.getTranslation(key);
+
+	private readonly translationsSubscription = this.translationSvc?.translationObserver
+		.pipe(takeUntilDestroyed())
+		.subscribe(() => this.translationsVersion.update((version) => version + 1));
+
+	/** The element every focusable card is described by. */
+	private readonly keyboardHint = viewChild<ElementRef<HTMLElement>>('keyboardHint');
+
+	/** Written here and not bound in the template, which could only read a member of the public surface. */
+	private readonly keyboardHintText = effect(() => {
+		this.translationsVersion();
+		const hint = this.keyboardHint();
+		if (hint) {
+			hint.nativeElement.textContent = boardText(this.translate, 'keyboardHint');
+		}
+	});
 
 	/**
 	 * Reactive input containing the full board definition (columns and cards).
@@ -285,9 +313,12 @@ export class HubBoardComponent {
 
 	/**
 	 * Signal tracking the in-progress keyboard move of a card, or `null` when
-	 * no card is grabbed.
+	 * no card is grabbed. Another board lets go of the card, which belongs to the previous one.
 	 */
-	readonly keyboardMoveState = signal<KeyboardMoveState | null>(null);
+	readonly keyboardMoveState = linkedSignal<Board | undefined, KeyboardMoveState | null>({
+		source: this.board,
+		computation: () => null
+	});
 
 	/**
 	 * Message rendered inside the visually hidden `aria-live` region so screen
@@ -590,7 +621,7 @@ export class HubBoardComponent {
 
 		// Calculate drop position based on mouse Y position
 		const containerElement = event.currentTarget as HTMLElement;
-		const cards = containerElement.querySelectorAll('.hub-board__card:not(.hub-board__card--dragging)');
+		const cards = containerElement.querySelectorAll('.hub-board__card');
 		const dropIndex = cardDropIndex(cards, event.clientY, column.cards.length);
 
 		this.dropIndicatorIndex.set(dropIndex);
@@ -623,13 +654,14 @@ export class HubBoardComponent {
 	 * @param columnIndex - The index of the target column.
 	 */
 	onCardDrop(event: DragEvent, column: BoardColumn, columnIndex: number): void {
-		event.preventDefault();
-		event.stopPropagation();
-
 		const state = this.dragState();
+		// A dragged column goes on to the board, which is what moves it.
 		if (!state || state.type !== 'card' || state.sourceCardIndex === undefined) {
 			return;
 		}
+
+		event.preventDefault();
+		event.stopPropagation();
 
 		const dropEvent = dropCard(this.columns(), state, column, columnIndex, this.dropIndicatorIndex());
 
@@ -638,6 +670,8 @@ export class HubBoardComponent {
 
 		this.onCardMoved.emit(dropEvent);
 
+		// A card that changed column is painted anew, and the old element never gets its `dragend`.
+		this.destroyDragPreview();
 		this.hoveredColumnIndex.set(null);
 		this.dropIndicatorIndex.set(null);
 		this.dragState.set(null);
@@ -672,11 +706,11 @@ export class HubBoardComponent {
 		let step: KeyboardStep | null = null;
 		if (!state) {
 			if (event.key === ' ' || event.key === 'Enter') {
-				step = grabCard(this.columns(), card, columnIndex, cardIndex);
+				step = grabCard(this.columns(), card, columnIndex, cardIndex, this.translate);
 			}
 		} else if (state.card === card) {
 			// Only the grabbed card reacts while a keyboard move is in progress.
-			step = keyboardStep(this.columns(), state, event.key, this.defaultEnterPredicateFn);
+			step = keyboardStep(this.columns(), state, event.key, this.defaultEnterPredicateFn, this.translate);
 		}
 
 		if (step) {

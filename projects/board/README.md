@@ -490,7 +490,18 @@ Cards can be reordered without a pointer — every enabled card is a tab stop. W
 - `Space` / `Enter` — **drops** (commits) the move, emitting `onCardMoved` with the exact same `CardDragDropEvent` payload as a pointer drop.
 - `Escape` — **cancels**, restoring the card to its original position with no event emitted.
 
-A visually hidden `aria-live="polite"` region announces grabs, moves, drops, cancels and rejected targets. Announcer messages are English-only for now; i18n/customisation is tracked as future work. Column reordering remains pointer-only.
+A visually hidden `aria-live="polite"` region announces grabs, moves, drops, cancels and rejected targets. Column reordering remains pointer-only.
+
+The hint and the announcements are in English unless the application provides these keys through the translations of `ng-hub-ui-utils` (`provideHubTranslation()` or `provideHubTranslationAdapter()`). A key left out keeps its English sentence.
+
+| Key                         | Placeholders                                          |
+| --------------------------- | ----------------------------------------------------- |
+| `HUBUI.BOARD.KEYBOARD_HINT` |                                                       |
+| `HUBUI.BOARD.GRABBED`       | `{{card}}`, `{{column}}`, `{{position}}`, `{{total}}` |
+| `HUBUI.BOARD.MOVED`         | `{{card}}`, `{{column}}`, `{{position}}`, `{{total}}` |
+| `HUBUI.BOARD.REFUSED`       | `{{card}}`, `{{column}}`                              |
+| `HUBUI.BOARD.DROPPED`       | `{{card}}`, `{{column}}`, `{{position}}`, `{{total}}` |
+| `HUBUI.BOARD.CANCELLED`     | `{{card}}`                                            |
 
 ## Inputs
 

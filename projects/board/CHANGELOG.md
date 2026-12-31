@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A column dropped on the body of another one moves.** The card zone took the drop for itself,
+  so the column only moved when released outside the bodies. Breaking changes: none.
+- **The drag preview goes away when a card is dropped in another column.** The card is painted
+  anew there and its old element never received `dragend`.
+- **Screen readers get the texts of your translations.** The keyboard hint and the announcements
+  were in English only; they now read the `HUBUI.BOARD.*` keys and keep English for the rest.
+- **Another `board` lets go of the card held with the keyboard.** The card stayed grabbed and no
+  other one could be picked up.
+
 ### Changed
 
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/board), the repository that now
