@@ -168,6 +168,8 @@ El patrón de pestañas, el foco único y las flechas son de la barra incluida. 
 
 Cada uno ocupa el sitio del botón incluido y se desactiva con las mismas reglas. Admiten cualquier prop de botón, y `as` para pintar otro componente. También funcionan dentro de un paso: con `showControls={false}` desaparece la fila de botones, para cuando los pasos traen los suyos.
 
+Los botones pueden vivir fuera del stepper. El `footerSelector` de un diálogo de Hub UI los lleva al pie con `.hub-stepper__controls`, donde siguen funcionando y conservan su aspecto. Una variable que pongas en el stepper hay que ponerla también en `.hub-stepper__button`, porque ya no heredan de él.
+
 ### Transiciones entre pasos
 
 Las transiciones son CSS. Añade `hub-stepper--animated` al stepper y elige `hub-stepper--anim-slide`, la de por defecto, o `hub-stepper--anim-fade`. La duración es `--hub-stepper-animation-duration`:
@@ -412,7 +414,7 @@ Todos los parámetros son opcionales, y solo se escriben los que pases:
 
 ### Cambiar el tema desde el código
 
-`useHubStepperTheme().setTheme()`, o `createHubStepperTheme()` fuera de un componente, escribe las variables `--hub-stepper-*` en el elemento raíz del documento. Las claves van sin el prefijo.
+`useHubStepperTheme().setTheme()`, o `createHubStepperTheme()` fuera de un componente, escribe las variables `--hub-stepper-*` en el elemento raíz del documento. Las claves van sin el prefijo. Todos los steppers las toman por delante de sus valores por defecto. Un `variant` sigue decidiendo el acento del suyo.
 
 ## Contribuir
 

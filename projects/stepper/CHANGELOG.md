@@ -17,8 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Back, Continue and Submit no longer submit a form around the stepper.** The built-in buttons and the ones marked with
   the button directives had no `type`, so the browser took them as submit buttons. A `type` written on your own button is
   kept.
-- **`setTheme` writes the custom properties.** They were assigned as properties of `style`, which the browser ignores for
-  CSS variables.
+- **`setTheme` changes the steppers on the page.** The values were assigned as properties of `style`, which the browser
+  ignores for CSS variables, and each stepper would have covered them with its own defaults.
+- **The buttons keep their look when a dialog moves them to its footer.** Away from the stepper they lost every variable
+  they are painted with.
 - **Buttons marked `continueButton` or `backButton` are painted in the controls row.** The stepper dropped its own button
   and did not show yours.
 - **An animation class added after the first paint takes effect at once.** It was read only when the stepper painted

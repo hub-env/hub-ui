@@ -3,5 +3,6 @@
 	"PreviousButtonDirective disables itself on the first step, where there is no preceding step",
 	"StepperComponent WAI-ARIA tablist semantics wires each tab to its panel with stable generated ids",
 	"StepperThemeService namespaces every token under --hub-stepper- on the document element",
+	"StepperThemeService makes the steppers take each token over their own default",
 	"stepper class namespacing reads the animation opt-in under either spelling"
 ]

@@ -168,6 +168,8 @@ The tablist, the roving tabindex and the arrow keys belong to the built-in rail.
 
 Each one takes the place of the built-in button and is disabled by the same rules. They accept any button prop, and `as` to paint another component. They also work inside a step: set `showControls={false}` to remove the row of buttons when the steps bring their own.
 
+The buttons can live outside the stepper. The `footerSelector` of a Hub UI dialog takes them to the footer with `.hub-stepper__controls`, where they keep working and keep their look. A variable you set on the stepper has to be set on `.hub-stepper__button` too, because they no longer inherit from the stepper.
+
 ### Step transitions
 
 Transitions are plain CSS. Add `hub-stepper--animated` to the stepper and choose `hub-stepper--anim-slide`, the default, or `hub-stepper--anim-fade`. The duration is `--hub-stepper-animation-duration`:
@@ -412,7 +414,7 @@ Every parameter is optional, and only the ones you pass are written:
 
 ### Theme writer
 
-`useHubStepperTheme().setTheme()`, or `createHubStepperTheme()` outside a component, writes the `--hub-stepper-*` variables on the root element of the document. Keys go without the prefix.
+`useHubStepperTheme().setTheme()`, or `createHubStepperTheme()` outside a component, writes the `--hub-stepper-*` variables on the root element of the document. Keys go without the prefix. Every stepper takes them over its own defaults. A `variant` still decides the accent of its stepper.
 
 ## Contributing
 

@@ -1,5 +1,21 @@
+// A button taken out of the stepper, as the `footerSelector` of a dialog does with its row. Nothing reaches
+// it there from the host, so it needs the defaults and the look of its own.
+$moved-button: '.hub-stepper__button:not(:is(hub-stepper, hub-ui-stepper) *)';
+
+@mixin control-look {
+	border: 1px solid var(--hub-stepper-border-color);
+	border-radius: var(--hub-ref-radius-md, 0.375rem);
+	padding: var(--hub-stepper-control-padding-y) var(--hub-stepper-control-padding-x);
+	font-size: var(--hub-stepper-control-font-size);
+	line-height: var(--hub-stepper-control-line-height);
+	cursor: pointer;
+	background-color: var(--hub-stepper-surface-color);
+	color: var(--hub-stepper-text-color);
+}
+
 // Zero specificity, so `hub-stepper { --hub-…: … }` in the host application wins over these defaults.
-:where(:host) {
+:where(:host),
+::ng-deep :where(#{$moved-button}) {
 	/* Default design tokens for the stepper component. */
 	/* Semantic accent — drives the active step pill + next/submit controls.
 	   Defaults to primary; a `variant` re-bases it (see @each at the end). */
@@ -204,14 +220,7 @@
 
 	/* Normalize projected action buttons when examples do not add custom classes. */
 	&__controls :is(button[previousButton], button[nextButton], button[submitButton], .hub-stepper__button) {
-		border: 1px solid var(--hub-stepper-border-color);
-		border-radius: var(--hub-ref-radius-md, 0.375rem);
-		padding: var(--hub-stepper-control-padding-y) var(--hub-stepper-control-padding-x);
-		font-size: var(--hub-stepper-control-font-size);
-		line-height: var(--hub-stepper-control-line-height);
-		cursor: pointer;
-		background-color: var(--hub-stepper-surface-color);
-		color: var(--hub-stepper-text-color);
+		@include control-look;
 	}
 
 	&__button {
@@ -392,6 +401,15 @@ $hub-stepper-blocks: 'hub-stepper', 'stepper';
 :host ::ng-deep button.hub-stepper__button:disabled {
 	opacity: var(--hub-stepper-disabled-opacity);
 	cursor: not-allowed;
+}
+
+::ng-deep #{$moved-button} {
+	@include control-look;
+
+	&:disabled {
+		opacity: var(--hub-stepper-disabled-opacity);
+		cursor: not-allowed;
+	}
 }
 
 /* ─── Semantic variants ──────────────────────────────────────────────────────

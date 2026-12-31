@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
-import { Injectable, Renderer2, RendererFactory2, RendererStyleFlags2, inject } from '@angular/core';
+import { CSP_NONCE, Injectable, Renderer2, RendererFactory2, RendererStyleFlags2, inject } from '@angular/core';
+import { inheritStepperTokens } from './stepper-theme';
 
 /**
  * Applies runtime CSS variable overrides for the stepper design tokens.
@@ -14,6 +15,9 @@ export class StepperThemeService {
 	/** Injected document token; SSR-safe alternative to the global `document`. */
 	private readonly document = inject(DOCUMENT);
 
+	/** Nonce of the content security policy, for the sheet the steppers read the theme through. */
+	private readonly nonce = inject(CSP_NONCE, { optional: true });
+
 	/**
 	 * Creates a renderer instance for dynamic style updates.
 	 *
@@ -24,11 +28,13 @@ export class StepperThemeService {
 	}
 
 	/**
-	 * Applies the provided stepper theme map to CSS custom properties.
+	 * Applies the provided stepper theme map to CSS custom properties of the document, which every
+	 * stepper then takes over its defaults. A `variant` still decides the accent of its own stepper.
 	 *
 	 * @param theme Key-value map of stepper token names and CSS values.
 	 */
 	setTheme(theme: { [key: string]: string }) {
+		inheritStepperTokens(this.document, Object.keys(theme), this.nonce);
 		Object.keys(theme).forEach((key) => {
 			this.renderer.setStyle(
 				this.document.documentElement,

@@ -225,6 +225,10 @@ y mantiene el botón deshabilitado mientras el movimiento no está disponible.
 </hub-stepper>
 ```
 
+Los botones pueden vivir fuera del stepper. El `footerSelector` de un diálogo de Hub UI los lleva al pie con
+`.hub-stepper__controls`, donde siguen funcionando y conservan su aspecto. Una variable que pongas en el stepper hay
+que ponerla también en `.hub-stepper__button`, porque ya no heredan de él.
+
 ### Transiciones entre pasos
 
 Las transiciones son CSS puro y opcionales: añade `hub-stepper--animated` al host y elige el tipo con
@@ -397,7 +401,8 @@ Se ponen en el propio `<hub-stepper>`; las lee la hoja de estilos, no los inputs
 
 Provisto en la raíz. Escribe propiedades personalizadas `--hub-stepper-*` sobre `documentElement`, para
 temas que se deciden en tiempo de ejecución (el color de un tenant que llega de una API, por ejemplo). Las
-claves se pasan **sin** el prefijo `--hub-stepper-`, que añade el propio servicio:
+claves se pasan **sin** el prefijo `--hub-stepper-`, que añade el propio servicio. Todos los steppers las
+toman por delante de sus valores por defecto. Un `variant` sigue decidiendo el acento del suyo.
 
 ```typescript
 inject(StepperThemeService).setTheme({

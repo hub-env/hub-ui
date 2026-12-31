@@ -6,6 +6,8 @@ import { StepperThemeService } from './stepper-theme-service';
 const DASH_CASE = RendererStyleFlags2.DashCase;
 
 describe('StepperThemeService', () => {
+	afterEach(() => document.getElementById('hub-stepper-theme')?.remove());
+
 	let setStyle: ReturnType<typeof vi.fn>;
 	let service: StepperThemeService;
 
@@ -31,9 +33,20 @@ describe('StepperThemeService', () => {
 		expect(setStyle).toHaveBeenCalledWith(document.documentElement, '--hub-stepper-nav-gap', '1.5rem', DASH_CASE);
 	});
 
+	it('makes the steppers take each token over their own default', () => {
+		service.setTheme({ accent: 'rebeccapurple' });
+		service.setTheme({ accent: 'teal', gap: '1.5rem' });
+
+		const sheets = document.querySelectorAll('style#hub-stepper-theme');
+		expect(sheets).toHaveLength(1);
+		expect(sheets[0].textContent!.match(/--hub-stepper-accent: inherit/g)).toHaveLength(1);
+		expect(sheets[0].textContent).toContain('--hub-stepper-gap: inherit');
+	});
+
 	it('writes nothing when the theme map is empty', () => {
 		service.setTheme({});
 
 		expect(setStyle).not.toHaveBeenCalled();
+		expect(document.getElementById('hub-stepper-theme')).toBeNull();
 	});
 });

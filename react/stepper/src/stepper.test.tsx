@@ -39,6 +39,18 @@ describe('StepperThemeService', () => {
 		expect(style.getPropertyValue('--hub-stepper-accent')).toBe('rebeccapurple');
 		expect(style.getPropertyValue('--hub-stepper-nav-gap')).toBe('1.5rem');
 	});
+
+	it('makes the steppers take each token over their own default', () => {
+		document.getElementById('hub-stepper-theme')?.remove();
+		const { setTheme } = createHubStepperTheme();
+		setTheme({ accent: 'rebeccapurple' });
+		setTheme({ accent: 'teal', gap: '1.5rem' });
+
+		const sheets = document.querySelectorAll('style#hub-stepper-theme');
+		expect(sheets).toHaveLength(1);
+		expect(sheets[0].textContent!.match(/--hub-stepper-accent: inherit/g)).toHaveLength(1);
+		expect(sheets[0].textContent).toContain('--hub-stepper-gap: inherit');
+	});
 });
 
 describe('stepper class namespacing', () => {
