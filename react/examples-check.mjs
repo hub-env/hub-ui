@@ -38,7 +38,7 @@ import { angularSurface } from './api-check.mjs';
 
 const site = path.resolve(process.argv[2]);
 const { chromium } = createRequire(path.join(site, 'package.json'))('playwright');
-const www = path.join(site, process.env.WWW ?? 'dist/check/browser');
+const www = path.resolve(site, process.env.WWW ?? 'dist/check/browser');
 const view = process.env.VIEW ?? 'desktop';
 const limit = Number(process.env.CONTROLS ?? 12);
 const same = Boolean(process.env.SAME);
@@ -88,13 +88,20 @@ for (const lib of libs.length
 			else written.any.push(...names, ...inputs);
 		}
 	}
-	/* `<i hubChipLeading>` says where the icon goes, and stays written too. */
+	/*
+	 * `<i hubChipLeading>` says where the icon goes, and stays written too. So does a directive the library keeps to
+	 * itself. No attribute of the browser has a capital letter.
+	 */
 	const sources = path.join(site, 'libraries/projects', lib, 'src');
 	for (const file of fs.readdirSync(sources, { recursive: true }).filter((f) => /\.(ts|html)$/.test(f)))
-		for (const [, slot] of fs
+		for (const [, slot, own] of fs
 			.readFileSync(path.join(sources, file), 'utf8')
-			.matchAll(/<ng-content[^>]*\sselect="([^"]+)"/g))
-			written.any.push(...[...slot.matchAll(/\[([\w-]+)/g)].map((m) => m[1].toLowerCase()));
+			.matchAll(/<ng-content[^>]*\sselect="([^"]+)"|\bselector: '([^']+)'/g))
+			written.any.push(
+				...[...(slot ?? own).matchAll(/\[([\w-]+)/g)].flatMap(([, name]) =>
+					slot || /[A-Z]/.test(name) ? [name.toLowerCase()] : []
+				)
+			);
 }
 
 /** The words of each example that change from Angular to React, `[from, to]` by its id. */
@@ -526,13 +533,31 @@ async function open(lib, framework, where = 'examples') {
 	await page.clock.install({ time: START });
 	/* The cookie notice covers the controls of a small screen until somebody answers it. */
 	await page.addInitScript(() => localStorage.setItem('hub-ui.analytics-consent', 'denied'));
+	/* Chosen as a reader who comes back, and not in the address: some examples write the address, and it has to be one. */
+	await page.addInitScript((chosen) => sessionStorage.setItem('hub-ui.framework', chosen), framework);
+	/*
+	 * The site writes in the address which example is on screen, and moves the page there later on. Without its
+	 * marks it stops. They go as soon as they appear: React takes longer to arrive, and only its page had the time.
+	 */
+	await page.addInitScript(() => {
+		const marks = '[data-hub-nav-scroll-spy-section]:has(example-viewer)';
+		window.__marks = new MutationObserver(() =>
+			document.querySelectorAll(marks).forEach((e) => e.removeAttribute('data-hub-nav-scroll-spy-section'))
+		);
+		window.__marks.observe(document, {
+			subtree: true,
+			childList: true,
+			attributes: true,
+			attributeFilter: ['data-hub-nav-scroll-spy-section']
+		});
+	});
 	const asItIs = framework === 'react' || same;
 	await page.addInitScript(prepare, {
 		written,
 		words: asItIs ? {} : wordsOf(lib),
 		texts: asItIs ? [] : await textsOf(lib)
 	});
-	await page.goto(`${base}/${view === 'rtl' ? 'ar' : 'en'}/${lib}/${where}/?framework=${framework}`, {
+	await page.goto(`${base}/${view === 'rtl' ? 'ar' : 'en'}/${lib}/${where}/`, {
 		waitUntil: 'load',
 		timeout: 20000
 	});
@@ -563,10 +588,7 @@ async function open(lib, framework, where = 'examples') {
 		return route.fulfill({ status: 204 });
 	});
 	await page.evaluate(() => {
-		/* The site writes in the address which example is on screen and moves the page there. Without its marks it stops. */
-		document
-			.querySelectorAll('[data-hub-nav-scroll-spy-section]:has(example-viewer)')
-			.forEach((e) => e.removeAttribute('data-hub-nav-scroll-spy-section'));
+		window.__marks.disconnect();
 		document.querySelectorAll('link[rel=stylesheet]').forEach((l) => (l.media = 'all'));
 		const still = document.createElement('style');
 		/* The page names each framework, and a longer name may take one more line and move the examples down. */
