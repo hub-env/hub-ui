@@ -282,6 +282,8 @@ export class SheetStore<TRow> {
 	private written = 0;
 	/** The filters the kept rows belong to: other filters start a new set. */
 	private keptFor: unknown;
+	/** The filters last given or asked for, held while the prop says the same. */
+	private heldFilters: unknown;
 
 	readonly view: SheetView<TRow>;
 	readonly sheet: SheetEngine<TRow>;
@@ -340,7 +342,20 @@ export class SheetStore<TRow> {
 
 		const given = this.props[name];
 
-		return given === undefined ? this.own[name] : given;
+		if (given === undefined) {
+			return this.own[name];
+		}
+
+		if (name !== 'filters') {
+			return given;
+		}
+
+		// An object written inline is new on every paint, and new filters drop the rows they kept.
+		if (this.heldFilters !== given && !equals(this.heldFilters, given)) {
+			this.heldFilters = given;
+		}
+
+		return this.heldFilters;
 	}
 
 	private remember(changes: Partial<SheetState>): void {
@@ -376,6 +391,10 @@ export class SheetStore<TRow> {
 
 			this.told[name] = value;
 			this.written++;
+
+			if (name === 'filters') {
+				this.heldFilters = value;
+			}
 
 			if (this.props[name] === undefined) {
 				this.own[name] = value;
@@ -431,7 +450,14 @@ export class SheetStore<TRow> {
 		sources['keys'] = steadyKeys(derived(view, written, keysOf), () => view.rows);
 		memo('bounds', boundsOf);
 		memo('spanMap', (from) => buildSpanMap(from.spans));
-		memo('grid', (from) => gridOf(from, names));
+		memo('grid', (from) =>
+			gridOf(from, () => {
+				// `names` answers from its own cache: the prop is read here too, so new names are noticed.
+				void from.names;
+
+				return names();
+			})
+		);
 		memo('appendGrid', appendGridOf);
 		memo('range', rangeOf);
 		memo('selection', selectionOf);
@@ -457,7 +483,16 @@ export class SheetStore<TRow> {
 		/* Cheap, or asking about the templates, which no dependency would notice changing. */
 		sources['disjoint'] = () => view.selection.length > 1;
 		sources['canMoveRows'] = () => view.reorderableRows && !view.filtering;
-		sources['editingField'] = () => editingFieldOf(view, this.parts);
+		sources['editingField'] = () => {
+			const active = view.active;
+
+			// Rows or columns taken away under the cursor are painted once before the sheet lets go of it.
+			if (active && (active.row >= view.bounds.rows || active.col >= view.bounds.cols)) {
+				return false;
+			}
+
+			return editingFieldOf(view, this.parts);
+		};
 		sources['suggesting'] = () => view.suggestions.length > 0;
 		sources['suggestionIndex'] = () => suggestionIndexOf(view);
 		sources['writingFormula'] = () => writingFormulaOf(view);

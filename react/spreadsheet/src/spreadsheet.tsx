@@ -339,8 +339,8 @@ function HubSpreadsheetInner<TRow>(props: HubSpreadsheetProps<TRow>, ref: Forwar
 								aria-colcount={view.bounds.cols}
 								aria-readonly={view.readonly || undefined}
 								onKeyDown={(event) => isInside(event) && sheet.keyboard.onKeydown(keyEventOf(event))}
-								onCopy={(event) => sheet.clipboard.onCopy(event, false)}
-								onCut={(event) => sheet.clipboard.onCopy(event, true)}
+								onCopy={(event) => isInside(event) && sheet.clipboard.onCopy(event, false)}
+								onCut={(event) => isInside(event) && sheet.clipboard.onCopy(event, true)}
 							>
 								<thead className="hub-spreadsheet__head">
 									<tr role="row">
