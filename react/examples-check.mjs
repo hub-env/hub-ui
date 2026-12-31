@@ -317,6 +317,12 @@ const prepare = ({ written, words, texts }) => {
 	const whole = new Map(texts);
 	const pairs = (id) => (words[id] ?? []).filter(Array.isArray);
 	const inReact = (id, data) => {
+		/* Words that take several lines are a piece of code, and its lines are part of how it looks. */
+		for (const [from, to] of pairs(id))
+			if (from.includes('\n') && data.includes(from)) {
+				found.add(`${id} ${from}`);
+				return data.replace(from, () => to);
+			}
 		const before = data.replace(/\s+/g, ' ');
 		let text = whole.has(before.trim()) ? before.replace(before.trim(), () => whole.get(before.trim())) : before;
 		for (const [from, to] of pairs(id))
@@ -534,7 +540,7 @@ const prepare = ({ written, words, texts }) => {
 };
 
 const START = new Date('2026-06-15T10:00:00');
-async function open(lib, framework, where = 'examples') {
+async function open(lib, framework, where = 'examples', framesFirst = false) {
 	const context = await browser.newContext({
 		viewport: view === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 },
 		reducedMotion: 'reduce',
@@ -560,6 +566,16 @@ async function open(lib, framework, where = 'examples') {
 			});
 	});
 	await page.clock.install({ time: START });
+	/*
+	 * A browser usually paints the frame that follows a click before it runs the timers the click has left. With
+	 * the clock stopped those timers always come first, and what Angular has not painted by then has no size yet.
+	 * The first attempt takes that order, and the later ones the one of a browser.
+	 */
+	if (framesFirst)
+		await page.addInitScript(() => {
+			const later = window.setTimeout;
+			window.setTimeout = (run, wait, ...rest) => later(run, wait >= 1 ? wait : 17, ...rest);
+		});
 	/* The cookie notice covers the controls of a small screen until somebody answers it. */
 	await page.addInitScript(() => localStorage.setItem('hub-ui.analytics-consent', 'denied'));
 	/* Chosen as a reader who comes back, and not in the address: some examples write the address, and it has to be one. */
@@ -675,6 +691,11 @@ const type = async (page, text) => {
 		await strike(page, key);
 		await breathe(page);
 	}
+	/*
+	 * The browser keeps the caret in sight at every key, and how far it moves the page depends on whether the
+	 * framework repaints before or after it. With the whole field in sight, both pages end in the same place.
+	 */
+	await page.evaluate(() => document.activeElement.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
 };
 /** The same value, allowing for the hundredths of a pixel the browser loses when a sentence comes in several pieces. */
 const alike = (a = '', b = '', margin = /px/.test(a) ? 0.05 : 0) => {
@@ -695,8 +716,8 @@ const firstDifference = (a, b) => {
 /** Compares some examples of a library: the ones it is given, or the first ones, leaving the rest in the queue. */
 async function compareLibrary({ lib, ids: given, where, attempt }) {
 	const [a, b] = await Promise.all([
-		open(lib, 'angular', where),
-		open(lib, same || process.env.BREAK === 'missing' ? 'angular' : 'react', where)
+		open(lib, 'angular', where, attempt > 1),
+		open(lib, same || process.env.BREAK === 'missing' ? 'angular' : 'react', where, attempt > 1)
 	]);
 	const both = (action) => Promise.all([action(a.page), action(b.page)]);
 	const calm = attempt > 1 ? settleCarefully : settle;
