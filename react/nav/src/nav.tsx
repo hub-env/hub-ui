@@ -16,7 +16,6 @@ import {
 	resolveHubAccent,
 	useHubControlled,
 	useHubEvent,
-	useHubId,
 	useHubLayoutEffect,
 	useHubTranslation
 } from 'react-hub-ui-utils';
@@ -111,6 +110,9 @@ export interface HubNavProps extends Omit<HTMLAttributes<HTMLElement>, 'children
 	onPanelChange?: (event: HubNavPanelEvent) => void;
 }
 
+/** Tells the dropdowns of one nav, which hang from the body, from those of another. */
+let overlayOwners = 0;
+
 /** Everything a nav keeps from one paint to the next. */
 function createNav() {
 	const state = createHubNavState();
@@ -195,7 +197,8 @@ export const HubNav = forwardRef<HubNavHandle, HubNavProps>(function HubNav(
 	const host = useRef<HTMLElement | null>(null);
 	const [rootScroll, setRootScroll] = useState<HTMLElement | null>(null);
 	const list = useRef<HubNavItemListHandle | null>(null);
-	const ownerClass = useHubId('hub-nav-overlay-owner');
+	/* Numbered as in Angular. Overlays only exist in the browser, so it never has to match the server. */
+	const [ownerClass] = useState(() => `hub-nav-overlay-owner-${++overlayOwners}`);
 	const orientationClass = horizontal ? 'hub-nav--horizontal' : 'hub-nav--vertical';
 	const dropdownRenderMode = state.railActive ? 'overlay' : resolved.dropdownRenderMode;
 
@@ -248,6 +251,18 @@ export const HubNav = forwardRef<HubNavHandle, HubNavProps>(function HubNav(
 		[nav, state, setActiveItemId]
 	);
 
+	/*
+	 * The focus moves as soon as the panel is painted. A frame later the pointer would already have entered what is
+	 * now under it, and leaving with the focus would close the tooltip that had just opened.
+	 */
+	const painted = useRef<(() => void) | null>(null);
+	const whenPainted = (work: () => void) => void (painted.current = work);
+	useHubLayoutEffect(() => {
+		const work = painted.current;
+		painted.current = null;
+		work?.();
+	});
+
 	const itemClick = ({ item }: { item: HubNavItem }) => {
 		onItemClick?.(item);
 		[...nav.listeners].forEach((listener) => listener(item));
@@ -264,15 +279,15 @@ export const HubNav = forwardRef<HubNavHandle, HubNavProps>(function HubNav(
 		const event = panelOpenEvent(previous, state.panelStack, item);
 		if (!event) return;
 		onPanelChange?.(event);
-		focusPanelFirstItem(host.current!, event.panelIndex);
+		focusPanelFirstItem(host.current!, event.panelIndex, whenPainted);
 	};
 	const panelClose = (panelId: string) => {
 		const panel = state.getPanelById(panelId);
-		if (!panel) return;
+		if (!panel || !host.current) return;
 		const panelIndex = state.panelStack.indexOf(panel);
 		state.closePanel(panelId);
 		onPanelChange?.({ item: panel.parentItem, panelIndex, action: 'close' });
-		focusAfterPanelClose(host.current!, panelIndex, panel.parentItem.id);
+		focusAfterPanelClose(host.current, panelIndex, panel.parentItem.id, whenPainted);
 	};
 	const panelBack = (panelId: string) => {
 		const panel = state.getPanelById(panelId);
@@ -280,7 +295,7 @@ export const HubNav = forwardRef<HubNavHandle, HubNavProps>(function HubNav(
 		const panelIndex = state.panelStack.indexOf(panel);
 		state.navigateBackInPanel(panelId);
 		onPanelChange?.({ item: panel.parentItem, panelIndex, action: 'drill-back' });
-		focusPanelFirstItem(host.current!, panelIndex);
+		focusPanelFirstItem(host.current!, panelIndex, whenPainted);
 	};
 
 	const mobileToggle = () => {
@@ -321,7 +336,8 @@ export const HubNav = forwardRef<HubNavHandle, HubNavProps>(function HubNav(
 			dropdownRenderMode={dropdownRenderMode}
 			overlayOwnerClass={ownerClass}
 			overlayOrientationClass={orientationClass}
-			onPanelClose={panelClose}
+			/* Escape closes a tooltip too, and the pointer enters what was under it before Angular takes the panel away. */
+			onPanelClose={(panelId) => setTimeout(() => panelClose(panelId))}
 			onPanelBack={panelBack}
 			onItemClick={itemClick}
 			onDropdownToggle={dropdownToggle}

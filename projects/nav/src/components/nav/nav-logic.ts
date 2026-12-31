@@ -168,16 +168,20 @@ function triggerIn(root: Element, itemId: string): HTMLElement | null {
 	);
 }
 
+/** Runs some work once the change just made is on the page. */
+type WhenPainted = (work: () => void) => void;
+const nextFrame: WhenPainted = (work) => void requestAnimationFrame(work);
+
 /** Focuses, once painted, the first item of the panel at an index of the nav. */
-export function focusPanelFirstItem(host: Element, panelIndex: number): void {
-	requestAnimationFrame(() => {
+export function focusPanelFirstItem(host: Element, panelIndex: number, whenPainted = nextFrame): void {
+	whenPainted(() => {
 		host.querySelectorAll('hub-nav-panel')[panelIndex]?.querySelector<HTMLElement>(PANEL_ITEM)?.focus();
 	});
 }
 
 /** Returns focus, once a panel is gone, to the control that had opened it. */
-export function focusAfterPanelClose(host: Element, closedIndex: number, parentItemId: string): void {
-	requestAnimationFrame(() => {
+export function focusAfterPanelClose(host: Element, closedIndex: number, parentItemId: string, whenPainted = nextFrame): void {
+	whenPainted(() => {
 		const previous = closedIndex > 0 ? host.querySelectorAll('hub-nav-panel')[closedIndex - 1] : undefined;
 		triggerIn(previous ?? host, parentItemId)?.focus();
 	});

@@ -1,4 +1,4 @@
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createRef } from 'react';
 import type { HubNavItem } from '../../../projects/nav/src/models/nav-item.model';
 import { HubNav, type HubNavHandle, type HubNavProps } from './nav';
@@ -58,6 +58,30 @@ beforeEach(() => {
 });
 
 describe('HubNavComponent', () => {
+	it('numbers the class that ties an overlay dropdown to its nav', () => {
+		const { press } = mount({ config: { dropdownRenderMode: 'overlay' } });
+		press('services');
+		expect(document.querySelector('.hub-nav-overlay-container')!.className).toMatch(/\bhub-nav-overlay-owner-\d+\b/);
+	});
+
+	it('stays closed after Escape when the pointer rested on the submenu', () => {
+		const { find, state } = mount({ config: { dropdownTrigger: 'both' } });
+		const entry = find('[data-item-id="services"]')!;
+		const enter = (from: Element) => fireEvent.mouseOver(entry, { relatedTarget: from });
+
+		enter(document.body);
+		expect(state.isDropdownOpen('services')).toBe(true);
+
+		const child = find('.hub-nav-dropdown .hub-nav-item__link')!;
+		fireEvent.keyDown(child, { key: 'Escape' });
+		expect(child.isConnected).toBe(false);
+		enter(child);
+		expect(state.isDropdownOpen('services')).toBe(false);
+
+		enter(document.body);
+		expect(state.isDropdownOpen('services')).toBe(true);
+	});
+
 	describe('resolved config', () => {
 		it('should use default config when no overrides provided', () => {
 			const { state } = mount();
@@ -253,6 +277,29 @@ describe('HubNavComponent panel header template', () => {
 		press('sales');
 		expect(probes()).toEqual(['1:>sales']);
 		expect(onPanelChange.mock.calls.map(([event]) => event.action)).toEqual(['open']);
+	});
+
+	it('closes a panel a step after Escape and gives the focus back to its entry', async () => {
+		const { press, probes, find, onPanelChange } = arrange();
+		press('sales');
+		const inside = find('hub-nav-panel .hub-nav-item__link')!;
+		expect(document.activeElement).toBe(inside);
+
+		fireEvent.keyDown(inside, { key: 'Escape' });
+		expect(probes()).toEqual(['1:>sales']);
+		await act(() => new Promise((resolve) => setTimeout(resolve)));
+		expect(probes()).toEqual([]);
+		expect(onPanelChange).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'close', panelIndex: 0 }));
+		expect(document.activeElement).toBe(find('[data-item-id="sales"] .hub-nav-item__link'));
+	});
+
+	it('says nothing when the nav goes away before the panel closes', async () => {
+		const { press, host, onPanelChange } = arrange();
+		press('sales');
+		fireEvent.keyDown(host.querySelector('hub-nav-panel .hub-nav-item__link')!, { key: 'Escape' });
+		cleanup();
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(onPanelChange).toHaveBeenCalledTimes(1);
 	});
 });
 

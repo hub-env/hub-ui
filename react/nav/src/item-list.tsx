@@ -136,6 +136,13 @@ function useIndicator(
 	};
 }
 
+/**
+ * Whether the pointer seems to enter an entry only because the submenu it rested on is gone. The browser says it
+ * enters again, and that would open what the reader has just closed with Escape.
+ */
+const comesFromClosedMenu = ({ relatedTarget }: { relatedTarget: EventTarget | null }) =>
+	relatedTarget instanceof Element && !relatedTarget.isConnected && relatedTarget.closest('.hub-nav-item-list') !== null;
+
 /** One entry of a list, with its submenu. */
 function NavEntry({
 	item,
@@ -201,7 +208,7 @@ function NavEntry({
 		<div
 			ref={setWrapper}
 			className={hubClassNames('hub-nav-item-wrapper', children && 'hub-nav-item-wrapper--has-dropdown')}
-			onMouseEnter={() => hover(true)}
+			onMouseEnter={(event) => !comesFromClosedMenu(event.nativeEvent) && hover(true)}
 			onMouseLeave={() => hover(false)}
 		>
 			<HubNavItemComponent
