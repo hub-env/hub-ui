@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/forms), the repository that now
   holds every Hub UI package. Nothing changes in how you install or use this one.
 
+### Fixed
+
+- **`hub-select` with `[searchable]="false"` opens when you click the selected value.** Only the arrow and the empty
+  space opened it. Dragging over the value, or double-clicking it, still selects its text.
+
 ## [22.53.0] - 2026-12-27
 
 No breaking changes.

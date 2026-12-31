@@ -1,6 +1,7 @@
 <div
 	#selectContainer
 	(mousedown)="handleMousedown($event)"
+	(click)="handleValueClick($event)"
 	[class.ng-has-value]="hasValue"
 	[class.hub-select__box--has-value]="hasValue"
 	class="ng-select-container hub-select__box"

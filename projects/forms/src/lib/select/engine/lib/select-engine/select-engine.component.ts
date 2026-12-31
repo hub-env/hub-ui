@@ -105,6 +105,9 @@ function optionalBooleanAttribute(value: unknown): boolean | undefined {
 	return value == null ? undefined : booleanAttribute(value);
 }
 
+/** Pixels the pointer may move between press and release and still count as a click on the value. */
+const VALUE_CLICK_TOLERANCE = 4;
+
 /**
  * Provides select, multiselect, autocomplete, keyboard, accessibility, and Signal, Reactive, and Template-driven Forms behavior.
  *
@@ -451,6 +454,9 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 
 	private _focused = false;
 
+	/** Where the pointer went down on a selected value that can be highlighted, until its click arrives. */
+	private _valuePress: { x: number; y: number } | null = null;
+
 	/**
 	 * Gets whether the component currently owns focus.
 	 *
@@ -727,6 +733,7 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 	 * @since 3.0.0
 	 */
 	handleMousedown($event: MouseEvent): void {
+		this._valuePress = null;
 		if (this.disabled()) {
 			return;
 		}
@@ -734,7 +741,8 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 		const target = $event.target as HTMLElement;
 
 		// Allow highlighting/copying the selected label when search is disabled.
-		// Skipping preventDefault + toggle lets the browser start a text selection.
+		// Skipping preventDefault lets the browser start a text selection, so the toggle
+		// waits for handleValueClick, which can tell a click from a drag.
 		// See https://github.com/ng-select/ng-select/issues/2669
 		const onSelectedValue = !!target.closest?.('.hub-select__value');
 		const onValueIcon =
@@ -743,6 +751,7 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 			if (!this._focused) {
 				this.focus();
 			}
+			this._valuePress = { x: $event.clientX, y: $event.clientY };
 			return;
 		}
 
@@ -775,6 +784,31 @@ export class HubSelectEngineComponent implements OnChanges, OnInit, AfterViewIni
 		} else {
 			this.toggle();
 		}
+	}
+
+	/**
+	 * Toggles the dropdown when a selected value is clicked and search is disabled.
+	 * A drag, a double click and a shift click select text, so they leave the dropdown as it is.
+	 *
+	 * @param $event - The DOM event to process.
+	 *
+	 * @since 22.53.1
+	 */
+	handleValueClick($event: MouseEvent): void {
+		const press = this._valuePress;
+		this._valuePress = null;
+		if (!press || this.disabled() || $event.detail > 1 || $event.shiftKey) {
+			return;
+		}
+
+		const moved = Math.hypot($event.clientX - press.x, $event.clientY - press.y);
+		if (moved > VALUE_CLICK_TOLERANCE) {
+			return;
+		}
+
+		// The browser moves focus off the search input after an unprevented mousedown.
+		this.focus();
+		this.toggle();
 	}
 
 	/**
