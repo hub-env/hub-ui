@@ -2,6 +2,24 @@
 
 This document details the breaking changes introduced in major versions of `ng-hub-ui-avatar` and how to migrate your codebase.
 
+## [22.16.0] - 2027-01-01
+
+### `provideAvatar()` brings its own `HubAvatarService`
+
+- **Change**: `provideAvatar()` now registers `HubAvatarService` next to the configuration, in the same injector.
+
+- **Why**: the service was only the root one, so a configuration given in the providers of a route was never read.
+
+- **Impact**: the avatars under that route now use the configuration you wrote for it. An application that replaces
+  `HubAvatarService` with a class of its own, and lists it before `provideAvatar()`, gets the service of the library
+  again, because the last provider wins.
+
+- **Migration**: list your provider after `provideAvatar()`:
+
+    ```ts
+    providers: [provideAvatar({ … }), { provide: HubAvatarService, useClass: MyAvatarService }];
+    ```
+
 ## [22.15.0] - 2026-09-24
 
 ### A `size` with units is honoured instead of being turned into pixels

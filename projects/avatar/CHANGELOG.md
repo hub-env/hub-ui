@@ -2,7 +2,9 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [22.16.0] - 2027-01-01
+
+Something behaves differently in this version: see `BREAKING_CHANGES.md`.
 
 ### Changed
 
