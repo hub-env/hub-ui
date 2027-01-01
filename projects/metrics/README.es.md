@@ -3,10 +3,10 @@
 **Español** | [English](./README.md)
 
 [![NPM Version](https://img.shields.io/npm/v/ng-hub-ui-metrics.svg)](https://www.npmjs.com/package/ng-hub-ui-metrics)
-[![Angular](https://img.shields.io/badge/Angular-21%2B-red.svg)](https://angular.dev)
+[![Angular](https://img.shields.io/badge/Angular-19.2%2B-red.svg)](https://angular.dev)
 [![License](https://img.shields.io/npm/l/ng-hub-ui-metrics.svg)](LICENSE)
 
-Visualizaciones de valores de solo lectura para Angular 21+ — una barra de **progreso** lineal, un **medidor** graduado un **anillo** circular (gauge) y una tendencia en línea (**sparkline**) — reunidos en una única librería standalone basada en señales. Su única dependencia en tiempo de ejecución es `ng-hub-ui-utils` (peer obligatoria, donde vive el resolutor de acentos compartido); cada color y dimensión es una propiedad personalizada CSS `--hub-*` derivada de los tokens compartidos del sistema de diseño.
+Visualizaciones de valores de solo lectura para Angular 19.2+ — una barra de **progreso** lineal, un **medidor** graduado un **anillo** circular (gauge) y una tendencia en línea (**sparkline**) — reunidos en una única librería standalone basada en señales. Su única dependencia en tiempo de ejecución es `ng-hub-ui-utils` (peer obligatoria, donde vive el resolutor de acentos compartido); cada color y dimensión es una propiedad personalizada CSS `--hub-*` derivada de los tokens compartidos del sistema de diseño.
 
 ## Documentación y ejemplos en vivo
 

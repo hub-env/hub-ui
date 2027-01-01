@@ -3,10 +3,10 @@
 [Español](./README.es.md) | **English**
 
 [![NPM Version](https://img.shields.io/npm/v/ng-hub-ui-metrics.svg)](https://www.npmjs.com/package/ng-hub-ui-metrics)
-[![Angular](https://img.shields.io/badge/Angular-21%2B-red.svg)](https://angular.dev)
+[![Angular](https://img.shields.io/badge/Angular-19.2%2B-red.svg)](https://angular.dev)
 [![License](https://img.shields.io/npm/l/ng-hub-ui-metrics.svg)](LICENSE)
 
-Read-only value visualizations for Angular 21+ — a linear **progress** bar, a graded **meter** gauge, a circular **ring** (gauge) and an inline **sparkline** trend — bundled into a single standalone, signal-driven library. Its only runtime dependency is `ng-hub-ui-utils` (a required peer, where the shared accent resolver lives); every colour and dimension is a `--hub-*` CSS custom property derived from the shared design-system tokens.
+Read-only value visualizations for Angular 19.2+ — a linear **progress** bar, a graded **meter** gauge, a circular **ring** (gauge) and an inline **sparkline** trend — bundled into a single standalone, signal-driven library. Its only runtime dependency is `ng-hub-ui-utils` (a required peer, where the shared accent resolver lives); every colour and dimension is a `--hub-*` CSS custom property derived from the shared design-system tokens.
 
 ## Documentation and Live Examples
 
