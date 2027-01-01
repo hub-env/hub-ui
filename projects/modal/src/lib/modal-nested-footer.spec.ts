@@ -130,4 +130,13 @@ describe('footerSelector across a nested component', () => {
 
 		await vi.waitFor(() => expect(document.querySelector('.hub-modal__footer .late__next')).toBeTruthy());
 	});
+
+	it('leaves the focus on the control it had when the bar moves', async () => {
+		LateControlsComponent.shown.set(true);
+
+		TestBed.inject(HubModal).open(LateWizardComponent, { footerSelector: '.late__controls', animation: false });
+		await vi.waitFor(() => expect(document.querySelector('.hub-modal__footer .late__next')).toBeTruthy());
+
+		expect(document.activeElement).toBe(document.querySelector('.late__next'));
+	});
 });

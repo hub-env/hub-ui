@@ -75,7 +75,12 @@ export function watchModalFooter(host: Element, selector: string, move: (body: E
 	const observer = new MutationObserver(() => {
 		if (body.querySelector(selector)) {
 			observer.disconnect();
+			const focused = document.activeElement;
 			move(body, footer);
+			// The browser drops the focus of an element that changes place, and the dialog has given it already.
+			if (focused instanceof HTMLElement && footer.contains(focused)) {
+				focused.focus({ preventScroll: true });
+			}
 		}
 	});
 	observer.observe(body, { childList: true, subtree: true, attributes: true });
