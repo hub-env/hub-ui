@@ -1,5 +1,5 @@
 {
-	"angular": "22.14.0",
+	"angular": "22.15.0",
 	"exceptions": {
 		"HubCalendarEventTemplateDirective": { "kind": "covered-by", "by": "HubCalendar.renderEvent" },
 		"HubCalendarDayCellTemplateDirective": { "kind": "covered-by", "by": "HubCalendar.renderDayCell" },
