@@ -1,6 +1,8 @@
 # ng-hub-ui-buttons Changelog
 
-## [Unreleased]
+## [22.21.1] - 2027-01-01
+
+No breaking changes.
 
 ### Changed
 
