@@ -1,5 +1,5 @@
 {
-	"angular": "22.23.2",
+	"angular": "22.24.0",
 	"exceptions": {
 		"HubNavStartDirective": { "kind": "covered-by", "by": "HubNav.renderStart" },
 		"HubNavEndDirective": { "kind": "covered-by", "by": "HubNav.renderEnd" },

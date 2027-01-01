@@ -5,10 +5,10 @@
 [![npm version](https://img.shields.io/npm/v/ng-hub-ui-nav.svg)](https://www.npmjs.com/package/ng-hub-ui-nav)
 [![license](https://img.shields.io/npm/l/ng-hub-ui-nav.svg)](https://github.com/hub-env/hub-ui/blob/main/projects/nav/LICENSE)
 
-A flexible, accessible, and highly customizable navigation component for Angular 21+. It supports horizontal menus, vertical sidebars, mobile collapse modes, stacked drill-down panels, projected start/end slots, and scroll-spy integration.
+A flexible, accessible, and highly customizable navigation component for Angular 19.2+. It supports horizontal menus, vertical sidebars, mobile collapse modes, stacked drill-down panels, projected start/end slots, and scroll-spy integration.
 
 > [!IMPORTANT]
-> Version `22.23.2` targets Angular 22 and follows the signal-first architecture used across `ng-hub-ui`.
+> Version `22.24.0` targets Angular 22 and follows the signal-first architecture used across `ng-hub-ui`.
 
 ## Documentation and Live Examples
 
