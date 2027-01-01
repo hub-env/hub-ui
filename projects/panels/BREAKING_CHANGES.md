@@ -7,6 +7,21 @@ inside a major line the highest a break can go is a minor, and the notice semant
 in this file. The two entries under 22.8.2 went out in a patch, which is the reason they need writing up more than any
 other entry, not less.
 
+## [22.23.0] - 2027-01-01
+
+### Angular below 19.2.0 is no longer supported
+
+- **Change**: the `@angular/*` peer ranges move from `>=17.3.0` to `>=19.2.0`.
+
+- **Why**: `afterRenderEffect()`, which this package calls since 22.21.1, arrived in Angular 19.0. The old range let
+  npm install it with Angular 17 or 18, and the application did not build. The minimum is 19.2.0 because the compiler
+  of Angular 19.0 and 19.1.0 fails on the template of this package.
+
+- **Impact**: npm refuses this version in an application on an older Angular. From 19.2.0 on nothing changes.
+
+- **Migration**: update Angular to 19.2.0 or later. An application that builds today on an older Angular can keep the
+  versions of its lock file.
+
 ## [22.17.0] - 2026-09-24
 
 ### Every accent-derived label darkens, and the removable tab's ✕ stops being faded

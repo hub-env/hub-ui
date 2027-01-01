@@ -1,5 +1,5 @@
 {
-	"angular": "22.22.1",
+	"angular": "22.23.0",
 	"exceptions": {
 		"PanelHeadingDirective": {
 			"kind": "covered-by",

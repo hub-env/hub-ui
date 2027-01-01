@@ -5,6 +5,13 @@ All notable changes to the ng-hub-ui-panels library will be documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [22.23.0] - 2027-01-01
+
+### Changed
+
+- **BREAKING: Angular 19.2 is the oldest version supported.** The `@angular/*` peers asked for 17.3.0, but
+  `afterRenderEffect()`, which this package calls since 22.21.1, arrived in Angular 19.0. See `BREAKING_CHANGES.md`.
+
 ## [22.22.1] - 2027-01-01
 
 No breaking changes.
