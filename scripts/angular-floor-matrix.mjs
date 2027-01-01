@@ -5,8 +5,8 @@
  *
  * `peer-floors` derives the floor from what the code demands. That is an argument about the source;
  * this is the experiment. For each distinct floor it builds a throwaway project pinned to exactly
- * that Angular, installs every library whose floor is at or below it, and asks three questions that
- * fail in three different ways:
+ * that Angular, installs every library whose floor is at or below it, and asks four questions that
+ * fail in four different ways:
  *
  *   1. Does npm resolve it? The peer range is the promise a consumer meets first, and npm refuses
  *      an install that contradicts it — which is also the negative control: a library whose floor
@@ -16,6 +16,8 @@
  *   3. Does the Angular linker accept the partial-Ivy output? The `minVersion` markers ng-packagr
  *      writes are enforced at build time in the consumer's app, so the linker of that major is run
  *      over each published bundle.
+ *   4. Does the bundle load? An API newer than the floor passes the first three, because neither the
+ *      types nor the linker look at what a bundle imports by name, and then no application compiles.
  *
  * Run: `node scripts/angular-floor-matrix.mjs [--floor 17.1.0] [--keep]`
  */
@@ -108,7 +110,8 @@ function probe(floor, libs, keep) {
 		libraries: libs.map((l) => l.name),
 		install: null,
 		types: null,
-		linker: []
+		linker: [],
+		load: []
 	};
 
 	try {
@@ -215,6 +218,19 @@ function probe(floor, libs, keep) {
 				}
 			}
 		}
+
+		// 4. every name the bundle imports exists in this Angular
+		fs.writeFileSync(
+			path.join(dir, 'load.mjs'),
+			"import '@angular/compiler';\nawait import(process.argv[2]).catch((error) => {\n\tconsole.error(error.message);\n\tprocess.exit(1);\n});\n"
+		);
+		for (const lib of libs.filter((l) => !NOT_NG_BUILD.has(l.dir))) {
+			try {
+				run('node', ['load.mjs', lib.name], { cwd: dir });
+			} catch (error) {
+				result.load.push(`${lib.name}: ${String(error.stderr || error.message).slice(0, 300)}`);
+			}
+		}
 		return result;
 	} finally {
 		if (!keep) fs.rmSync(dir, { recursive: true, force: true });
@@ -234,13 +250,14 @@ for (const floor of floors) {
 	const eligible = libs.filter((lib) => cmp(lib.floor, floor) <= 0);
 	process.stdout.write(`Angular ${floor} — ${eligible.length} librar${eligible.length === 1 ? 'y' : 'ies'} … `);
 	const outcome = probe(floor, eligible, keep);
-	const bad = outcome.install !== 'ok' || outcome.types !== 'ok' || outcome.linker.length > 0;
+	const bad = outcome.install !== 'ok' || outcome.types !== 'ok' || outcome.linker.length > 0 || outcome.load.length > 0;
 	console.log(bad ? 'FAILED' : 'ok');
 	if (bad) {
 		failures.push(outcome);
 		if (outcome.install !== 'ok') console.log(`   install: ${outcome.install}`);
 		if (outcome.types && outcome.types !== 'ok') console.log(`   types:   ${outcome.types}`);
 		for (const line of outcome.linker) console.log(`   linker:  ${line}`);
+		for (const line of outcome.load) console.log(`   load:    ${line}`);
 	}
 }
 
@@ -248,4 +265,4 @@ if (failures.length) {
 	console.log(`\n${failures.length} floor(s) could not be honoured.`);
 	process.exit(1);
 }
-console.log('\n✓ Every library installs, typechecks and links on the oldest Angular it claims.');
+console.log('\n✓ Every library installs, typechecks, links and loads on the oldest Angular it claims.');
