@@ -1,9 +1,12 @@
 # Changelog
 
-## [Unreleased]
+## [22.5.0] - 2027-01-01
 
 ### Changed
 
+- **BREAKING: Angular 19.2 is the oldest version supported.** The `@angular/*` peers asked for 17.3.0, but
+  `provideAppInitializer()`, which this package calls since 22.1.0, arrived in Angular 19.0. See
+  `BREAKING_CHANGES.md`.
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/loading), the repository that now
   holds every Hub UI package. Nothing changes in how you install or use this one.
 

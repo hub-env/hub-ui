@@ -3,10 +3,10 @@
 [Español](./README.es.md) | **English**
 
 [![NPM Version](https://img.shields.io/npm/v/ng-hub-ui-loading.svg)](https://www.npmjs.com/package/ng-hub-ui-loading)
-[![Angular](https://img.shields.io/badge/Angular-21%2B-red.svg)](https://angular.dev)
+[![Angular](https://img.shields.io/badge/Angular-19.2%2B-red.svg)](https://angular.dev)
 [![License](https://img.shields.io/npm/l/ng-hub-ui-loading.svg)](LICENSE)
 
-Standalone loading block for Angular 21+ — an inline indicator, an overlay pinned over the container that is busy, or a fullscreen curtain, from a single `<hub-loading>` element. Five pure-CSS indicators, an optional logo or image instead of them, an optional message, and a counter-based `HubLoadingService` for the app-wide fullscreen case. Alongside it, `<hub-loading-bar>` — the thin page-progress strip that sits under the navbar, wired to the router and to `HttpClient`. Zero external dependencies; every colour and dimension is a `--hub-loading-*` CSS custom property.
+Standalone loading block for Angular 19.2+ — an inline indicator, an overlay pinned over the container that is busy, or a fullscreen curtain, from a single `<hub-loading>` element. Five pure-CSS indicators, an optional logo or image instead of them, an optional message, and a counter-based `HubLoadingService` for the app-wide fullscreen case. Alongside it, `<hub-loading-bar>` — the thin page-progress strip that sits under the navbar, wired to the router and to `HttpClient`. Zero external dependencies; every colour and dimension is a `--hub-loading-*` CSS custom property.
 
 ## Documentation and Live Examples
 
@@ -821,9 +821,9 @@ mirrors on its own.
 
 ```json
 {
-	"@angular/common": ">=17.3.0",
-	"@angular/core": ">=17.3.0",
-	"@angular/router": ">=17.3.0",
+	"@angular/common": ">=19.2.0",
+	"@angular/core": ">=19.2.0",
+	"@angular/router": ">=19.2.0",
 	"ng-hub-ui-utils": ">=22.8.0",
 	"rxjs": ">=7.5.0"
 }

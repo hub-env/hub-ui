@@ -3,10 +3,10 @@
 **Español** | [English](./README.md)
 
 [![NPM Version](https://img.shields.io/npm/v/ng-hub-ui-loading.svg)](https://www.npmjs.com/package/ng-hub-ui-loading)
-[![Angular](https://img.shields.io/badge/Angular-21%2B-red.svg)](https://angular.dev)
+[![Angular](https://img.shields.io/badge/Angular-19.2%2B-red.svg)](https://angular.dev)
 [![License](https://img.shields.io/npm/l/ng-hub-ui-loading.svg)](LICENSE)
 
-Bloque de carga standalone para Angular 21+ — un indicador en línea, una capa superpuesta sobre el contenedor que está ocupado, o una cortina a pantalla completa, todo desde un único elemento `<hub-loading>`. Cinco indicadores puramente CSS, la opción de sustituirlos por un logo o una imagen, un mensaje opcional y un `HubLoadingService` con contador de referencias para el caso global. Junto a él, `<hub-loading-bar>`: la franja fina de progreso de página que va bajo la barra de navegación, conectada al router y a `HttpClient`. Sin dependencias externas; cada color y cada dimensión es una propiedad CSS `--hub-loading-*`.
+Bloque de carga standalone para Angular 19.2+ — un indicador en línea, una capa superpuesta sobre el contenedor que está ocupado, o una cortina a pantalla completa, todo desde un único elemento `<hub-loading>`. Cinco indicadores puramente CSS, la opción de sustituirlos por un logo o una imagen, un mensaje opcional y un `HubLoadingService` con contador de referencias para el caso global. Junto a él, `<hub-loading-bar>`: la franja fina de progreso de página que va bajo la barra de navegación, conectada al router y a `HttpClient`. Sin dependencias externas; cada color y cada dimensión es una propiedad CSS `--hub-loading-*`.
 
 ## Documentación y ejemplos en vivo
 
@@ -831,9 +831,9 @@ se refleja solo.
 
 ```json
 {
-	"@angular/common": ">=17.3.0",
-	"@angular/core": ">=17.3.0",
-	"@angular/router": ">=17.3.0",
+	"@angular/common": ">=19.2.0",
+	"@angular/core": ">=19.2.0",
+	"@angular/router": ">=19.2.0",
 	"ng-hub-ui-utils": ">=22.8.0",
 	"rxjs": ">=7.5.0"
 }
