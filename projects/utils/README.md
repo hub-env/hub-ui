@@ -1026,9 +1026,7 @@ This library doesn't include visual components, but support utilities used by ot
 
 ## 🤝 Compatibility
 
-- Angular 16+
-- TypeScript 4.8+
-- Node.js 16+
+- Angular 19.2+, with the TypeScript and Node.js versions that Angular asks for
 - Browsers: Chrome 90+, Firefox 88+, Safari 14+, Edge 90+
 
 ## 🛠️ Development

@@ -1034,9 +1034,7 @@ Esta biblioteca no incluye componentes visuales, sino utilidades de soporte que 
 
 ## 🤝 Compatibilidad
 
-- Angular 16+
-- TypeScript 4.8+
-- Node.js 16+
+- Angular 19.2+, con las versiones de TypeScript y Node.js que pida ese Angular
 - Browsers: Chrome 90+, Firefox 88+, Safari 14+, Edge 90+
 
 ## 🛠️ Desarrollo
