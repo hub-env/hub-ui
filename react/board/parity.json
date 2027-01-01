@@ -1,5 +1,5 @@
 {
-	"angular": "22.10.2",
+	"angular": "22.11.0",
 	"exceptions": {
 		"HubCardTemplateDirective": {
 			"kind": "covered-by",
