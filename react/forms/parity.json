@@ -1,5 +1,5 @@
 {
-	"angular": "22.53.1",
+	"angular": "22.54.0",
 	"exceptions": {
 		"HubFormControl.formControlName": {
 			"kind": "angular-only",

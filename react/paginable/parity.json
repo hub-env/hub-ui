@@ -1,5 +1,5 @@
 {
-	"angular": "22.39.0",
+	"angular": "22.40.0",
 	"exceptions": {
 		"PaginableTableCellDirective": {
 			"kind": "covered-by",

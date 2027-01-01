@@ -1,5 +1,5 @@
 {
-	"angular": "22.16.1",
+	"angular": "22.17.0",
 	"exceptions": {
 		"HubSpreadsheetCellDirective": {
 			"kind": "covered-by",

@@ -1,5 +1,5 @@
 {
-	"angular": "22.10.4",
+	"angular": "22.10.5",
 	"exceptions": {
 		"HubBreadcrumbItemDirective": { "kind": "covered-by", "by": "HubBreadcrumb.renderItem" }
 	},

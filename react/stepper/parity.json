@@ -1,5 +1,5 @@
 {
-	"angular": "22.13.1",
+	"angular": "22.13.2",
 	"exceptions": {
 		"StepTriggerDirective": {
 			"kind": "covered-by",
