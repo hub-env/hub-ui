@@ -1,5 +1,5 @@
 {
-	"angular": "22.7.5",
+	"angular": "22.8.0",
 	"exceptions": {
 		"HubMilestoneNodeDirective": {
 			"kind": "covered-by",
