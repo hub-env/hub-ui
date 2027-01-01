@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased]
+## [22.40.0] - 2027-01-01
+
+Something behaves differently in this version: see `BREAKING_CHANGES.md`.
 
 ### Changed
 

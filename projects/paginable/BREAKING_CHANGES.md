@@ -1,5 +1,26 @@
 # Breaking Changes: ng-hub-ui-paginable
 
+## [22.40.0] - 2027-01-01
+
+### `disabled` turns off everything the table draws to act on the records
+
+- **Change**: a `hub-table` bound to a disabled form control, or with `disabled` set, now turns off the row checkboxes,
+  sorting, column filters, search, paginator, rows per page, batch actions, row actions and expand buttons. Only the box
+  that selects every row was off. Controls drawn by a form controls adapter are made `inert`.
+
+- **Impact**: a disabled table can no longer be sorted, searched or paged.
+
+- **Migration**: if you disabled it only to stop the selection and want the rest to keep working, leave it enabled and set
+  `[selectable]` to `false`, which takes the checkboxes away.
+
+### The expand button no longer calls `clickFn`
+
+- **Change**: a click on the button that opens a row stays in that button. It also reached the row, which ran `clickFn`.
+
+- **Impact**: a handler that ran each time a row was opened with its button no longer runs.
+
+- **Migration**: nothing, unless you counted on that call. A click anywhere else in the row still runs `clickFn`.
+
 ## [22.28.0] - 2026-09-23
 
 ### Token defaults are no longer declared on the component, so a declaration of yours now wins
