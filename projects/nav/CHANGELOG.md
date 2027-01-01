@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [22.23.2] - 2027-01-01
 
 ### Changed
 
@@ -11,7 +11,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- **`HUB_NAV_CONFIG` sets the defaults of every nav.** The token was exported and documented, but nothing read it. An option now comes from the `config` input, then from `HubNavConfigService.updateConfig`, then from the token, and `resetToDefaults()` goes back to the last two.
+- **`HUB_NAV_CONFIG` sets the defaults of every nav.** The token was exported and documented, but nothing read it. An option now comes from the `config` input, then from `HubNavConfigService.updateConfig`, then from the token, and `resetToDefaults()` undoes what `updateConfig` changed.
 - **The dropdowns that hang from `body` take the colours of the theme.** The `:root` defaults of the sheet were scoped to the component and never applied, so those panels used the fallback colours, light in a dark theme.
 - **Turning `activeIndicator` or `followReplacedUrls` on or off works with the menu already painted.** Changing only those options did nothing.
 - **Escape with the pointer on a tooltip dismisses only the tooltip.** The panel or dropdown under it closed too, and the next tooltip was placed before the layout moved.
