@@ -8,7 +8,9 @@
 
 Un componente de avatar universal para aplicaciones Angular que muestra avatares a partir de múltiples fuentes (Gravatar, GitHub, Facebook, imágenes personalizadas, iniciales o texto plano) y aplica una estrategia de reserva automática cuando una fuente falla.
 
-> **⚠️ CAMBIOS QUE ROMPEN COMPATIBILIDAD:** la 22.15.0 respeta un `size` que ya trae unidades en
+> **⚠️ CAMBIOS QUE ROMPEN COMPATIBILIDAD:** en la 22.16.0, `provideAvatar()` trae su propio
+> `HubAvatarService`, y así funciona en los providers de una ruta. Si sustituyes ese servicio, pon tu
+> provider después. La 22.15.0 respeta un `size` que ya trae unidades en
 > lugar de convertirlo en píxeles: `size="1.75rem"` se componía como `1.75rempx`, que el navegador
 > descarta sin avisar, y el avatar se quedaba sin caja. Un número suelto sigue siendo píxeles; el
 > getter `avatarSizePx` se sustituye por la señal `avatarSize()`.
