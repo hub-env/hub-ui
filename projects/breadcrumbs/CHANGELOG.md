@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [22.11.0] - 2027-01-01
+
+### Changed
+
+- **BREAKING: Angular 19.2 is the oldest version supported.** The `@angular/*` peers asked for 17.3.0, but
+  `linkedSignal()`, which this package calls since 22.5.0, arrived in Angular 19.0. See `BREAKING_CHANGES.md`.
+
 ## [22.10.5] - 2027-01-01
 
 ### Changed

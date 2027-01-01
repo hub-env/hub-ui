@@ -4,6 +4,21 @@ Every release of `ng-hub-ui-breadcrumbs` that asks something of a consumer, newe
 major tracks the Angular major this library targets, so a breaking change ships inside a minor
 and this file is the notice semver cannot give.
 
+## [22.11.0] - 2027-01-01
+
+### Angular below 19.2.0 is no longer supported
+
+- **Change**: the `@angular/*` peer ranges move from `>=17.3.0` to `>=19.2.0`.
+
+- **Why**: `linkedSignal()`, which this package calls since 22.5.0, arrived in Angular 19.0. The old range let npm
+  install it with Angular 17 or 18, and the application did not build. The minimum is 19.2.0, as in the rest of the
+  packages that need Angular 19.
+
+- **Impact**: npm refuses this version in an application on an older Angular. From 19.2.0 on nothing changes.
+
+- **Migration**: update Angular to 19.2.0 or later. An application that builds today on an older Angular can keep the
+  versions of its lock file.
+
 ## [22.10.0] - 2026-09-23
 
 ### Angular below 17.3.0 is no longer supported
