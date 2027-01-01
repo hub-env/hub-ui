@@ -6,6 +6,19 @@ The major version tracks the Angular major this library targets, so it cannot al
 breaking change ships in a **minor** release and is announced here. This file — not the version
 number — is the warning.
 
+## [22.17.0] - 2027-01-01
+
+### `footerSelector` also takes what is drawn later
+
+- **Change**: when nothing matches `footerSelector` at first, the modal keeps looking until something does, and moves it to
+  the footer. It only looked once.
+
+- **Impact**: buttons behind an `@if`, or drawn by a component such as a stepper, now leave the body and are painted in
+  the footer. A dialog that ended up with an empty footer may now have a full one.
+
+- **Migration**: nothing, if that is where you wanted them. To leave an element in the body, make the selector narrower
+  so that it does not match it.
+
 ## [22.16.0] - 2026-11-24
 
 ### The browser's Back button closes the open dialog
