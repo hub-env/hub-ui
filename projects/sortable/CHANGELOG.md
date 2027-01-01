@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [22.3.3] - 2027-01-01
 
 ### Fixed
 
@@ -14,8 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Nested lists pick up only the inner item.** One press used to grab the inner item and the
   group around it.
 - **An item dropped on a list with `autoUpdateArray` off stays in its automatic source until your
-  handler moves it.** The React hook removed it from the source with nobody to receive it, and in
-  Angular a transfer left over from an earlier drop could move it elsewhere.
+  handler moves it.** A transfer left over from an earlier drop could move it elsewhere.
 - **A manual list gets its element back when it is dropped on an automatic one.** The element stayed
   in the target, next to the one Angular draws once your `remove` handler moves the data.
 - **`add` and `remove` move the right item when the list has children that cannot be dragged.**
