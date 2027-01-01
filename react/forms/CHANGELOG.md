@@ -8,4 +8,4 @@ The major version is the major of React the package is written for, so it says n
 
 ### Added
 
-- First version. Same functionality as ng-hub-ui-forms 22.53.0.
+- First version. Same functionality as ng-hub-ui-forms 22.53.1.

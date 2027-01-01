@@ -372,6 +372,7 @@ export const SelectEngine = forwardRef<SelectBehaviour, SelectEngineProps>(funct
 						hasValue && 'ng-has-value hub-select__box--has-value'
 					)}
 					onMouseDown={(event) => select.hear(() => select.handleMousedown(event.nativeEvent))}
+					onClick={(event) => select.hear(() => select.handleValueClick(event.nativeEvent))}
 				>
 					<div className="ng-value-container hub-select__values">
 						{((!hasValue && !searchTerm) ||
