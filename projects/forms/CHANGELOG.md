@@ -7,11 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/forms), the repository that now
-  holds every Hub UI package. Nothing changes in how you install or use this one.
-
 ### Fixed
 
 - **A fieldset with `errorTrigger="submit"` shows its errors when any form around it is sent.** Inside a plain
@@ -44,6 +39,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to when the select started without one.
 - **An option that appears twice in the list says its own place in each.** Both announced the position of the first
   one, because an item added by hand was listed twice internally.
+
+## [22.53.1] - 2026-12-31
+
+No breaking changes.
+
+### Changed
+
+- The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/forms), the repository that now
+  holds every Hub UI package. Nothing changes in how you install or use this one.
+
+### Fixed
+
+- **`hub-select` with `[searchable]="false"` opens when you click the selected value.** Only the arrow and the empty
+  space opened it. Dragging over the value, or double-clicking it, still selects its text.
 
 ## [22.53.0] - 2026-12-27
 
