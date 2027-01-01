@@ -2,6 +2,21 @@
 
 This document tracks all breaking changes in the `ng-hub-ui-forms` library.
 
+## v22.54.0
+
+### An emptied number or counter field holds `null`
+
+- **Change**: clearing a `hub-input` of type `number` or `counter` writes `null` to the control. It wrote `0`.
+- **Impact**: a `required` validator now rejects the empty field. Code that does sums with the value, or sends it as
+  it is, can receive `null` where it always had a number.
+- **Migration**: where an empty field means zero, say so: `control.value ?? 0`.
+
+### What goes in `hubInputPrefix` and `hubInputSuffix` is read by screen readers
+
+- **Change**: the wrappers of both slots no longer carry `aria-hidden`. It hid the buttons projected in them.
+- **Impact**: an icon, a currency sign or any other decoration in those slots is now announced.
+- **Migration**: put `aria-hidden="true"` on the decoration itself.
+
 ## v22.50.0
 
 ### The select's `.ng-*` classes are deprecated
