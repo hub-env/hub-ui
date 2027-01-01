@@ -101,6 +101,19 @@ const cmp = (a, b) => {
 const highest = (versions) => versions.filter(Boolean).sort(cmp).pop();
 
 /**
+ * Angular releases no library can name as its minimum, and the one to ask for in their place. The
+ * compiler of 19.0 and 19.1.0 breaks on a `track` that mixes `?.` and `??`, which is what the
+ * template of `panels` compiles to, so an application with it does not build there even though every
+ * API exists. All the packages that need Angular 19 ask for the same version, since most of them are
+ * installed together.
+ */
+const BROKEN_COMPILER = { from: '19.0.0', fixed: '19.2.0' };
+const withWorkingCompiler = (version) =>
+	version && cmp(version, BROKEN_COMPILER.from) >= 0 && cmp(version, BROKEN_COMPILER.fixed) < 0
+		? BROKEN_COMPILER.fixed
+		: version;
+
+/**
  * Comments and template literals are stripped before matching: both carry documentation that
  * names APIs the code does not call, and a floor raised by a JSDoc line would be a lie.
  */
@@ -251,7 +264,7 @@ for (const lib of libs) {
 	// while requiring `ng-hub-ui-forms`, which asks for 19 — a promise npm refuses at install time,
 	// and one no amount of reading `signature`'s own source would have caught.
 	const inherited = internalFloor(lib, declared);
-	const floor = highest([src, linker, types, inherited.floor]);
+	const floor = withWorkingCompiler(highest([src, linker, types, inherited.floor]));
 	if (inherited.floor && cmp(inherited.floor, highest([src, linker, types]) ?? '0.0.0') > 0) {
 		reasons.length = 0;
 		reasons.push(`${inherited.from} needs ${inherited.floor}`);
