@@ -1,5 +1,21 @@
 # Breaking Changes — ng-hub-ui-toast
 
+## [22.14.0] - 2027-01-01
+
+### A toast that does not close by itself stays after the pointer has been over it
+
+- **Change**: with `disableTimeOut` or `timeOut: 0`, `extendedTimeOut` only counts when the same call sets it. Its default
+  of 2500 ms counted too, so the toast closed once the pointer left it. A value given in `provideToast` does not start the
+  countdown of these toasts either.
+
+- **Impact**: those toasts now wait until somebody closes them.
+
+- **Migration**: to have one close after the pointer leaves, set `extendedTimeOut` in the call that opens it:
+
+    ```ts
+    toast.show('Saved', 'Done', { timeOut: 0, extendedTimeOut: 2500 });
+    ```
+
 ## [22.12.0] - 2026-09-23
 
 ### Angular below 17.3.0 is no longer supported
