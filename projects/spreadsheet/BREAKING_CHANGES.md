@@ -2,6 +2,18 @@
 
 This file documents breaking changes and migration steps for `ng-hub-ui-spreadsheet`.
 
+## [22.17.0] - 2027-01-01
+
+### The header template receives the translated title
+
+- **Change**: `header`, in the context of `hubSpreadsheetHeader`, is the text the sheet would write. On a column with
+  `translate` it held the translation key.
+
+- **Impact**: a template that translated `header` itself now gets a text that is already translated, and looks it up
+  again as if it were a key. Columns without `translate` stay as they were.
+
+- **Migration**: paint `header` as it comes, or read the key from `column.header`.
+
 ## [22.12.2] - 2026-11-04
 
 No breaking changes. Only the text a number is written as changes, to 15 significant digits; the
