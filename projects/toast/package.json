@@ -1,8 +1,8 @@
 {
 	"name": "ng-hub-ui-toast",
-	"version": "22.14.0",
+	"version": "22.15.0",
 	"license": "MIT",
-	"description": "Standalone Angular toast/notification library (Angular 21+), part of the ng-hub-ui family.",
+	"description": "Standalone Angular toast/notification library (Angular 19.2+), part of the ng-hub-ui family.",
 	"author": "Carlos Morcillo Fern\u00e1ndez <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
 	"repository": {
 		"type": "git",
@@ -35,8 +35,8 @@
 		"typescript"
 	],
 	"peerDependencies": {
-		"@angular/common": ">=17.3.0",
-		"@angular/core": ">=17.3.0",
+		"@angular/common": ">=19.2.0",
+		"@angular/core": ">=19.2.0",
 		"ng-hub-ui-ds": ">=22.14.1",
 		"ng-hub-ui-utils": ">=22.7.0"
 	},

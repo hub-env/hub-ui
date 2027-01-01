@@ -1,5 +1,13 @@
 # ng-hub-ui-toast Changelog
 
+## [22.15.0] - 2027-01-01
+
+### Changed
+
+- **BREAKING: Angular 19.2 is the oldest version supported.** The `@angular/*` peers asked for 17.3.0, but this
+  package needs `ng-hub-ui-utils`, which calls `provideAppInitializer()` since 22.8.0, and that function arrived in
+  Angular 19.0. See `BREAKING_CHANGES.md`.
+
 ## [22.14.0] - 2027-01-01
 
 Something behaves differently in this version: see `BREAKING_CHANGES.md`.

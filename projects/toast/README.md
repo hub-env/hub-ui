@@ -3,10 +3,10 @@
 [Español](./README.es.md) | **English**
 
 [![NPM Version](https://img.shields.io/npm/v/ng-hub-ui-toast.svg)](https://www.npmjs.com/package/ng-hub-ui-toast)
-[![Angular](https://img.shields.io/badge/Angular-21%2B-red.svg)](https://angular.dev)
+[![Angular](https://img.shields.io/badge/Angular-19.2%2B-red.svg)](https://angular.dev)
 [![License](https://img.shields.io/npm/l/ng-hub-ui-toast.svg)](LICENSE)
 
-Signal-driven Angular toast notification service (Angular 21+) — imperative API, lifecycle observables, progress bar, six positions, and full CSS-variable theming. Built as a standalone Angular service, with no external dependency beyond `ng-hub-ui-utils`.
+Signal-driven Angular toast notification service (Angular 19.2+) — imperative API, lifecycle observables, progress bar, six positions, and full CSS-variable theming. Built as a standalone Angular service, with no external dependency beyond `ng-hub-ui-utils`.
 
 ## Documentation and Live Examples
 
@@ -99,7 +99,7 @@ export class SaveComponent {
 
 ## 📦 Description
 
-`ng-hub-ui-toast` is a notification service for Angular 21+ standalone apps whose only non-Angular peer is `ng-hub-ui-utils`. Call `HubToastService.success()`, `.error()`, `.warning()` or `.info()` from any component or service; the overlay container for a corner is lazily mounted the first time a notification asks for it, so each position keeps its own stack. Each call returns a `HubToastRef` with `onShown`, `onHidden` and `onTap` observables plus `manualClose()` / `resetTimeout()`.
+`ng-hub-ui-toast` is a notification service for Angular 19.2+ standalone apps whose only non-Angular peer is `ng-hub-ui-utils`. Call `HubToastService.success()`, `.error()`, `.warning()` or `.info()` from any component or service; the overlay container for a corner is lazily mounted the first time a notification asks for it, so each position keeps its own stack. Each call returns a `HubToastRef` with `onShown`, `onHidden` and `onTap` observables plus `manualClose()` / `resetTimeout()`.
 
 ## 🎯 Features
 
@@ -352,8 +352,8 @@ hub-toast[data-type='offline'] {
 
 ```json
 {
-    "@angular/common": ">=17.3.0",
-    "@angular/core": ">=17.3.0",
+    "@angular/common": ">=19.2.0",
+    "@angular/core": ">=19.2.0",
     "ng-hub-ui-ds": ">=22.14.1",
     "ng-hub-ui-utils": ">=22.7.0"
 }

@@ -3,10 +3,10 @@
 **Español** | [English](./README.md)
 
 [![NPM Version](https://img.shields.io/npm/v/ng-hub-ui-toast.svg)](https://www.npmjs.com/package/ng-hub-ui-toast)
-[![Angular](https://img.shields.io/badge/Angular-21%2B-red.svg)](https://angular.dev)
+[![Angular](https://img.shields.io/badge/Angular-19.2%2B-red.svg)](https://angular.dev)
 [![License](https://img.shields.io/npm/l/ng-hub-ui-toast.svg)](LICENSE)
 
-Servicio de notificaciones toast para Angular standalone (Angular 21+) — API imperativa, observables de ciclo de vida, barra de progreso, seis posiciones y tematización completa con CSS variables. Sin más dependencia externa que `ng-hub-ui-utils`.
+Servicio de notificaciones toast para Angular standalone (Angular 19.2+) — API imperativa, observables de ciclo de vida, barra de progreso, seis posiciones y tematización completa con CSS variables. Sin más dependencia externa que `ng-hub-ui-utils`.
 
 ## Documentación y ejemplos en vivo
 
@@ -96,7 +96,7 @@ export class SaveComponent {
 
 ## 📦 Descripción
 
-`ng-hub-ui-toast` es un servicio de notificaciones para Angular 21+ standalone cuya única dependencia entre pares ajena a Angular es `ng-hub-ui-utils`. Llama a `HubToastService.success()`, `.error()`, `.warning()` o `.info()` desde cualquier componente o servicio; el contenedor overlay de cada esquina se monta de forma lazy la primera vez que una notificación la pide, de modo que cada posición mantiene su propia pila. Cada llamada devuelve un `HubToastRef` con observables `onShown`, `onHidden` y `onTap`, más `manualClose()` / `resetTimeout()`.
+`ng-hub-ui-toast` es un servicio de notificaciones para Angular 19.2+ standalone cuya única dependencia entre pares ajena a Angular es `ng-hub-ui-utils`. Llama a `HubToastService.success()`, `.error()`, `.warning()` o `.info()` desde cualquier componente o servicio; el contenedor overlay de cada esquina se monta de forma lazy la primera vez que una notificación la pide, de modo que cada posición mantiene su propia pila. Cada llamada devuelve un `HubToastRef` con observables `onShown`, `onHidden` y `onTap`, más `manualClose()` / `resetTimeout()`.
 
 ## 🎯 Características
 
@@ -346,8 +346,8 @@ hub-toast[data-type='offline'] {
 
 ```json
 {
-    "@angular/common": ">=17.3.0",
-    "@angular/core": ">=17.3.0",
+    "@angular/common": ">=19.2.0",
+    "@angular/core": ">=19.2.0",
     "ng-hub-ui-ds": ">=22.14.1",
     "ng-hub-ui-utils": ">=22.7.0"
 }
