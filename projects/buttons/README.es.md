@@ -3,10 +3,10 @@
 **Español** | [English](./README.md)
 
 [![NPM Version](https://img.shields.io/npm/v/ng-hub-ui-buttons.svg)](https://www.npmjs.com/package/ng-hub-ui-buttons)
-[![Angular](https://img.shields.io/badge/Angular-21%2B-red.svg)](https://angular.dev)
+[![Angular](https://img.shields.io/badge/Angular-19.2%2B-red.svg)](https://angular.dev)
 [![License](https://img.shields.io/npm/l/ng-hub-ui-buttons.svg)](LICENSE)
 
-Sistema de botones completo para Angular 21+ — botones estándar, FAB, speed dial y dropdown overlay — totalmente basado en signals, sin dependencias externas más allá de `ng-hub-ui-utils`.
+Sistema de botones completo para Angular 19.2+ — botones estándar, FAB, speed dial y dropdown overlay — totalmente basado en signals, sin dependencias externas más allá de `ng-hub-ui-utils`.
 
 ## Documentación y ejemplos
 
@@ -48,7 +48,7 @@ Esta librería forma parte del ecosistema **ng-hub-ui**:
 
 ## Descripción
 
-`ng-hub-ui-buttons` es una librería de botones sin dependencias externas para aplicaciones Angular 21+ standalone (peer: `ng-hub-ui-utils`). Incluye `HubButtonComponent` para botones en flujo — usable como elemento (`<hub-button>`) o como atributo sobre un host nativo (`<button hubButton>` / `<a hubButton>`) — `HubFabComponent` para acciones flotantes en posición fija, `HubSpeedDialComponent` para menús FAB expandibles y `HubDropdownDirective` que adjunta cualquier `<ng-template>` a cualquier trigger mediante `OverlayService` — sin CDK. Todas las entradas usan la API de Signals de Angular. Cada propiedad visual es una CSS custom property, por lo que todo el sistema se tematiza con una sola hoja de estilos.
+`ng-hub-ui-buttons` es una librería de botones sin dependencias externas para aplicaciones Angular 19.2+ standalone (peer: `ng-hub-ui-utils`). Incluye `HubButtonComponent` para botones en flujo — usable como elemento (`<hub-button>`) o como atributo sobre un host nativo (`<button hubButton>` / `<a hubButton>`) — `HubFabComponent` para acciones flotantes en posición fija, `HubSpeedDialComponent` para menús FAB expandibles y `HubDropdownDirective` que adjunta cualquier `<ng-template>` a cualquier trigger mediante `OverlayService` — sin CDK. Todas las entradas usan la API de Signals de Angular. Cada propiedad visual es una CSS custom property, por lo que todo el sistema se tematiza con una sola hoja de estilos.
 
 ## Características
 
