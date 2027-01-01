@@ -2,6 +2,22 @@
 
 This document tracks all breaking changes in the `ng-hub-ui-stepper` library.
 
+## [22.14.0] - 2027-01-01
+
+### Angular below 19.2.0 is no longer supported
+
+- **Change**: the `@angular/*` peer ranges move from `>=17.3.0` to `>=19.2.0`.
+
+- **Why**: this package needs `ng-hub-ui-utils`, which calls `provideAppInitializer()` since 22.8.0, and that function
+  arrived in Angular 19.0. The old range let npm install it with Angular 17 or 18, and the application did not build.
+  The minimum is 19.2.0 because the compiler of Angular 19.0 and 19.1.0 fails on a template of `ng-hub-ui-panels`, and
+  the packages that use `ng-hub-ui-utils` share one minimum.
+
+- **Impact**: npm refuses this version in an application on an older Angular. From 19.2.0 on nothing changes.
+
+- **Migration**: update Angular to 19.2.0 or later. An application that builds today on an older Angular can keep the
+  versions of its lock file.
+
 ## [22.12.0] - 2026-09-23
 
 ### `goTo()` now refuses a `disabled` step

@@ -5,10 +5,10 @@
 [![npm version](https://img.shields.io/npm/v/ng-hub-ui-stepper.svg)](https://www.npmjs.com/package/ng-hub-ui-stepper)
 [![license](https://img.shields.io/npm/l/ng-hub-ui-stepper.svg)](https://github.com/hub-env/hub-ui/blob/main/projects/stepper/LICENSE)
 
-Un componente de stepper (pasos) flexible, personalizable y accesible para Angular 21+. Ideal para formularios de varios pasos, asistentes y experiencias de usuario guiadas, con un enfoque en la experiencia del desarrollador y los estándares modernos.
+Un componente de stepper (pasos) flexible, personalizable y accesible para Angular 19.2+. Ideal para formularios de varios pasos, asistentes y experiencias de usuario guiadas, con un enfoque en la experiencia del desarrollador y los estándares modernos.
 
 > [!IMPORTANT]
-> La versión `22.13.2` está pensada para **Angular 22** y usa la arquitectura de **Signals** común a `ng-hub-ui`.
+> La versión `22.14.0` está pensada para **Angular 22** y usa la arquitectura de **Signals** común a `ng-hub-ui`.
 
 ## Documentación y ejemplos en vivo
 
@@ -72,7 +72,7 @@ Esta librería forma parte del ecosistema **ng-hub-ui**:
 
 ## Características
 
-- 🚀 **Angular 21+ Built-in**: Utiliza Signals y la nueva sintaxis de control de flujo.
+- 🚀 **Angular 19.2+ Built-in**: Utiliza Signals y la nueva sintaxis de control de flujo.
 - 🎨 **Altamente Personalizable**: Fácil de tematizar mediante variables CSS, el mixin de Sass `hub-stepper-theme()` y plantillas personalizadas.
 - ♿ **Accesible**: Riel de pasos WAI-ARIA `tablist` con navegación completa por teclado.
 - 🔢 **Multi-layout**: Soporta modos Vertical, Lateral (Sidebar) y RTL.

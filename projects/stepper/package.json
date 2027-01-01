@@ -1,6 +1,6 @@
 {
 	"name": "ng-hub-ui-stepper",
-	"version": "22.13.2",
+	"version": "22.14.0",
 	"description": "A flexible and customizable stepper component for Angular applications",
 	"keywords": [
 		"angular",
@@ -30,8 +30,8 @@
 	},
 	"homepage": "https://hubui.dev/en/stepper/overview/",
 	"peerDependencies": {
-		"@angular/common": ">=17.3.0",
-		"@angular/core": ">=17.3.0",
+		"@angular/common": ">=19.2.0",
+		"@angular/core": ">=19.2.0",
 		"ng-hub-ui-ds": ">=22.14.1",
 		"ng-hub-ui-utils": ">=22.8.0"
 	},

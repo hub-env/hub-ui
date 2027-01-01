@@ -5,10 +5,10 @@
 [![npm version](https://img.shields.io/npm/v/ng-hub-ui-stepper.svg)](https://www.npmjs.com/package/ng-hub-ui-stepper)
 [![license](https://img.shields.io/npm/l/ng-hub-ui-stepper.svg)](https://github.com/hub-env/hub-ui/blob/main/projects/stepper/LICENSE)
 
-A flexible, customizable, and accessible stepper component for Angular 21+. Perfect for multi-step forms, wizards, and guided user experiences with a focus on developer experience and modern standards.
+A flexible, customizable, and accessible stepper component for Angular 19.2+. Perfect for multi-step forms, wizards, and guided user experiences with a focus on developer experience and modern standards.
 
 > [!IMPORTANT]
-> Version `22.13.2` targets **Angular 22** and uses the **Signals** architecture shared across `ng-hub-ui`.
+> Version `22.14.0` targets **Angular 22** and uses the **Signals** architecture shared across `ng-hub-ui`.
 
 ## Documentation and Live Examples
 
@@ -72,7 +72,7 @@ This library is part of the **ng-hub-ui** ecosystem:
 
 ## Features
 
-- 🚀 **Angular 21+ Built-in**: Uses Signals and new control flow syntax.
+- 🚀 **Angular 19.2+ Built-in**: Uses Signals and new control flow syntax.
 - 🎨 **Highly Customizable**: Easy to theme via CSS variables, the `hub-stepper-theme()` Sass mixin and custom templates.
 - ♿ **Accessible**: WAI-ARIA tablist rail with full keyboard navigation.
 - 🔢 **Multi-layout**: Supports Vertical, Sidebar, and RTL modes.
