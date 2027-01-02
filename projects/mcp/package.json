@@ -1,6 +1,6 @@
 {
 	"name": "ng-hub-ui-mcp",
-	"version": "22.0.1",
+	"version": "22.1.0",
 	"license": "MIT",
 	"description": "MCP server that gives coding assistants the real API, examples and CSS variables of the Hub UI libraries for Angular and React.",
 	"author": "Carlos Morcillo Fernández <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",

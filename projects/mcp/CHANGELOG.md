@@ -7,6 +7,8 @@ tracks the Angular major the ng-hub-ui libraries target, as every package in the
 
 ## [Unreleased]
 
+## [22.1.0] - 2027-01-02
+
 ### Added
 
 - React. The four tools take an optional `framework` (`angular` or `react`) and answer with the
