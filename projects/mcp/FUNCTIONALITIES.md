@@ -17,6 +17,9 @@ agents at https://hubui.dev/en/ai-agents/ explains how to connect it.
 | **Examples** | `get_examples` returns up to three examples with their code | ✅ |
 | | Filters by `query` or picks one by `id` | ✅ |
 | **Styling** | `get_css_variables` returns the grouped `--hub-*` properties with defaults | ✅ |
+| **Frameworks** | `framework` picks Angular or React in every tool, Angular by default | ✅ |
+| | A `react-hub-ui-*` package name answers for React without `framework` | ✅ |
+| | A library with no React package answers with the list of those that have one | ❌ |
 | **Names** | Accepts the id, the package name or the `hub-` element prefix | ✅ |
 | | Unknown names answer with the list of valid ones | ✅ |
 

@@ -6,6 +6,7 @@ const STOP_WORDS = new Set([
 	'an',
 	'and',
 	'angular',
+	'react',
 	'component',
 	'components',
 	'for',
@@ -151,8 +152,8 @@ export function searchLibraries(catalog: Catalog, query: string): LibraryMatch[]
 }
 
 /**
- * Finds a library by any name an agent is likely to use: `board`, `ng-hub-ui-board`, or the
- * `hub-board` element selector.
+ * Finds a library by any name an agent is likely to use: `board`, `ng-hub-ui-board`,
+ * `react-hub-ui-board`, or the `hub-board` element selector.
  *
  * @param catalog Loaded catalog.
  * @param name Library name as written by the caller.
@@ -162,7 +163,7 @@ export function findLibrary(catalog: Catalog, name: string): CatalogLibrary | un
 	const wanted = name
 		.trim()
 		.toLowerCase()
-		.replace(/^ng-hub-ui-/, '')
+		.replace(/^(ng|react)-hub-ui-/, '')
 		.replace(/^hub-/, '');
 	return catalog.libraries.find((library) => library.id === wanted || library.package === name.trim().toLowerCase());
 }
@@ -179,7 +180,7 @@ export function searchExamples(library: CatalogLibrary, query: string): CatalogE
 	return library.examples
 		.map((example) => {
 			const title = words(`${example.id} ${example.title ?? ''}`);
-			const code = words(`${example.templateCode ?? ''} ${example.componentCode ?? ''}`);
+			const code = words(`${example.templateCode ?? ''} ${example.componentCode ?? ''} ${example.code ?? ''}`);
 			const score = tokens.reduce((sum, t) => sum + (matches(title, t) ? 3 : 0) + (matches(code, t) ? 1 : 0), 0);
 			return { example, score };
 		})

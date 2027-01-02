@@ -4,11 +4,11 @@
 
 [![Servidor MCP hub-env/ng-hub-ui-mcp](https://glama.ai/mcp/servers/hub-env/ng-hub-ui-mcp/badges/score.svg)](https://glama.ai/mcp/servers/hub-env/ng-hub-ui-mcp)
 
-Servidor [MCP](https://modelcontextprotocol.io) con el que los asistentes de programación (Claude Code, Cursor, VS Code con Copilot y cualquier otro cliente MCP) consultan la documentación real de las bibliotecas Angular **ng-hub-ui** mientras escriben código. El asistente puede preguntar qué biblioteca cubre una necesidad, leer sus inputs y outputs, copiar un ejemplo que funciona y consultar las variables CSS en lugar de adivinar una API que no existe.
+Servidor [MCP](https://modelcontextprotocol.io) con el que los asistentes de programación (Claude Code, Cursor, VS Code con Copilot y cualquier otro cliente MCP) consultan la documentación real de las bibliotecas **Hub UI**, para Angular y para React, mientras escriben código. El asistente puede preguntar qué biblioteca cubre una necesidad, leer sus inputs y outputs (props y eventos en React), copiar un ejemplo que funciona y consultar las variables CSS en lugar de adivinar una API que no existe.
 
 ## Documentación y ejemplos
 
-Este paquete forma parte de [Hub UI](https://hubui.dev/es/), una colección de bibliotecas de componentes Angular para aplicaciones standalone.
+Este paquete forma parte de [Hub UI](https://hubui.dev/es/), una colección de bibliotecas de componentes para Angular (`ng-hub-ui-*`) y React (`react-hub-ui-*`).
 
 - Hub UI: https://hubui.dev/es/
 - Guía para agentes de IA: https://hubui.dev/es/ai-agents/
@@ -29,12 +29,14 @@ Este paquete forma parte de [Hub UI](https://hubui.dev/es/), una colección de b
 
 | Herramienta | Argumentos | Devuelve |
 | :--- | :--- | :--- |
-| `search_components` | `query` | La biblioteca que mejor cubre una necesidad escrita en lenguaje natural («tablero kanban», "paginated table", «firma»), el comando de instalación y una clasificación. Con la consulta vacía, lista todas. |
-| `get_component_api` | `library` | Inputs, outputs, plantillas de contenido y métodos con su tipo, valor por defecto y descripción, además de las dependencias peer. |
-| `get_examples` | `library`, `query?`, `id?` | Hasta tres ejemplos que funcionan (código de plantilla, componente y estilos) y los identificadores del resto. |
-| `get_css_variables` | `library` | Las propiedades `--hub-*` que lee la biblioteca, agrupadas, con valor por defecto y descripción. |
+| `search_components` | `query`, `framework?` | La biblioteca que mejor cubre una necesidad escrita en lenguaje natural («tablero kanban», "paginated table", «firma»), el comando de instalación y una clasificación. Con la consulta vacía, lista todas. |
+| `get_component_api` | `library`, `framework?` | Inputs, outputs, plantillas de contenido y métodos (props, eventos, render props y hooks en React) con su tipo, valor por defecto y descripción, además de las dependencias peer. |
+| `get_examples` | `library`, `query?`, `id?`, `framework?` | Hasta tres ejemplos que funcionan (código de plantilla, componente y estilos; un componente `.tsx` en React) y los identificadores del resto. |
+| `get_css_variables` | `library`, `framework?` | Las propiedades `--hub-*` que lee la biblioteca, agrupadas, con valor por defecto y descripción. |
 
 `library` admite el identificador corto (`board`), el nombre del paquete (`ng-hub-ui-board`) o el prefijo del elemento (`hub-board`). Si el nombre no existe, la respuesta trae la lista de nombres válidos para que el asistente se corrija.
+
+`framework` es `angular` o `react`. Si no se indica, la respuesta es para Angular, salvo que `library` sea el nombre de un paquete de React, como `react-hub-ui-board`: entonces es para React. `ng-hub-ui-ds`, el de los tokens de diseño, es solo CSS y Sass, y las aplicaciones React instalan ese mismo paquete.
 
 Las bibliotecas con guía de migración incluyen su enlace en cada respuesta, y una búsqueda por el paquete que se sustituye («migrar desde ngx-sortablejs») encuentra la biblioteca que lo reemplaza.
 

@@ -24,9 +24,32 @@ export interface CatalogExample {
 	id: string;
 	title?: string;
 	component?: string;
+	/** The whole file of a React example, which has no separate template. */
+	code?: string;
+	/** What a React application sets up once before the example works, such as a provider. */
+	setup?: string;
+	/** Sample data of a React example, when it lives in a file of its own. */
+	data?: string;
 	templateCode?: string;
 	componentCode?: string;
 	cssCode?: string;
+}
+
+/** Framework an answer is for. */
+export type Framework = 'angular' | 'react';
+
+/** What changes of a library in its React package. Everything else is shared with Angular. */
+export interface CatalogReact {
+	package: string;
+	version: string;
+	peerDependencies: Record<string, string>;
+	description: string;
+	install: string;
+	docs: CatalogLibrary['docs'];
+	api: CatalogLibrary['api'];
+	/** Texts of the CSS variables that React says in another way, by the Angular one. */
+	cssTexts: Record<string, string>;
+	examples: CatalogExample[];
 }
 
 /** Everything the server knows about one library. Written by scripts/generate-mcp-data.mjs. */
@@ -47,6 +70,8 @@ export interface CatalogLibrary {
 	/** Guides for moving to this library from another package. Optional: older catalogs lack it. */
 	migrations?: Array<{ from: string; url: string; title: string; description: string }>;
 	searchText: string;
+	/** The React package. Optional: older catalogs lack it, and the installer only exists in Angular. */
+	react?: CatalogReact;
 }
 
 /** The whole catalog. `schemaVersion` changes only when the shape above does. */
@@ -72,6 +97,32 @@ const FETCH_TIMEOUT_MS = 3000;
 export function isCatalog(value: unknown): value is Catalog {
 	const candidate = value as Partial<Catalog> | null;
 	return candidate?.schemaVersion === 1 && Array.isArray(candidate.libraries) && candidate.libraries.length > 0;
+}
+
+/**
+ * The library as somebody who works in one framework needs it, in the same shape for both.
+ *
+ * Migration guides are about Angular packages, so the React side has none.
+ *
+ * @param library Library.
+ * @param framework Framework of the project.
+ * @returns The library in that framework, or undefined when it has no package for it.
+ */
+export function inFramework(library: CatalogLibrary, framework: Framework): CatalogLibrary | undefined {
+	if (framework === 'angular') return library;
+	if (!library.react) return undefined;
+	const { cssTexts, ...react } = library.react;
+	const said = (text: string) => cssTexts[text] ?? text;
+	return {
+		...library,
+		...react,
+		migrations: [],
+		cssVariables: library.cssVariables.map((group) => ({
+			title: said(group.title),
+			description: group.description && said(group.description),
+			variables: group.variables.map((v) => ({ ...v, description: v.description && said(v.description) }))
+		}))
+	};
 }
 
 /**

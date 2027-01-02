@@ -4,11 +4,11 @@
 
 [![hub-env/ng-hub-ui-mcp MCP server](https://glama.ai/mcp/servers/hub-env/ng-hub-ui-mcp/badges/score.svg)](https://glama.ai/mcp/servers/hub-env/ng-hub-ui-mcp)
 
-An [MCP](https://modelcontextprotocol.io) server that lets coding assistants (Claude Code, Cursor, VS Code with Copilot and any other MCP client) read the real documentation of the **ng-hub-ui** Angular libraries while they write code. The assistant can ask which library fits a need, read its inputs and outputs, copy a working example and look up the CSS variables, instead of guessing an API that does not exist.
+An [MCP](https://modelcontextprotocol.io) server that lets coding assistants (Claude Code, Cursor, VS Code with Copilot and any other MCP client) read the real documentation of the **Hub UI** libraries, for Angular and for React, while they write code. The assistant can ask which library fits a need, read its inputs and outputs (props and events in React), copy a working example and look up the CSS variables, instead of guessing an API that does not exist.
 
 ## Documentation and Live Examples
 
-This package is part of [Hub UI](https://hubui.dev/en/), a collection of Angular component libraries for standalone apps.
+This package is part of [Hub UI](https://hubui.dev/en/), a collection of component libraries for Angular (`ng-hub-ui-*`) and React (`react-hub-ui-*`).
 
 - Hub UI: https://hubui.dev/en/
 - Guide for AI agents: https://hubui.dev/en/ai-agents/
@@ -29,12 +29,14 @@ This package is part of [Hub UI](https://hubui.dev/en/), a collection of Angular
 
 | Tool | Arguments | Returns |
 | :--- | :--- | :--- |
-| `search_components` | `query` | The library that best covers a need written in natural language ("kanban board", "tabla paginada", "firma"), the install command and a ranking. An empty query lists every library. |
-| `get_component_api` | `library` | Inputs, outputs, content templates and methods with their types, defaults and descriptions, plus the peer dependencies. |
-| `get_examples` | `library`, `query?`, `id?` | Up to three working examples (template, component and styles code) and the ids of the rest. |
-| `get_css_variables` | `library` | The `--hub-*` custom properties the library reads, grouped, with defaults and descriptions. |
+| `search_components` | `query`, `framework?` | The library that best covers a need written in natural language ("kanban board", "tabla paginada", "firma"), the install command and a ranking. An empty query lists every library. |
+| `get_component_api` | `library`, `framework?` | Inputs, outputs, content templates and methods (props, events, render props and hooks in React) with their types, defaults and descriptions, plus the peer dependencies. |
+| `get_examples` | `library`, `query?`, `id?`, `framework?` | Up to three working examples (template, component and styles code; one `.tsx` component in React) and the ids of the rest. |
+| `get_css_variables` | `library`, `framework?` | The `--hub-*` custom properties the library reads, grouped, with defaults and descriptions. |
 
 `library` accepts the short id (`board`), the package name (`ng-hub-ui-board`) or the element prefix (`hub-board`). An unknown name returns the list of valid ones, so the assistant can correct itself.
+
+`framework` is `angular` or `react`. Without it the answer is for Angular, unless `library` is a React package name such as `react-hub-ui-board`, which answers for React. `ng-hub-ui-ds`, the design tokens, is plain CSS and Sass: React applications install that same package.
 
 Libraries with a migration guide answer with its link, and a search for the package being replaced ("migrate from ngx-sortablejs") finds the library that replaces it.
 

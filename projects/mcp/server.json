@@ -1,7 +1,7 @@
 {
 	"$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
 	"name": "io.github.hub-env/ng-hub-ui-mcp",
-	"description": "Real API, examples and CSS variables of the ng-hub-ui Angular libraries for coding assistants.",
+	"description": "Real API, examples and CSS variables of the Hub UI libraries for Angular and React.",
 	"websiteUrl": "https://hubui.dev/en/ai-agents/",
 	"repository": {
 		"url": "https://github.com/hub-env/hub-ui",

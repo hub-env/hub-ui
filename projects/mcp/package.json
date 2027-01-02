@@ -2,7 +2,7 @@
 	"name": "ng-hub-ui-mcp",
 	"version": "22.0.1",
 	"license": "MIT",
-	"description": "MCP server that gives coding assistants the real API, examples and CSS variables of the ng-hub-ui Angular libraries.",
+	"description": "MCP server that gives coding assistants the real API, examples and CSS variables of the Hub UI libraries for Angular and React.",
 	"author": "Carlos Morcillo Fernández <carlos.morcillo@me.com> (https://www.carlosmorcillo.com)",
 	"mcpName": "io.github.hub-env/ng-hub-ui-mcp",
 	"repository": {
@@ -18,7 +18,9 @@
 		"mcp",
 		"model-context-protocol",
 		"angular",
+		"react",
 		"ng-hub-ui",
+		"react-hub-ui",
 		"ai-agents"
 	],
 	"type": "module",

@@ -7,6 +7,14 @@ tracks the Angular major the ng-hub-ui libraries target, as every package in the
 
 ## [Unreleased]
 
+### Added
+
+- React. The four tools take an optional `framework` (`angular` or `react`) and answer with the
+  `react-hub-ui-*` packages: their install command, props, events, render props and hooks, `.tsx` examples and
+  CSS variables. Without it they answer for Angular as before, unless the library is given by its
+  React package name.
+- A library that has no React package says so and lists the ones that do.
+
 ### Changed
 
 - The source moved to [hub-ui](https://github.com/hub-env/hub-ui/tree/main/projects/mcp), the repository that now
